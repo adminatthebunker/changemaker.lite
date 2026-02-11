@@ -1,0 +1,241 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import { UserRole } from '@prisma/client';
+import { shiftsService } from './shifts.service';
+import {
+  createShiftSchema,
+  updateShiftSchema,
+  listShiftsSchema,
+  addSignupSchema,
+  publicSignupSchema,
+} from './shifts.schemas';
+import { validate } from '../../../middleware/validate';
+import { authenticate } from '../../../middleware/auth.middleware';
+import { requireRole } from '../../../middleware/rbac.middleware';
+import { shiftSignupRateLimit } from '../../../middleware/rate-limit';
+
+const MAP_ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN];
+
+// --- Admin Router ---
+const adminRouter = Router();
+adminRouter.use(authenticate);
+adminRouter.use(requireRole(...MAP_ADMIN_ROLES));
+
+// GET /api/map/shifts — list paginated
+adminRouter.get(
+  '/',
+  validate(listShiftsSchema, 'query'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await shiftsService.findAll(req.query as any);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// GET /api/map/shifts/stats — statistics
+adminRouter.get(
+  '/stats',
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const stats = await shiftsService.getStats();
+      res.json(stats);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// GET /api/map/shifts/:id — single shift with signups
+adminRouter.get(
+  '/:id',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id as string;
+      const shift = await shiftsService.findById(id);
+      res.json(shift);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// POST /api/map/shifts — create
+adminRouter.post(
+  '/',
+  validate(createShiftSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const shift = await shiftsService.create(req.body, req.user!.id);
+      res.status(201).json(shift);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// PUT /api/map/shifts/:id — update
+adminRouter.put(
+  '/:id',
+  validate(updateShiftSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id as string;
+      const shift = await shiftsService.update(id, req.body);
+      res.json(shift);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// DELETE /api/map/shifts/:id — delete
+adminRouter.delete(
+  '/:id',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id as string;
+      await shiftsService.delete(id);
+      res.status(204).send();
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// POST /api/map/shifts/:id/signups — admin add volunteer
+adminRouter.post(
+  '/:id/signups',
+  validate(addSignupSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id as string;
+      const signup = await shiftsService.addSignup(id, req.body);
+      res.status(201).json(signup);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// DELETE /api/map/shifts/:id/signups/:signupId — admin remove volunteer
+adminRouter.delete(
+  '/:id/signups/:signupId',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const signupId = req.params.signupId as string;
+      await shiftsService.removeSignup(signupId);
+      res.status(204).send();
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// POST /api/map/shifts/:id/email-details — email all volunteers
+adminRouter.post(
+  '/:id/email-details',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id as string;
+      const result = await shiftsService.emailShiftDetails(id);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// --- Volunteer Router ---
+const volunteerRouter = Router();
+volunteerRouter.use(authenticate);
+
+// GET /api/map/shifts/volunteer/upcoming — upcoming shifts with signup status
+volunteerRouter.get(
+  '/volunteer/upcoming',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const shifts = await shiftsService.getUpcomingForVolunteer(req.user!.id);
+      res.json(shifts);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// GET /api/map/shifts/volunteer/my-signups — own confirmed signups
+volunteerRouter.get(
+  '/volunteer/my-signups',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const signups = await shiftsService.getMySignups(req.user!.id);
+      res.json(signups);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// POST /api/map/shifts/volunteer/:id/signup — sign up for shift
+volunteerRouter.post(
+  '/volunteer/:id/signup',
+  shiftSignupRateLimit,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id as string;
+      const signup = await shiftsService.volunteerSignup(id, req.user!.id);
+      res.status(201).json(signup);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// DELETE /api/map/shifts/volunteer/:id/signup — cancel own signup
+volunteerRouter.delete(
+  '/volunteer/:id/signup',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id as string;
+      await shiftsService.cancelVolunteerSignup(id, req.user!.id);
+      res.status(204).send();
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// --- Public Router ---
+const publicRouter = Router();
+
+// GET /api/map/shifts/public — list upcoming public shifts
+publicRouter.get(
+  '/public',
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const shifts = await shiftsService.getPublicShifts();
+      res.json(shifts);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// POST /api/map/shifts/public/:id/signup — public signup
+publicRouter.post(
+  '/public/:id/signup',
+  shiftSignupRateLimit,
+  validate(publicSignupSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id as string;
+      const result = await shiftsService.publicSignup(id, req.body);
+      res.status(201).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+export { adminRouter as shiftsAdminRouter, publicRouter as shiftsPublicRouter, volunteerRouter as shiftsVolunteerRouter };

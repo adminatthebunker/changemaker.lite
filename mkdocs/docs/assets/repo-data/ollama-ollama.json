@@ -1,0 +1,16 @@
+{
+  "full_name": "ollama/ollama",
+  "name": "ollama",
+  "description": "Get up and running with Llama 3.3, DeepSeek-R1, Phi-4, Gemma 3, Mistral Small 3.1 and other large language models.",
+  "html_url": "https://github.com/ollama/ollama",
+  "language": "Go",
+  "stars_count": 147622,
+  "forks_count": 12527,
+  "open_issues_count": 1947,
+  "updated_at": "2025-07-27T00:34:59Z",
+  "created_at": "2023-06-26T19:39:32Z",
+  "clone_url": "https://github.com/ollama/ollama.git",
+  "ssh_url": "git@github.com:ollama/ollama.git",
+  "default_branch": "main",
+  "last_build_update": "2025-07-25T23:58:11Z"
+}

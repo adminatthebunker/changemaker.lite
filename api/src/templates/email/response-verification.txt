@@ -1,0 +1,29 @@
+{{ORGANIZATION_NAME}} — Response Verification Request
+
+Campaign: {{CAMPAIGN_TITLE}}
+
+A constituent has submitted a response attributed to you as part of the "{{CAMPAIGN_TITLE}}" campaign. Please review the details below and verify or report this response.
+
+Response Type: {{RESPONSE_TYPE}}
+
+Response Text:
+{{RESPONSE_TEXT}}
+
+---
+
+Submission Details:
+- Submitted: {{SUBMITTED_DATE}}
+- Submitted By: {{SUBMITTER_NAME}}
+
+---
+
+Did you provide this response?
+
+Verify This Response: {{VERIFICATION_URL}}
+
+Report as Invalid: {{REPORT_URL}}
+
+---
+
+This verification was sent via {{ORGANIZATION_NAME}} at {{TIMESTAMP}}.
+If you did not expect this email, you can safely ignore it or visit the report link above to flag the submission.

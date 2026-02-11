@@ -1,0 +1,23 @@
+{{ORGANIZATION_NAME}} — Shift Details & Reminder
+
+Hi {{USER_NAME}},
+
+Here are the details for your upcoming volunteer shift:
+
+Shift Information:
+- Shift: {{SHIFT_TITLE}}
+- Date: {{SHIFT_DATE}}
+- Time: {{SHIFT_START_TIME}} — {{SHIFT_END_TIME}}
+- Location: {{SHIFT_LOCATION}}
+- Volunteers: {{CURRENT_VOLUNTEERS}} / {{MAX_VOLUNTEERS}}
+- Status: {{SHIFT_STATUS}}
+
+{{#if SHIFT_DESCRIPTION}}
+Description:
+{{SHIFT_DESCRIPTION}}
+{{/if}}
+
+---
+
+This reminder was sent via {{ORGANIZATION_NAME}}.
+Thank you for volunteering!

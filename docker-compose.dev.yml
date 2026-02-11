@@ -1,0 +1,20 @@
+# Development overrides — hot reload, debug ports, relaxed settings
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+services:
+  api:
+    build:
+      target: development
+    environment:
+      - NODE_ENV=development
+      - DEBUG=*
+    volumes:
+      - ./api:/app
+      - /app/node_modules
+
+  admin:
+    build:
+      target: development
+    volumes:
+      - ./admin:/app
+      - /app/node_modules

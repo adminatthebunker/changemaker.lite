@@ -1,0 +1,9 @@
+{{EMAIL_SUBJECT}}
+
+Hello {{USER_NAME}},
+
+{{EMAIL_CONTENT_TEXT}}
+
+---
+This email was sent from {{APP_NAME}} at {{TIMESTAMP}}
+{{SENDER_NAME}} - System Administrator

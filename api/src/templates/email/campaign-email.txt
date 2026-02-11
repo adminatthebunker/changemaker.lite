@@ -1,0 +1,16 @@
+{{CAMPAIGN_TITLE}} - Campaign Message
+
+{{MESSAGE}}
+
+---
+Campaign Participant Information:
+Name: {{USER_NAME}}
+Email: {{USER_EMAIL}}
+Postal Code: {{POSTAL_CODE}}
+{{#if RECIPIENT_NAME}}
+To: {{RECIPIENT_NAME}} ({{RECIPIENT_LEVEL}})
+{{/if}}
+
+---
+This message was sent via {{ORGANIZATION_NAME}} as part of the "{{CAMPAIGN_TITLE}}" campaign at {{TIMESTAMP}}
+This platform enables constituents to participate in organized advocacy campaigns to communicate with their elected representatives.

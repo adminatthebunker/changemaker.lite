@@ -1,0 +1,463 @@
+import { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  Table,
+  Button,
+  Input,
+  Select,
+  Tag,
+  Space,
+  Modal,
+  Form,
+  InputNumber,
+  Popconfirm,
+  message,
+  Typography,
+  Row,
+  Col,
+  DatePicker,
+} from 'antd';
+import {
+  PlusOutlined,
+  EditOutlined,
+  DeleteOutlined,
+  SearchOutlined,
+} from '@ant-design/icons';
+import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
+import dayjs from 'dayjs';
+import { api } from '@/lib/api';
+import type {
+  User,
+  UserRole,
+  UserStatus,
+  UsersListResponse,
+  UsersListParams,
+  CreateUserPayload,
+  UpdateUserPayload,
+} from '@/types/api';
+
+const { Title } = Typography;
+
+const roleColors: Record<UserRole, string> = {
+  SUPER_ADMIN: 'red',
+  INFLUENCE_ADMIN: 'volcano',
+  MAP_ADMIN: 'orange',
+  USER: 'blue',
+  TEMP: 'default',
+};
+
+const statusColors: Record<UserStatus, string> = {
+  ACTIVE: 'green',
+  INACTIVE: 'default',
+  SUSPENDED: 'red',
+  EXPIRED: 'orange',
+};
+
+const roleOptions: { value: UserRole; label: string }[] = [
+  { value: 'SUPER_ADMIN', label: 'Super Admin' },
+  { value: 'INFLUENCE_ADMIN', label: 'Influence Admin' },
+  { value: 'MAP_ADMIN', label: 'Map Admin' },
+  { value: 'USER', label: 'User' },
+  { value: 'TEMP', label: 'Temp' },
+];
+
+const statusOptions: { value: UserStatus; label: string }[] = [
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'INACTIVE', label: 'Inactive' },
+  { value: 'SUSPENDED', label: 'Suspended' },
+  { value: 'EXPIRED', label: 'Expired' },
+];
+
+export default function UsersPage() {
+  const [users, setUsers] = useState<User[]>([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
+  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [roleFilter, setRoleFilter] = useState<UserRole | undefined>();
+  const [statusFilter, setStatusFilter] = useState<UserStatus | undefined>();
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [createForm] = Form.useForm();
+  const [editForm] = Form.useForm();
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => setDebouncedSearch(value), 300);
+  };
+
+  useEffect(() => {
+    return () => clearTimeout(searchTimerRef.current);
+  }, []);
+
+  const fetchUsers = useCallback(async (params?: UsersListParams) => {
+    setLoading(true);
+    try {
+      const { data } = await api.get<UsersListResponse>('/users', {
+        params: {
+          page: params?.page ?? pagination.page,
+          limit: params?.limit ?? pagination.limit,
+          search: params?.search ?? (debouncedSearch || undefined),
+          role: params?.role ?? roleFilter,
+          status: params?.status ?? statusFilter,
+        },
+      });
+      setUsers(data.users);
+      setPagination(data.pagination);
+    } catch {
+      message.error('Failed to load users');
+    } finally {
+      setLoading(false);
+    }
+  }, [pagination.page, pagination.limit, debouncedSearch, roleFilter, statusFilter]);
+
+  useEffect(() => {
+    fetchUsers({ page: 1 });
+  }, [debouncedSearch, roleFilter, statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleTableChange = (pag: TablePaginationConfig) => {
+    fetchUsers({ page: pag.current ?? 1, limit: pag.pageSize ?? 20 });
+  };
+
+  const handleCreate = async (values: CreateUserPayload & { expiresAtDate?: dayjs.Dayjs }) => {
+    try {
+      const payload: CreateUserPayload = { ...values };
+      if (values.expiresAtDate) {
+        payload.expiresAt = values.expiresAtDate.toISOString();
+      }
+      delete (payload as unknown as Record<string, unknown>).expiresAtDate;
+      await api.post('/users', payload);
+      message.success('User created');
+      setCreateModalOpen(false);
+      createForm.resetFields();
+      fetchUsers({ page: 1 });
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { error?: { message?: string } } } })
+          ?.response?.data?.error?.message || 'Failed to create user';
+      message.error(msg);
+    }
+  };
+
+  const handleEdit = async (values: UpdateUserPayload & { expiresAtDate?: dayjs.Dayjs | null }) => {
+    if (!editingUser) return;
+    try {
+      const payload: UpdateUserPayload = { ...values };
+      if (values.expiresAtDate) {
+        payload.expiresAt = values.expiresAtDate.toISOString();
+      } else if (values.expiresAtDate === null) {
+        payload.expiresAt = null;
+      }
+      delete (payload as unknown as Record<string, unknown>).expiresAtDate;
+      // Remove empty password
+      if (!payload.password) delete payload.password;
+      await api.put(`/users/${editingUser.id}`, payload);
+      message.success('User updated');
+      setEditModalOpen(false);
+      setEditingUser(null);
+      editForm.resetFields();
+      fetchUsers();
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { error?: { message?: string } } } })
+          ?.response?.data?.error?.message || 'Failed to update user';
+      message.error(msg);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await api.delete(`/users/${id}`);
+      message.success('User deleted');
+      fetchUsers();
+    } catch {
+      message.error('Failed to delete user');
+    }
+  };
+
+  const openEdit = (user: User) => {
+    setEditingUser(user);
+    editForm.setFieldsValue({
+      email: user.email,
+      name: user.name,
+      phone: user.phone,
+      role: user.role,
+      status: user.status,
+      expireDays: user.expireDays,
+      expiresAtDate: user.expiresAt ? dayjs(user.expiresAt) : null,
+    });
+    setEditModalOpen(true);
+  };
+
+  const columns: ColumnsType<User> = [
+    {
+      title: 'Name',
+      dataIndex: 'name',
+      key: 'name',
+      render: (name: string | null) => name || '--',
+    },
+    {
+      title: 'Email',
+      dataIndex: 'email',
+      key: 'email',
+    },
+    {
+      title: 'Role',
+      dataIndex: 'role',
+      key: 'role',
+      render: (role: UserRole) => (
+        <Tag color={roleColors[role]}>{role.replace('_', ' ')}</Tag>
+      ),
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (status: UserStatus) => (
+        <Tag color={statusColors[status]}>{status}</Tag>
+      ),
+    },
+    {
+      title: 'Created',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      render: (date: string) => dayjs(date).format('YYYY-MM-DD'),
+      responsive: ['md'],
+    },
+    {
+      title: 'Last Login',
+      dataIndex: 'lastLoginAt',
+      key: 'lastLoginAt',
+      render: (date: string | null) =>
+        date ? dayjs(date).format('YYYY-MM-DD HH:mm') : '--',
+      responsive: ['lg'],
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      render: (_: unknown, record: User) => (
+        <Space>
+          <Button
+            type="link"
+            size="small"
+            icon={<EditOutlined />}
+            onClick={() => openEdit(record)}
+          />
+          <Popconfirm
+            title="Delete this user?"
+            onConfirm={() => handleDelete(record.id)}
+          >
+            <Button type="link" size="small" danger icon={<DeleteOutlined />} />
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
+
+  const createRoleValue = Form.useWatch('role', createForm);
+  const editRoleValue = Form.useWatch('role', editForm);
+
+  return (
+    <>
+      <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
+        <Col>
+          <Title level={4} style={{ margin: 0 }}>
+            Users
+          </Title>
+        </Col>
+        <Col>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => setCreateModalOpen(true)}
+          >
+            Create User
+          </Button>
+        </Col>
+      </Row>
+
+      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+        <Col xs={24} sm={10} md={8}>
+          <Input
+            placeholder="Search by name or email"
+            prefix={<SearchOutlined />}
+            value={search}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            allowClear
+          />
+        </Col>
+        <Col xs={12} sm={7} md={4}>
+          <Select
+            placeholder="Role"
+            options={roleOptions}
+            value={roleFilter}
+            onChange={setRoleFilter}
+            allowClear
+            style={{ width: '100%' }}
+          />
+        </Col>
+        <Col xs={12} sm={7} md={4}>
+          <Select
+            placeholder="Status"
+            options={statusOptions}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            allowClear
+            style={{ width: '100%' }}
+          />
+        </Col>
+      </Row>
+
+      <Table<User>
+        columns={columns}
+        dataSource={users}
+        rowKey="id"
+        loading={loading}
+        pagination={{
+          current: pagination.page,
+          pageSize: pagination.limit,
+          total: pagination.total,
+          showSizeChanger: true,
+          showTotal: (total) => `${total} users`,
+        }}
+        onChange={handleTableChange}
+      />
+
+      {/* Create Modal */}
+      <Modal
+        title="Create User"
+        open={createModalOpen}
+        destroyOnHidden
+        onCancel={() => {
+          setCreateModalOpen(false);
+          createForm.resetFields();
+        }}
+        onOk={() => createForm.submit()}
+        okText="Create"
+      >
+        <Form form={createForm} onFinish={handleCreate} layout="vertical">
+          <Form.Item
+            name="email"
+            label="Email"
+            rules={[
+              { required: true, message: 'Email is required' },
+              { type: 'email', message: 'Invalid email' },
+            ]}
+          >
+            <Input />
+          </Form.Item>
+          <Form.Item
+            name="password"
+            label="Password"
+            rules={[
+              { required: true, message: 'Password is required' },
+              { min: 8, message: 'Minimum 8 characters' },
+            ]}
+          >
+            <Input.Password />
+          </Form.Item>
+          <Form.Item name="name" label="Name">
+            <Input />
+          </Form.Item>
+          <Form.Item name="phone" label="Phone">
+            <Input />
+          </Form.Item>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item name="role" label="Role" initialValue="USER">
+                <Select options={roleOptions} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="status" label="Status" initialValue="ACTIVE">
+                <Select options={statusOptions} />
+              </Form.Item>
+            </Col>
+          </Row>
+          {createRoleValue === 'TEMP' && (
+            <Row gutter={12}>
+              <Col span={12}>
+                <Form.Item name="expiresAtDate" label="Expires At">
+                  <DatePicker style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={12}>
+                <Form.Item name="expireDays" label="Expire Days">
+                  <InputNumber min={1} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+            </Row>
+          )}
+        </Form>
+      </Modal>
+
+      {/* Edit Modal */}
+      <Modal
+        title="Edit User"
+        open={editModalOpen}
+        destroyOnHidden
+        onCancel={() => {
+          setEditModalOpen(false);
+          setEditingUser(null);
+          editForm.resetFields();
+        }}
+        onOk={() => editForm.submit()}
+        okText="Save"
+      >
+        <Form form={editForm} onFinish={handleEdit} layout="vertical">
+          <Form.Item
+            name="email"
+            label="Email"
+            rules={[
+              { required: true, message: 'Email is required' },
+              { type: 'email', message: 'Invalid email' },
+            ]}
+          >
+            <Input />
+          </Form.Item>
+          <Form.Item
+            name="password"
+            label="Password"
+            help="Leave blank to keep current password"
+          >
+            <Input.Password />
+          </Form.Item>
+          <Form.Item name="name" label="Name">
+            <Input />
+          </Form.Item>
+          <Form.Item name="phone" label="Phone">
+            <Input />
+          </Form.Item>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item name="role" label="Role">
+                <Select options={roleOptions} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="status" label="Status">
+                <Select options={statusOptions} />
+              </Form.Item>
+            </Col>
+          </Row>
+          {editRoleValue === 'TEMP' && (
+            <Row gutter={12}>
+              <Col span={12}>
+                <Form.Item name="expiresAtDate" label="Expires At">
+                  <DatePicker style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={12}>
+                <Form.Item name="expireDays" label="Expire Days">
+                  <InputNumber min={1} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+            </Row>
+          )}
+        </Form>
+      </Modal>
+    </>
+  );
+}

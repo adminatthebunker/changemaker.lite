@@ -1,0 +1,260 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import { authenticate } from '../../middleware/auth.middleware';
+import { requireNonTemp, requireRole } from '../../middleware/rbac.middleware';
+import { env } from '../../config/env';
+import { logger } from '../../utils/logger';
+import { docsFilesService, PathTraversalError, FileNotFoundError } from './docs-files.service';
+import { mkdocsConfigService } from './mkdocs-config.service';
+
+const router = Router();
+router.use(authenticate);
+router.use(requireNonTemp);
+
+async function checkServiceHealth(url: string, timeoutMs = 3000): Promise<boolean> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(timer);
+    return res.ok || res.status < 500;
+  } catch {
+    return false;
+  }
+}
+
+// GET /api/docs/status — check MkDocs and Code Server availability
+router.get(
+  '/status',
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const [mkdocsOnline, codeServerOnline, siteServerOnline] = await Promise.all([
+        checkServiceHealth(env.MKDOCS_PREVIEW_URL),
+        checkServiceHealth(env.CODE_SERVER_URL),
+        checkServiceHealth(env.MKDOCS_SITE_SERVER_URL),
+      ]);
+
+      res.json({
+        mkdocs: { online: mkdocsOnline, url: env.MKDOCS_PREVIEW_URL },
+        codeServer: { online: codeServerOnline, url: env.CODE_SERVER_URL },
+        siteServer: { online: siteServerOnline, url: env.MKDOCS_SITE_SERVER_URL },
+      });
+    } catch (err) {
+      logger.error('Failed to check docs status', err);
+      next(err);
+    }
+  },
+);
+
+// GET /api/docs/config — return public-facing port numbers for iframe URLs
+router.get(
+  '/config',
+  async (_req: Request, res: Response, _next: NextFunction) => {
+    res.json({
+      codeServerPort: env.CODE_SERVER_PORT,
+      mkdocsPort: env.MKDOCS_PORT,
+      mkdocsSitePort: env.MKDOCS_SITE_SERVER_PORT,
+    });
+  },
+);
+
+// --- MkDocs Config Endpoints ---
+
+// GET /api/docs/mkdocs-config — read raw mkdocs.yml content
+router.get(
+  '/mkdocs-config',
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const content = await mkdocsConfigService.readConfig();
+      res.json({ content });
+    } catch (err) {
+      logger.error('Failed to read mkdocs config', err);
+      next(err);
+    }
+  },
+);
+
+// PUT /api/docs/mkdocs-config — validate + write mkdocs.yml (SUPER_ADMIN only)
+router.put(
+  '/mkdocs-config',
+  requireRole('SUPER_ADMIN'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { content } = req.body as { content?: string };
+      if (typeof content !== 'string') {
+        res.status(400).json({ error: { message: 'Content string required', code: 'VALIDATION_ERROR' } });
+        return;
+      }
+      await mkdocsConfigService.writeConfig(content);
+      res.json({ success: true });
+    } catch (err) {
+      if ((err as Error).message?.startsWith('Invalid YAML')) {
+        res.status(400).json({ error: { message: (err as Error).message, code: 'VALIDATION_ERROR' } });
+        return;
+      }
+      logger.error('Failed to write mkdocs config', err);
+      next(err);
+    }
+  },
+);
+
+// POST /api/docs/build — trigger mkdocs build in container (SUPER_ADMIN only)
+router.post(
+  '/build',
+  requireRole('SUPER_ADMIN'),
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await mkdocsConfigService.triggerBuild();
+      res.json(result);
+    } catch (err) {
+      logger.error('MkDocs build failed', err);
+      next(err);
+    }
+  },
+);
+
+// --- File Management Endpoints ---
+
+// GET /api/docs/files — list file tree
+router.get(
+  '/files',
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const tree = await docsFilesService.listTree();
+      res.json(tree);
+    } catch (err) {
+      logger.error('Failed to list docs files', err);
+      next(err);
+    }
+  },
+);
+
+// POST /api/docs/files/rename — rename/move file
+router.post(
+  '/files/rename',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { from, to } = req.body as { from?: string; to?: string };
+      if (!from || !to) {
+        res.status(400).json({ error: { message: 'Both "from" and "to" paths are required', code: 'VALIDATION_ERROR' } });
+        return;
+      }
+      await docsFilesService.renameFile(from, to);
+      res.json({ success: true });
+    } catch (err) {
+      handleFileError(err, res, next);
+    }
+  },
+);
+
+// GET /api/docs/files/* — read file content
+router.get(
+  '/files/*',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const filePath = extractWildcardPath(req);
+      if (!filePath) {
+        res.status(400).json({ error: { message: 'File path required', code: 'VALIDATION_ERROR' } });
+        return;
+      }
+      const content = await docsFilesService.readFileContent(filePath);
+      res.json({ path: filePath, content });
+    } catch (err) {
+      handleFileError(err, res, next);
+    }
+  },
+);
+
+// PUT /api/docs/files/* — write/update file content
+router.put(
+  '/files/*',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const filePath = extractWildcardPath(req);
+      if (!filePath) {
+        res.status(400).json({ error: { message: 'File path required', code: 'VALIDATION_ERROR' } });
+        return;
+      }
+      const { content } = req.body as { content?: string };
+      if (typeof content !== 'string') {
+        res.status(400).json({ error: { message: 'Content string required', code: 'VALIDATION_ERROR' } });
+        return;
+      }
+      await docsFilesService.writeFileContent(filePath, content);
+      res.json({ success: true, path: filePath });
+    } catch (err) {
+      handleFileError(err, res, next);
+    }
+  },
+);
+
+// POST /api/docs/files/* — create new file or folder
+router.post(
+  '/files/*',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const filePath = extractWildcardPath(req);
+      if (!filePath) {
+        res.status(400).json({ error: { message: 'File path required', code: 'VALIDATION_ERROR' } });
+        return;
+      }
+      const { content, isDirectory } = req.body as { content?: string; isDirectory?: boolean };
+      await docsFilesService.createFile(filePath, content, isDirectory);
+      res.status(201).json({ success: true, path: filePath });
+    } catch (err) {
+      handleFileError(err, res, next);
+    }
+  },
+);
+
+// DELETE /api/docs/files/* — delete file or empty folder
+router.delete(
+  '/files/*',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const filePath = extractWildcardPath(req);
+      if (!filePath) {
+        res.status(400).json({ error: { message: 'File path required', code: 'VALIDATION_ERROR' } });
+        return;
+      }
+      await docsFilesService.deleteFile(filePath);
+      res.json({ success: true });
+    } catch (err) {
+      handleFileError(err, res, next);
+    }
+  },
+);
+
+/**
+ * Extract the wildcard path from Express 5 req.params.
+ * Express 5 uses params[0] for * routes.
+ */
+function extractWildcardPath(req: Request): string {
+  // Express 5: req.params is array-like for * routes
+  const params = req.params as Record<string, string | string[]>;
+  const wildcardParam = params[0] || params['0'];
+  if (Array.isArray(wildcardParam)) return wildcardParam.join('/');
+  return (wildcardParam as string) || '';
+}
+
+function handleFileError(err: unknown, res: Response, next: NextFunction): void {
+  if (err instanceof PathTraversalError) {
+    res.status(403).json({ error: { message: 'Path traversal not allowed', code: 'FORBIDDEN' } });
+    return;
+  }
+  if (err instanceof FileNotFoundError) {
+    res.status(404).json({ error: { message: (err as Error).message, code: 'NOT_FOUND' } });
+    return;
+  }
+  if ((err as Error).message?.startsWith('Already exists')) {
+    res.status(409).json({ error: { message: (err as Error).message, code: 'CONFLICT' } });
+    return;
+  }
+  if ((err as Error).message === 'Directory is not empty') {
+    res.status(400).json({ error: { message: 'Directory is not empty', code: 'VALIDATION_ERROR' } });
+    return;
+  }
+  logger.error('Docs file operation failed', err);
+  next(err);
+}
+
+export const docsRouter = router;

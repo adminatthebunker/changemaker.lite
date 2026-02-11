@@ -1,0 +1,1169 @@
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import {
+  Button,
+  Space,
+  Spin,
+  Grid,
+  Result,
+  Tooltip,
+  theme,
+  Tree,
+  Input,
+  Modal,
+  message,
+  Dropdown,
+  Menu,
+  Typography,
+} from 'antd';
+import type { TreeDataNode } from 'antd';
+import type { MenuProps } from 'antd';
+import {
+  ReloadOutlined,
+  ColumnWidthOutlined,
+  CodeOutlined,
+  EyeOutlined,
+  ExportOutlined,
+  SaveOutlined,
+  FileAddOutlined,
+  FolderAddOutlined,
+  FileMarkdownOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
+  SearchOutlined,
+  NodeExpandOutlined,
+  NodeCollapseOutlined,
+  BoldOutlined,
+  ItalicOutlined,
+  StrikethroughOutlined,
+  HighlightOutlined,
+  AlertOutlined,
+  PlusOutlined,
+  DownOutlined,
+  LinkOutlined,
+  PictureOutlined,
+  TableOutlined,
+  FontSizeOutlined,
+  BuildOutlined,
+} from '@ant-design/icons';
+import Editor from '@monaco-editor/react';
+import type { OnMount } from '@monaco-editor/react';
+import type { editor as monacoEditor } from 'monaco-editor';
+import { api } from '@/lib/api';
+import { useMkDocsBuild } from '@/hooks/useMkDocsBuild';
+import type { FileNode } from '@/types/api';
+import type { AppOutletContext } from '@/components/AppLayout';
+
+type LayoutMode = 'split' | 'editor' | 'preview';
+
+const LAYOUT_STORAGE_KEY = 'docs-editor-layout';
+const DIVIDER_STORAGE_KEY = 'docs-editor-split';
+const TREE_COLLAPSED_KEY = 'docs-tree-collapsed';
+const TREE_WIDTH_KEY = 'docs-tree-width';
+const DEFAULT_TREE_WIDTH = 200;
+const MIN_TREE_WIDTH = 160;
+const MAX_TREE_WIDTH = 400;
+
+function filePathToMkDocsUrl(filePath: string): string {
+  let url = filePath.replace(/\.md$/, '');
+  if (url.endsWith('/index') || url === 'index') {
+    url = url.replace(/\/?index$/, '');
+  }
+  return '/mkdocs-proxy/' + url + (url ? '/' : '');
+}
+
+function fileNodeToTreeData(nodes: FileNode[]): TreeDataNode[] {
+  return nodes.map((node) => {
+    const displayName = !node.isDirectory && node.name.endsWith('.md')
+      ? node.name.slice(0, -3)
+      : node.name;
+
+    const treeNode: TreeDataNode = {
+      key: node.path,
+      title: displayName,
+      isLeaf: !node.isDirectory,
+    };
+    if (node.isDirectory && node.children) {
+      treeNode.children = fileNodeToTreeData(node.children);
+    }
+    return treeNode;
+  });
+}
+
+function collectTopLevelKeys(nodes: FileNode[]): string[] {
+  return nodes.filter(n => n.isDirectory).map(n => n.path);
+}
+
+/** Collect all keys (dirs + files) for expand-all on filter */
+function collectAllDirKeys(nodes: FileNode[]): string[] {
+  const keys: string[] = [];
+  for (const node of nodes) {
+    if (node.isDirectory) {
+      keys.push(node.path);
+      if (node.children) keys.push(...collectAllDirKeys(node.children));
+    }
+  }
+  return keys;
+}
+
+/** Filter tree to only show nodes matching the query (+ their parent dirs) */
+function filterTree(nodes: FileNode[], query: string): FileNode[] {
+  const q = query.toLowerCase();
+  const filtered: FileNode[] = [];
+  for (const node of nodes) {
+    if (node.isDirectory) {
+      const childMatches = node.children ? filterTree(node.children, query) : [];
+      if (childMatches.length > 0 || node.name.toLowerCase().includes(q)) {
+        filtered.push({ ...node, children: childMatches.length > 0 ? childMatches : node.children });
+      }
+    } else {
+      if (node.name.toLowerCase().includes(q)) {
+        filtered.push(node);
+      }
+    }
+  }
+  return filtered;
+}
+
+// --- MkDocs Snippet System ---
+
+interface MkDocsSnippet {
+  id: string;
+  label: string;
+  group: 'formatting' | 'heading' | 'admonition' | 'code' | 'insert';
+  type: 'wrap' | 'block' | 'insert';
+  prefix?: string;
+  suffix?: string;
+  template?: string;
+  keybinding?: 'ctrl+b' | 'ctrl+i';
+}
+
+const SNIPPETS: MkDocsSnippet[] = [
+  // Formatting
+  { id: 'bold', label: 'Bold', group: 'formatting', type: 'wrap', prefix: '**', suffix: '**', keybinding: 'ctrl+b' },
+  { id: 'italic', label: 'Italic', group: 'formatting', type: 'wrap', prefix: '*', suffix: '*', keybinding: 'ctrl+i' },
+  { id: 'strikethrough', label: 'Strikethrough', group: 'formatting', type: 'wrap', prefix: '~~', suffix: '~~' },
+  { id: 'highlight', label: 'Highlight', group: 'formatting', type: 'wrap', prefix: '==', suffix: '==' },
+  { id: 'inline-code', label: 'Inline Code', group: 'formatting', type: 'wrap', prefix: '`', suffix: '`' },
+  { id: 'kbd', label: 'Keyboard Key', group: 'formatting', type: 'wrap', prefix: '++', suffix: '++' },
+  // Headings
+  { id: 'h1', label: 'Heading 1', group: 'heading', type: 'block', template: '# $CURSOR' },
+  { id: 'h2', label: 'Heading 2', group: 'heading', type: 'block', template: '## $CURSOR' },
+  { id: 'h3', label: 'Heading 3', group: 'heading', type: 'block', template: '### $CURSOR' },
+  { id: 'h4', label: 'Heading 4', group: 'heading', type: 'block', template: '#### $CURSOR' },
+  // Admonitions
+  ...(['note', 'warning', 'tip', 'danger', 'info', 'success', 'question', 'abstract', 'example', 'bug', 'quote'] as const).map((t) => ({
+    id: `admonition-${t}`,
+    label: `${t.charAt(0).toUpperCase() + t.slice(1)}`,
+    group: 'admonition' as const,
+    type: 'block' as const,
+    template: `!!! ${t} "Title"\n    Content here`,
+  })),
+  { id: 'admonition-collapsible-open', label: 'Collapsible (open)', group: 'admonition', type: 'block', template: '???+ note "Title"\n    Content here' },
+  { id: 'admonition-collapsible-closed', label: 'Collapsible (closed)', group: 'admonition', type: 'block', template: '??? note "Title"\n    Content here' },
+  // Code
+  { id: 'code-block', label: 'Code Block', group: 'code', type: 'block', template: '```python\n$CURSOR\n```' },
+  { id: 'code-annotated', label: 'Annotated Code', group: 'code', type: 'block', template: '```python\ncode  # (1)!\n```\n\n1. Annotation' },
+  { id: 'mermaid', label: 'Mermaid Diagram', group: 'code', type: 'block', template: '```mermaid\ngraph LR\n    A --> B\n```' },
+  // Inserts
+  { id: 'link', label: 'Link', group: 'insert', type: 'wrap', prefix: '[', suffix: '](url)' },
+  { id: 'image', label: 'Image', group: 'insert', type: 'insert', template: '![Alt text](image.png)' },
+  { id: 'button', label: 'Button', group: 'insert', type: 'insert', template: '[Text](url){ .md-button }' },
+  { id: 'button-primary', label: 'Primary Button', group: 'insert', type: 'insert', template: '[Text](url){ .md-button .md-button--primary }' },
+  { id: 'icon', label: 'Material Icon', group: 'insert', type: 'insert', template: ':material-icon-name:' },
+  { id: 'table', label: 'Table', group: 'insert', type: 'insert', template: '| Column 1 | Column 2 | Column 3 |\n| -------- | -------- | -------- |\n| Cell 1   | Cell 2   | Cell 3   |\n| Cell 4   | Cell 5   | Cell 6   |' },
+  { id: 'tasklist', label: 'Task List', group: 'insert', type: 'insert', template: '- [ ] Task 1\n- [ ] Task 2\n- [x] Done' },
+  { id: 'tabs', label: 'Tabs', group: 'insert', type: 'insert', template: '=== "Tab 1"\n\n    Content\n\n=== "Tab 2"\n\n    Content' },
+  { id: 'math-block', label: 'Math Block', group: 'insert', type: 'block', template: '$$\n$CURSOR\n$$' },
+  { id: 'footnote', label: 'Footnote', group: 'insert', type: 'insert', template: '[^1]\n\n[^1]: Text' },
+  { id: 'def-list', label: 'Definition List', group: 'insert', type: 'insert', template: 'Term\n:   Definition' },
+  { id: 'hr', label: 'Horizontal Rule', group: 'insert', type: 'insert', template: '---' },
+];
+
+function applySnippet(
+  ed: monacoEditor.IStandaloneCodeEditor,
+  snippet: MkDocsSnippet,
+  monaco: typeof import('monaco-editor'),
+) {
+  const sel = ed.getSelection();
+  const model = ed.getModel();
+  if (!sel || !model) return;
+
+  const selectedText = model.getValueInRange(sel);
+
+  if (snippet.type === 'wrap' && snippet.prefix != null && snippet.suffix != null) {
+    if (selectedText) {
+      ed.executeEdits('mkdocs-snippet', [{
+        range: sel,
+        text: snippet.prefix + selectedText + snippet.suffix,
+      }]);
+    } else {
+      const placeholder = 'text';
+      ed.executeEdits('mkdocs-snippet', [{
+        range: sel,
+        text: snippet.prefix + placeholder + snippet.suffix,
+      }]);
+      // Select the placeholder so user can type over it
+      const pos = sel.getStartPosition();
+      const startCol = pos.column + snippet.prefix.length;
+      ed.setSelection(new monaco.Selection(pos.lineNumber, startCol, pos.lineNumber, startCol + placeholder.length));
+    }
+  } else if (snippet.type === 'block' && snippet.template) {
+    const pos = sel.getStartPosition();
+    let text = snippet.template.replace('$CURSOR', selectedText);
+    // If cursor is in the middle of a line, prepend newline
+    const lineContent = model.getLineContent(pos.lineNumber);
+    if (pos.column > 1 && lineContent.substring(0, pos.column - 1).trim().length > 0) {
+      text = '\n' + text;
+    }
+    ed.executeEdits('mkdocs-snippet', [{
+      range: sel,
+      text,
+    }]);
+  } else if (snippet.type === 'insert' && snippet.template) {
+    ed.executeEdits('mkdocs-snippet', [{
+      range: sel,
+      text: snippet.template,
+    }]);
+  }
+
+  ed.focus();
+}
+
+export default function DocsPage() {
+  const { setPageHeader } = useOutletContext<AppOutletContext>();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
+  const { token } = theme.useToken();
+  const { building, confirmAndBuild, isSuperAdmin } = useMkDocsBuild();
+
+  const [fileTree, setFileTree] = useState<FileNode[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<string | null>(null);
+  const [fileContent, setFileContent] = useState<string>('');
+  const [originalContent, setOriginalContent] = useState<string>('');
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [fileLoading, setFileLoading] = useState(false);
+  const [layout, setLayout] = useState<LayoutMode>(
+    () => (localStorage.getItem(LAYOUT_STORAGE_KEY) as LayoutMode) || 'split',
+  );
+  const [splitPercent, setSplitPercent] = useState<number>(
+    () => Number(localStorage.getItem(DIVIDER_STORAGE_KEY)) || 50,
+  );
+  const [treeCollapsed, setTreeCollapsed] = useState<boolean>(
+    () => localStorage.getItem(TREE_COLLAPSED_KEY) === 'true',
+  );
+  const [treeWidth, setTreeWidth] = useState<number>(
+    () => Number(localStorage.getItem(TREE_WIDTH_KEY)) || DEFAULT_TREE_WIDTH,
+  );
+  const [filterQuery, setFilterQuery] = useState('');
+  const [filterVisible, setFilterVisible] = useState(false);
+
+  // Modal state for new file/folder/rename
+  const [modalType, setModalType] = useState<'newFile' | 'newFolder' | 'rename' | null>(null);
+  const [modalInput, setModalInput] = useState('');
+  const [contextPath, setContextPath] = useState<string>('');
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const dragging = useRef<'split' | 'tree' | false>(false);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const previewIframeRef = useRef<HTMLIFrameElement>(null);
+  const monacoEditorRef = useRef<monacoEditor.IStandaloneCodeEditor | null>(null);
+  const monacoRef = useRef<typeof import('monaco-editor') | null>(null);
+
+  const [messageApi, contextHolder] = message.useMessage();
+
+  // Fetch file tree
+  const fetchTree = useCallback(async () => {
+    try {
+      const res = await api.get<FileNode[]>('/docs/files');
+      setFileTree(res.data);
+    } catch {
+      setFetchError(true);
+    }
+  }, []);
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    setFetchError(false);
+    await fetchTree();
+    setLoading(false);
+  }, [fetchTree]);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => { localStorage.setItem(LAYOUT_STORAGE_KEY, layout); }, [layout]);
+  useEffect(() => { localStorage.setItem(DIVIDER_STORAGE_KEY, String(splitPercent)); }, [splitPercent]);
+  useEffect(() => { localStorage.setItem(TREE_COLLAPSED_KEY, String(treeCollapsed)); }, [treeCollapsed]);
+  useEffect(() => { localStorage.setItem(TREE_WIDTH_KEY, String(treeWidth)); }, [treeWidth]);
+
+  // Load file content when selected
+  const loadFile = useCallback(async (filePath: string) => {
+    setFileLoading(true);
+    try {
+      const res = await api.get<{ path: string; content: string }>(`/docs/files/${filePath}`);
+      setFileContent(res.data.content);
+      setOriginalContent(res.data.content);
+      setSelectedFile(filePath);
+      setDirty(false);
+      if (previewIframeRef.current && filePath.endsWith('.md')) {
+        previewIframeRef.current.src = filePathToMkDocsUrl(filePath);
+      }
+    } catch {
+      messageApi.error('Failed to load file');
+    } finally {
+      setFileLoading(false);
+    }
+  }, [messageApi]);
+
+  // Save file
+  const saveFile = useCallback(async () => {
+    if (!selectedFile || !dirty) return;
+    setSaving(true);
+    try {
+      await api.put(`/docs/files/${selectedFile}`, { content: fileContent });
+      setOriginalContent(fileContent);
+      setDirty(false);
+      messageApi.success('Saved');
+      setTimeout(() => {
+        if (previewIframeRef.current) {
+          previewIframeRef.current.contentWindow?.location.reload();
+        }
+      }, 500);
+    } catch {
+      messageApi.error('Failed to save');
+    } finally {
+      setSaving(false);
+    }
+  }, [selectedFile, dirty, fileContent, messageApi]);
+
+  // Ctrl+S keyboard shortcut
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        saveFile();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [saveFile]);
+
+  const onEditorChange = useCallback((value: string | undefined) => {
+    const v = value ?? '';
+    setFileContent(v);
+    setDirty(v !== originalContent);
+  }, [originalContent]);
+
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
+
+  const handleEditorMount: OnMount = useCallback((ed, monaco) => {
+    monacoEditorRef.current = ed;
+    monacoRef.current = monaco;
+
+    // Register keyboard shortcuts only (no context menu items — we use a custom menu)
+    SNIPPETS.filter(s => s.keybinding).forEach(snippet => {
+      const kb = snippet.keybinding === 'ctrl+b'
+        ? monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB
+        : monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyI;
+      ed.addAction({
+        id: `mkdocs.${snippet.id}`,
+        label: snippet.label,
+        keybindings: [kb],
+        run: (editor) => applySnippet(editor as monacoEditor.IStandaloneCodeEditor, snippet, monaco),
+      });
+    });
+
+    // Custom right-click context menu (replaces Monaco's flat list)
+    const domNode = ed.getDomNode();
+    if (domNode) {
+      domNode.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setCtxMenu({ x: e.clientX, y: e.clientY });
+      });
+    }
+  }, []);
+
+  const handleToolbarSnippet = useCallback((snippetId: string) => {
+    const snippet = SNIPPETS.find(s => s.id === snippetId);
+    if (!snippet || !monacoEditorRef.current || !monacoRef.current) return;
+    applySnippet(monacoEditorRef.current, snippet, monacoRef.current);
+  }, []);
+
+  const handleCtxMenuClick = useCallback((snippetId: string) => {
+    setCtxMenu(null);
+    handleToolbarSnippet(snippetId);
+  }, [handleToolbarSnippet]);
+
+  // Build context menu items with submenus
+  const ctxMenuItems: MenuProps['items'] = useMemo(() => {
+    const groupToSubmenu = (
+      group: MkDocsSnippet['group'],
+      label: string,
+      icon: React.ReactNode,
+    ): NonNullable<MenuProps['items']>[number] => ({
+      key: group,
+      label,
+      icon,
+      children: SNIPPETS.filter(s => s.group === group).map(s => ({
+        key: s.id,
+        label: s.keybinding === 'ctrl+b' ? `${s.label}    Ctrl+B`
+             : s.keybinding === 'ctrl+i' ? `${s.label}    Ctrl+I`
+             : s.label,
+        onClick: () => handleCtxMenuClick(s.id),
+      })),
+    });
+    return [
+      groupToSubmenu('formatting', 'Formatting', <BoldOutlined />),
+      groupToSubmenu('heading', 'Headings', <FontSizeOutlined />),
+      groupToSubmenu('admonition', 'Admonitions', <AlertOutlined />),
+      groupToSubmenu('code', 'Code', <CodeOutlined />),
+      groupToSubmenu('insert', 'Insert', <PlusOutlined />),
+    ];
+  }, [handleCtxMenuClick]);
+
+  // Close custom context menu on click outside or Escape
+  useEffect(() => {
+    if (!ctxMenu) return;
+    const close = () => setCtxMenu(null);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    // Delay to avoid immediate close from the same click
+    const timer = setTimeout(() => {
+      window.addEventListener('click', close);
+      window.addEventListener('contextmenu', close);
+      window.addEventListener('keydown', onKey);
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('click', close);
+      window.removeEventListener('contextmenu', close);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [ctxMenu]);
+
+  const onTreeSelect = useCallback(async (keys: React.Key[]) => {
+    if (keys.length === 0) return;
+    const path = keys[0] as string;
+    if (dirty) {
+      Modal.confirm({
+        title: 'Unsaved Changes',
+        content: `Save changes to ${selectedFile} before switching?`,
+        okText: 'Save',
+        cancelText: 'Discard',
+        onOk: async () => { await saveFile(); await loadFile(path); },
+        onCancel: () => { setDirty(false); loadFile(path); },
+      });
+      return;
+    }
+    await loadFile(path);
+  }, [dirty, selectedFile, saveFile, loadFile]);
+
+  // --- Drag logic for both tree resize and editor/preview split ---
+  const onSplitDividerDown = useCallback(() => {
+    dragging.current = 'split';
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    if (editorRef.current) editorRef.current.style.pointerEvents = 'none';
+    if (previewIframeRef.current) previewIframeRef.current.style.pointerEvents = 'none';
+  }, []);
+
+  const onTreeDividerDown = useCallback(() => {
+    dragging.current = 'tree';
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    if (editorRef.current) editorRef.current.style.pointerEvents = 'none';
+    if (previewIframeRef.current) previewIframeRef.current.style.pointerEvents = 'none';
+  }, []);
+
+  useEffect(() => {
+    const onMouseMove = (e: MouseEvent) => {
+      if (!dragging.current || !containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+
+      if (dragging.current === 'tree') {
+        const w = e.clientX - rect.left;
+        setTreeWidth(Math.min(MAX_TREE_WIDTH, Math.max(MIN_TREE_WIDTH, w)));
+      } else if (dragging.current === 'split') {
+        const currentTW = treeCollapsed ? 0 : treeWidth;
+        const editorAreaLeft = rect.left + currentTW + 4; // +4 for tree divider
+        const editorAreaWidth = rect.width - currentTW - 4;
+        const pct = ((e.clientX - editorAreaLeft) / editorAreaWidth) * 100;
+        setSplitPercent(Math.min(85, Math.max(15, pct)));
+      }
+    };
+    const onMouseUp = () => {
+      if (dragging.current) {
+        dragging.current = false;
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        if (editorRef.current) editorRef.current.style.pointerEvents = '';
+        if (previewIframeRef.current) previewIframeRef.current.style.pointerEvents = '';
+      }
+    };
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [treeCollapsed, treeWidth]);
+
+  const refreshPreview = useCallback(() => {
+    if (previewIframeRef.current) {
+      previewIframeRef.current.contentWindow?.location.reload();
+    }
+  }, []);
+
+  // File tree context menu
+  const getContextMenuItems = useCallback((nodePath: string, isDirectory: boolean): MenuProps['items'] => {
+    const items: MenuProps['items'] = [];
+    if (isDirectory) {
+      items.push(
+        { key: 'newFile', icon: <FileAddOutlined />, label: 'New File', onClick: () => { setContextPath(nodePath); setModalInput(''); setModalType('newFile'); } },
+        { key: 'newFolder', icon: <FolderAddOutlined />, label: 'New Folder', onClick: () => { setContextPath(nodePath); setModalInput(''); setModalType('newFolder'); } },
+        { type: 'divider' },
+      );
+    }
+    items.push(
+      { key: 'rename', icon: <EditOutlined />, label: 'Rename', onClick: () => { setContextPath(nodePath); setModalInput(nodePath.split('/').pop() || ''); setModalType('rename'); } },
+      { key: 'delete', icon: <DeleteOutlined />, label: 'Delete', danger: true, onClick: () => handleDelete(nodePath) },
+    );
+    return items;
+  }, []);
+
+  const handleDelete = useCallback(async (filePath: string) => {
+    Modal.confirm({
+      title: 'Delete',
+      content: `Are you sure you want to delete "${filePath}"?`,
+      okText: 'Delete',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          await api.delete(`/docs/files/${filePath}`);
+          messageApi.success('Deleted');
+          if (selectedFile === filePath) {
+            setSelectedFile(null);
+            setFileContent('');
+            setOriginalContent('');
+            setDirty(false);
+          }
+          fetchTree();
+        } catch {
+          messageApi.error('Failed to delete');
+        }
+      },
+    });
+  }, [selectedFile, messageApi, fetchTree]);
+
+  const handleModalOk = useCallback(async () => {
+    if (!modalInput.trim()) return;
+    try {
+      if (modalType === 'newFile') {
+        const name = modalInput.endsWith('.md') ? modalInput : `${modalInput}.md`;
+        const path = contextPath ? `${contextPath}/${name}` : name;
+        await api.post(`/docs/files/${path}`, { content: `# ${modalInput.replace(/\.md$/, '')}\n` });
+        messageApi.success('File created');
+        fetchTree();
+        loadFile(path);
+      } else if (modalType === 'newFolder') {
+        const path = contextPath ? `${contextPath}/${modalInput}` : modalInput;
+        await api.post(`/docs/files/${path}`, { isDirectory: true });
+        messageApi.success('Folder created');
+        fetchTree();
+      } else if (modalType === 'rename') {
+        const parentDir = contextPath.includes('/') ? contextPath.substring(0, contextPath.lastIndexOf('/')) : '';
+        const newPath = parentDir ? `${parentDir}/${modalInput}` : modalInput;
+        await api.post('/docs/files/rename', { from: contextPath, to: newPath });
+        messageApi.success('Renamed');
+        if (selectedFile === contextPath) setSelectedFile(newPath);
+        fetchTree();
+      }
+    } catch {
+      messageApi.error('Operation failed');
+    }
+    setModalType(null);
+  }, [modalType, modalInput, contextPath, messageApi, fetchTree, loadFile, selectedFile]);
+
+  const handleNewFileRoot = useCallback(() => { setContextPath(''); setModalInput(''); setModalType('newFile'); }, []);
+  const handleNewFolderRoot = useCallback(() => { setContextPath(''); setModalInput(''); setModalType('newFolder'); }, []);
+
+  const mkdocsDirectUrl = `//${window.location.hostname}:${4003}`;
+  const toggleTree = useCallback(() => setTreeCollapsed(c => !c), []);
+  const toggleFilter = useCallback(() => {
+    setFilterVisible(v => {
+      if (v) setFilterQuery(''); // clear filter when hiding
+      return !v;
+    });
+  }, []);
+
+  const expandAll = useCallback(() => {
+    setExpandedKeys(collectAllDirKeys(fileTree));
+  }, [fileTree]);
+
+  const collapseAll = useCallback(() => {
+    setExpandedKeys([]);
+  }, []);
+
+  // Header actions
+  const headerActions = useMemo(() => (
+    <Space size={8}>
+      <Tooltip title="Editor + Preview">
+        <Button type={layout === 'split' ? 'primary' : 'text'} icon={<ColumnWidthOutlined />} onClick={() => setLayout('split')} size="middle" />
+      </Tooltip>
+      <Tooltip title="Editor Only">
+        <Button type={layout === 'editor' ? 'primary' : 'text'} icon={<CodeOutlined />} onClick={() => setLayout('editor')} size="middle" />
+      </Tooltip>
+      <Tooltip title="Preview Only">
+        <Button type={layout === 'preview' ? 'primary' : 'text'} icon={<EyeOutlined />} onClick={() => setLayout('preview')} size="middle" />
+      </Tooltip>
+      <div style={{ width: 1, height: 24, background: token.colorBorderSecondary, margin: '0 4px' }} />
+      {dirty && (
+        <Tooltip title="Save (Ctrl+S)">
+          <Button type="primary" icon={<SaveOutlined />} onClick={saveFile} loading={saving} size="middle">Save</Button>
+        </Tooltip>
+      )}
+      <Tooltip title="Refresh Preview">
+        <Button type="text" icon={<ReloadOutlined />} onClick={refreshPreview} size="middle" />
+      </Tooltip>
+      <Tooltip title="Open MkDocs in new tab">
+        <Button type="text" icon={<ExportOutlined />} onClick={() => window.open(mkdocsDirectUrl, '_blank')} size="middle" />
+      </Tooltip>
+      {isSuperAdmin && (
+        <>
+          <div style={{ width: 1, height: 24, background: token.colorBorderSecondary, margin: '0 4px' }} />
+          <Tooltip title="Build static site">
+            <Button type="text" icon={<BuildOutlined />} onClick={confirmAndBuild} loading={building} size="middle" />
+          </Tooltip>
+        </>
+      )}
+    </Space>
+  ), [layout, dirty, saving, saveFile, refreshPreview, mkdocsDirectUrl, token.colorBorderSecondary, isSuperAdmin, building, confirmAndBuild]);
+
+  // Inject header
+  useEffect(() => {
+    if (!isMobile && !loading && !fetchError) {
+      setPageHeader({ title: 'Documentation', actions: headerActions, fullBleed: true });
+    } else {
+      setPageHeader(null);
+    }
+  }, [setPageHeader, headerActions, isMobile, loading, fetchError]);
+
+  useEffect(() => { return () => setPageHeader(null); }, [setPageHeader]);
+
+  // Tree data — apply filter
+  const filteredTree = useMemo(() => {
+    if (!filterQuery.trim()) return fileTree;
+    return filterTree(fileTree, filterQuery.trim());
+  }, [fileTree, filterQuery]);
+
+  const treeData = useMemo(() => fileNodeToTreeData(filteredTree), [filteredTree]);
+
+  // When filtering, expand all; otherwise just top-level
+  const expandedKeysForFilter = useMemo(() => {
+    if (filterQuery.trim()) return collectAllDirKeys(filteredTree);
+    return collectTopLevelKeys(fileTree);
+  }, [filterQuery, filteredTree, fileTree]);
+
+  const [expandedKeys, setExpandedKeys] = useState<React.Key[]>([]);
+  // Sync expanded keys when filter or tree changes
+  useEffect(() => {
+    setExpandedKeys(expandedKeysForFilter);
+  }, [expandedKeysForFilter]);
+
+  // Lookup whether a node path is a directory
+  const isDirectoryPath = useCallback((path: string): boolean => {
+    function find(nodes: FileNode[]): boolean {
+      for (const node of nodes) {
+        if (node.path === path) return node.isDirectory;
+        if (node.isDirectory && node.children && find(node.children)) return true;
+      }
+      return false;
+    }
+    return find(fileTree);
+  }, [fileTree]);
+
+  if (isMobile) {
+    return (
+      <Result status="info" title="Desktop Required" subTitle="The documentation editor requires a desktop browser with a larger screen." />
+    );
+  }
+
+  if (loading) {
+    return <div style={{ textAlign: 'center', padding: 80 }}><Spin size="large" /></div>;
+  }
+
+  if (fetchError) {
+    return (
+      <Result
+        status="error"
+        title="Cannot Load Editor"
+        subTitle="Failed to connect to the documentation services. Please check that the API is running."
+        extra={<Button type="primary" onClick={fetchData}>Retry</Button>}
+      />
+    );
+  }
+
+  const showEditor = layout === 'split' || layout === 'editor';
+  const showPreview = layout === 'split' || layout === 'preview';
+
+  return (
+    <>
+      {contextHolder}
+      {/* Obsidian-style tight tree overrides */}
+      <style>{`
+        .docs-tree .ant-tree-treenode {
+          padding: 0 !important;
+          margin: 0 !important;
+          min-height: 28px !important;
+          line-height: 28px !important;
+          border-radius: 0 !important;
+          width: 100% !important;
+          transition: background 0.15s !important;
+        }
+        .docs-tree .ant-tree-treenode:hover {
+          background: rgba(255,255,255,0.06) !important;
+        }
+        .docs-tree .ant-tree-treenode-selected,
+        .docs-tree .ant-tree-treenode-selected:hover {
+          background: rgba(255,255,255,0.10) !important;
+        }
+        .docs-tree .ant-tree-node-content-wrapper {
+          padding: 0 4px !important;
+          min-height: 28px !important;
+          line-height: 28px !important;
+          border-radius: 0 !important;
+          background: transparent !important;
+        }
+        .docs-tree .ant-tree-node-content-wrapper:hover {
+          background: transparent !important;
+        }
+        .docs-tree .ant-tree-node-content-wrapper.ant-tree-node-selected {
+          background: transparent !important;
+        }
+        .docs-tree .ant-tree-switcher {
+          width: 18px !important;
+          height: 28px !important;
+          line-height: 28px !important;
+        }
+        .docs-tree .ant-tree-indent-unit {
+          width: 12px !important;
+        }
+        .docs-tree .ant-tree-list-holder-inner {
+          padding: 2px 0 !important;
+        }
+        .docs-filter .ant-input-affix-wrapper {
+          border-radius: 0 !important;
+          border: none !important;
+          border-bottom: 1px solid ${token.colorBorderSecondary} !important;
+          box-shadow: none !important;
+          background: transparent !important;
+        }
+        .docs-filter .ant-input {
+          font-size: 11px !important;
+          background: transparent !important;
+        }
+      `}</style>
+
+      <div
+        ref={containerRef}
+        style={{
+          display: 'flex',
+          height: 'calc(100vh - 64px)',
+          overflow: 'hidden',
+        }}
+      >
+        {/* File Tree Panel */}
+        {!treeCollapsed && (
+          <>
+            <div
+              style={{
+                width: treeWidth,
+                minWidth: MIN_TREE_WIDTH,
+                maxWidth: MAX_TREE_WIDTH,
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                background: token.colorBgContainer,
+                flexShrink: 0,
+              }}
+            >
+              {/* Toolbar */}
+              <div
+                style={{
+                  height: 36,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '0 6px 0 10px',
+                  borderBottom: `1px solid ${token.colorBorderSecondary}`,
+                  flexShrink: 0,
+                }}
+              >
+                <Typography.Text style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5, color: token.colorTextSecondary, fontWeight: 600, userSelect: 'none' }}>
+                  Files
+                </Typography.Text>
+                <Space size={4}>
+                  <Tooltip title="Filter" mouseEnterDelay={0.4}>
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<SearchOutlined />}
+                      onClick={toggleFilter}
+                      aria-label="Filter files"
+                      style={{ width: 28, height: 28, color: filterVisible ? token.colorPrimary : token.colorTextSecondary }}
+                    />
+                  </Tooltip>
+                  <Tooltip title="Expand All" mouseEnterDelay={0.4}>
+                    <Button type="text" size="small" icon={<NodeExpandOutlined />} onClick={expandAll} aria-label="Expand all folders" style={{ width: 28, height: 28, color: token.colorTextSecondary }} />
+                  </Tooltip>
+                  <Tooltip title="Collapse All" mouseEnterDelay={0.4}>
+                    <Button type="text" size="small" icon={<NodeCollapseOutlined />} onClick={collapseAll} aria-label="Collapse all folders" style={{ width: 28, height: 28, color: token.colorTextSecondary }} />
+                  </Tooltip>
+                  <Tooltip title="New File" mouseEnterDelay={0.4}>
+                    <Button type="text" size="small" icon={<FileAddOutlined />} onClick={handleNewFileRoot} aria-label="Create new file" style={{ width: 28, height: 28, color: token.colorTextSecondary }} />
+                  </Tooltip>
+                  <Tooltip title="New Folder" mouseEnterDelay={0.4}>
+                    <Button type="text" size="small" icon={<FolderAddOutlined />} onClick={handleNewFolderRoot} aria-label="Create new folder" style={{ width: 28, height: 28, color: token.colorTextSecondary }} />
+                  </Tooltip>
+                  <Tooltip title="Hide Panel" mouseEnterDelay={0.4}>
+                    <Button type="text" size="small" icon={<MenuFoldOutlined />} onClick={toggleTree} aria-label="Hide file tree panel" style={{ width: 28, height: 28, color: token.colorTextSecondary }} />
+                  </Tooltip>
+                </Space>
+              </div>
+
+              {/* Filter input (toggled) */}
+              {filterVisible && (
+                <div className="docs-filter">
+                  <Input
+                    prefix={<SearchOutlined style={{ color: token.colorTextQuaternary, fontSize: 11 }} />}
+                    placeholder="Filter..."
+                    allowClear
+                    size="small"
+                    value={filterQuery}
+                    onChange={(e) => setFilterQuery(e.target.value)}
+                    style={{ height: 26 }}
+                    autoFocus
+                  />
+                </div>
+              )}
+
+              {/* Tree */}
+              <div style={{ flex: 1, overflow: 'auto' }} className="docs-tree">
+                <Tree
+                  treeData={treeData}
+                  showIcon={false}
+                  showLine={false}
+                  selectedKeys={selectedFile ? [selectedFile] : []}
+                  expandedKeys={expandedKeys}
+                  onExpand={(keys) => setExpandedKeys(keys)}
+                  onSelect={(keys) => {
+                    if (keys.length === 0) return;
+                    const path = keys[0] as string;
+                    if (isDirectoryPath(path)) return;
+                    onTreeSelect(keys);
+                  }}
+                  blockNode
+                  titleRender={(nodeData) => {
+                    const nodePath = nodeData.key as string;
+                    const isDir = isDirectoryPath(nodePath);
+                    return (
+                      <Dropdown
+                        menu={{ items: getContextMenuItems(nodePath, isDir) }}
+                        trigger={['contextMenu']}
+                      >
+                        <span
+                          style={{
+                            display: 'block',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            fontSize: 13,
+                            lineHeight: '24px',
+                            color: isDir ? token.colorTextSecondary : token.colorText,
+                          }}
+                        >
+                          {nodeData.title as string}
+                        </span>
+                      </Dropdown>
+                    );
+                  }}
+                  style={{ fontSize: 13 }}
+                />
+              </div>
+            </div>
+
+            {/* Tree resize handle */}
+            <div
+              onMouseDown={onTreeDividerDown}
+              style={{
+                width: 3,
+                cursor: 'col-resize',
+                background: 'transparent',
+                flexShrink: 0,
+                position: 'relative',
+              }}
+            >
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: 1,
+                  margin: '0 auto',
+                  background: token.colorBorderSecondary,
+                  transition: 'background 0.15s, width 0.15s',
+                }}
+                onMouseEnter={(e) => { (e.currentTarget.style.background = token.colorPrimary); (e.currentTarget.style.width = '3px'); }}
+                onMouseLeave={(e) => { (e.currentTarget.style.background = token.colorBorderSecondary); (e.currentTarget.style.width = '1px'); }}
+              />
+            </div>
+          </>
+        )}
+
+        {/* Collapsed: thin strip to re-open */}
+        {treeCollapsed && (
+          <Tooltip title="Show Files" placement="right">
+            <div
+              onClick={toggleTree}
+              style={{
+                width: 24,
+                height: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+                borderRight: `1px solid ${token.colorBorderSecondary}`,
+                flexShrink: 0,
+              }}
+            >
+              <MenuUnfoldOutlined style={{ fontSize: 14, color: token.colorTextSecondary }} />
+            </div>
+          </Tooltip>
+        )}
+
+        {/* Editor Panel */}
+        {showEditor && (
+          <div
+            ref={editorRef}
+            style={{
+              width: layout === 'split' ? `${splitPercent}%` : undefined,
+              flex: layout === 'editor' ? 1 : undefined,
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              minWidth: 0,
+            }}
+          >
+            {/* Status bar */}
+            <div
+              style={{
+                height: 32,
+                display: 'flex',
+                alignItems: 'center',
+                padding: '0 12px',
+                background: token.colorBgElevated,
+                borderBottom: `1px solid ${token.colorBorderSecondary}`,
+                fontSize: 12,
+                color: token.colorTextSecondary,
+                gap: 8,
+                flexShrink: 0,
+              }}
+            >
+              {selectedFile ? (
+                <>
+                  <span style={{ fontFamily: 'monospace' }}>{selectedFile}</span>
+                  {dirty && <span style={{ color: token.colorWarning, fontWeight: 600 }}>Modified</span>}
+                </>
+              ) : (
+                <span>Select a file from the tree</span>
+              )}
+            </div>
+
+            {/* Formatting Toolbar — only for .md files */}
+            {selectedFile?.endsWith('.md') && !fileLoading && (
+              <div
+                style={{
+                  height: 28,
+                  display: 'flex',
+                  alignItems: 'center',
+                  padding: '0 8px',
+                  background: token.colorBgElevated,
+                  borderBottom: `1px solid ${token.colorBorderSecondary}`,
+                  gap: 2,
+                  flexShrink: 0,
+                  overflow: 'hidden',
+                }}
+              >
+                {/* Formatting buttons */}
+                <Tooltip title="Bold (Ctrl+B)" mouseEnterDelay={0.4}>
+                  <Button type="text" size="small" icon={<BoldOutlined />} onClick={() => handleToolbarSnippet('bold')} style={{ width: 26, height: 24 }} />
+                </Tooltip>
+                <Tooltip title="Italic (Ctrl+I)" mouseEnterDelay={0.4}>
+                  <Button type="text" size="small" icon={<ItalicOutlined />} onClick={() => handleToolbarSnippet('italic')} style={{ width: 26, height: 24 }} />
+                </Tooltip>
+                <Tooltip title="Strikethrough" mouseEnterDelay={0.4}>
+                  <Button type="text" size="small" icon={<StrikethroughOutlined />} onClick={() => handleToolbarSnippet('strikethrough')} style={{ width: 26, height: 24 }} />
+                </Tooltip>
+                <Tooltip title="Highlight" mouseEnterDelay={0.4}>
+                  <Button type="text" size="small" icon={<HighlightOutlined />} onClick={() => handleToolbarSnippet('highlight')} style={{ width: 26, height: 24 }} />
+                </Tooltip>
+                <Tooltip title="Inline Code" mouseEnterDelay={0.4}>
+                  <Button type="text" size="small" icon={<CodeOutlined />} onClick={() => handleToolbarSnippet('inline-code')} style={{ width: 26, height: 24 }} />
+                </Tooltip>
+                <Tooltip title="Keyboard Key" mouseEnterDelay={0.4}>
+                  <Button type="text" size="small" style={{ width: 26, height: 24, fontSize: 11, fontWeight: 700 }} onClick={() => handleToolbarSnippet('kbd')}>K</Button>
+                </Tooltip>
+
+                <div style={{ width: 1, height: 16, background: token.colorBorderSecondary, margin: '0 4px' }} />
+
+                {/* Headings dropdown */}
+                <Dropdown menu={{ items: SNIPPETS.filter(s => s.group === 'heading').map(s => ({ key: s.id, label: s.label, icon: <FontSizeOutlined />, onClick: () => handleToolbarSnippet(s.id) })) }} trigger={['click']}>
+                  <Button type="text" size="small" style={{ height: 24, fontSize: 12 }}>
+                    <FontSizeOutlined /> H <DownOutlined style={{ fontSize: 8 }} />
+                  </Button>
+                </Dropdown>
+
+                <div style={{ width: 1, height: 16, background: token.colorBorderSecondary, margin: '0 4px' }} />
+
+                {/* Admonitions dropdown */}
+                <Dropdown menu={{ items: SNIPPETS.filter(s => s.group === 'admonition').map(s => ({ key: s.id, label: s.label, icon: <AlertOutlined />, onClick: () => handleToolbarSnippet(s.id) })) }} trigger={['click']}>
+                  <Button type="text" size="small" style={{ height: 24, fontSize: 12 }}>
+                    <AlertOutlined /> Admonitions <DownOutlined style={{ fontSize: 8 }} />
+                  </Button>
+                </Dropdown>
+
+                {/* Code dropdown */}
+                <Dropdown menu={{ items: SNIPPETS.filter(s => s.group === 'code').map(s => ({ key: s.id, label: s.label, icon: <CodeOutlined />, onClick: () => handleToolbarSnippet(s.id) })) }} trigger={['click']}>
+                  <Button type="text" size="small" style={{ height: 24, fontSize: 12 }}>
+                    <CodeOutlined /> Code <DownOutlined style={{ fontSize: 8 }} />
+                  </Button>
+                </Dropdown>
+
+                {/* Insert dropdown */}
+                <Dropdown menu={{ items: SNIPPETS.filter(s => s.group === 'insert').map(s => ({
+                  key: s.id,
+                  label: s.label,
+                  icon: s.id === 'link' ? <LinkOutlined /> : s.id === 'image' ? <PictureOutlined /> : s.id === 'table' ? <TableOutlined /> : <PlusOutlined />,
+                  onClick: () => handleToolbarSnippet(s.id),
+                })) }} trigger={['click']}>
+                  <Button type="text" size="small" style={{ height: 24, fontSize: 12 }}>
+                    <PlusOutlined /> Insert <DownOutlined style={{ fontSize: 8 }} />
+                  </Button>
+                </Dropdown>
+              </div>
+            )}
+
+            {/* Monaco Editor */}
+            <div style={{ flex: 1, minHeight: 0 }}>
+              {fileLoading ? (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
+                  <Spin />
+                </div>
+              ) : selectedFile ? (
+                <Editor
+                  language={selectedFile.endsWith('.md') ? 'markdown' : selectedFile.endsWith('.yml') || selectedFile.endsWith('.yaml') ? 'yaml' : selectedFile.endsWith('.json') ? 'json' : selectedFile.endsWith('.css') ? 'css' : selectedFile.endsWith('.html') ? 'html' : selectedFile.endsWith('.js') ? 'javascript' : 'plaintext'}
+                  theme="vs-dark"
+                  value={fileContent}
+                  onChange={onEditorChange}
+                  onMount={handleEditorMount}
+                  options={{
+                    minimap: { enabled: false },
+                    contextmenu: false,
+                    wordWrap: 'on',
+                    lineNumbers: 'on',
+                    fontSize: 14,
+                    scrollBeyondLastLine: false,
+                    automaticLayout: true,
+                    tabSize: 2,
+                  }}
+                />
+              ) : (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: token.colorTextTertiary }}>
+                  <div style={{ textAlign: 'center' }}>
+                    <FileMarkdownOutlined style={{ fontSize: 48, marginBottom: 16 }} />
+                    <div>Select a file to edit</div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Draggable divider between editor and preview */}
+        {layout === 'split' && (
+          <div
+            onMouseDown={onSplitDividerDown}
+            style={{
+              width: 4,
+              cursor: 'col-resize',
+              background: token.colorBorderSecondary,
+              flexShrink: 0,
+              transition: 'background 0.2s',
+            }}
+            onMouseEnter={(e) => { (e.target as HTMLElement).style.background = token.colorPrimary; }}
+            onMouseLeave={(e) => { if (!dragging.current) (e.target as HTMLElement).style.background = token.colorBorderSecondary; }}
+          />
+        )}
+
+        {/* MkDocs Preview Panel */}
+        {showPreview && (
+          <div style={{ flex: layout === 'preview' ? 1 : undefined, width: layout === 'split' ? `${100 - splitPercent}%` : undefined, height: '100%' }}>
+            <iframe
+              ref={previewIframeRef}
+              src="/mkdocs-proxy/"
+              style={{ width: '100%', height: '100%', border: 'none' }}
+              title="MkDocs Preview"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* New File / New Folder / Rename Modal */}
+      <Modal
+        title={modalType === 'newFile' ? 'New File' : modalType === 'newFolder' ? 'New Folder' : 'Rename'}
+        open={modalType !== null}
+        onOk={handleModalOk}
+        onCancel={() => setModalType(null)}
+        okText={modalType === 'rename' ? 'Rename' : 'Create'}
+        destroyOnHidden
+      >
+        <Input
+          placeholder={modalType === 'newFolder' ? 'Folder name' : 'File name (e.g. my-page.md)'}
+          value={modalInput}
+          onChange={(e) => setModalInput(e.target.value)}
+          onPressEnter={handleModalOk}
+          autoFocus
+        />
+        {contextPath && (
+          <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 12 }}>
+            {modalType === 'rename' ? `Renaming: ${contextPath}` : `Inside: ${contextPath}/`}
+          </Typography.Text>
+        )}
+      </Modal>
+
+      {/* Custom right-click context menu with submenus */}
+      {ctxMenu && (
+        <div
+          style={{
+            position: 'fixed',
+            left: ctxMenu.x,
+            top: ctxMenu.y,
+            zIndex: 1050,
+            boxShadow: '0 6px 16px 0 rgba(0,0,0,0.32)',
+            borderRadius: 8,
+            overflow: 'hidden',
+          }}
+        >
+          <Menu
+            items={ctxMenuItems}
+            mode="vertical"
+            style={{ borderInlineEnd: 'none', minWidth: 180 }}
+          />
+        </div>
+      )}
+    </>
+  );
+}

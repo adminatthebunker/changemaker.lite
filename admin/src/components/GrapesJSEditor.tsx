@@ -1,0 +1,223 @@
+import { useEffect, useRef, useImperativeHandle, forwardRef, useState } from 'react';
+import grapesjs, { Editor } from 'grapesjs';
+import 'grapesjs/dist/css/grapes.min.css';
+import blocksBasicPlugin from 'grapesjs-blocks-basic';
+import presetWebpagePlugin from 'grapesjs-preset-webpage';
+import formsPlugin from 'grapesjs-plugin-forms';
+import navbarPlugin from 'grapesjs-navbar';
+import countdownPlugin from 'grapesjs-component-countdown';
+import tabsPlugin from 'grapesjs-tabs';
+import typedPlugin from 'grapesjs-typed';
+import customCodePlugin from 'grapesjs-custom-code';
+import exportPlugin from 'grapesjs-plugin-export';
+import styleGradientPlugin from 'grapesjs-style-gradient';
+import touchPlugin from 'grapesjs-touch';
+import type { PageBlock } from '@/types/api';
+
+interface GrapesJSEditorProps {
+  initialData?: Record<string, unknown>;
+  onSave: (data: { projectData: Record<string, unknown>; html: string; css: string }) => void;
+  customBlocks?: PageBlock[];
+}
+
+export interface GrapesJSEditorHandle {
+  triggerSave: () => void;
+}
+
+const GrapesJSEditor = forwardRef<GrapesJSEditorHandle, GrapesJSEditorProps>(
+  function GrapesJSEditor({ initialData, onSave, customBlocks }, ref) {
+  const editorRef = useRef<Editor | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const onSaveRef = useRef(onSave);
+  const [error, setError] = useState<string | null>(null);
+  onSaveRef.current = onSave;
+
+  useImperativeHandle(ref, () => ({
+    triggerSave() {
+      editorRef.current?.runCommand('save-page');
+    },
+  }));
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+
+    let editor: Editor;
+    try {
+      editor = grapesjs.init({
+        container: containerRef.current,
+        height: '100%',
+        width: 'auto',
+        storageManager: false,
+        plugins: [
+          blocksBasicPlugin,
+          presetWebpagePlugin,
+          formsPlugin,
+          navbarPlugin,
+          countdownPlugin,
+          tabsPlugin,
+          typedPlugin,
+          customCodePlugin,
+          exportPlugin,
+          styleGradientPlugin,
+          touchPlugin,
+        ],
+        pluginsOpts: {
+          [blocksBasicPlugin as unknown as string]: {
+            flexGrid: true,
+          },
+          [presetWebpagePlugin as unknown as string]: {},
+          [formsPlugin as unknown as string]: {},
+          [navbarPlugin as unknown as string]: {},
+          [countdownPlugin as unknown as string]: {},
+          [tabsPlugin as unknown as string]: {},
+          [typedPlugin as unknown as string]: {},
+          [customCodePlugin as unknown as string]: {},
+          [exportPlugin as unknown as string]: {},
+          [styleGradientPlugin as unknown as string]: {},
+          [touchPlugin as unknown as string]: {},
+        },
+        canvas: {
+          styles: [
+            'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap',
+          ],
+        },
+      });
+    } catch (err) {
+      console.error('GrapesJS init error:', err);
+      setError('Failed to initialize the page editor. Please refresh the page.');
+      return;
+    }
+
+    // Register custom blocks from PageBlock library
+    if (customBlocks && customBlocks.length > 0) {
+      const blockManager = editor.Blocks;
+      for (const block of customBlocks) {
+        const defaults = block.defaults as Record<string, unknown>;
+        const html = generateBlockHtml(block.type, defaults);
+        blockManager.add(`custom-${block.type}`, {
+          label: block.label,
+          category: block.category || 'Campaign',
+          content: html,
+        });
+      }
+    }
+
+    // Register save command
+    editor.Commands.add('save-page', {
+      run(ed: Editor) {
+        const projectData = ed.getProjectData() as Record<string, unknown>;
+        const html = ed.getHtml();
+        const css = ed.getCss() || '';
+        onSaveRef.current({ projectData, html, css });
+      },
+    });
+
+    // Keyboard shortcut: Ctrl+S / Cmd+S
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        editor.runCommand('save-page');
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+
+    // Load initial project data
+    if (initialData && Object.keys(initialData).length > 0) {
+      editor.loadProjectData(initialData);
+    }
+
+    editorRef.current = editor;
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      editor.destroy();
+      editorRef.current = null;
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (error) {
+    return (
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ff4d4f' }}>
+        {error}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      role="application"
+      aria-label="Page builder editor"
+      style={{ flex: 1, overflow: 'hidden' }}
+    />
+  );
+});
+
+function generateBlockHtml(type: string, defaults: Record<string, unknown>): string {
+  switch (type) {
+    case 'hero':
+      return `
+        <section style="padding: 80px 40px; text-align: center; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: #fff;">
+          <h1 style="font-size: 2.5rem; margin-bottom: 16px;">${defaults.title || 'Hero Title'}</h1>
+          <p style="font-size: 1.25rem; opacity: 0.85; margin-bottom: 32px;">${defaults.subtitle || 'Subtitle text here'}</p>
+          <a href="${defaults.ctaUrl || '#'}" style="display: inline-block; padding: 12px 32px; background: #9d4edd; color: #fff; text-decoration: none; border-radius: 6px; font-weight: 600;">${defaults.ctaText || 'Get Started'}</a>
+        </section>`;
+    case 'text':
+      return `
+        <section style="padding: 60px 40px; max-width: 800px; margin: 0 auto;">
+          <h2 style="font-size: 1.75rem; margin-bottom: 16px;">${defaults.heading || 'Heading'}</h2>
+          <p style="font-size: 1rem; line-height: 1.7; opacity: 0.85;">${defaults.body || 'Body text goes here.'}</p>
+        </section>`;
+    case 'features': {
+      const features = (defaults.features as Array<{ title: string; description: string }>) || [];
+      const featureHtml = features.map(f => `
+        <div style="flex: 1; min-width: 250px; padding: 24px; text-align: center;">
+          <h3 style="font-size: 1.25rem; margin-bottom: 8px;">${f.title}</h3>
+          <p style="opacity: 0.8;">${f.description}</p>
+        </div>`).join('');
+      return `
+        <section style="padding: 60px 40px;">
+          <div style="display: flex; flex-wrap: wrap; gap: 24px; justify-content: center;">
+            ${featureHtml}
+          </div>
+        </section>`;
+    }
+    case 'cta':
+      return `
+        <section style="padding: 60px 40px; text-align: center; background: linear-gradient(135deg, #9d4edd 0%, #7b2cbf 100%); color: #fff;">
+          <h2 style="font-size: 2rem; margin-bottom: 12px;">${defaults.heading || 'Call to Action'}</h2>
+          <p style="font-size: 1.1rem; margin-bottom: 24px; opacity: 0.9;">${defaults.description || 'Description here'}</p>
+          <a href="${defaults.buttonUrl || '#'}" style="display: inline-block; padding: 12px 32px; background: #fff; color: #9d4edd; text-decoration: none; border-radius: 6px; font-weight: 600;">${defaults.buttonText || 'Click Here'}</a>
+        </section>`;
+    case 'testimonials': {
+      const quotes = (defaults.quotes as Array<{ text: string; author: string; role: string }>) || [];
+      const quoteHtml = quotes.map(q => `
+        <div style="flex: 1; min-width: 280px; padding: 24px; background: rgba(255,255,255,0.05); border-radius: 8px;">
+          <p style="font-style: italic; margin-bottom: 12px;">"${q.text}"</p>
+          <p style="font-weight: 600; margin-bottom: 2px;">${q.author}</p>
+          <p style="font-size: 0.85rem; opacity: 0.7;">${q.role}</p>
+        </div>`).join('');
+      return `
+        <section style="padding: 60px 40px;">
+          <div style="display: flex; flex-wrap: wrap; gap: 24px; justify-content: center;">
+            ${quoteHtml}
+          </div>
+        </section>`;
+    }
+    case 'contact-form':
+      return `
+        <section style="padding: 60px 40px; max-width: 600px; margin: 0 auto;">
+          <h2 style="text-align: center; margin-bottom: 24px;">${defaults.heading || 'Contact Us'}</h2>
+          <form style="display: flex; flex-direction: column; gap: 16px;">
+            <input type="text" placeholder="Name" style="padding: 10px 14px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: rgba(255,255,255,0.05); color: inherit;" />
+            <input type="email" placeholder="Email" style="padding: 10px 14px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: rgba(255,255,255,0.05); color: inherit;" />
+            <textarea placeholder="Message" rows="4" style="padding: 10px 14px; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; background: rgba(255,255,255,0.05); color: inherit; resize: vertical;"></textarea>
+            <button type="submit" style="padding: 12px 24px; background: #9d4edd; color: #fff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer;">Send Message</button>
+          </form>
+        </section>`;
+    default:
+      return `<section style="padding: 40px; text-align: center;"><p>Custom block: ${type}</p></section>`;
+  }
+}
+
+export default GrapesJSEditor;

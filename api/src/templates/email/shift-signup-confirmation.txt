@@ -1,0 +1,28 @@
+{{ORGANIZATION_NAME}} — Volunteer Shift Signup Confirmation
+
+Hi {{USER_NAME}},
+
+You're confirmed for the following volunteer shift:
+
+Shift Details:
+- Shift: {{SHIFT_TITLE}}
+- Date: {{SHIFT_DATE}}
+- Time: {{SHIFT_TIME}}
+- Location: {{SHIFT_LOCATION}}
+
+{{#if IS_NEW_USER}}
+---
+
+A temporary account has been created for you.
+You can use this account to manage your volunteer signups.
+
+Email: {{USER_EMAIL}}
+Temporary Password: {{TEMP_PASSWORD}}
+
+Log in at: {{LOGIN_URL}}
+{{/if}}
+
+---
+
+This confirmation was sent via {{ORGANIZATION_NAME}}.
+If you did not sign up for this shift, you can safely ignore this email.

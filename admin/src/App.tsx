@@ -1,0 +1,359 @@
+import { useEffect } from 'react';
+import { App as AntApp, ConfigProvider, theme, Spin } from 'antd';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { useAuthStore } from '@/stores/auth.store';
+import { useSettingsStore } from '@/stores/settings.store';
+import ProtectedRoute from '@/components/ProtectedRoute';
+import FeatureGate from '@/components/FeatureGate';
+import AppLayout from '@/components/AppLayout';
+import PublicLayout from '@/components/PublicLayout';
+import VolunteerLayout from '@/components/VolunteerLayout';
+import LoginPage from '@/pages/LoginPage';
+import DashboardPage from '@/pages/DashboardPage';
+import UsersPage from '@/pages/UsersPage';
+import CampaignsPage from '@/pages/CampaignsPage';
+import RepresentativesPage from '@/pages/RepresentativesPage';
+import EmailQueuePage from '@/pages/EmailQueuePage';
+import ResponsesPage from '@/pages/ResponsesPage';
+import LocationsPage from '@/pages/LocationsPage';
+import CutsPage from '@/pages/CutsPage';
+import ShiftsPage from '@/pages/ShiftsPage';
+import MapSettingsPage from '@/pages/MapSettingsPage';
+import CutExportPage from '@/pages/CutExportPage';
+import CanvassDashboardPage from '@/pages/CanvassDashboardPage';
+import ListmonkPage from '@/pages/ListmonkPage';
+import LandingPagesPage from '@/pages/LandingPagesPage';
+import PageEditorPage from '@/pages/PageEditorPage';
+import DocsPage from '@/pages/DocsPage';
+import MkDocsSettingsPage from '@/pages/MkDocsSettingsPage';
+import CodeEditorPage from '@/pages/CodeEditorPage';
+import NocoDBPage from '@/pages/NocoDBPage';
+import N8nPage from '@/pages/N8nPage';
+import GiteaPage from '@/pages/GiteaPage';
+import MailHogPage from '@/pages/MailHogPage';
+import SettingsPage from '@/pages/SettingsPage';
+import PangolinPage from '@/pages/PangolinPage';
+import PublicLandingPage from '@/pages/public/LandingPage';
+import CampaignsListPage from '@/pages/public/CampaignsListPage';
+import CampaignPage from '@/pages/public/CampaignPage';
+import ResponseWallPage from '@/pages/public/ResponseWallPage';
+import MapPage from '@/pages/public/MapPage';
+import PublicShiftsPage from '@/pages/public/ShiftsPage';
+import MyActivityPage from '@/pages/volunteer/MyActivityPage';
+import VolunteerShiftsPage from '@/pages/volunteer/VolunteerShiftsPage';
+import MyRoutesPage from '@/pages/volunteer/MyRoutesPage';
+import VolunteerMapPage from '@/pages/volunteer/VolunteerMapPage';
+import { ADMIN_ROLES } from '@/types/api';
+
+function RoleAwareRedirect() {
+  const { user, isAuthenticated } = useAuthStore();
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (user && ADMIN_ROLES.includes(user.role)) return <Navigate to="/app" replace />;
+  return <Navigate to="/volunteer" replace />;
+}
+
+function NavigateToCutMap() {
+  const { cutId } = useParams<{ cutId: string }>();
+  return <Navigate to={`/volunteer?cutId=${cutId}`} replace />;
+}
+
+export default function App() {
+  const { hydrate, isLoading } = useAuthStore();
+  const { settings, fetchSettings } = useSettingsStore();
+
+  useEffect(() => {
+    hydrate();
+    fetchSettings();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Dynamic document title + favicon from settings
+  useEffect(() => {
+    if (!settings) return;
+    document.title = `${settings.organizationName || 'Changemaker Lite'} — Admin`;
+    if (settings.organizationFaviconUrl) {
+      let link = document.querySelector<HTMLLinkElement>("link[rel~='icon']");
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'icon';
+        document.head.appendChild(link);
+      }
+      link.href = settings.organizationFaviconUrl;
+    }
+  }, [settings]);
+
+  if (isLoading) {
+    return (
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          height: '100vh',
+        }}
+      >
+        <Spin size="large" />
+      </div>
+    );
+  }
+
+  return (
+    <ConfigProvider
+      theme={{
+        algorithm: theme.darkAlgorithm,
+        token: {
+          colorPrimary: settings?.adminColorPrimary ?? '#9d4edd',
+          colorBgBase: settings?.adminColorBgBase ?? '#1a1025',
+          colorBorder: 'rgba(255,255,255,0.08)',
+          colorBorderSecondary: 'rgba(255,255,255,0.06)',
+          borderRadius: 6,
+        },
+      }}
+    >
+      <AntApp>
+        <BrowserRouter>
+          <Routes>
+            {/* Public pages (no auth, dark blue theme) — feature-gated */}
+            <Route path="/campaigns" element={<FeatureGate feature="enableInfluence"><PublicLayout /></FeatureGate>}>
+              <Route index element={<CampaignsListPage />} />
+            </Route>
+            <Route path="/campaign" element={<FeatureGate feature="enableInfluence"><PublicLayout /></FeatureGate>}>
+              <Route path=":slug" element={<CampaignPage />} />
+              <Route path=":slug/responses" element={<ResponseWallPage />} />
+            </Route>
+            <Route path="/shifts" element={<FeatureGate feature="enableMap"><PublicLayout /></FeatureGate>}>
+              <Route index element={<PublicShiftsPage />} />
+            </Route>
+            <Route path="/map" element={<FeatureGate feature="enableMap"><MapPage /></FeatureGate>} />
+            <Route path="/p/:slug" element={<FeatureGate feature="enableLandingPages"><PublicLandingPage /></FeatureGate>} />
+
+            {/* Volunteer map — full-screen, default landing page */}
+            <Route
+              path="/volunteer"
+              element={
+                <ProtectedRoute>
+                  <VolunteerMapPage />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Volunteer pages with VolunteerLayout */}
+            <Route
+              element={
+                <ProtectedRoute>
+                  <VolunteerLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route path="/volunteer/activity" element={<MyActivityPage />} />
+              <Route path="/volunteer/shifts" element={<VolunteerShiftsPage />} />
+              <Route path="/volunteer/routes" element={<MyRoutesPage />} />
+            </Route>
+
+            {/* Redirect old canvass routes to map with query param */}
+            <Route
+              path="/volunteer/canvass/:cutId"
+              element={<NavigateToCutMap />}
+            />
+
+            <Route path="/login" element={<LoginPage />} />
+            <Route
+              path="/app/pages/:id/edit"
+              element={
+                <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <PageEditorPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/app"
+              element={
+                <ProtectedRoute>
+                  <AppLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<DashboardPage />} />
+              <Route
+                path="users"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <UsersPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="campaigns"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <CampaignsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="representatives"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <RepresentativesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="email-queue"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <EmailQueuePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="responses"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <ResponsesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="listmonk"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <ListmonkPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="pages"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <LandingPagesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="docs"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <DocsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="docs/settings"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <MkDocsSettingsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="code"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <CodeEditorPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="services/nocodb"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <NocoDBPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="services/n8n"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <N8nPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="services/gitea"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <GiteaPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="services/mailhog"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <MailHogPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="settings"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <SettingsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="tunnel"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <PangolinPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="map"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <LocationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="map/shifts"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <ShiftsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="map/cuts"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <CutsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="map/settings"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <MapSettingsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="map/cuts/:id/export"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <CutExportPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="map/canvass"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <CanvassDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+            </Route>
+            <Route path="*" element={<RoleAwareRedirect />} />
+          </Routes>
+        </BrowserRouter>
+      </AntApp>
+    </ConfigProvider>
+  );
+}

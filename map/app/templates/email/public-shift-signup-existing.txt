@@ -1,0 +1,29 @@
+Hi {{USER_NAME}},
+
+✅ SHIFT SIGNUP CONFIRMED!
+
+Great news! You've been successfully signed up for another volunteer shift with {{APP_NAME}}.
+
+📅 SHIFT DETAILS
+▸ Event: {{SHIFT_TITLE}}
+▸ Date: {{SHIFT_DATE}}
+▸ Time: {{SHIFT_TIME}}
+▸ Location: {{SHIFT_LOCATION}}
+{{#if SHIFT_DESCRIPTION}}
+▸ Details: {{SHIFT_DESCRIPTION}}
+{{/if}}
+
+ℹ️ You can use your existing account credentials to:
+• Login at: {{LOGIN_URL}}
+• View all your shift signups at: {{SHIFTS_URL}}
+• Cancel or modify your signups anytime from your account
+
+Need help? Reply to this email or contact our volunteer coordinator.
+
+Thank you for your continued support!
+
+---
+{{APP_NAME}} Volunteer Team
+Sent: {{TIMESTAMP}}
+
+This is an automated message. Please do not reply directly to this email.

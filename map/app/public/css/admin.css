@@ -1,0 +1,19 @@
+/* Admin Panel CSS - Main Entry Point */
+/* Modular CSS architecture for better maintainability */
+
+/* Import core admin modules */
+@import url("admin/variables.css");
+@import url("admin/layout.css");
+@import url("admin/forms.css");
+@import url("admin/status-messages.css");
+@import url("admin/user-management.css");
+@import url("admin/walk-sheet.css");
+@import url("admin/data-convert.css");
+@import url("admin/nocodb-links.css");
+@import url("admin/cuts-shifts.css");
+@import url("admin/modals.css");
+@import url("admin/responsive.css");
+
+/* Legacy import compatibility */
+@import url("modules/dashboard.css");
+@import url("modules/cuts.css");

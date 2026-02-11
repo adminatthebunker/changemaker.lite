@@ -1,0 +1,17 @@
+Dear {{RECIPIENT_NAME}},
+
+{{MESSAGE}}
+
+Sincerely,
+{{SENDER_NAME}}
+{{POSTAL_CODE}}
+
+---
+Constituent Information:
+Name: {{SENDER_NAME}}
+Email: {{SENDER_EMAIL}}
+Postal Code: {{POSTAL_CODE}}
+
+---
+This message was sent via the {{APP_NAME}} at {{TIMESTAMP}}
+This platform enables constituents to communicate directly with their elected representatives.

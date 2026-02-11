@@ -1,0 +1,33 @@
+Hi {{USER_NAME}},
+
+✅ SHIFT SIGNUP CONFIRMATION
+
+Thank you for signing up to volunteer with {{APP_NAME}}! Your account has been created and you're confirmed for:
+
+📅 SHIFT DETAILS
+▸ Event: {{SHIFT_TITLE}}
+▸ Date: {{SHIFT_DATE}}
+▸ Time: {{SHIFT_TIME}}
+▸ Location: {{SHIFT_LOCATION}}
+{{#if SHIFT_DESCRIPTION}}
+▸ Details: {{SHIFT_DESCRIPTION}}
+{{/if}}
+
+🔑 YOUR LOGIN CREDENTIALS
+▸ Email: {{USER_EMAIL}}
+▸ Temporary Password: {{TEMP_PASSWORD}}
+
+ℹ️ This is a temporary account that expires after your shift. Keep these credentials safe!
+
+WHAT'S NEXT:
+• Mark your calendar for {{SHIFT_DATE}} at {{SHIFT_TIME}}
+• Login at: {{LOGIN_URL}}
+• Manage your signups at: {{SHIFTS_URL}}
+• We'll send reminder details closer to the shift date
+
+Questions? Reply to this email and we'll help you out.
+
+Thank you for volunteering with {{APP_NAME}}!
+
+---
+Sent on {{TIMESTAMP}}
