@@ -364,13 +364,22 @@ changemaker.lite/
 
 ---
 
-### Phase 15: Testing + Polish [ ]
+### Phase 15: Testing + Polish [IN PROGRESS]
 
+**Media Admin Features (Feb 2026) [COMPLETE]:**
+- [x] Quick Action Buttons — Edit, preview, analytics, schedule, duplicate, preview links (24h JWT), reset analytics
+- [x] Scheduled Publishing — BullMQ job queue, timezone support (11 zones), calendar view, publish/unpublish automation
+- [x] Video Analytics — Views, watch time, completion rate, traffic sources, registered viewers tracking
+- [x] Privacy & Compliance — IP hashing (SHA-256), user agent truncation, 90-day retention, GDPR-compliant
+- [x] UI/UX Polish — Keyboard shortcuts (E/P/A/S), hover overlays, skeleton loading, error handling, mobile responsive
+- [x] Documentation — MEDIA_ADMIN_FEATURES.md, VIDEO_ANALYTICS_GUIDE.md, api/src/modules/media/README.md
+
+**Remaining Testing + Polish:**
 - [ ] API integration tests (Jest/Vitest)
 - [ ] Admin E2E tests
 - [ ] Performance optimization
-- [ ] Security audit
-- [ ] Documentation updates
+- [ ] Security audit (auth-security-reviewer for media features)
+- [ ] UI design review (ui-design-critic for media components)
 
 ### PHASE 1: Extras 
 - [ ] Add apache answers

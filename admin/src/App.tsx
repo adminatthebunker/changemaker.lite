@@ -8,14 +8,17 @@ import FeatureGate from '@/components/FeatureGate';
 import AppLayout from '@/components/AppLayout';
 import PublicLayout from '@/components/PublicLayout';
 import VolunteerLayout from '@/components/VolunteerLayout';
+import MediaPublicLayout from '@/components/MediaPublicLayout';
 import LoginPage from '@/pages/LoginPage';
 import DashboardPage from '@/pages/DashboardPage';
 import UsersPage from '@/pages/UsersPage';
 import CampaignsPage from '@/pages/CampaignsPage';
 import RepresentativesPage from '@/pages/RepresentativesPage';
 import EmailQueuePage from '@/pages/EmailQueuePage';
+import EmailTemplatesPage from '@/pages/EmailTemplatesPage';
 import ResponsesPage from '@/pages/ResponsesPage';
 import LocationsPage from '@/pages/LocationsPage';
+import DataQualityDashboardPage from '@/pages/DataQualityDashboardPage';
 import CutsPage from '@/pages/CutsPage';
 import ShiftsPage from '@/pages/ShiftsPage';
 import MapSettingsPage from '@/pages/MapSettingsPage';
@@ -23,7 +26,6 @@ import CutExportPage from '@/pages/CutExportPage';
 import CanvassDashboardPage from '@/pages/CanvassDashboardPage';
 import ListmonkPage from '@/pages/ListmonkPage';
 import LandingPagesPage from '@/pages/LandingPagesPage';
-import PageEditorPage from '@/pages/PageEditorPage';
 import DocsPage from '@/pages/DocsPage';
 import MkDocsSettingsPage from '@/pages/MkDocsSettingsPage';
 import CodeEditorPage from '@/pages/CodeEditorPage';
@@ -31,14 +33,22 @@ import NocoDBPage from '@/pages/NocoDBPage';
 import N8nPage from '@/pages/N8nPage';
 import GiteaPage from '@/pages/GiteaPage';
 import MailHogPage from '@/pages/MailHogPage';
+import MiniQRPage from '@/pages/MiniQRPage';
+import ExcalidrawPage from '@/pages/ExcalidrawPage';
 import SettingsPage from '@/pages/SettingsPage';
 import PangolinPage from '@/pages/PangolinPage';
+import ObservabilityPage from '@/pages/ObservabilityPage';
+import LibraryPage from '@/pages/media/LibraryPage';
+import AnalyticsDashboardPage from '@/pages/media/AnalyticsDashboardPage';
+import MediaJobsPage from '@/pages/media/MediaJobsPage';
 import PublicLandingPage from '@/pages/public/LandingPage';
 import CampaignsListPage from '@/pages/public/CampaignsListPage';
 import CampaignPage from '@/pages/public/CampaignPage';
 import ResponseWallPage from '@/pages/public/ResponseWallPage';
 import MapPage from '@/pages/public/MapPage';
 import PublicShiftsPage from '@/pages/public/ShiftsPage';
+import MediaGalleryPage from '@/pages/public/MediaGalleryPage';
+import MediaViewerPage from '@/pages/public/MediaViewerPage';
 import MyActivityPage from '@/pages/volunteer/MyActivityPage';
 import VolunteerShiftsPage from '@/pages/volunteer/VolunteerShiftsPage';
 import MyRoutesPage from '@/pages/volunteer/MyRoutesPage';
@@ -126,6 +136,15 @@ export default function App() {
             <Route path="/map" element={<FeatureGate feature="enableMap"><MapPage /></FeatureGate>} />
             <Route path="/p/:slug" element={<FeatureGate feature="enableLandingPages"><PublicLandingPage /></FeatureGate>} />
 
+            {/* Public Media Gallery (purple theme) — feature-gated */}
+            <Route path="/gallery" element={<FeatureGate feature="enableMediaFeatures"><MediaPublicLayout /></FeatureGate>}>
+              <Route index element={<MediaGalleryPage />} />
+              <Route path=":category" element={<MediaGalleryPage />} />
+            </Route>
+            <Route path="/gallery/watch/:id" element={<FeatureGate feature="enableMediaFeatures"><MediaViewerPage /></FeatureGate>} />
+            {/* Email link alias for video viewer */}
+            <Route path="/media/:id" element={<MediaViewerPage />} />
+
             {/* Volunteer map — full-screen, default landing page */}
             <Route
               path="/volunteer"
@@ -156,14 +175,6 @@ export default function App() {
             />
 
             <Route path="/login" element={<LoginPage />} />
-            <Route
-              path="/app/pages/:id/edit"
-              element={
-                <ProtectedRoute requiredRoles={ADMIN_ROLES}>
-                  <PageEditorPage />
-                </ProtectedRoute>
-              }
-            />
             <Route
               path="/app"
               element={
@@ -202,6 +213,14 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={ADMIN_ROLES}>
                     <EmailQueuePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="email-templates"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <EmailTemplatesPage />
                   </ProtectedRoute>
                 }
               />
@@ -286,6 +305,22 @@ export default function App() {
                 }
               />
               <Route
+                path="services/miniqr"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <MiniQRPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="services/excalidraw"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <ExcalidrawPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="settings"
                 element={
                   <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
@@ -302,10 +337,26 @@ export default function App() {
                 }
               />
               <Route
+                path="observability"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <ObservabilityPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="map"
                 element={
                   <ProtectedRoute requiredRoles={ADMIN_ROLES}>
                     <LocationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="map/data-quality"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <DataQualityDashboardPage />
                   </ProtectedRoute>
                 }
               />
@@ -346,6 +397,30 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={ADMIN_ROLES}>
                     <CanvassDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="media/library"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <LibraryPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="media/analytics"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <AnalyticsDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="media/jobs"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <MediaJobsPage />
                   </ProtectedRoute>
                 }
               />

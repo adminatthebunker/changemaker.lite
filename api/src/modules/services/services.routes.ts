@@ -4,33 +4,26 @@ import { requireRole } from '../../middleware/rbac.middleware';
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
 import { setServiceUp } from '../../utils/metrics';
+import { isServiceOnline } from '../../utils/health-check';
 
 const router = Router();
 router.use(authenticate);
 router.use(requireRole('SUPER_ADMIN'));
 
-async function checkServiceHealth(url: string, timeoutMs = 3000): Promise<boolean> {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(timer);
-    return res.ok || res.status < 500;
-  } catch {
-    return false;
-  }
-}
+// Removed duplicated isServiceOnline - now using shared utility from utils/health-check.ts
 
 // GET /api/services/status — check NocoDB, n8n, Gitea availability
 router.get(
   '/status',
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
-      const [nocodbOnline, n8nOnline, giteaOnline, mailhogOnline] = await Promise.all([
-        checkServiceHealth(env.NOCODB_URL),
-        checkServiceHealth(env.N8N_URL),
-        checkServiceHealth(env.GITEA_URL),
-        checkServiceHealth(env.MAILHOG_URL),
+      const [nocodbOnline, n8nOnline, giteaOnline, mailhogOnline, miniqrOnline, excalidrawOnline] = await Promise.all([
+        isServiceOnline(env.NOCODB_URL),
+        isServiceOnline(env.N8N_URL),
+        isServiceOnline(env.GITEA_URL),
+        isServiceOnline(env.MAILHOG_URL),
+        isServiceOnline(env.MINI_QR_URL),
+        isServiceOnline(env.EXCALIDRAW_URL),
       ]);
 
       // Update Prometheus gauges
@@ -38,12 +31,16 @@ router.get(
       setServiceUp('n8n', n8nOnline);
       setServiceUp('gitea', giteaOnline);
       setServiceUp('mailhog', mailhogOnline);
+      setServiceUp('miniqr', miniqrOnline);
+      setServiceUp('excalidraw', excalidrawOnline);
 
       res.json({
         nocodb: { online: nocodbOnline, url: env.NOCODB_URL },
         n8n: { online: n8nOnline, url: env.N8N_URL },
         gitea: { online: giteaOnline, url: env.GITEA_URL },
         mailhog: { online: mailhogOnline, url: env.MAILHOG_URL },
+        miniqr: { online: miniqrOnline, url: env.MINI_QR_URL },
+        excalidraw: { online: excalidrawOnline, url: env.EXCALIDRAW_URL },
       });
     } catch (err) {
       logger.error('Failed to check services status', err);
@@ -61,11 +58,30 @@ router.get(
       n8nPort: env.N8N_EMBED_PORT,
       giteaPort: env.GITEA_EMBED_PORT,
       mailhogPort: env.MAILHOG_EMBED_PORT,
+      miniqrPort: env.MINI_QR_EMBED_PORT,
+      excalidrawPort: env.EXCALIDRAW_EMBED_PORT,
       domain: env.DOMAIN,
       nocodbSubdomain: 'db',
       n8nSubdomain: 'n8n',
       giteaSubdomain: 'git',
       mailhogSubdomain: 'mail',
+      miniqrSubdomain: 'qr',
+      excalidrawSubdomain: 'draw',
+      // Listmonk (newsletter platform)
+      listmonkPort: 9001,
+      listmonkSubdomain: 'listmonk',
+      // Code Server (web IDE)
+      codeServerPort: env.CODE_SERVER_PORT,
+      codeServerSubdomain: 'code',
+      // MkDocs (documentation)
+      mkdocsPort: env.MKDOCS_PORT,
+      mkdocsSubdomain: 'docs',
+      // Grafana (metrics visualization)
+      grafanaPort: 3001,
+      grafanaSubdomain: 'grafana',
+      // Alertmanager (alert routing)
+      alertmanagerPort: 9093,
+      alertmanagerSubdomain: 'alertmanager',
     });
   },
 );

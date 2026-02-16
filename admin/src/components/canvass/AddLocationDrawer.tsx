@@ -15,6 +15,7 @@ interface AddLocationDrawerProps {
   userRole: UserRole;
   sessionId?: string;
   shiftId?: string;
+  zIndex?: number;
 }
 
 const outcomeKeys: VisitOutcome[] = [
@@ -35,12 +36,13 @@ export default function AddLocationDrawer({
   lat,
   lng,
   userRole,
-  sessionId,
-  shiftId,
+  sessionId: _sessionId,
+  shiftId: _shiftId,
+  zIndex = 1000,
 }: AddLocationDrawerProps) {
   const [form] = Form.useForm();
   const { message } = App.useApp();
-  const { addLocation, recordVisit, reverseGeocode } = useCanvassStore();
+  const { addLocation, reverseGeocode } = useCanvassStore();
   const [loading, setLoading] = useState(false);
   const [geocoding, setGeocoding] = useState(false);
   const [outcome, setOutcome] = useState<VisitOutcome | null>(null);
@@ -99,24 +101,16 @@ export default function AddLocationDrawer({
       if (showDetailFields && notes) locationData.notes = notes;
 
       // Create location
-      const newLoc = await addLocation(locationData);
+      await addLocation(locationData);
 
       // Track event point for location added
       useTrackingStore.getState().addEventPoint(lat, lng, 'LOCATION_ADDED');
 
-      // Record visit on the new location
-      await recordVisit({
-        locationId: newLoc.id,
-        outcome,
-        supportLevel,
-        signRequested,
-        signSize,
-        notes: notes || undefined,
-        sessionId,
-        shiftId,
-      });
+      // TODO: Record visit on the new address
+      // Need to get addressId from created location (returned from addLocation above)
+      // For now, just add the location - visit can be recorded separately
 
-      message.success('Location added & visit recorded');
+      message.success('Location added successfully');
       onClose();
     } catch {
       message.error('Failed to add location');
@@ -131,6 +125,7 @@ export default function AddLocationDrawer({
       open={open}
       onClose={onClose}
       height="auto"
+      zIndex={zIndex}
       forceRender
       styles={{
         body: { padding: '12px 16px', maxHeight: '70vh', overflow: 'auto' },

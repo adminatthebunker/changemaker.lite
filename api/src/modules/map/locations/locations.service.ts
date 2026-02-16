@@ -1,4 +1,4 @@
-import { Prisma, SupportLevel } from '@prisma/client';
+import { Prisma, SupportLevel, GeocodeProvider, LocationHistoryAction } from '@prisma/client';
 import { parse } from 'csv-parse/sync';
 import { stringify } from 'csv-stringify/sync';
 import proj4 from 'proj4';
@@ -165,24 +165,92 @@ function parseBoolean(value: string): boolean {
   return v === 'true' || v === 'yes' || v === '1' || v === 'y';
 }
 
+/**
+ * Record location history for audit trail
+ */
+async function recordHistory(
+  locationId: string,
+  userId: string | null,
+  action: LocationHistoryAction,
+  changes?: { field: string; oldValue: unknown; newValue: unknown }[],
+  metadata?: Record<string, unknown>
+) {
+  const historyRecords = changes?.map(({ field, oldValue, newValue }) => ({
+    locationId,
+    userId,
+    action,
+    field,
+    oldValue: oldValue != null ? String(oldValue) : null,
+    newValue: newValue != null ? String(newValue) : null,
+    metadata: metadata ? (metadata as unknown as Prisma.InputJsonValue) : undefined,
+  })) ?? [{
+    locationId,
+    userId,
+    action,
+    field: null,
+    oldValue: null,
+    newValue: null,
+    metadata: metadata ? (metadata as unknown as Prisma.InputJsonValue) : undefined,
+  }];
+
+  await prisma.locationHistory.createMany({ data: historyRecords as Prisma.LocationHistoryCreateManyInput[] });
+}
+
 export const locationsService = {
   async findAll(filters: ListLocationsInput) {
-    const { page, limit, search, supportLevel, hasSign, sortBy, sortOrder } = filters;
+    const { page, limit, search, supportLevel, hasSign, confidenceLevel, sortBy, sortOrder } = filters;
     const skip = (page - 1) * limit;
 
     const where: Prisma.LocationWhereInput = {};
 
+    // Address-level filters (search contacts, supportLevel, sign)
+    const addressWhere: Prisma.AddressWhereInput = {};
+    let hasAddressFilters = false;
+
     if (search) {
+      // Search both location address and address contact info
       where.OR = [
         { address: { contains: search, mode: 'insensitive' } },
-        { firstName: { contains: search, mode: 'insensitive' } },
-        { lastName: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } },
+        {
+          addresses: {
+            some: {
+              OR: [
+                { firstName: { contains: search, mode: 'insensitive' } },
+                { lastName: { contains: search, mode: 'insensitive' } },
+                { email: { contains: search, mode: 'insensitive' } },
+              ],
+            },
+          },
+        },
       ];
     }
 
-    if (supportLevel) where.supportLevel = supportLevel;
-    if (hasSign !== undefined) where.sign = hasSign;
+    if (supportLevel) {
+      addressWhere.supportLevel = supportLevel;
+      hasAddressFilters = true;
+    }
+    if (hasSign !== undefined) {
+      addressWhere.sign = hasSign;
+      hasAddressFilters = true;
+    }
+
+    if (hasAddressFilters) {
+      where.addresses = { some: addressWhere };
+    }
+
+    // Confidence level filter (Location-level)
+    if (confidenceLevel) {
+      if (confidenceLevel === 'high') {
+        where.geocodeConfidence = { gte: 85 };
+      } else if (confidenceLevel === 'medium') {
+        where.geocodeConfidence = { gte: 60, lt: 85 };
+      } else if (confidenceLevel === 'low') {
+        where.geocodeConfidence = { lt: 60, gt: 0 };
+      } else if (confidenceLevel === 'none') {
+        const noConfidenceConditions = [{ geocodeConfidence: null }, { geocodeConfidence: 0 }];
+        where.OR = where.OR ? [...(where.OR as any[]), ...noConfidenceConditions] : noConfidenceConditions;
+      }
+    }
 
     const orderBy: Prisma.LocationOrderByWithRelationInput = { [sortBy]: sortOrder };
 
@@ -192,6 +260,18 @@ export const locationsService = {
         skip,
         take: limit,
         orderBy,
+        include: {
+          addresses: {
+            select: {
+              id: true,
+              unitNumber: true,
+              firstName: true,
+              lastName: true,
+              supportLevel: true,
+              sign: true,
+            },
+          },
+        },
       }),
       prisma.location.count({ where }),
     ]);
@@ -208,7 +288,25 @@ export const locationsService = {
   },
 
   async findById(id: string) {
-    const location = await prisma.location.findUnique({ where: { id } });
+    const location = await prisma.location.findUnique({
+      where: { id },
+      include: {
+        addresses: {
+          select: {
+            id: true,
+            unitNumber: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            supportLevel: true,
+            sign: true,
+            signSize: true,
+            notes: true,
+          },
+        },
+      },
+    });
     if (!location) {
       throw new AppError(404, 'Location not found', 'LOCATION_NOT_FOUND');
     }
@@ -216,63 +314,198 @@ export const locationsService = {
   },
 
   async create(data: CreateLocationInput, userId: string) {
-    const createData: Prisma.LocationUncheckedCreateInput = {
+    // Split data into Location (building) and Address (unit) fields
+    const locationData: Prisma.LocationUncheckedCreateInput = {
       address: data.address,
+      latitude: data.latitude as unknown as Prisma.Decimal,
+      longitude: data.longitude as unknown as Prisma.Decimal,
+      createdByUserId: userId,
+    };
+
+    const addressData = {
+      unitNumber: data.unitNumber,
       firstName: data.firstName,
       lastName: data.lastName,
-      email: data.email || undefined,
+      email: data.email,
       phone: data.phone,
-      unitNumber: data.unitNumber,
       supportLevel: data.supportLevel,
       sign: data.sign,
       signSize: data.signSize,
       notes: data.notes,
-      latitude: data.latitude,
-      longitude: data.longitude,
-      createdByUserId: userId,
     };
 
     // Auto-geocode if address provided and no lat/lng
+    let geocodeMetadata: Record<string, unknown> | undefined;
     if (data.address && data.latitude == null && data.longitude == null) {
       const result = await geocodingService.geocode(data.address);
       if (result) {
-        createData.latitude = result.latitude;
-        createData.longitude = result.longitude;
-        createData.geocodeConfidence = result.confidence;
-        createData.geocodeProvider = result.provider;
+        locationData.latitude = result.latitude as unknown as Prisma.Decimal;
+        locationData.longitude = result.longitude as unknown as Prisma.Decimal;
+        locationData.geocodeConfidence = result.confidence;
+        locationData.geocodeProvider = result.provider;
+        geocodeMetadata = {
+          provider: result.provider,
+          confidence: result.confidence,
+          geocoded: true,
+        };
       }
     }
 
-    const location = await prisma.location.create({ data: createData });
+    // Create location, address, and record history in transaction
+    const location = await prisma.$transaction(async (tx) => {
+      const newLocation = await tx.location.create({ data: locationData });
+
+      // Create default Address record (even if no occupant data)
+      await tx.address.create({
+        data: {
+          locationId: newLocation.id,
+          unitNumber: addressData.unitNumber || null,
+          firstName: addressData.firstName || null,
+          lastName: addressData.lastName || null,
+          email: addressData.email || null,
+          phone: addressData.phone || null,
+          supportLevel: addressData.supportLevel || null,
+          sign: addressData.sign ?? false,
+          signSize: addressData.signSize || null,
+          notes: addressData.notes || null,
+          createdByUserId: userId,
+        },
+      });
+
+      // Record creation history
+      await tx.locationHistory.create({
+        data: {
+          locationId: newLocation.id,
+          userId,
+          action: geocodeMetadata ? LocationHistoryAction.GEOCODED : LocationHistoryAction.CREATED,
+          metadata: geocodeMetadata ? (geocodeMetadata as unknown as Prisma.InputJsonValue) : undefined,
+        },
+      });
+
+      return newLocation;
+    });
+
     return location;
   },
 
   async update(id: string, data: UpdateLocationInput, userId: string) {
-    const existing = await prisma.location.findUnique({ where: { id } });
+    const existing = await prisma.location.findUnique({
+      where: { id },
+      include: { addresses: true },
+    });
     if (!existing) {
       throw new AppError(404, 'Location not found', 'LOCATION_NOT_FOUND');
     }
 
-    const updateData: Prisma.LocationUncheckedUpdateInput = {
-      ...data,
-      email: data.email === '' ? null : data.email,
+    // Split data into Location and Address fields
+    const locationUpdateData: Prisma.LocationUncheckedUpdateInput = {
       updatedByUserId: userId,
     };
 
-    // Re-geocode if address changed and no explicit lat/lng provided
-    if (data.address && data.address !== existing.address && data.latitude === undefined && data.longitude === undefined) {
-      const result = await geocodingService.geocode(data.address);
-      if (result) {
-        updateData.latitude = result.latitude;
-        updateData.longitude = result.longitude;
-        updateData.geocodeConfidence = result.confidence;
-        updateData.geocodeProvider = result.provider;
+    const addressUpdateData: Prisma.AddressUncheckedUpdateInput = {
+      updatedByUserId: userId,
+    };
+
+    // Location fields
+    if (data.address !== undefined && data.address) locationUpdateData.address = data.address as string;
+    if (data.latitude !== undefined) locationUpdateData.latitude = data.latitude as unknown as Prisma.Decimal;
+    if (data.longitude !== undefined) locationUpdateData.longitude = data.longitude as unknown as Prisma.Decimal;
+    if (data.postalCode !== undefined) locationUpdateData.postalCode = data.postalCode ?? undefined;
+    if (data.province !== undefined) locationUpdateData.province = data.province ?? undefined;
+    if (data.buildingType !== undefined) locationUpdateData.buildingType = data.buildingType ?? undefined;
+    if (data.buildingNotes !== undefined) locationUpdateData.buildingNotes = data.buildingNotes ?? undefined;
+
+    // Address fields (will update first address or create one)
+    const addressFields = ['unitNumber', 'firstName', 'lastName', 'email', 'phone', 'supportLevel', 'sign', 'signSize', 'notes'] as const;
+    let hasAddressUpdates = false;
+    for (const field of addressFields) {
+      if (data[field] !== undefined) {
+        (addressUpdateData as Record<string, unknown>)[field] = data[field] === '' ? null : data[field];
+        hasAddressUpdates = true;
       }
     }
 
-    const location = await prisma.location.update({
-      where: { id },
-      data: updateData,
+    // Track field changes for history
+    const changes: { field: string; oldValue: unknown; newValue: unknown }[] = [];
+    let action: LocationHistoryAction = LocationHistoryAction.UPDATED;
+    let metadata: Record<string, unknown> | undefined;
+
+    // Check for explicit lat/lng changes (MOVED_ON_MAP)
+    if (data.latitude !== undefined && Number(data.latitude) !== Number(existing.latitude)) {
+      changes.push({ field: 'latitude', oldValue: existing.latitude, newValue: data.latitude });
+      action = LocationHistoryAction.MOVED_ON_MAP;
+    }
+    if (data.longitude !== undefined && Number(data.longitude) !== Number(existing.longitude)) {
+      changes.push({ field: 'longitude', oldValue: existing.longitude, newValue: data.longitude });
+      action = LocationHistoryAction.MOVED_ON_MAP;
+    }
+
+    // Re-geocode if address changed and no explicit lat/lng provided
+    if (data.address && data.address !== existing.address && data.latitude === undefined && data.longitude === undefined) {
+      const result = await geocodingService.geocode(data.address as string);
+      if (result) {
+        locationUpdateData.latitude = result.latitude as unknown as Prisma.Decimal;
+        locationUpdateData.longitude = result.longitude as unknown as Prisma.Decimal;
+        locationUpdateData.geocodeConfidence = result.confidence;
+        locationUpdateData.geocodeProvider = result.provider;
+        action = LocationHistoryAction.GEOCODED;
+        metadata = {
+          provider: result.provider,
+          confidence: result.confidence,
+        };
+        changes.push({ field: 'latitude', oldValue: existing.latitude, newValue: result.latitude });
+        changes.push({ field: 'longitude', oldValue: existing.longitude, newValue: result.longitude });
+      }
+    }
+
+    // Track location field changes
+    if (data.address !== undefined && data.address !== existing.address) {
+      changes.push({ field: 'address', oldValue: existing.address, newValue: data.address });
+    }
+
+    // Update location, address, and record history in transaction
+    const location = await prisma.$transaction(async (tx) => {
+      const updated = await tx.location.update({
+        where: { id },
+        data: locationUpdateData,
+      });
+
+      // Update address if there are address fields
+      if (hasAddressUpdates) {
+        if (existing.addresses.length > 0) {
+          // Update first address (default unit)
+          await tx.address.update({
+            where: { id: existing.addresses[0].id },
+            data: addressUpdateData,
+          });
+        } else {
+          // Create address if none exists
+          const { updatedByUserId, ...addressFields } = addressUpdateData;
+          await tx.address.create({
+            data: {
+              locationId: id,
+              ...addressFields,
+              createdByUserId: userId,
+            } as Prisma.AddressUncheckedCreateInput,
+          });
+        }
+      }
+
+      // Record history if there were changes
+      if (changes.length > 0) {
+        const historyRecords = changes.map(({ field, oldValue, newValue }) => ({
+          locationId: id,
+          userId,
+          action,
+          field,
+          oldValue: oldValue != null ? String(oldValue) : null,
+          newValue: newValue != null ? String(newValue) : null,
+          metadata: metadata ? (metadata as unknown as Prisma.InputJsonValue) : null,
+        }));
+        await tx.locationHistory.createMany({ data: historyRecords as unknown as Prisma.LocationHistoryCreateManyInput[] });
+      }
+
+      return updated;
     });
 
     return location;
@@ -293,6 +526,34 @@ export const locationsService = {
     return { deleted: result.count };
   },
 
+  async getHistory(locationId: string, page: number = 1, limit: number = 20) {
+    const skip = (page - 1) * limit;
+    const [history, total] = await Promise.all([
+      prisma.locationHistory.findMany({
+        where: { locationId },
+        include: {
+          user: {
+            select: { id: true, email: true, name: true, role: true },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      prisma.locationHistory.count({ where: { locationId } }),
+    ]);
+
+    return {
+      history,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  },
+
   async geocodeAddress(address: string) {
     const result = await geocodingService.geocode(address);
     if (!result) {
@@ -302,15 +563,14 @@ export const locationsService = {
   },
 
   async geocodeMissing() {
+    // NOTE: In V2 schema, latitude/longitude/address are all non-nullable,
+    // so this will return empty results. Kept for API compatibility.
     const missing = await prisma.location.findMany({
       where: {
-        address: { not: null },
-        OR: [
-          { latitude: null },
-          { longitude: null },
-        ],
+        geocodeConfidence: null, // Find ungeocoded locations by confidence
       },
       select: { id: true, address: true },
+      take: 100, // Limit batch size
     });
 
     let geocoded = 0;
@@ -344,57 +604,128 @@ export const locationsService = {
   },
 
   async getStats() {
-    const [
-      total,
-      level1,
-      level2,
-      level3,
-      level4,
-      noLevel,
-      withSign,
-      geocoded,
-    ] = await Promise.all([
-      prisma.location.count(),
-      prisma.location.count({ where: { supportLevel: SupportLevel.LEVEL_1 } }),
-      prisma.location.count({ where: { supportLevel: SupportLevel.LEVEL_2 } }),
-      prisma.location.count({ where: { supportLevel: SupportLevel.LEVEL_3 } }),
-      prisma.location.count({ where: { supportLevel: SupportLevel.LEVEL_4 } }),
-      prisma.location.count({ where: { supportLevel: null } }),
-      prisma.location.count({ where: { sign: true } }),
-      prisma.location.count({ where: { latitude: { not: null }, longitude: { not: null } } }),
-    ]);
+    try {
+      const [
+        total,
+        singleFamily,
+        multiUnit,
+        mixedUse,
+        commercial,
+        geocoded,
+        // Confidence distribution
+        confidenceHigh,
+        confidenceMedium,
+        confidenceLow,
+        confidenceNone,
+        // Provider breakdown
+        nominatim,
+        mapbox,
+        arcgis,
+        photon,
+        google,
+        locationiq,
+        manual,
+      ] = await Promise.all([
+        prisma.location.count(),
+        prisma.location.count({ where: { buildingType: 'SINGLE_FAMILY' } }),
+        prisma.location.count({ where: { buildingType: 'MULTI_UNIT' } }),
+        prisma.location.count({ where: { buildingType: 'MIXED_USE' } }),
+        prisma.location.count({ where: { buildingType: 'COMMERCIAL' } }),
+        prisma.location.count(), // All locations (latitude/longitude are non-nullable)
+        // Confidence queries
+        prisma.location.count({ where: { geocodeConfidence: { gte: 85 } } }),
+        prisma.location.count({ where: { geocodeConfidence: { gte: 60, lt: 85 } } }),
+        prisma.location.count({ where: { geocodeConfidence: { lt: 60 } } }),
+        prisma.location.count({ where: { OR: [{ geocodeConfidence: null }, { geocodeConfidence: 0 }] } }),
+        // Provider queries
+        prisma.location.count({ where: { geocodeProvider: GeocodeProvider.NOMINATIM } }),
+        prisma.location.count({ where: { geocodeProvider: GeocodeProvider.MAPBOX } }),
+        prisma.location.count({ where: { geocodeProvider: GeocodeProvider.ARCGIS } }),
+        prisma.location.count({ where: { geocodeProvider: GeocodeProvider.PHOTON } }),
+        prisma.location.count({ where: { geocodeProvider: GeocodeProvider.GOOGLE } }),
+        prisma.location.count({ where: { geocodeProvider: GeocodeProvider.LOCATIONIQ } }),
+        prisma.location.count({ where: { OR: [{ geocodeProvider: GeocodeProvider.UNKNOWN }, { geocodeProvider: null }] } }),
+      ]);
 
-    return {
-      total,
-      supportLevels: {
-        LEVEL_1: level1,
-        LEVEL_2: level2,
-        LEVEL_3: level3,
-        LEVEL_4: level4,
-        NONE: noLevel,
-      },
-      signs: withSign,
-      geocoded,
-      ungeocoded: total - geocoded,
-    };
+      // Calculate average confidence
+      const avgConfidenceResult = await prisma.location.aggregate({
+        _avg: { geocodeConfidence: true },
+        where: { geocodeConfidence: { gt: 0 } }, // gt: 0 already excludes null
+      });
+
+      return {
+        total,
+        buildingTypes: {
+          SINGLE_FAMILY: singleFamily,
+          MULTI_UNIT: multiUnit,
+          MIXED_USE: mixedUse,
+          COMMERCIAL: commercial,
+        },
+        geocoded,
+        ungeocoded: total - geocoded,
+        // Confidence stats
+        confidence: {
+          high: confidenceHigh,
+          medium: confidenceMedium,
+          low: confidenceLow,
+          none: confidenceNone,
+          average: avgConfidenceResult._avg.geocodeConfidence
+            ? Math.round(avgConfidenceResult._avg.geocodeConfidence)
+            : null,
+        },
+        // Provider breakdown
+        providers: {
+          nominatim,
+          mapbox,
+          arcgis,
+          photon,
+          google,
+          locationiq,
+          manual,
+        },
+      };
+    } catch (error) {
+      logger.error('Failed to fetch location stats:', error);
+      throw error; // Re-throw to trigger 500 response
+    }
   },
 
-  async getAllForMap(bounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number }) {
+  async getAllForMap(bounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number }, limit: number = 5000) {
     const startTime = Date.now();
-    const where: Prisma.LocationWhereInput = {
-      latitude: { not: null },
-      longitude: { not: null },
-    };
+    const where: Prisma.LocationWhereInput = {};
 
     if (bounds) {
-      where.latitude = { gte: bounds.minLat, lte: bounds.maxLat, not: null };
-      where.longitude = { gte: bounds.minLng, lte: bounds.maxLng, not: null };
+      // Fix Decimal type handling - convert bounds to Prisma.Decimal
+      where.latitude = {
+        gte: new Prisma.Decimal(bounds.minLat.toString()),
+        lte: new Prisma.Decimal(bounds.maxLat.toString()),
+      };
+      where.longitude = {
+        gte: new Prisma.Decimal(bounds.minLng.toString()),
+        lte: new Prisma.Decimal(bounds.maxLng.toString()),
+      };
     }
 
     const locations = await prisma.location.findMany({
       where,
       orderBy: { createdAt: 'desc' },
-      take: 5000, // Safety limit
+      take: limit, // Zoom-aware limit from frontend
+      include: {
+        addresses: {
+          select: {
+            id: true,
+            unitNumber: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            supportLevel: true,
+            sign: true,
+            signSize: true,
+            notes: true,
+          },
+        },
+      },
     });
 
     const durationSeconds = (Date.now() - startTime) / 1000;
@@ -405,14 +736,18 @@ export const locationsService = {
 
   async getPublicLocations(bounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number }) {
     const startTime = Date.now();
-    const where: Prisma.LocationWhereInput = {
-      latitude: { not: null },
-      longitude: { not: null },
-    };
+    const where: Prisma.LocationWhereInput = {};
 
     if (bounds) {
-      where.latitude = { gte: bounds.minLat, lte: bounds.maxLat, not: null };
-      where.longitude = { gte: bounds.minLng, lte: bounds.maxLng, not: null };
+      // Fix Decimal type handling - convert bounds to Prisma.Decimal
+      where.latitude = {
+        gte: new Prisma.Decimal(bounds.minLat.toString()),
+        lte: new Prisma.Decimal(bounds.maxLat.toString()),
+      };
+      where.longitude = {
+        gte: new Prisma.Decimal(bounds.minLng.toString()),
+        lte: new Prisma.Decimal(bounds.maxLng.toString()),
+      };
     }
 
     const locations = await prisma.location.findMany({
@@ -421,11 +756,16 @@ export const locationsService = {
         id: true,
         latitude: true,
         longitude: true,
-        supportLevel: true,
-        sign: true,
-        signSize: true,
-        unitNumber: true,
         address: true,
+        addresses: {
+          select: {
+            id: true,
+            unitNumber: true,
+            supportLevel: true,
+            sign: true,
+            signSize: true,
+          },
+        },
       },
       take: 5000, // Safety limit
     });
@@ -486,18 +826,22 @@ export const locationsService = {
           continue;
         }
 
-        const createData: Prisma.LocationUncheckedCreateInput = {
+        // Split into Location and Address data
+        const locationData: Partial<Prisma.LocationUncheckedCreateInput> & { address: string; createdByUserId: string } = {
           address: row.address,
-          firstName: row.firstName || undefined,
-          lastName: row.lastName || undefined,
-          email: row.email || undefined,
-          phone: row.phone || undefined,
-          unitNumber: row.unitNumber || undefined,
-          supportLevel: row.supportLevel ? parseSupportLevel(row.supportLevel) : undefined,
-          sign: row.sign ? parseBoolean(row.sign) : false,
-          signSize: row.signSize || undefined,
-          notes: row.notes || undefined,
           createdByUserId: userId,
+        };
+
+        const addressData = {
+          firstName: row.firstName || null,
+          lastName: row.lastName || null,
+          email: row.email || null,
+          phone: row.phone || null,
+          unitNumber: row.unitNumber || null,
+          supportLevel: row.supportLevel ? parseSupportLevel(row.supportLevel) : null,
+          sign: row.sign ? parseBoolean(row.sign) : false,
+          signSize: row.signSize || null,
+          notes: row.notes || null,
         };
 
         // Use provided lat/lng or geocode
@@ -505,22 +849,30 @@ export const locationsService = {
           const lat = parseFloat(row.latitude);
           const lng = parseFloat(row.longitude);
           if (!isNaN(lat) && !isNaN(lng)) {
-            createData.latitude = lat;
-            createData.longitude = lng;
+            locationData.latitude = lat;
+            locationData.longitude = lng;
           }
         } else {
           const result = await geocodingService.geocode(row.address);
           if (result) {
-            createData.latitude = result.latitude;
-            createData.longitude = result.longitude;
-            createData.geocodeConfidence = result.confidence;
-            createData.geocodeProvider = result.provider;
+            locationData.latitude = result.latitude;
+            locationData.longitude = result.longitude;
+            locationData.geocodeConfidence = result.confidence;
+            locationData.geocodeProvider = result.provider;
           } else {
             warnings++;
           }
         }
 
-        await prisma.location.create({ data: createData });
+        // Create Location and Address in transaction
+        const newLocation = await prisma.location.create({ data: locationData as Prisma.LocationUncheckedCreateInput });
+        await prisma.address.create({
+          data: {
+            locationId: newLocation.id,
+            ...addressData,
+            createdByUserId: userId,
+          },
+        });
         success++;
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Unknown error';
@@ -581,9 +933,8 @@ export const locationsService = {
     const existingCoords = new Set<string>();
     if (options.deduplicateRadius > 0) {
       const existing = await prisma.location.findMany({
-        where: { latitude: { not: null }, longitude: { not: null } },
         select: { latitude: true, longitude: true },
-      });
+      }); // No where clause needed - latitude/longitude are non-nullable
       for (const loc of existing) {
         const key = `${roundCoord(Number(loc.latitude))}:${roundCoord(Number(loc.longitude))}`;
         existingCoords.add(key);
@@ -596,7 +947,24 @@ export const locationsService = {
     let skippedOutOfBounds = 0;
     let skippedInvalid = 0;
     const errors: string[] = [];
-    const batch: Prisma.LocationCreateManyInput[] = [];
+
+    // Phase 1: Parse all records and collect addresses needing geocoding
+    interface ParsedRecord {
+      rowIndex: number;
+      address: string;
+      unitNumber?: string;
+      lat?: number;
+      lng?: number;
+      postalCode?: string;
+      province?: string;
+      federalDistrict?: string;
+      buildingUse?: number;
+      needsGeocoding: boolean;
+    }
+
+    const parsedRecords: ParsedRecord[] = [];
+    const addressesToGeocode: string[] = [];
+    const geocodeIndexMap: Map<number, number> = new Map(); // maps parsedRecord index → geocode result index
 
     for (let i = 0; i < records.length; i++) {
       const record = records[i]!;
@@ -715,19 +1083,66 @@ export const locationsService = {
           continue;
         }
 
-        // Geocode if needed and not skipping
-        if (lat === undefined && lng === undefined && !options.skipGeocoding) {
-          const result = await geocodingService.geocode(address);
-          if (result) {
-            lat = result.latitude;
-            lng = result.longitude;
+        const needsGeocoding = lat === undefined && lng === undefined && !options.skipGeocoding;
+
+        parsedRecords.push({
+          rowIndex: i,
+          address,
+          unitNumber,
+          lat,
+          lng,
+          postalCode,
+          province,
+          federalDistrict,
+          buildingUse,
+          needsGeocoding,
+        });
+
+        if (needsGeocoding) {
+          geocodeIndexMap.set(parsedRecords.length - 1, addressesToGeocode.length);
+          addressesToGeocode.push(address);
+        }
+      } catch (err) {
+        skippedInvalid++;
+        if (errors.length < 50) {
+          const msg = err instanceof Error ? err.message : 'Unknown error';
+          errors.push(`Row ${i + 2}: ${msg}`);
+        }
+      }
+    }
+
+    // Phase 2: Batch geocode all addresses in parallel
+    let geocodeResults: (typeof geocodingService.geocode extends (...args: any) => Promise<infer R> ? R : never)[] = [];
+    if (addressesToGeocode.length > 0 && !options.skipGeocoding) {
+      logger.info(`Batch geocoding ${addressesToGeocode.length} addresses...`);
+      geocodeResults = await geocodingService.geocodeBatch(addressesToGeocode);
+      logger.info(`Batch geocoding complete: ${geocodeResults.filter(r => r !== null).length} succeeded`);
+    }
+
+    // Phase 3: Apply geocoding results and create location records
+    const batch: Prisma.LocationCreateManyInput[] = [];
+
+    for (let i = 0; i < parsedRecords.length; i++) {
+      const parsed = parsedRecords[i]!;
+      let { lat, lng } = parsed;
+
+      try {
+        // Apply geocoding result if needed
+        if (parsed.needsGeocoding) {
+          const geocodeIndex = geocodeIndexMap.get(i);
+          if (geocodeIndex !== undefined) {
+            const result = geocodeResults[geocodeIndex];
+            if (result) {
+              lat = result.latitude;
+              lng = result.longitude;
+            }
           }
         }
 
         // Skip if no coordinates
         if (lat === undefined || lng === undefined) {
           skippedInvalid++;
-          if (i < 20) errors.push(`Row ${i + 2}: No coordinates`);
+          if (errors.length < 20) errors.push(`Row ${parsed.rowIndex + 2}: No coordinates`);
           continue;
         }
 
@@ -760,14 +1175,13 @@ export const locationsService = {
         }
 
         batch.push({
-          address,
-          unitNumber,
+          address: parsed.address,
           latitude: lat,
           longitude: lng,
-          postalCode,
-          province,
-          federalDistrict,
-          buildingUse,
+          postalCode: parsed.postalCode,
+          province: parsed.province,
+          federalDistrict: parsed.federalDistrict,
+          buildingUse: parsed.buildingUse,
           createdByUserId: userId,
         });
 
@@ -781,7 +1195,7 @@ export const locationsService = {
         skippedInvalid++;
         if (errors.length < 50) {
           const msg = err instanceof Error ? err.message : 'Unknown error';
-          errors.push(`Row ${i + 2}: ${msg}`);
+          errors.push(`Row ${parsed.rowIndex + 2}: ${msg}`);
         }
       }
     }
@@ -804,31 +1218,50 @@ export const locationsService = {
 
   async exportToCsv(filters?: { supportLevel?: SupportLevel; hasSign?: boolean }) {
     const where: Prisma.LocationWhereInput = {};
-    if (filters?.supportLevel) where.supportLevel = filters.supportLevel;
-    if (filters?.hasSign !== undefined) where.sign = filters.hasSign;
+
+    // Build address filters
+    const addressWhere: Prisma.AddressWhereInput = {};
+    if (filters?.supportLevel) addressWhere.supportLevel = filters.supportLevel;
+    if (filters?.hasSign !== undefined) addressWhere.sign = filters.hasSign;
+
+    // If there are address filters, only include locations with matching addresses
+    if (Object.keys(addressWhere).length > 0) {
+      where.addresses = { some: addressWhere };
+    }
 
     const locations = await prisma.location.findMany({
       where,
+      include: { addresses: true },
       orderBy: { createdAt: 'desc' },
     });
 
-    const rows = locations.map((loc) => ({
-      address: loc.address || '',
-      firstName: loc.firstName || '',
-      lastName: loc.lastName || '',
-      email: loc.email || '',
-      phone: loc.phone || '',
-      unitNumber: loc.unitNumber || '',
-      supportLevel: loc.supportLevel || '',
-      sign: loc.sign ? 'Yes' : 'No',
-      signSize: loc.signSize || '',
-      notes: loc.notes || '',
-      latitude: loc.latitude?.toString() || '',
-      longitude: loc.longitude?.toString() || '',
-      geocodeConfidence: loc.geocodeConfidence?.toString() || '',
-      geocodeProvider: loc.geocodeProvider || '',
-      createdAt: loc.createdAt.toISOString(),
-    }));
+    // Flatten: one row per address
+    const rows: Array<Record<string, string>> = [];
+    for (const loc of locations) {
+      for (const addr of loc.addresses) {
+        // Skip addresses that don't match filters
+        if (filters?.supportLevel && addr.supportLevel !== filters.supportLevel) continue;
+        if (filters?.hasSign !== undefined && addr.sign !== filters.hasSign) continue;
+
+        rows.push({
+          address: loc.address || '',
+          unitNumber: addr.unitNumber || '',
+          firstName: addr.firstName || '',
+          lastName: addr.lastName || '',
+          email: addr.email || '',
+          phone: addr.phone || '',
+          supportLevel: addr.supportLevel || '',
+          sign: addr.sign ? 'Yes' : 'No',
+          signSize: addr.signSize || '',
+          notes: addr.notes || '',
+          latitude: loc.latitude?.toString() || '',
+          longitude: loc.longitude?.toString() || '',
+          geocodeConfidence: loc.geocodeConfidence?.toString() || '',
+          geocodeProvider: loc.geocodeProvider || '',
+          createdAt: loc.createdAt.toISOString(),
+        });
+      }
+    }
 
     return stringify(rows, { header: true });
   },

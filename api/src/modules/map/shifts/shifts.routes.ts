@@ -47,6 +47,29 @@ adminRouter.get(
   }
 );
 
+// GET /api/map/shifts/calendar — calendar data
+adminRouter.get(
+  '/calendar',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { startDate, endDate } = req.query;
+
+      if (!startDate || !endDate) {
+        return res.status(400).json({ error: 'startDate and endDate required' });
+      }
+
+      const data = await shiftsService.getCalendarData(
+        startDate as string,
+        endDate as string
+      );
+
+      res.json(data);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 // GET /api/map/shifts/:id — single shift with signups
 adminRouter.get(
   '/:id',

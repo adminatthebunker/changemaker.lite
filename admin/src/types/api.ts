@@ -1,5 +1,18 @@
 // TypeScript interfaces mirroring API response shapes
 
+import type { ReactNode } from 'react';
+
+export interface PageHeaderConfig {
+  title?: string;
+  subtitle?: string;
+  actions?: ReactNode;
+  fullBleed?: boolean;
+}
+
+export interface AppOutletContext {
+  setPageHeader: (config: PageHeaderConfig | null) => void;
+}
+
 export type UserRole = 'SUPER_ADMIN' | 'INFLUENCE_ADMIN' | 'MAP_ADMIN' | 'USER' | 'TEMP';
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'EXPIRED';
@@ -370,28 +383,70 @@ export const GOVERNMENT_LEVEL_LABELS: Record<GovernmentLevel, string> = {
 
 export type SupportLevel = 'LEVEL_1' | 'LEVEL_2' | 'LEVEL_3' | 'LEVEL_4';
 
-export type GeocodeProvider = 'MAPBOX' | 'NOMINATIM' | 'PHOTON' | 'LOCATIONIQ' | 'ARCGIS' | 'UNKNOWN';
+export type GeocodeProvider = 'GOOGLE' | 'MAPBOX' | 'NOMINATIM' | 'PHOTON' | 'LOCATIONIQ' | 'ARCGIS' | 'UNKNOWN';
+
+export type BuildingType = 'SINGLE_FAMILY' | 'MULTI_UNIT' | 'MIXED_USE' | 'COMMERCIAL';
 
 export interface Location {
   id: string;
-  latitude: string | null; // Prisma Decimal comes as string
-  longitude: string | null;
-  firstName: string | null;
-  lastName: string | null;
-  email: string | null;
-  phone: string | null;
-  unitNumber: string | null;
-  supportLevel: SupportLevel | null;
-  address: string | null;
-  sign: boolean;
-  signSize: string | null;
-  notes: string | null;
+  latitude: string; // Prisma Decimal comes as string (required)
+  longitude: string; // Prisma Decimal comes as string (required)
+
+  // Building-level data
+  address: string; // Base street address (no unit number)
+  postalCode: string | null;
+  province: string | null;
+  federalDistrict: string | null;
+  buildingUse: number | null;
+
+  // NAR + building metadata
+  locGuid: string | null;
+  buildingType: BuildingType;
+  totalUnits: number;
+  buildingNotes: string | null;
+
+  // Geocoding
   geocodeConfidence: number | null;
   geocodeProvider: GeocodeProvider | null;
+
+  // Audit
   createdByUserId: string | null;
   updatedByUserId: string | null;
   createdAt: string;
   updatedAt: string;
+
+  // Relations (optional, loaded via include)
+  addresses?: Address[];
+}
+
+export interface Address {
+  id: string;
+  locationId: string;
+
+  // Unit identification
+  unitNumber: string | null;
+  addrGuid: string | null;
+
+  // Occupant/contact info (per-unit)
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
+
+  // Canvassing data (per-unit)
+  supportLevel: SupportLevel | null;
+  sign: boolean;
+  signSize: string | null;
+  notes: string | null;
+
+  // Audit
+  createdByUserId: string | null;
+  updatedByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+
+  // Relations (optional, loaded via include)
+  location?: Location;
 }
 
 export interface LocationsListResponse {
@@ -401,17 +456,83 @@ export interface LocationsListResponse {
 
 export interface LocationStats {
   total: number;
-  supportLevels: {
-    LEVEL_1: number;
-    LEVEL_2: number;
-    LEVEL_3: number;
-    LEVEL_4: number;
-    NONE: number;
+  buildingTypes: {
+    SINGLE_FAMILY: number;
+    MULTI_UNIT: number;
+    MIXED_USE: number;
+    COMMERCIAL: number;
   };
-  signs: number;
   geocoded: number;
   ungeocoded: number;
+  confidence: {
+    high: number;
+    medium: number;
+    low: number;
+    none: number;
+    average: number | null;
+  };
+  providers: {
+    nominatim: number;
+    mapbox: number;
+    arcgis: number;
+    photon: number;
+    google: number;
+    locationiq: number;
+    manual: number;
+  };
 }
+
+export type LocationHistoryAction =
+  | 'CREATED'
+  | 'UPDATED'
+  | 'GEOCODED'
+  | 'BULK_GEOCODED'
+  | 'MOVED_ON_MAP'
+  | 'IMPORTED_CSV'
+  | 'IMPORTED_NAR';
+
+export interface LocationHistory {
+  id: string;
+  locationId: string;
+  userId: string | null;
+  user: {
+    id: string;
+    email: string;
+    name: string | null;
+    role: UserRole;
+  } | null;
+  action: LocationHistoryAction;
+  field: string | null;
+  oldValue: string | null;
+  newValue: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface LocationHistoryResponse {
+  history: LocationHistory[];
+  pagination: PaginationMeta;
+}
+
+export const LOCATION_HISTORY_ACTION_LABELS: Record<LocationHistoryAction, string> = {
+  CREATED: 'Created',
+  UPDATED: 'Updated',
+  GEOCODED: 'Geocoded',
+  BULK_GEOCODED: 'Bulk Re-Geocoded',
+  MOVED_ON_MAP: 'Moved on Map',
+  IMPORTED_CSV: 'Imported (CSV)',
+  IMPORTED_NAR: 'Imported (NAR)',
+};
+
+export const LOCATION_HISTORY_ACTION_COLORS: Record<LocationHistoryAction, string> = {
+  CREATED: 'green',
+  UPDATED: 'blue',
+  GEOCODED: 'orange',
+  BULK_GEOCODED: 'purple',
+  MOVED_ON_MAP: 'cyan',
+  IMPORTED_CSV: 'geekblue',
+  IMPORTED_NAR: 'magenta',
+};
 
 export interface MapSettings {
   id: string;
@@ -445,6 +566,7 @@ export interface LocationsListParams {
   search?: string;
   supportLevel?: SupportLevel;
   hasSign?: boolean;
+  confidenceLevel?: 'high' | 'medium' | 'low' | 'none';
   sortBy?: 'createdAt' | 'address' | 'supportLevel';
   sortOrder?: 'asc' | 'desc';
 }
@@ -581,6 +703,8 @@ export type SignupStatus = 'CONFIRMED' | 'CANCELLED';
 
 export type SignupSource = 'AUTHENTICATED' | 'PUBLIC' | 'ADMIN';
 
+export type RecurrenceFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY';
+
 export interface Shift {
   id: string;
   title: string;
@@ -595,6 +719,9 @@ export interface Shift {
   isPublic: boolean;
   cutId: string | null;
   cut?: { id: string; name: string } | null;
+  seriesId?: string | null;
+  series?: ShiftSeries;
+  isException?: boolean;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
@@ -621,6 +748,54 @@ export interface ShiftSignup {
     name: string | null;
     phone: string | null;
   };
+}
+
+export interface ShiftSeries {
+  id: string;
+  title: string;
+  description: string | null;
+  startTime: string;
+  endTime: string;
+  location: string | null;
+  maxVolunteers: number;
+  isPublic: boolean;
+  cutId: string | null;
+  cut?: { id: string; name: string } | null;
+  frequency: RecurrenceFrequency;
+  daysOfWeek: number[] | null;
+  startDate: string;
+  endDate: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  shifts?: Shift[];
+}
+
+export interface CreateShiftSeriesInput {
+  title: string;
+  description?: string;
+  startTime: string;
+  endTime: string;
+  location?: string;
+  maxVolunteers: number;
+  isPublic?: boolean;
+  cutId?: string;
+  frequency: RecurrenceFrequency;
+  daysOfWeek?: number[];
+  startDate: string;
+  endDate?: string;
+}
+
+export interface CalendarData {
+  dates: Record<string, {
+    count: number;
+    shifts: Shift[];
+  }>;
+}
+
+export interface EditMode {
+  mode: 'THIS' | 'FUTURE' | 'ALL';
+  fromDate?: string;
 }
 
 export interface ShiftsListResponse {
@@ -710,6 +885,7 @@ export interface LandingPage {
   mkdocsExportMode: MkdocsExportMode;
   mkdocsHideNav: boolean;
   mkdocsHideToc: boolean;
+  mkdocsSkipExport: boolean;
   published: boolean;
   seoTitle: string | null;
   seoDescription: string | null;
@@ -773,6 +949,8 @@ export interface ServicesStatus {
   n8n: { online: boolean; url: string };
   gitea: { online: boolean; url: string };
   mailhog: { online: boolean; url: string };
+  miniqr: { online: boolean; url: string };
+  excalidraw: { online: boolean; url: string };
 }
 
 export interface ServicesConfig {
@@ -780,11 +958,30 @@ export interface ServicesConfig {
   n8nPort: number;
   giteaPort: number;
   mailhogPort: number;
+  miniqrPort: number;
+  excalidrawPort: number;
   domain: string;
   nocodbSubdomain: string;
   n8nSubdomain: string;
   giteaSubdomain: string;
   mailhogSubdomain: string;
+  miniqrSubdomain: string;
+  excalidrawSubdomain: string;
+  // Listmonk (newsletter platform)
+  listmonkPort: number;
+  listmonkSubdomain: string;
+  // Code Server (web IDE)
+  codeServerPort: number;
+  codeServerSubdomain: string;
+  // MkDocs (documentation)
+  mkdocsPort: number;
+  mkdocsSubdomain: string;
+  // Grafana (metrics visualization)
+  grafanaPort: number;
+  grafanaSubdomain: string;
+  // Alertmanager (alert routing)
+  alertmanagerPort: number;
+  alertmanagerSubdomain: string;
 }
 
 // --- Site Settings ---
@@ -817,6 +1014,7 @@ export interface SiteSettings {
   enableMap: boolean;
   enableNewsletter: boolean;
   enableLandingPages: boolean;
+  enableMediaFeatures: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -854,6 +1052,31 @@ export interface PangolinConfig {
   domain: string;
 }
 
+export interface PangolinSite {
+  siteId: string;
+  name: string;
+  orgId: string;
+  niceId: string;
+  pubKey?: string;
+  subnet?: string;
+  address?: string;
+  megabytesIn?: number;
+  megabytesOut?: number;
+  lastSeen?: string;
+  online?: boolean;
+  type?: string;
+}
+
+export interface PangolinExitNode {
+  exitNodeId: string;
+  name: string;
+  location?: string;
+  region?: string;
+  online: boolean;
+  capacity?: number;
+  latency?: number;
+}
+
 export interface PangolinResource {
   resourceId: string;
   siteId: string;
@@ -862,9 +1085,47 @@ export interface PangolinResource {
   subdomain?: string;
   fullDomain?: string;
   ssl?: boolean;
+  blockAccess?: boolean;
   active?: boolean;
   proxyPort?: number;
   protocol?: string;
+  domainBindings?: string[];
+}
+
+export interface PangolinNewtStatus {
+  newtConfigured: boolean;
+  containerRunning: boolean;
+  containerStatus: string;
+  ready: boolean;
+  error?: string;
+}
+
+export interface NewtRestartResult {
+  success: boolean;
+  message: string;
+  output: string;
+}
+
+export interface PangolinCertificate {
+  certId: string;
+  domainId: string;
+  domain: string;
+  status: 'PENDING' | 'ACTIVE' | 'EXPIRED' | 'FAILED';
+  issuedAt?: string;
+  expiresAt?: string;
+  autoRenew?: boolean;
+  issuer?: string;
+}
+
+export interface PangolinConnectedClient {
+  clientId: string;
+  resourceId: string;
+  ipAddress: string;
+  connectedAt: string;
+  lastSeen: string;
+  bytesIn: number;
+  bytesOut: number;
+  online: boolean;
 }
 
 // --- Listmonk ---
@@ -951,7 +1212,8 @@ export interface NarServerImportResult {
 export interface NarImportProgress {
   status: 'loading-locations' | 'importing' | 'complete' | 'failed';
   totalRows: number;
-  created: number;
+  locationsCreated: number;
+  addressesCreated: number;
   skippedDuplicate: number;
   skippedOutOfBounds: number;
   skippedNonResidential: number;
@@ -985,3 +1247,181 @@ export interface ListmonkSyncAllResult {
     users: { total: number; success: number; failed: number; errors: string[] };
   };
 }
+
+// --- Observability / Monitoring ---
+
+export interface ServiceStatus {
+  online: boolean;
+  url: string;
+}
+
+export interface ObservabilityStatus {
+  prometheus: ServiceStatus;
+  grafana: ServiceStatus;
+  alertmanager: ServiceStatus;
+  cadvisor: ServiceStatus;
+  nodeExporter: ServiceStatus;
+  redisExporter: ServiceStatus;
+  gotify: ServiceStatus;
+}
+
+export interface MetricValue {
+  value: number;
+  unit: string;
+}
+
+export interface MetricsSummary {
+  apiUptime: MetricValue;
+  emailQueueSize: MetricValue;
+  requestRate: MetricValue;
+  emailErrorRate: MetricValue;
+  activeSessions: MetricValue;
+  activeCanvassSessions: MetricValue;
+  redisHealth: MetricValue;
+}
+
+export interface AlertInfo {
+  id: string;
+  severity: 'critical' | 'warning' | 'info';
+  name: string;
+  summary: string;
+  description?: string;
+  startsAt: string;
+}
+
+export interface AlertsResponse {
+  total: number;
+  critical: number;
+  warning: number;
+  info: number;
+  alerts: AlertInfo[];
+}
+
+// --- Email Templates ---
+
+export type EmailTemplateCategory = 'INFLUENCE' | 'MAP' | 'SYSTEM';
+
+export interface EmailTemplate {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  category: EmailTemplateCategory;
+  subjectLine: string;
+  htmlContent: string;
+  textContent: string;
+  isSystem: boolean;
+  isActive: boolean;
+  variables: EmailTemplateVariable[];
+  _count?: { versions: number; testLogs: number };
+  createdBy: { id: string; name: string; email: string };
+  updatedBy?: { id: string; name: string; email: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EmailTemplateVariable {
+  id: string;
+  key: string;
+  label: string;
+  description: string | null;
+  type: 'TEXT' | 'VIDEO';
+  videoId: number | null;
+  isRequired: boolean;
+  isConditional: boolean;
+  sampleValue: string | null;
+  sortOrder: number;
+}
+
+export interface EmailTemplateVersion {
+  id: string;
+  versionNumber: number;
+  subjectLine: string;
+  htmlContent: string;
+  textContent: string;
+  changeNotes: string | null;
+  createdBy: { id: string; name: string; email: string };
+  createdAt: string;
+}
+
+export interface EmailTemplateTestLog {
+  id: string;
+  recipientEmail: string;
+  testData: Record<string, string>;
+  success: boolean;
+  errorMessage: string | null;
+  sentBy: { id: string; name: string; email: string };
+  sentAt: string;
+}
+
+export interface EmailTemplatesListResponse {
+  templates: EmailTemplate[];
+  pagination: PaginationMeta;
+}
+
+export interface EmailTemplatesListParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  category?: EmailTemplateCategory;
+  isActive?: boolean;
+}
+
+export interface CreateEmailTemplateDto {
+  key: string;
+  name: string;
+  description?: string;
+  category: EmailTemplateCategory;
+  subjectLine: string;
+  htmlContent: string;
+  textContent: string;
+  isActive?: boolean;
+  variables?: CreateEmailTemplateVariableDto[];
+}
+
+export interface UpdateEmailTemplateDto {
+  name?: string;
+  description?: string;
+  category?: EmailTemplateCategory;
+  subjectLine?: string;
+  htmlContent?: string;
+  textContent?: string;
+  isActive?: boolean;
+  variables?: CreateEmailTemplateVariableDto[];
+}
+
+export interface CreateEmailTemplateVariableDto {
+  key: string;
+  label: string;
+  description?: string;
+  type?: 'TEXT' | 'VIDEO';
+  videoId?: number;
+  isRequired?: boolean;
+  isConditional?: boolean;
+  sampleValue?: string;
+  sortOrder?: number;
+}
+
+export interface ValidationResult {
+  valid: boolean;
+  errors: string[];
+  warnings?: string[];
+  extractedVariables?: string[];
+}
+
+export interface SendTestEmailDto {
+  recipientEmail: string;
+  testData: Record<string, string>;
+}
+
+export const EMAIL_TEMPLATE_CATEGORY_LABELS: Record<EmailTemplateCategory, string> = {
+  INFLUENCE: 'Influence',
+  MAP: 'Map',
+  SYSTEM: 'System',
+};
+
+export const EMAIL_TEMPLATE_CATEGORY_COLORS: Record<EmailTemplateCategory, string> = {
+  INFLUENCE: 'blue',
+  MAP: 'green',
+  SYSTEM: 'purple',
+};

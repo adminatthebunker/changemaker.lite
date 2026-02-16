@@ -21,6 +21,11 @@ export function registerAuthCallbacks(callbacks: {
   onAuthFailure = callbacks.onAuthFailure;
 }
 
+// Helper to get current callbacks (for use in other API clients)
+export function getAuthCallbacks() {
+  return { getTokens, onTokenRefresh, onAuthFailure };
+}
+
 // Request interceptor: attach access token
 api.interceptors.request.use((config) => {
   const { accessToken } = getTokens();

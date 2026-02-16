@@ -88,6 +88,23 @@ export const canvassVisitRateLimit = rateLimit({
   },
 });
 
+export const canvassBulkVisitRateLimit = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 5, // Stricter limit for bulk operations
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:canvass-visit-bulk:',
+  }),
+  message: {
+    error: {
+      message: 'Too many bulk visit recordings, please slow down',
+      code: 'CANVASS_BULK_VISIT_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
 export const gpsTrackingRateLimit = rateLimit({
   windowMs: 60 * 1000, // 1 minute
   max: 6,
@@ -124,7 +141,7 @@ export const canvassGeocodeRateLimit = rateLimit({
 
 export const authRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 20,
+  max: 10, // Reduced from 20 to prevent brute force attacks
   standardHeaders: true,
   legacyHeaders: false,
   store: new RedisStore({
@@ -135,6 +152,40 @@ export const authRateLimit = rateLimit({
     error: {
       message: 'Too many authentication attempts, please try again later',
       code: 'AUTH_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
+export const observabilityRateLimit = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 20, // 20 requests per minute (stricter than global 500/min)
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:observability:',
+  }),
+  message: {
+    error: {
+      message: 'Too many observability requests, please try again later',
+      code: 'OBSERVABILITY_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
+export const healthMetricsRateLimit = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 30, // 30 requests per minute
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:health-metrics:',
+  }),
+  message: {
+    error: {
+      message: 'Too many health check requests, please try again later',
+      code: 'HEALTH_METRICS_RATE_LIMIT_EXCEEDED',
     },
   },
 });

@@ -1,0 +1,50 @@
+# Multi-stage Dockerfile for Media API (Fastify)
+# Uses Drizzle ORM for media tables + Prisma for user auth
+
+FROM node:20-alpine AS base
+WORKDIR /app
+
+# Install ffmpeg for video metadata extraction
+RUN apk add --no-cache ffmpeg
+
+# Install dependencies
+COPY package*.json ./
+RUN npm ci --omit=dev
+
+# Copy Prisma schema and generate client (needed for auth middleware)
+COPY prisma ./prisma
+RUN npx prisma generate
+
+# Copy source code
+COPY src ./src
+COPY drizzle ./drizzle
+COPY drizzle.config.ts ./
+COPY tsconfig.json ./
+
+# Development stage with hot reload
+FROM base AS development
+RUN npm install tsx --save-dev
+CMD ["npx", "tsx", "watch", "src/media-server.ts"]
+
+# Build stage
+FROM base AS build
+RUN npm install typescript --save-dev
+RUN npm run build
+
+# Production stage
+FROM node:20-alpine AS production
+WORKDIR /app
+
+# Install ffmpeg for video metadata extraction
+RUN apk add --no-cache ffmpeg
+
+# Copy built files and node_modules
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/package.json ./
+COPY --from=build /app/prisma ./prisma
+
+# Run as non-root user
+USER node
+
+CMD ["node", "dist/media-server.js"]

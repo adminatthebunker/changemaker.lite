@@ -26,6 +26,19 @@ router.post(
   }
 );
 
+// POST /api/pages/validate — validate and repair MkDocs exports
+router.post(
+  '/validate',
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await pagesService.validateExports();
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 // GET /api/pages — list landing pages with pagination/filters
 router.get(
   '/',

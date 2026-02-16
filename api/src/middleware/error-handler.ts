@@ -31,11 +31,17 @@ export function errorHandler(
   }
 
   if (err instanceof ZodError) {
+    const fieldErrors = err.flatten().fieldErrors;
+    const errorCount = Object.keys(fieldErrors).length;
+
     res.status(400).json({
       error: {
         message: 'Validation error',
         code: 'VALIDATION_ERROR',
-        details: err.flatten().fieldErrors,
+        // Only expose details in development
+        ...(env.NODE_ENV === 'development' && { details: fieldErrors }),
+        // In production, only show count
+        ...(env.NODE_ENV === 'production' && { fieldCount: errorCount }),
       },
     });
     return;

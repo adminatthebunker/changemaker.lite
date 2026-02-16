@@ -1,38 +1,43 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Drawer, Spin, App, ConfigProvider, theme } from 'antd';
+import { Drawer, Spin, App, ConfigProvider, theme, Grid, Typography } from 'antd';
 import { MapContainer, useMapEvents } from 'react-leaflet';
+import MarkerClusterGroup from 'react-leaflet-cluster';
 import type { Map as LeafletMap } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+
+// Extend Leaflet Map type to include private animation properties
+declare module 'leaflet' {
+  interface Map {
+    _animatingZoom?: boolean;
+    _moving?: boolean;
+  }
+}
 import { useCanvassStore } from '@/stores/canvass.store';
 import { useTrackingStore } from '@/stores/tracking.store';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import { MAP_ADMIN_ROLES } from '@/types/api';
 import type { RecordVisitPayload } from '@/types/canvass';
-import VolunteerSessionBar from '@/components/canvass/VolunteerMapHeader';
 import VolunteerMapDrawer from '@/components/canvass/VolunteerMapDrawer';
 import MapCrosshair from '@/components/canvass/MapCrosshair';
-import CanvassMarker from '@/components/canvass/CanvassMarker';
+import CanvassMarkerGroup from '@/components/canvass/CanvassMarkerGroup';
 import WalkingRouteLine from '@/components/canvass/WalkingRouteLine';
 import GPSTracker from '@/components/canvass/GPSTracker';
-import CanvassBottomToolbar from '@/components/canvass/CanvassBottomToolbar';
-import CanvassLegend from '@/components/canvass/CanvassLegend';
 import VisitRecordingForm from '@/components/canvass/VisitRecordingForm';
 import LocationEditDrawer from '@/components/canvass/LocationEditDrawer';
 import AddLocationDrawer from '@/components/canvass/AddLocationDrawer';
 import CutOverlays from '@/components/map/CutOverlays';
-import CutOverlayControls from '@/components/map/CutOverlayControls';
 import DynamicTileLayer from '@/components/map/DynamicTileLayer';
-import TileLayerToggle from '@/components/map/TileLayerToggle';
 import NorthCompass from '@/components/map/NorthCompass';
-import AddressSearchOverlay from '@/components/canvass/AddressSearchOverlay';
 import VolunteerFooterNav from '@/components/VolunteerFooterNav';
+import BottomControlPanel from '@/components/canvass/BottomControlPanel';
 import { getPersistedTileLayer, persistTileLayer, getTileConfig } from '@/components/map/tileLayers';
+import { createClusterIcon, CLUSTER_CONFIG } from '@/components/canvass/canvassClusterUtils';
 const DEFAULT_CENTER: [number, number] = [45.42, -75.69];
 const DEFAULT_ZOOM = 13;
 
-function MapEventsHandler({ onMove }: { onMove: (map: LeafletMap) => void }) {
+function MapEventsHandler({ onMove, onZoom }: { onMove: (map: LeafletMap) => void; onZoom: (zoom: number) => void }) {
   const map = useMapEvents({
     moveend: () => {
       // Only trigger if not animating to prevent Leaflet state corruption
@@ -44,6 +49,7 @@ function MapEventsHandler({ onMove }: { onMove: (map: LeafletMap) => void }) {
       // Wait a tick for Leaflet to finish internal zoom state updates
       setTimeout(() => {
         if (!map._animatingZoom && !map._moving) {
+          onZoom(map.getZoom());
           onMove(map);
         }
       }, 100);
@@ -58,21 +64,23 @@ export default function VolunteerMapPage() {
   const { user } = useAuthStore();
   const { settings } = useSettingsStore();
   const trackingStore = useTrackingStore();
+  const screens = Grid.useBreakpoint();
 
   const {
     mode, activeCutId, session,
-    locations,
+    addresses, addressGroups,
     cuts, mapSettings,
     route, routeVisible, loadRoute, toggleRoute,
-    selectedLocationId, selectLocation,
+    selectedAddressId, selectAddress,
     gpsFollowing, setGpsFollowing,
-    loadAllLocations, loadCuts, loadMapSettings, loadSession,
+    loadAllAddresses, loadCuts, loadMapSettings, loadSession,
     enterSessionMode, exitSessionMode,
-    recordVisit, reset,
+    recordVisit, recordBulkVisit, goToNextUnitInBuilding, reset,
   } = useCanvassStore();
 
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [menuDrawerHeight, setMenuDrawerHeight] = useState(0);
   const [bottomSheetOpen, setBottomSheetOpen] = useState(false);
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
   const [addDrawerOpen, setAddDrawerOpen] = useState(false);
@@ -82,28 +90,28 @@ export default function VolunteerMapPage() {
   const [fullscreen, setFullscreen] = useState(false);
   const [visibleCutIds, setVisibleCutIds] = useState<Set<string>>(new Set());
   const [tileKey, setTileKey] = useState(getPersistedTileLayer);
+  const [currentZoom, setCurrentZoom] = useState(DEFAULT_ZOOM);
   const mapRef = useRef<LeafletMap | null>(null);
   const gpsPositionRef = useRef<{ lat: number; lng: number } | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const fetchTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const drawerBodyRef = useRef<HTMLDivElement | null>(null);
+  const fetchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const userRole = user?.role ?? 'TEMP';
   const isAdmin = MAP_ADMIN_ROLES.includes(userRole);
   const sessionActive = mode === 'session' && !!session;
+  const isMobile = !screens.md;
 
-  // Footer nav height + session bar height for positioning
+  // Footer nav height for positioning (no session bar, controls integrated into bottom panel)
   const FOOTER_HEIGHT = 56;
-  const SESSION_BAR_GAP = 4; // gap between session bar and footer
-  const SESSION_BAR_HEIGHT = sessionActive ? 40 + SESSION_BAR_GAP : 0;
-  const toolbarBottom = FOOTER_HEIGHT + SESSION_BAR_HEIGHT + 16;
 
   // ─── Initialize ──────────────────────────────────────────────────
   useEffect(() => {
     const init = async () => {
       setLoading(true);
       try {
-        await Promise.all([loadAllLocations(), loadCuts(), loadMapSettings()]);
+        await Promise.all([loadAllAddresses(), loadCuts(), loadMapSettings()]);
 
         // Check for existing active session
         await loadSession();
@@ -115,10 +123,10 @@ export default function VolunteerMapPage() {
         if (cutIdParam && !state.session) {
           await enterSessionMode(cutIdParam, shiftIdParam);
         } else if (state.session) {
-          // Re-load cut-filtered locations for existing session
+          // Re-load cut-filtered addresses for existing session
           const store = useCanvassStore.getState();
           if (store.session) {
-            await useCanvassStore.getState().loadLocations(store.session.cutId);
+            await useCanvassStore.getState().loadAddresses(store.session.cutId);
             useCanvassStore.setState({ mode: 'session', activeCutId: store.session.cutId });
           }
         }
@@ -177,13 +185,20 @@ export default function VolunteerMapPage() {
 
   // ─── Map Move Handler (Viewport Loading) ──────────────────────────
   const handleMapMove = useCallback((map: LeafletMap) => {
-    const b = map.getBounds();
+    const bounds = map.getBounds();
+    const zoom = map.getZoom();
+
+    // Add 10% padding like v1 for smoother panning
+    const padded = bounds.pad(0.1);
     const newBounds = {
-      minLat: b.getSouth(),
-      maxLat: b.getNorth(),
-      minLng: b.getWest(),
-      maxLng: b.getEast(),
+      minLat: padded.getSouth(),
+      maxLat: padded.getNorth(),
+      minLng: padded.getWest(),
+      maxLng: padded.getEast(),
     };
+
+    // Zoom-based limits (from v1 optimization)
+    const limit = zoom >= 15 ? 2000 : zoom >= 12 ? 1000 : 500;
 
     clearTimeout(fetchTimerRef.current);
     fetchTimerRef.current = setTimeout(() => {
@@ -194,19 +209,31 @@ export default function VolunteerMapPage() {
       abortControllerRef.current = new AbortController();
 
       if (mode === 'session' && activeCutId) {
-        useCanvassStore.getState().loadLocations(activeCutId, newBounds);
+        useCanvassStore.getState().loadAddresses(activeCutId, newBounds, limit);
       } else {
-        useCanvassStore.getState().loadAllLocations(newBounds);
+        useCanvassStore.getState().loadAllAddresses(newBounds, limit);
       }
-    }, 800); // Increased debounce to 800ms to allow zoom animations to complete
+    }, 1500); // Increased debounce to 1500ms to allow longer queries to complete
   }, [mode, activeCutId]);
 
   // ─── Handlers ────────────────────────────────────────────────────
 
-  const handleMarkerClick = useCallback((locationId: string) => {
-    selectLocation(locationId);
+  const handleMarkerClick = useCallback((addressId: string) => {
+    selectAddress(addressId);
     setBottomSheetOpen(true);
-  }, [selectLocation]);
+
+    // Auto-zoom to unclustered view if selecting a marker in a cluster
+    // This ensures the white selection ring is visible
+    const group = addressGroups.find(g =>
+      g.addresses.some(a => a.id === addressId)
+    );
+    if (group && mapRef.current) {
+      const currentZoom = mapRef.current.getZoom();
+      if (currentZoom < 18) {
+        mapRef.current.setView([group.latitude, group.longitude], 18, { animate: true });
+      }
+    }
+  }, [selectAddress, addressGroups]);
 
   const handleRecordVisit = useCallback(async (payload: RecordVisitPayload) => {
     setRecording(true);
@@ -217,6 +244,8 @@ export default function VolunteerMapPage() {
       if (pos) trackingStore.addEventPoint(pos.lat, pos.lng, 'VISIT_RECORDED');
       message.success('Visit recorded');
       setBottomSheetOpen(false);
+      // Clusters update reactively via addressGroups reference change
+      // No need to force refresh - React will detect the state change
     } catch {
       message.error('Failed to record visit');
     } finally {
@@ -225,30 +254,30 @@ export default function VolunteerMapPage() {
   }, [recordVisit, message, trackingStore]);
 
   const handleNextDoor = useCallback(() => {
-    const unvisited = locations.filter((l) => !l.lastVisit);
+    const unvisited = addresses.filter((a) => !a.lastVisit);
     if (unvisited.length === 0) {
-      message.info('All locations visited!');
+      message.info('All addresses visited!');
       return;
     }
 
     let target = unvisited[0]!;
     if (gpsPositionRef.current) {
       let nearest = Infinity;
-      for (const loc of unvisited) {
-        const dx = loc.latitude - gpsPositionRef.current.lat;
-        const dy = loc.longitude - gpsPositionRef.current.lng;
+      for (const addr of unvisited) {
+        const dx = addr.location.latitude - gpsPositionRef.current.lat;
+        const dy = addr.location.longitude - gpsPositionRef.current.lng;
         const dist = dx * dx + dy * dy;
         if (dist < nearest) {
           nearest = dist;
-          target = loc;
+          target = addr;
         }
       }
     }
 
-    selectLocation(target.id);
+    selectAddress(target.id);
     setBottomSheetOpen(true);
-    mapRef.current?.setView([target.latitude, target.longitude], 18, { animate: true });
-  }, [locations, selectLocation, message]);
+    mapRef.current?.setView([target.location.latitude, target.location.longitude], 18, { animate: true });
+  }, [addresses, selectAddress, message]);
 
   const handleGpsPositionChange = useCallback((lat: number, lng: number) => {
     gpsPositionRef.current = { lat, lng };
@@ -344,13 +373,49 @@ export default function VolunteerMapPage() {
     return () => document.removeEventListener('fullscreenchange', handler);
   }, []);
 
-  const selectedLocation = locations.find((l) => l.id === selectedLocationId) ?? null;
-  const visitedCount = locations.filter((l) => l.lastVisit).length;
+  // Measure menu drawer height when open
+  useEffect(() => {
+    if (!drawerOpen || !drawerBodyRef.current) {
+      setMenuDrawerHeight(0);
+      return;
+    }
+
+    const observer = new ResizeObserver((entries) => {
+      const height = entries[0].contentRect.height;
+      // Cap at 60vh to ensure map is always visible
+      setMenuDrawerHeight(Math.min(height, window.innerHeight * 0.6));
+    });
+
+    observer.observe(drawerBodyRef.current);
+    return () => observer.disconnect();
+  }, [drawerOpen]);
+
+  // Find selected address and its group
+  const selectedAddress = addresses.find((a) => a.id === selectedAddressId) ?? null;
+  const selectedGroup = selectedAddress
+    ? addressGroups.find((g) => g.addresses.some((a) => a.id === selectedAddressId))
+    : null;
+  const visitedCount = addresses.filter((a) => a.lastVisit).length;
+  const unvisitedInBuilding = selectedGroup
+    ? selectedGroup.addresses.filter((a) => !a.lastVisit).length
+    : 0;
 
   const center: [number, number] = mapSettings?.latitude && mapSettings?.longitude
     ? [parseFloat(mapSettings.latitude), parseFloat(mapSettings.longitude)]
     : DEFAULT_CENTER;
   const zoom = mapSettings?.zoom ?? DEFAULT_ZOOM;
+
+  // Memoize cluster config with zoom-aware radius
+  const memoizedClusterConfig = useMemo(() => {
+    // Zoom-aware cluster radius (like v1)
+    const maxClusterRadius = currentZoom >= 15 ? 30 : currentZoom >= 12 ? 50 : 80;
+
+    return {
+      ...CLUSTER_CONFIG,
+      maxClusterRadius,
+      iconCreateFunction: createClusterIcon,
+    };
+  }, [currentZoom]);
 
   if (loading) {
     return (
@@ -374,7 +439,18 @@ export default function VolunteerMapPage() {
       }}
     >
       <App>
-        <div ref={containerRef} style={{ position: 'relative', width: '100vw', height: '100vh' }}>
+        <div
+          ref={containerRef}
+          style={{
+            position: 'relative',
+            width: '100vw',
+            height: drawerOpen
+              ? `calc(100vh - ${FOOTER_HEIGHT}px - ${menuDrawerHeight}px)`
+              : '100vh',
+            transition: 'height 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+            overflow: 'hidden',
+          }}
+        >
 
           <MapContainer
             center={center}
@@ -383,21 +459,26 @@ export default function VolunteerMapPage() {
             zoomControl={false}
             ref={mapRef}
           >
-            <MapEventsHandler onMove={handleMapMove} />
+            <MapEventsHandler onMove={handleMapMove} onZoom={setCurrentZoom} />
             <DynamicTileLayer config={getTileConfig(tileKey)} />
 
             {/* Cut polygon overlays */}
             <CutOverlays cuts={cuts} visibleCutIds={visibleCutIds} />
 
-            {/* Location markers */}
-            {locations.map((loc) => (
-              <CanvassMarker
-                key={loc.id}
-                location={loc}
-                isSelected={loc.id === selectedLocationId}
-                onClick={() => handleMarkerClick(loc.id)}
-              />
-            ))}
+            {/* Address markers (grouped by building, clustered at low zoom) */}
+            <MarkerClusterGroup
+              key={currentZoom >= 18 ? 'unclustered' : 'clustered'}
+              {...memoizedClusterConfig}
+            >
+              {addressGroups.map((group) => (
+                <CanvassMarkerGroup
+                  key={group.locationId}
+                  group={group}
+                  selectedAddressId={selectedAddressId}
+                  onAddressClick={handleMarkerClick}
+                />
+              ))}
+            </MarkerClusterGroup>
 
             {/* Walking route (session mode) */}
             {sessionActive && routeVisible && route && <WalkingRouteLine route={route} />}
@@ -412,35 +493,21 @@ export default function VolunteerMapPage() {
           {/* Persistent crosshair at map center — tap center dot to add location */}
           <MapCrosshair onClick={handleAddAtCenter} />
 
-          {/* Legend — top-right, clear of bottom controls */}
-          <CanvassLegend />
+          {/* North compass — bottom-left, just above footer */}
+          <NorthCompass style={{ bottom: FOOTER_HEIGHT + 8, top: 'auto', left: 8 }} />
 
-          {/* North compass — below legend */}
-          <NorthCompass />
-
-          {/* Tile layer toggle — bottom-left */}
-          <TileLayerToggle activeKey={tileKey} onChange={handleTileChange} position="bottom-left" />
-
-          {/* Address search overlay */}
-          <AddressSearchOverlay onFlyTo={handleSearchFlyTo} />
-
-          {/* Cut overlay controls — top-left to avoid footer collision */}
-          {cuts.length > 0 && (
-            <CutOverlayControls
-              cuts={cuts}
-              visibleCutIds={visibleCutIds}
-              onToggleCut={handleToggleCut}
-              variant="public"
-              style={{ top: 10, bottom: 'auto', left: 10 }}
-            />
-          )}
-
-          {/* Floating toolbar — above footer + session bar */}
-          <CanvassBottomToolbar
+          {/* Bottom control panel — all controls consolidated */}
+          <BottomControlPanel
+            activeTileKey={tileKey}
+            onTileChange={handleTileChange}
+            sessionActive={sessionActive}
             visitedCount={visitedCount}
-            totalCount={locations.length}
+            totalCount={addresses.length}
             routeVisible={routeVisible}
             gpsFollowing={gpsFollowing}
+            fullscreen={fullscreen}
+            cuts={cuts}
+            visibleCutIds={visibleCutIds}
             onNextDoor={handleNextDoor}
             onToggleRoute={() => {
               if (!routeVisible && activeCutId) {
@@ -450,65 +517,92 @@ export default function VolunteerMapPage() {
               toggleRoute();
             }}
             onToggleGps={() => setGpsFollowing(!gpsFollowing)}
-            sessionActive={sessionActive}
-            onAddAtCenter={handleAddAtCenter}
-            fullscreen={fullscreen}
             onToggleFullscreen={handleToggleFullscreen}
-            onMenuOpen={() => setDrawerOpen(true)}
-            bottomOffset={toolbarBottom}
+            onAddAtCenter={handleAddAtCenter}
+            onToggleCut={handleToggleCut}
+            onSearchFlyTo={handleSearchFlyTo}
+            bottomOffset={FOOTER_HEIGHT}
           />
 
-          {/* Session bar — above footer nav, only when session active */}
-          {sessionActive && (
-            <VolunteerSessionBar
-              sessionCutName={session?.cut?.name}
-              sessionStartedAt={session?.startedAt}
-              onEndSession={handleEndSession}
-              endingSession={endingSession}
-              headerGradient={settings?.publicHeaderGradient}
-            />
-          )}
-
-          {/* Footer nav — bottom of screen */}
+          {/* Footer nav — stays at bottom, sits above drawer */}
           <VolunteerFooterNav
+            onMenuOpen={() => setDrawerOpen(!drawerOpen)}
+            menuActive={drawerOpen}
             style={{
               position: 'absolute',
               bottom: 0,
               left: 0,
               right: 0,
-              zIndex: 1000,
+              zIndex: 1200, // Above drawer (1150)
             }}
           />
 
-          {/* Left drawer — menu, stats, assignments, session picker */}
+          {/* Bottom drawer — menu, stats, assignments, session picker */}
           <VolunteerMapDrawer
             open={drawerOpen}
             onClose={() => setDrawerOpen(false)}
+            drawerBodyRef={drawerBodyRef}
             cuts={cuts}
             onStartSession={handleStartSession}
+            sessionActive={sessionActive}
+            sessionCutName={session?.cut?.name}
+            sessionStartedAt={session?.startedAt}
+            onEndSession={handleEndSession}
+            endingSession={endingSession}
           />
 
           {/* Bottom sheet — visit recording */}
           <Drawer
             placement="bottom"
-            open={bottomSheetOpen && !!selectedLocation}
-            onClose={() => { setBottomSheetOpen(false); selectLocation(null); }}
+            open={bottomSheetOpen && !!selectedAddress}
+            onClose={() => { setBottomSheetOpen(false); selectAddress(null); }}
             height="auto"
+            zIndex={1200}
+            title={
+              selectedAddress && (
+                <div style={{ textAlign: 'center', paddingBottom: 8 }}>
+                  {/* Drag handle indicator */}
+                  <div
+                    style={{
+                      width: 40,
+                      height: 4,
+                      background: 'rgba(255,255,255,0.3)',
+                      borderRadius: 2,
+                      margin: '0 auto 12px',
+                    }}
+                  />
+                  <Typography.Text strong>
+                    {selectedAddress.location.address}
+                    {selectedAddress.unitNumber && ` - Unit ${selectedAddress.unitNumber}`}
+                  </Typography.Text>
+                </div>
+              )
+            }
             styles={{
-              body: { padding: '12px 16px', maxHeight: '70vh', overflow: 'auto' },
-              header: { display: 'none' },
+              header: { padding: '12px 16px 0' },
+              body: {
+                padding: '12px 16px',
+                maxHeight: `calc(100vh - ${FOOTER_HEIGHT + 120}px - env(safe-area-inset-bottom))`,
+                overflow: 'auto',
+              },
             }}
             maskClosable
           >
-            {selectedLocation && (
+            {selectedAddress && (
               <>
                 <VisitRecordingForm
-                  location={selectedLocation}
+                  address={selectedAddress}
                   sessionId={session?.id}
                   shiftId={session?.shiftId ?? undefined}
                   onRecord={handleRecordVisit}
+                  onBulkRecord={async (payload) => {
+                    await recordBulkVisit(payload);
+                  }}
+                  onNextUnit={goToNextUnitInBuilding}
                   recording={recording}
                   userRole={userRole}
+                  isMultiUnit={selectedGroup?.isMultiUnit}
+                  unvisitedCountInBuilding={unvisitedInBuilding}
                 />
                 {isAdmin && (
                   <div style={{ marginTop: 8, textAlign: 'center' }}>
@@ -516,7 +610,7 @@ export default function VolunteerMapPage() {
                       onClick={() => { setBottomSheetOpen(false); setEditDrawerOpen(true); }}
                       style={{ fontSize: 12 }}
                     >
-                      Edit Location Details
+                      Edit Address Details
                     </a>
                   </div>
                 )}
@@ -524,11 +618,12 @@ export default function VolunteerMapPage() {
             )}
           </Drawer>
 
-          {/* Bottom sheet — location editing (admin only) */}
+          {/* Bottom sheet — address editing (admin only) */}
           <LocationEditDrawer
             open={editDrawerOpen}
             onClose={() => setEditDrawerOpen(false)}
-            location={selectedLocation}
+            location={selectedAddress as any} // TODO: Update LocationEditDrawer to work with Address
+            zIndex={1200}
           />
 
           {/* Bottom sheet — add new location + record visit */}
@@ -540,6 +635,7 @@ export default function VolunteerMapPage() {
             userRole={userRole}
             sessionId={session?.id}
             shiftId={session?.shiftId ?? undefined}
+            zIndex={1200}
           />
         </div>
       </App>

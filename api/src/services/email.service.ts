@@ -5,6 +5,9 @@ import * as path from 'path';
 import { env } from '../config/env';
 import { logger } from '../utils/logger';
 import { siteSettingsService } from '../modules/settings/settings.service';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
 
 interface SendEmailOptions {
   to: string;
@@ -32,8 +35,16 @@ interface SendCampaignEmailOptions {
   campaignTitle: string;
 }
 
-// In-memory template cache
+// In-memory template cache (filesystem)
 const templateCache = new Map<string, string>();
+
+// Database template cache
+interface DatabaseTemplate {
+  html: string;
+  text: string;
+  subject: string;
+}
+const databaseTemplateCache = new Map<string, DatabaseTemplate>();
 
 class EmailService {
   private transporter: Transporter;
@@ -91,26 +102,219 @@ class EmailService {
     }
   }
 
+  /**
+   * Load template from database (with caching)
+   */
+  private async loadTemplateFromDatabase(key: string): Promise<DatabaseTemplate | null> {
+    // Check cache first
+    const cached = databaseTemplateCache.get(key);
+    if (cached) {
+      return cached;
+    }
+
+    try {
+      const template = await prisma.emailTemplate.findUnique({
+        where: { key, isActive: true },
+      });
+
+      if (!template) {
+        return null;
+      }
+
+      const dbTemplate: DatabaseTemplate = {
+        html: template.htmlContent,
+        text: template.textContent,
+        subject: template.subjectLine,
+      };
+
+      // Cache for future use
+      databaseTemplateCache.set(key, dbTemplate);
+
+      logger.debug(`Loaded template "${key}" from database`);
+      return dbTemplate;
+    } catch (error) {
+      logger.error(`Failed to load template "${key}" from database:`, error);
+      return null;
+    }
+  }
+
+  /**
+   * Load template - checks database first, falls back to filesystem
+   * @param name Template key (e.g., "campaign-email")
+   * @param type File type (html or txt) - only used for filesystem fallback
+   */
   loadTemplate(name: string, type: 'html' | 'txt'): string {
     const key = `${name}.${type}`;
     const cached = templateCache.get(key);
     if (cached) return cached;
 
+    // Filesystem loading (legacy fallback)
     const templatePath = path.join(process.cwd(), 'src', 'templates', 'email', `${name}.${type}`);
     const content = fs.readFileSync(templatePath, 'utf-8');
     templateCache.set(key, content);
+    logger.warn(`Template "${name}" loaded from filesystem (not in database)`);
     return content;
   }
 
-  processTemplate(template: string, vars: Record<string, string>): string {
+  /**
+   * Clear database template cache
+   * @param key Optional specific template key to clear. If not provided, clears all.
+   */
+  clearDatabaseCache(key?: string): void {
+    if (key) {
+      databaseTemplateCache.delete(key);
+      logger.debug(`Cleared database cache for template: ${key}`);
+    } else {
+      databaseTemplateCache.clear();
+      logger.debug('Cleared all database template cache');
+    }
+  }
+
+  escapeHtml(unsafe: string): string {
+    return unsafe
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#x27;');
+  }
+
+  /**
+   * Fetch video metadata from Media API
+   */
+  private async getVideoMetadata(videoId: number): Promise<{
+    id: number;
+    title: string;
+    thumbnailUrl: string;
+    streamUrl: string;
+  } | null> {
+    try {
+      const mediaApiUrl = env.MEDIA_API_PUBLIC_URL || 'http://media-api:4100';
+      const response = await fetch(`${mediaApiUrl}/api/videos/${videoId}/metadata`);
+      if (!response.ok) return null;
+      return await response.json();
+    } catch (error) {
+      logger.error(`Failed to fetch video ${videoId} metadata:`, error);
+      return null;
+    }
+  }
+
+  async processTemplate(
+    template: string,
+    vars: Record<string, string>,
+    variableDefinitions?: Array<{ key: string; type: string; videoId?: number }>
+  ): Promise<string> {
     let result = template;
+
+    // Process VIDEO variables first (async)
+    if (variableDefinitions) {
+      for (const varDef of variableDefinitions) {
+        if (varDef.type === 'VIDEO' && varDef.videoId) {
+          const video = await this.getVideoMetadata(varDef.videoId);
+          if (video) {
+            const publicUrl = env.ADMIN_URL || 'http://localhost:3000';
+            const videoHtml = `
+              <table cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; margin: 0 auto;">
+                <tr>
+                  <td>
+                    <a href="${publicUrl}/media/${video.id}" style="display: block; text-decoration: none;">
+                      <img src="${video.thumbnailUrl}"
+                           alt="${this.escapeHtml(video.title)}"
+                           style="width: 100%; max-width: 600px; height: auto; display: block; border-radius: 8px;" />
+                    </a>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding-top: 12px; text-align: center;">
+                    <a href="${publicUrl}/media/${video.id}"
+                       style="display: inline-block; padding: 12px 24px; background-color: #0066cc; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600;">
+                      ▶ Watch Video: ${this.escapeHtml(video.title)}
+                    </a>
+                  </td>
+                </tr>
+              </table>
+            `.trim();
+
+            result = result.replace(
+              new RegExp(`\\{\\{${varDef.key}\\}\\}`, 'g'),
+              videoHtml
+            );
+          } else {
+            // Fallback if video not found
+            result = result.replace(
+              new RegExp(`\\{\\{${varDef.key}\\}\\}`, 'g'),
+              `<p style="color: #999; font-style: italic;">[Video not available]</p>`
+            );
+          }
+        }
+      }
+    }
 
     // Handle {{#if VAR}}...{{/if}} conditionals
     result = result.replace(/\{\{#if (\w+)\}\}([\s\S]*?)\{\{\/if\}\}/g, (_match, varName, content) => {
       return vars[varName] ? content : '';
     });
 
-    // Handle {{VAR}} replacements
+    // Handle TEXT {{VAR}} replacements with HTML escaping
+    for (const [key, value] of Object.entries(vars)) {
+      const escapedValue = this.escapeHtml(value);
+      result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), escapedValue);
+    }
+
+    return result;
+  }
+
+  /**
+   * Process text template (for plain text emails)
+   */
+  async processTextTemplate(
+    template: string,
+    vars: Record<string, string>,
+    variableDefinitions?: Array<{ key: string; type: string; videoId?: number }>
+  ): Promise<string> {
+    let result = template;
+
+    // VIDEO variables in text emails: plain text link
+    if (variableDefinitions) {
+      for (const varDef of variableDefinitions) {
+        if (varDef.type === 'VIDEO' && varDef.videoId) {
+          const video = await this.getVideoMetadata(varDef.videoId);
+          if (video) {
+            const publicUrl = env.ADMIN_URL || 'http://localhost:3000';
+            const textLink = `Watch Video: ${video.title}\n${publicUrl}/media/${video.id}`;
+            result = result.replace(
+              new RegExp(`\\{\\{${varDef.key}\\}\\}`, 'g'),
+              textLink
+            );
+          } else {
+            result = result.replace(
+              new RegExp(`\\{\\{${varDef.key}\\}\\}`, 'g'),
+              '[Video not available]'
+            );
+          }
+        }
+      }
+    }
+
+    // Process TEXT variables (no HTML escaping in plain text)
+    for (const [key, value] of Object.entries(vars)) {
+      result = result.replace(
+        new RegExp(`\\{\\{${key}\\}\\}`, 'g'),
+        value
+      );
+    }
+
+    return result;
+  }
+
+  /**
+   * Process subject line template
+   * Same as processTemplate but without HTML escaping
+   */
+  processSubject(subject: string, vars: Record<string, string>): string {
+    let result = subject;
+
+    // Handle {{VAR}} replacements (no HTML escaping for subject lines)
     for (const [key, value] of Object.entries(vars)) {
       result = result.replace(new RegExp(`\\{\\{${key}\\}\\}`, 'g'), value);
     }
@@ -192,10 +396,7 @@ class EmailService {
   }
 
   async sendCampaignEmail(options: SendCampaignEmailOptions): Promise<SendEmailResult> {
-    const htmlTemplate = this.loadTemplate('campaign-email', 'html');
-    const txtTemplate = this.loadTemplate('campaign-email', 'txt');
     const orgName = await this.getOrganizationName();
-
     const vars: Record<string, string> = {
       CAMPAIGN_TITLE: options.campaignTitle,
       MESSAGE: options.message,
@@ -208,12 +409,30 @@ class EmailService {
       TIMESTAMP: new Date().toISOString(),
     };
 
-    const html = this.processTemplate(htmlTemplate, vars);
-    const text = this.processTemplate(txtTemplate, vars);
+    // Try database first
+    const dbTemplate = await this.loadTemplateFromDatabase('campaign-email');
+
+    let html: string, text: string, subject: string;
+
+    if (dbTemplate) {
+      // Use database template
+      html = this.processTemplate(dbTemplate.html, vars);
+      text = this.processTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+      logger.debug('Using campaign email template from database');
+    } else {
+      // Fallback to filesystem
+      const htmlTemplate = this.loadTemplate('campaign-email', 'html');
+      const txtTemplate = this.loadTemplate('campaign-email', 'txt');
+      html = this.processTemplate(htmlTemplate, vars);
+      text = this.processTemplate(txtTemplate, vars);
+      subject = options.subject; // Use provided subject for filesystem fallback
+      logger.warn('Using campaign email template from filesystem (fallback)');
+    }
 
     return this.sendEmail({
       to: options.recipientEmail,
-      subject: options.subject,
+      subject,
       replyTo: options.userEmail,
       html,
       text,
@@ -229,10 +448,7 @@ class EmailService {
     verificationUrl: string;
     reportUrl: string;
   }): Promise<SendEmailResult> {
-    const htmlTemplate = this.loadTemplate('response-verification', 'html');
-    const txtTemplate = this.loadTemplate('response-verification', 'txt');
     const orgName = await this.getOrganizationName();
-
     const vars: Record<string, string> = {
       CAMPAIGN_TITLE: options.campaignTitle,
       RESPONSE_TYPE: options.responseType.replace(/_/g, ' '),
@@ -247,12 +463,30 @@ class EmailService {
       TIMESTAMP: new Date().toISOString(),
     };
 
-    const html = this.processTemplate(htmlTemplate, vars);
-    const text = this.processTemplate(txtTemplate, vars);
+    // Try database first
+    const dbTemplate = await this.loadTemplateFromDatabase('response-verification');
+
+    let html: string, text: string, subject: string;
+
+    if (dbTemplate) {
+      // Use database template
+      html = this.processTemplate(dbTemplate.html, vars);
+      text = this.processTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+      logger.debug('Using response verification template from database');
+    } else {
+      // Fallback to filesystem
+      const htmlTemplate = this.loadTemplate('response-verification', 'html');
+      const txtTemplate = this.loadTemplate('response-verification', 'txt');
+      html = this.processTemplate(htmlTemplate, vars);
+      text = this.processTemplate(txtTemplate, vars);
+      subject = `Verify Response — ${options.campaignTitle}`;
+      logger.warn('Using response verification template from filesystem (fallback)');
+    }
 
     return this.sendEmail({
       to: options.recipientEmail,
-      subject: `Verify Response — ${options.campaignTitle}`,
+      subject,
       html,
       text,
     });

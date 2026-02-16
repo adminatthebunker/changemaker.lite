@@ -109,59 +109,64 @@ class ListmonkSyncService {
     await this.ensureInitialized();
     const result: BulkSyncResult = { total: 0, success: 0, failed: 0, errors: [] };
 
-    const locations = await prisma.location.findMany({
+    // Query addresses (unit-level) with email, include location for street address
+    const addresses = await prisma.address.findMany({
       where: { email: { not: null } },
       select: {
         email: true,
         firstName: true,
         lastName: true,
-        address: true,
         supportLevel: true,
         sign: true,
         signSize: true,
         phone: true,
+        location: {
+          select: {
+            address: true,
+          },
+        },
       },
     });
 
-    result.total = locations.length;
+    result.total = addresses.length;
     const allContactsId = this.listIds['All Contacts'];
     const locationsAllId = this.listIds['Locations - All'];
 
-    for (const loc of locations) {
-      if (!loc.email) continue;
+    for (const addr of addresses) {
+      if (!addr.email) continue;
       try {
         const listIds = [allContactsId, locationsAllId];
 
         // Add support level list
-        if (loc.supportLevel && SUPPORT_LEVEL_LIST_MAP[loc.supportLevel]) {
-          const levelListId = this.listIds[SUPPORT_LEVEL_LIST_MAP[loc.supportLevel]];
+        if (addr.supportLevel && SUPPORT_LEVEL_LIST_MAP[addr.supportLevel]) {
+          const levelListId = this.listIds[SUPPORT_LEVEL_LIST_MAP[addr.supportLevel]];
           if (levelListId) listIds.push(levelListId);
         }
 
         // Add sign list
-        if (loc.sign) {
+        if (addr.sign) {
           const signListId = this.listIds['Has Campaign Sign'];
           if (signListId) listIds.push(signListId);
         }
 
-        const name = [loc.firstName, loc.lastName].filter(Boolean).join(' ');
+        const name = [addr.firstName, addr.lastName].filter(Boolean).join(' ');
         await listmonkClient.upsertSubscriber(
-          loc.email,
+          addr.email,
           name,
           listIds,
           {
             source: 'location',
-            address: loc.address || null,
-            support_level: loc.supportLevel || null,
-            sign: loc.sign,
-            sign_size: loc.signSize || null,
-            phone: loc.phone || null,
+            address: addr.location.address || null,
+            support_level: addr.supportLevel || null,
+            sign: addr.sign,
+            sign_size: addr.signSize || null,
+            phone: addr.phone || null,
           },
         );
         result.success++;
       } catch (err) {
         result.failed++;
-        const msg = `Failed to sync location ${loc.email}: ${err instanceof Error ? err.message : String(err)}`;
+        const msg = `Failed to sync address ${addr.email}: ${err instanceof Error ? err.message : String(err)}`;
         result.errors.push(msg);
         logger.warn(msg);
       }

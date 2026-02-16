@@ -35,6 +35,49 @@ export const VISIT_OUTCOME_COLORS: Record<VisitOutcome, string> = {
 
 // --- Interfaces ---
 
+export interface Location {
+  id: string;
+  latitude: number;
+  longitude: number;
+  address: string;
+  buildingNotes: string | null;
+}
+
+export interface Address {
+  id: string;
+  locationId: string;
+  unitNumber: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
+  supportLevel: SupportLevel | null;
+  sign: boolean;
+  signSize: string | null;
+  notes: string | null;
+}
+
+export interface CanvassAddress extends Address {
+  location: Location;
+  lastVisit: {
+    outcome: VisitOutcome;
+    visitedAt: string;
+    visitorName: string | null;
+    isMyVisit: boolean;
+  } | null;
+}
+
+export interface AddressGroup {
+  locationId: string;
+  latitude: number;
+  longitude: number;
+  baseAddress: string;
+  buildingNotes: string | null;
+  addresses: CanvassAddress[];
+  isMultiUnit: boolean;
+}
+
+// Deprecated: kept for backward compatibility, use CanvassAddress instead
 export interface CanvassLocation {
   id: string;
   latitude: number;
@@ -95,7 +138,7 @@ export interface MyCanvassStats {
 }
 
 export interface RecordVisitPayload {
-  locationId: string;
+  addressId: string; // Changed from locationId
   outcome: VisitOutcome;
   supportLevel?: SupportLevel;
   signRequested?: boolean;
@@ -107,9 +150,17 @@ export interface RecordVisitPayload {
   updateLocation?: boolean;
 }
 
+export interface BulkRecordVisitPayload {
+  locationId: string; // Building ID
+  outcome: 'NOT_HOME' | 'REFUSED' | 'MOVED'; // Only non-contact outcomes
+  notes?: string;
+  sessionId?: string;
+  shiftId?: string;
+}
+
 export interface CanvassVisit {
   id: string;
-  locationId: string;
+  addressId: string; // Changed from locationId
   userId: string;
   outcome: VisitOutcome;
   supportLevel: SupportLevel | null;
@@ -118,7 +169,11 @@ export interface CanvassVisit {
   notes: string | null;
   durationSeconds: number | null;
   visitedAt: string;
-  location?: { id: string; address: string | null; unitNumber: string | null };
+  address?: {
+    id: string;
+    unitNumber: string | null;
+    location: { address: string };
+  };
   user?: { id: string; name: string | null; email: string };
 }
 

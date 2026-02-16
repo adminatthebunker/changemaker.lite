@@ -1,12 +1,16 @@
 import { create } from 'zustand';
 import axios from 'axios';
+import { message } from 'antd';
 import { api } from '@/lib/api';
 import type {
-  CanvassLocation,
+  CanvassAddress,
+  AddressGroup,
   WalkingRoute,
   CanvassSession,
   RecordVisitPayload,
+  BulkRecordVisitPayload,
   CanvassVisit,
+  CanvassLocation,
 } from '@/types/canvass';
 import type { PublicCut, MapSettings, ReverseGeocodeResult, GeocodeResult } from '@/types/api';
 
@@ -19,9 +23,10 @@ interface CanvassState {
   session: CanvassSession | null;
   sessionLoading: boolean;
 
-  // Locations
-  locations: CanvassLocation[];
-  locationsLoading: boolean;
+  // Addresses (replaces locations)
+  addresses: CanvassAddress[];
+  addressGroups: AddressGroup[]; // Grouped by building
+  addressesLoading: boolean;
 
   // Cuts & map settings
   cuts: PublicCut[];
@@ -31,14 +36,14 @@ interface CanvassState {
   route: WalkingRoute | null;
   routeVisible: boolean;
 
-  // Selected location
-  selectedLocationId: string | null;
+  // Selected address
+  selectedAddressId: string | null;
 
   // GPS
   gpsFollowing: boolean;
 
   // Actions — data loading
-  loadAllLocations: () => Promise<void>;
+  loadAllAddresses: (bounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number }, limit?: number) => Promise<void>;
   loadCuts: () => Promise<void>;
   loadMapSettings: () => Promise<void>;
   loadSession: () => Promise<void>;
@@ -50,19 +55,88 @@ interface CanvassState {
   startSession: (cutId: string, shiftId?: string, lat?: number, lng?: number) => Promise<CanvassSession>;
   endSession: () => Promise<void>;
 
-  // Actions — location management
-  loadLocations: (cutId: string) => Promise<void>;
+  // Actions — address management
+  loadAddresses: (cutId: string, bounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number }, limit?: number) => Promise<void>;
   recordVisit: (payload: RecordVisitPayload) => Promise<CanvassVisit>;
-  updateLocationFields: (id: string, data: Record<string, unknown>) => Promise<void>;
-  addLocation: (data: Record<string, unknown>) => Promise<CanvassLocation>;
+  recordBulkVisit: (payload: BulkRecordVisitPayload) => Promise<{ created: number; visits: CanvassVisit[] }>;
+  updateAddressFields: (id: string, data: Record<string, unknown>) => Promise<void>;
+  addLocation: (data: Record<string, unknown>) => Promise<CanvassLocation>; // Still creates location
   reverseGeocode: (lat: number, lng: number) => Promise<ReverseGeocodeResult>;
   geocodeSearch: (address: string) => Promise<GeocodeResult>;
 
+  // Actions — navigation
+  goToNextUnitInBuilding: () => void;
+
   // Actions — UI
-  selectLocation: (id: string | null) => void;
+  selectAddress: (id: string | null) => void;
   toggleRoute: () => void;
   setGpsFollowing: (v: boolean) => void;
   reset: () => void;
+}
+
+// Helper function to group addresses by location
+// Memoized grouping to avoid re-sorting unchanged groups
+function groupAddressesByLocation(
+  addresses: CanvassAddress[],
+  previousGroups?: AddressGroup[]
+): AddressGroup[] {
+  const groups = new Map<string, CanvassAddress[]>();
+
+  // Create map of location ID → addresses
+  for (const addr of addresses) {
+    const locId = addr.location.id;
+    if (!groups.has(locId)) {
+      groups.set(locId, []);
+    }
+    groups.get(locId)!.push(addr);
+  }
+
+  // Build address groups, reusing previous sorted arrays when possible
+  const previousGroupMap = new Map(
+    previousGroups?.map(g => [g.locationId, g]) || []
+  );
+
+  return Array.from(groups.entries()).map(([locationId, addrs]) => {
+    const prevGroup = previousGroupMap.get(locationId);
+
+    // If group unchanged (same address IDs), reuse previous group
+    if (prevGroup && addrs.length === prevGroup.addresses.length) {
+      const prevIds = new Set(prevGroup.addresses.map(a => a.id));
+      const currIds = new Set(addrs.map(a => a.id));
+      if ([...currIds].every(id => prevIds.has(id))) {
+        // Update visit data but keep sort order
+        return {
+          ...prevGroup,
+          addresses: prevGroup.addresses.map(prevAddr => {
+            const currAddr = addrs.find(a => a.id === prevAddr.id);
+            return currAddr || prevAddr;
+          }),
+        };
+      }
+    }
+
+    // Need to sort (new addresses or order changed)
+    const sorted = addrs.sort((a, b) => {
+      if (!a.unitNumber) return -1;
+      if (!b.unitNumber) return 1;
+      const aNum = parseInt(a.unitNumber);
+      const bNum = parseInt(b.unitNumber);
+      if (isNaN(aNum)) return 1;
+      if (isNaN(bNum)) return -1;
+      return aNum - bNum;
+    });
+
+    const first = sorted[0]!;
+    return {
+      locationId,
+      latitude: first.location.latitude,
+      longitude: first.location.longitude,
+      baseAddress: first.location.address,
+      buildingNotes: first.location.buildingNotes,
+      addresses: sorted,
+      isMultiUnit: sorted.length > 1,
+    };
+  });
 }
 
 export const useCanvassStore = create<CanvassState>((set, get) => ({
@@ -70,39 +144,43 @@ export const useCanvassStore = create<CanvassState>((set, get) => ({
   activeCutId: null,
   session: null,
   sessionLoading: false,
-  locations: [],
-  locationsLoading: false,
+  addresses: [],
+  addressGroups: [],
+  addressesLoading: false,
   cuts: [],
   mapSettings: null,
   route: null,
   routeVisible: false,
-  selectedLocationId: null,
+  selectedAddressId: null,
   gpsFollowing: true,
 
   // ─── Data Loading ──────────────────────────────────────────────────
 
-  loadAllLocations: async (bounds?: {
+  loadAllAddresses: async (bounds?: {
     minLat: number;
     maxLat: number;
     minLng: number;
     maxLng: number;
-  }) => {
-    set({ locationsLoading: true });
+  }, limit?: number) => {
+    set({ addressesLoading: true });
     try {
-      let url = '/map/canvass/locations';
+      const params = new URLSearchParams();
       if (bounds) {
-        const params = new URLSearchParams({
-          minLat: bounds.minLat.toString(),
-          maxLat: bounds.maxLat.toString(),
-          minLng: bounds.minLng.toString(),
-          maxLng: bounds.maxLng.toString(),
-        });
-        url += `?${params}`;
+        params.set('minLat', bounds.minLat.toString());
+        params.set('maxLat', bounds.maxLat.toString());
+        params.set('minLng', bounds.minLng.toString());
+        params.set('maxLng', bounds.maxLng.toString());
       }
+      if (limit) {
+        params.set('limit', limit.toString());
+      }
+      const url = `/map/canvass/locations${params.toString() ? `?${params}` : ''}`;
       const { data } = await api.get(url);
-      set({ locations: data });
+      const addresses = data as CanvassAddress[];
+      const groups = groupAddressesByLocation(addresses);
+      set({ addresses, addressGroups: groups });
     } finally {
-      set({ locationsLoading: false });
+      set({ addressesLoading: false });
     }
   },
 
@@ -140,31 +218,35 @@ export const useCanvassStore = create<CanvassState>((set, get) => ({
     }
   },
 
-  loadLocations: async (
+  loadAddresses: async (
     cutId,
     bounds?: {
       minLat: number;
       maxLat: number;
       minLng: number;
       maxLng: number;
-    }
+    },
+    limit?: number
   ) => {
-    set({ locationsLoading: true });
+    set({ addressesLoading: true });
     try {
-      let url = `/map/canvass/cuts/${cutId}/locations`;
+      const params = new URLSearchParams();
       if (bounds) {
-        const params = new URLSearchParams({
-          minLat: bounds.minLat.toString(),
-          maxLat: bounds.maxLat.toString(),
-          minLng: bounds.minLng.toString(),
-          maxLng: bounds.maxLng.toString(),
-        });
-        url += `?${params}`;
+        params.set('minLat', bounds.minLat.toString());
+        params.set('maxLat', bounds.maxLat.toString());
+        params.set('minLng', bounds.minLng.toString());
+        params.set('maxLng', bounds.maxLng.toString());
       }
+      if (limit) {
+        params.set('limit', limit.toString());
+      }
+      const url = `/map/canvass/cuts/${cutId}/locations${params.toString() ? `?${params}` : ''}`;
       const { data } = await api.get(url);
-      set({ locations: data });
+      const addresses = data as CanvassAddress[];
+      const groups = groupAddressesByLocation(addresses);
+      set({ addresses, addressGroups: groups });
     } finally {
-      set({ locationsLoading: false });
+      set({ addressesLoading: false });
     }
   },
 
@@ -197,13 +279,15 @@ export const useCanvassStore = create<CanvassState>((set, get) => ({
       set({ session: data });
     }
 
-    // Load cut-filtered locations
-    set({ locationsLoading: true, mode: 'session', activeCutId: cutId });
+    // Load cut-filtered addresses
+    set({ addressesLoading: true, mode: 'session', activeCutId: cutId });
     try {
       const { data } = await api.get(`/map/canvass/cuts/${cutId}/locations`);
-      set({ locations: data });
+      const addresses = data as CanvassAddress[];
+      const groups = groupAddressesByLocation(addresses);
+      set({ addresses, addressGroups: groups });
     } finally {
-      set({ locationsLoading: false });
+      set({ addressesLoading: false });
     }
   },
 
@@ -219,8 +303,8 @@ export const useCanvassStore = create<CanvassState>((set, get) => ({
       route: null,
       routeVisible: false,
     });
-    // Reload all locations
-    await get().loadAllLocations();
+    // Reload all addresses
+    await get().loadAllAddresses();
   },
 
   startSession: async (cutId, shiftId, lat, lng) => {
@@ -241,47 +325,100 @@ export const useCanvassStore = create<CanvassState>((set, get) => ({
     set({ session: null });
   },
 
-  // ─── Location Management ───────────────────────────────────────────
+  // ─── Address Management ────────────────────────────────────────────
 
   recordVisit: async (payload) => {
     const { data } = await api.post('/map/canvass/visits', payload);
 
-    // Optimistic update: mark the location as visited in local state
-    set((state) => ({
-      locations: state.locations.map((loc) =>
-        loc.id === payload.locationId
+    // Optimistic update: mark the address as visited in local state
+    set((state) => {
+      const updatedAddresses = state.addresses.map((addr) =>
+        addr.id === payload.addressId
           ? {
-              ...loc,
+              ...addr,
               lastVisit: {
                 outcome: payload.outcome,
                 visitedAt: new Date().toISOString(),
                 visitorName: null,
                 isMyVisit: true,
               },
+              supportLevel: payload.supportLevel || addr.supportLevel,
+              sign: payload.signRequested !== undefined ? payload.signRequested : addr.sign,
+              signSize: payload.signSize || addr.signSize,
             }
-          : loc,
-      ),
-      selectedLocationId: null,
-    }));
+          : addr
+      );
+
+      return {
+        addresses: updatedAddresses,
+        addressGroups: groupAddressesByLocation(updatedAddresses, state.addressGroups),  // Pass previous groups
+        selectedAddressId: null,
+      };
+    });
 
     return data;
   },
 
-  updateLocationFields: async (id, data) => {
+  recordBulkVisit: async (payload) => {
+    const { data } = await api.post('/map/canvass/visits/bulk', payload);
+
+    message.success(`Recorded ${data.created} visits`);
+
+    // Reload addresses to reflect changes
+    const { activeCutId } = get();
+    if (activeCutId) {
+      await get().loadAddresses(activeCutId);
+    } else {
+      await get().loadAllAddresses();
+    }
+
+    return data;
+  },
+
+  updateAddressFields: async (id, data) => {
     await api.put(`/map/canvass/locations/${id}`, data);
 
-    // Optimistic update in locations array
-    set((state) => ({
-      locations: state.locations.map((loc) =>
-        loc.id === id
+    // Optimistic update in addresses array
+    set((state) => {
+      const updatedAddresses = state.addresses.map((addr) =>
+        addr.id === id
           ? {
-              ...loc,
+              ...addr,
               ...data,
-              // Keep lastVisit, latitude, longitude from existing
+              // Keep lastVisit, location from existing
             }
-          : loc,
-      ),
-    }));
+          : addr
+      );
+
+      return {
+        addresses: updatedAddresses,
+        addressGroups: groupAddressesByLocation(updatedAddresses, state.addressGroups),
+      };
+    });
+  },
+
+  goToNextUnitInBuilding: () => {
+    const { selectedAddressId, addressGroups } = get();
+    if (!selectedAddressId) return;
+
+    // Find current address's building
+    const currentGroup = addressGroups.find((g) =>
+      g.addresses.some((a) => a.id === selectedAddressId)
+    );
+
+    if (!currentGroup) return;
+
+    // Find next unvisited unit in same building
+    const currentIndex = currentGroup.addresses.findIndex((a) => a.id === selectedAddressId);
+    const nextUnvisited = currentGroup.addresses
+      .slice(currentIndex + 1)
+      .find((a) => !a.lastVisit);
+
+    if (nextUnvisited) {
+      set({ selectedAddressId: nextUnvisited.id });
+    } else {
+      message.info('No more unvisited units in this building');
+    }
   },
 
   addLocation: async (data) => {
@@ -303,7 +440,7 @@ export const useCanvassStore = create<CanvassState>((set, get) => ({
       lastVisit: null,
     };
 
-    set((state) => ({ locations: [canvassLoc, ...state.locations] }));
+    // Note: State update removed - callers should refresh data after adding location
     return canvassLoc;
   },
 
@@ -322,7 +459,7 @@ export const useCanvassStore = create<CanvassState>((set, get) => ({
 
   // ─── UI ────────────────────────────────────────────────────────────
 
-  selectLocation: (id) => set({ selectedLocationId: id }),
+  selectAddress: (id) => set({ selectedAddressId: id }),
 
   toggleRoute: () => set((state) => ({ routeVisible: !state.routeVisible })),
 
@@ -334,13 +471,14 @@ export const useCanvassStore = create<CanvassState>((set, get) => ({
       activeCutId: null,
       session: null,
       sessionLoading: false,
-      locations: [],
-      locationsLoading: false,
+      addresses: [],
+      addressGroups: [],
+      addressesLoading: false,
       cuts: [],
       mapSettings: null,
       route: null,
       routeVisible: false,
-      selectedLocationId: null,
+      selectedAddressId: null,
       gpsFollowing: true,
     }),
 }));

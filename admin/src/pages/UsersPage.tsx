@@ -6,7 +6,7 @@ import {
   Select,
   Tag,
   Space,
-  Modal,
+  Drawer,
   Form,
   InputNumber,
   Popconfirm,
@@ -76,11 +76,19 @@ export default function UsersPage() {
   const searchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [roleFilter, setRoleFilter] = useState<UserRole | undefined>();
   const [statusFilter, setStatusFilter] = useState<UserStatus | undefined>();
-  const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
+  const [editDrawerOpen, setEditDrawerOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [createForm] = Form.useForm();
   const [editForm] = Form.useForm();
+
+  const getActiveDrawerWidth = () => {
+    if (createDrawerOpen) return 520;
+    if (editDrawerOpen) return 520;
+    return 0;
+  };
+
+  const activeDrawerWidth = getActiveDrawerWidth();
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
@@ -130,7 +138,7 @@ export default function UsersPage() {
       delete (payload as unknown as Record<string, unknown>).expiresAtDate;
       await api.post('/users', payload);
       message.success('User created');
-      setCreateModalOpen(false);
+      setCreateDrawerOpen(false);
       createForm.resetFields();
       fetchUsers({ page: 1 });
     } catch (err: unknown) {
@@ -155,7 +163,7 @@ export default function UsersPage() {
       if (!payload.password) delete payload.password;
       await api.put(`/users/${editingUser.id}`, payload);
       message.success('User updated');
-      setEditModalOpen(false);
+      setEditDrawerOpen(false);
       setEditingUser(null);
       editForm.resetFields();
       fetchUsers();
@@ -188,7 +196,7 @@ export default function UsersPage() {
       expireDays: user.expireDays,
       expiresAtDate: user.expiresAt ? dayjs(user.expiresAt) : null,
     });
-    setEditModalOpen(true);
+    setEditDrawerOpen(true);
   };
 
   const columns: ColumnsType<User> = [
@@ -261,81 +269,104 @@ export default function UsersPage() {
 
   return (
     <>
-      <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
-        <Col>
-          <Title level={4} style={{ margin: 0 }}>
-            Users
-          </Title>
-        </Col>
-        <Col>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => setCreateModalOpen(true)}
-          >
-            Create User
-          </Button>
-        </Col>
-      </Row>
-
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        <Col xs={24} sm={10} md={8}>
-          <Input
-            placeholder="Search by name or email"
-            prefix={<SearchOutlined />}
-            value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            allowClear
-          />
-        </Col>
-        <Col xs={12} sm={7} md={4}>
-          <Select
-            placeholder="Role"
-            options={roleOptions}
-            value={roleFilter}
-            onChange={setRoleFilter}
-            allowClear
-            style={{ width: '100%' }}
-          />
-        </Col>
-        <Col xs={12} sm={7} md={4}>
-          <Select
-            placeholder="Status"
-            options={statusOptions}
-            value={statusFilter}
-            onChange={setStatusFilter}
-            allowClear
-            style={{ width: '100%' }}
-          />
-        </Col>
-      </Row>
-
-      <Table<User>
-        columns={columns}
-        dataSource={users}
-        rowKey="id"
-        loading={loading}
-        pagination={{
-          current: pagination.page,
-          pageSize: pagination.limit,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total) => `${total} users`,
+      {/* Main Content Container - shifts when drawer opens */}
+      <div
+        style={{
+          marginRight: activeDrawerWidth,
+          transition: 'margin-right 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
         }}
-        onChange={handleTableChange}
-      />
+      >
+        <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
+          <Col>
+            <Title level={4} style={{ margin: 0 }}>
+              Users
+            </Title>
+          </Col>
+          <Col>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => setCreateDrawerOpen(true)}
+            >
+              Create User
+            </Button>
+          </Col>
+        </Row>
 
-      {/* Create Modal */}
-      <Modal
+        <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+          <Col xs={24} sm={10} md={8}>
+            <Input
+              placeholder="Search by name or email"
+              prefix={<SearchOutlined />}
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              allowClear
+            />
+          </Col>
+          <Col xs={12} sm={7} md={4}>
+            <Select
+              placeholder="Role"
+              options={roleOptions}
+              value={roleFilter}
+              onChange={setRoleFilter}
+              allowClear
+              style={{ width: '100%' }}
+            />
+          </Col>
+          <Col xs={12} sm={7} md={4}>
+            <Select
+              placeholder="Status"
+              options={statusOptions}
+              value={statusFilter}
+              onChange={setStatusFilter}
+              allowClear
+              style={{ width: '100%' }}
+            />
+          </Col>
+        </Row>
+
+        <Table<User>
+          columns={columns}
+          dataSource={users}
+          rowKey="id"
+          loading={loading}
+          pagination={{
+            current: pagination.page,
+            pageSize: pagination.limit,
+            total: pagination.total,
+            showSizeChanger: true,
+            showTotal: (total) => `${total} users`,
+          }}
+          onChange={handleTableChange}
+        />
+      </div>
+
+      {/* Create Drawer */}
+      <Drawer
         title="Create User"
-        open={createModalOpen}
-        destroyOnHidden
-        onCancel={() => {
-          setCreateModalOpen(false);
+        open={createDrawerOpen}
+        placement="right"
+        width={520}
+        mask={false}
+        destroyOnClose
+        rootStyle={{ top: 64, height: 'calc(100vh - 64px)' }}
+        onClose={() => {
+          setCreateDrawerOpen(false);
           createForm.resetFields();
         }}
-        onOk={() => createForm.submit()}
-        okText="Create"
+        footer={
+          <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <Button onClick={() => {
+              setCreateDrawerOpen(false);
+              createForm.resetFields();
+            }}>
+              Cancel
+            </Button>
+            <Button type="primary" onClick={() => createForm.submit()}>
+              Create User
+            </Button>
+          </Space>
+        }
       >
         <Form form={createForm} onFinish={handleCreate} layout="vertical">
           <Form.Item
@@ -391,20 +422,36 @@ export default function UsersPage() {
             </Row>
           )}
         </Form>
-      </Modal>
+      </Drawer>
 
-      {/* Edit Modal */}
-      <Modal
+      {/* Edit Drawer */}
+      <Drawer
         title="Edit User"
-        open={editModalOpen}
-        destroyOnHidden
-        onCancel={() => {
-          setEditModalOpen(false);
+        open={editDrawerOpen}
+        placement="right"
+        width={520}
+        mask={false}
+        destroyOnClose
+        rootStyle={{ top: 64, height: 'calc(100vh - 64px)' }}
+        onClose={() => {
+          setEditDrawerOpen(false);
           setEditingUser(null);
           editForm.resetFields();
         }}
-        onOk={() => editForm.submit()}
-        okText="Save"
+        footer={
+          <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <Button onClick={() => {
+              setEditDrawerOpen(false);
+              setEditingUser(null);
+              editForm.resetFields();
+            }}>
+              Cancel
+            </Button>
+            <Button type="primary" onClick={() => editForm.submit()}>
+              Save Changes
+            </Button>
+          </Space>
+        }
       >
         <Form form={editForm} onFinish={handleEdit} layout="vertical">
           <Form.Item
@@ -457,7 +504,7 @@ export default function UsersPage() {
             </Row>
           )}
         </Form>
-      </Modal>
+      </Drawer>
     </>
   );
 }

@@ -5,6 +5,7 @@ import {
   CalendarOutlined,
   HistoryOutlined,
   NodeIndexOutlined,
+  MenuOutlined,
 } from '@ant-design/icons';
 
 const NAV_ITEMS = [
@@ -16,9 +17,11 @@ const NAV_ITEMS = [
 
 interface VolunteerFooterNavProps {
   style?: React.CSSProperties;
+  onMenuOpen?: () => void;
+  menuActive?: boolean;
 }
 
-export default function VolunteerFooterNav({ style }: VolunteerFooterNavProps) {
+export default function VolunteerFooterNav({ style, onMenuOpen, menuActive = false }: VolunteerFooterNavProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { token } = theme.useToken();
@@ -47,6 +50,29 @@ export default function VolunteerFooterNav({ style }: VolunteerFooterNavProps) {
         ...style,
       }}
     >
+      {/* Menu button */}
+      {onMenuOpen && (
+        <div
+          onClick={onMenuOpen}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flex: 1,
+            cursor: 'pointer',
+            padding: '6px 0',
+            color: menuActive ? token.colorPrimary : 'rgba(255,255,255,0.5)',
+            transition: 'color 0.2s',
+          }}
+        >
+          <MenuOutlined style={{ fontSize: 22, marginBottom: 2 }} />
+          <span style={{ fontSize: 12, lineHeight: '16px', fontWeight: menuActive ? 600 : 400 }}>
+            Menu
+          </span>
+        </div>
+      )}
+
       {NAV_ITEMS.map(({ key, icon: Icon, label }) => {
         const isActive = activeKey === key;
         return (

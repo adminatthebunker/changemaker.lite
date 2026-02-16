@@ -47,13 +47,15 @@ import {
   TableOutlined,
   FontSizeOutlined,
   BuildOutlined,
+  HolderOutlined,
 } from '@ant-design/icons';
 import Editor from '@monaco-editor/react';
 import type { OnMount } from '@monaco-editor/react';
 import type { editor as monacoEditor } from 'monaco-editor';
 import { api } from '@/lib/api';
+import { buildServiceUrl } from '@/lib/service-url';
 import { useMkDocsBuild } from '@/hooks/useMkDocsBuild';
-import type { FileNode } from '@/types/api';
+import type { FileNode, ServicesConfig } from '@/types/api';
 import type { AppOutletContext } from '@/components/AppLayout';
 
 type LayoutMode = 'split' | 'editor' | 'preview';
@@ -62,6 +64,9 @@ const LAYOUT_STORAGE_KEY = 'docs-editor-layout';
 const DIVIDER_STORAGE_KEY = 'docs-editor-split';
 const TREE_COLLAPSED_KEY = 'docs-tree-collapsed';
 const TREE_WIDTH_KEY = 'docs-tree-width';
+const TREE_CACHE_KEY = 'docs-tree-cache';
+const TREE_CACHE_TIMESTAMP_KEY = 'docs-tree-cache-timestamp';
+const TREE_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 const DEFAULT_TREE_WIDTH = 200;
 const MIN_TREE_WIDTH = 160;
 const MAX_TREE_WIDTH = 400;
@@ -73,6 +78,127 @@ function filePathToMkDocsUrl(filePath: string): string {
   }
   return '/mkdocs-proxy/' + url + (url ? '/' : '');
 }
+
+// Tree cache helpers
+function getCachedTree(): FileNode[] | null {
+  try {
+    const cached = localStorage.getItem(TREE_CACHE_KEY);
+    const timestamp = localStorage.getItem(TREE_CACHE_TIMESTAMP_KEY);
+    if (!cached || !timestamp) return null;
+
+    const age = Date.now() - parseInt(timestamp, 10);
+    if (age > TREE_CACHE_TTL) {
+      // Cache expired
+      localStorage.removeItem(TREE_CACHE_KEY);
+      localStorage.removeItem(TREE_CACHE_TIMESTAMP_KEY);
+      return null;
+    }
+
+    return JSON.parse(cached) as FileNode[];
+  } catch {
+    return null;
+  }
+}
+
+function setCachedTree(tree: FileNode[]): void {
+  try {
+    localStorage.setItem(TREE_CACHE_KEY, JSON.stringify(tree));
+    localStorage.setItem(TREE_CACHE_TIMESTAMP_KEY, Date.now().toString());
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function invalidateTreeCache(): void {
+  try {
+    localStorage.removeItem(TREE_CACHE_KEY);
+    localStorage.removeItem(TREE_CACHE_TIMESTAMP_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+// URL Preview Bar Component (shows production + localhost URLs above iframe)
+const URLPreviewBar = ({ filePath, config }: { filePath: string | null; config: ServicesConfig | null }) => {
+  const { token } = theme.useToken();
+
+  // Only show for markdown files
+  if (!filePath || !filePath.endsWith('.md')) return null;
+
+  // Transform file path to URL path (reuse existing logic from filePathToMkDocsUrl)
+  let urlPath = filePath.replace(/\.md$/, '');
+  if (urlPath.endsWith('/index') || urlPath === 'index') {
+    urlPath = urlPath.replace(/\/?index$/, '');
+  }
+
+  // Use buildServiceUrl for environment-aware URL construction
+  const baseUrl = config
+    ? buildServiceUrl(config.mkdocsSubdomain, config.domain, config.mkdocsPort)
+    : null;
+  const productionUrl = baseUrl ? `${baseUrl}/${urlPath}${urlPath ? '/' : ''}` : '';
+  const localhostUrl = productionUrl; // Same URL works for both environments now
+
+  const openUrl = (url: string) => {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  return (
+    <div
+      style={{
+        height: 32,
+        display: 'flex',
+        alignItems: 'center',
+        padding: '0 8px',
+        background: token.colorBgElevated,
+        borderBottom: `1px solid ${token.colorBorderSecondary}`,
+        gap: 8,
+        flexShrink: 0,
+      }}
+    >
+      <Typography.Text
+        style={{
+          fontSize: 11,
+          textTransform: 'uppercase',
+          letterSpacing: 0.5,
+          color: token.colorTextSecondary,
+          fontWeight: 600,
+          userSelect: 'none',
+          marginRight: 4,
+        }}
+      >
+        Preview:
+      </Typography.Text>
+
+      <Space size={8}>
+        {/* Production URL Button */}
+        <Tooltip title={productionUrl} mouseEnterDelay={0.3}>
+          <Button
+            type="default"
+            size="small"
+            icon={<ExportOutlined />}
+            onClick={() => openUrl(productionUrl)}
+            style={{ height: 24, fontSize: 12 }}
+          >
+            Production
+          </Button>
+        </Tooltip>
+
+        {/* Localhost URL Button */}
+        <Tooltip title={localhostUrl} mouseEnterDelay={0.3}>
+          <Button
+            type="default"
+            size="small"
+            icon={<ExportOutlined />}
+            onClick={() => openUrl(localhostUrl)}
+            style={{ height: 24, fontSize: 12 }}
+          >
+            Localhost
+          </Button>
+        </Tooltip>
+      </Space>
+    </div>
+  );
+};
 
 function fileNodeToTreeData(nodes: FileNode[]): TreeDataNode[] {
   return nodes.map((node) => {
@@ -90,10 +216,6 @@ function fileNodeToTreeData(nodes: FileNode[]): TreeDataNode[] {
     }
     return treeNode;
   });
-}
-
-function collectTopLevelKeys(nodes: FileNode[]): string[] {
-  return nodes.filter(n => n.isDirectory).map(n => n.path);
 }
 
 /** Collect all keys (dirs + files) for expand-all on filter */
@@ -239,7 +361,8 @@ export default function DocsPage() {
   const { token } = theme.useToken();
   const { building, confirmAndBuild, isSuperAdmin } = useMkDocsBuild();
 
-  const [fileTree, setFileTree] = useState<FileNode[]>([]);
+  const [fileTree, setFileTree] = useState<FileNode[]>(() => getCachedTree() || []);
+  const [config, setConfig] = useState<ServicesConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(false);
   const [selectedFile, setSelectedFile] = useState<string | null>(null);
@@ -248,6 +371,7 @@ export default function DocsPage() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [fileLoading, setFileLoading] = useState(false);
+  const [fileContentCache, setFileContentCache] = useState<Map<string, string>>(new Map());
   const [layout, setLayout] = useState<LayoutMode>(
     () => (localStorage.getItem(LAYOUT_STORAGE_KEY) as LayoutMode) || 'split',
   );
@@ -278,21 +402,46 @@ export default function DocsPage() {
   const [messageApi, contextHolder] = message.useMessage();
 
   // Fetch file tree
-  const fetchTree = useCallback(async () => {
+  const fetchTree = useCallback(async (showLoading = true) => {
     try {
+      if (showLoading) setLoading(true);
+      setFetchError(false);
       const res = await api.get<FileNode[]>('/docs/files');
       setFileTree(res.data);
+      setCachedTree(res.data);
     } catch {
       setFetchError(true);
+    } finally {
+      if (showLoading) setLoading(false);
+    }
+  }, []);
+
+  const fetchConfig = useCallback(async () => {
+    try {
+      const res = await api.get<ServicesConfig>('/services/config');
+      setConfig(res.data);
+    } catch {
+      // Config fetch failed — leave null
     }
   }, []);
 
   const fetchData = useCallback(async () => {
-    setLoading(true);
-    setFetchError(false);
-    await fetchTree();
-    setLoading(false);
-  }, [fetchTree]);
+    const cached = getCachedTree();
+    if (cached) {
+      // Show cached tree immediately
+      setFileTree(cached);
+      setLoading(false);
+      // Refresh in background
+      fetchTree(false);
+    } else {
+      // No cache - show loading
+      setLoading(true);
+      setFetchError(false);
+      await fetchTree(true);
+    }
+    // Fetch config in parallel
+    fetchConfig();
+  }, [fetchTree, fetchConfig]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
   useEffect(() => { localStorage.setItem(LAYOUT_STORAGE_KEY, layout); }, [layout]);
@@ -302,11 +451,30 @@ export default function DocsPage() {
 
   // Load file content when selected
   const loadFile = useCallback(async (filePath: string) => {
+    // Check cache first
+    const cached = fileContentCache.get(filePath);
+    if (cached !== undefined) {
+      setFileContent(cached);
+      setOriginalContent(cached);
+      setSelectedFile(filePath);
+      setDirty(false);
+      if (previewIframeRef.current && filePath.endsWith('.md')) {
+        previewIframeRef.current.src = filePathToMkDocsUrl(filePath);
+      }
+      return;
+    }
+
+    // Cache miss - fetch from API
     setFileLoading(true);
     try {
       const res = await api.get<{ path: string; content: string }>(`/docs/files/${filePath}`);
-      setFileContent(res.data.content);
-      setOriginalContent(res.data.content);
+      const content = res.data.content;
+
+      // Update cache
+      setFileContentCache(prev => new Map(prev).set(filePath, content));
+
+      setFileContent(content);
+      setOriginalContent(content);
       setSelectedFile(filePath);
       setDirty(false);
       if (previewIframeRef.current && filePath.endsWith('.md')) {
@@ -317,7 +485,7 @@ export default function DocsPage() {
     } finally {
       setFileLoading(false);
     }
-  }, [messageApi]);
+  }, [fileContentCache, messageApi]);
 
   // Save file
   const saveFile = useCallback(async () => {
@@ -327,6 +495,10 @@ export default function DocsPage() {
       await api.put(`/docs/files/${selectedFile}`, { content: fileContent });
       setOriginalContent(fileContent);
       setDirty(false);
+
+      // Update cache with new content
+      setFileContentCache(prev => new Map(prev).set(selectedFile, fileContent));
+
       messageApi.success('Saved');
       setTimeout(() => {
         if (previewIframeRef.current) {
@@ -545,6 +717,15 @@ export default function DocsPage() {
         try {
           await api.delete(`/docs/files/${filePath}`);
           messageApi.success('Deleted');
+
+          // Invalidate caches
+          invalidateTreeCache();
+          setFileContentCache(prev => {
+            const next = new Map(prev);
+            next.delete(filePath);
+            return next;
+          });
+
           if (selectedFile === filePath) {
             setSelectedFile(null);
             setFileContent('');
@@ -567,18 +748,35 @@ export default function DocsPage() {
         const path = contextPath ? `${contextPath}/${name}` : name;
         await api.post(`/docs/files/${path}`, { content: `# ${modalInput.replace(/\.md$/, '')}\n` });
         messageApi.success('File created');
-        fetchTree();
-        loadFile(path);
+        // Invalidate tree cache (structure changed)
+        invalidateTreeCache();
+        // Parallel loading for faster workflow
+        await Promise.all([fetchTree(), loadFile(path)]);
       } else if (modalType === 'newFolder') {
         const path = contextPath ? `${contextPath}/${modalInput}` : modalInput;
         await api.post(`/docs/files/${path}`, { isDirectory: true });
         messageApi.success('Folder created');
+        // Invalidate tree cache (structure changed)
+        invalidateTreeCache();
         fetchTree();
       } else if (modalType === 'rename') {
         const parentDir = contextPath.includes('/') ? contextPath.substring(0, contextPath.lastIndexOf('/')) : '';
         const newPath = parentDir ? `${parentDir}/${modalInput}` : modalInput;
         await api.post('/docs/files/rename', { from: contextPath, to: newPath });
         messageApi.success('Renamed');
+
+        // Invalidate tree cache (structure changed)
+        invalidateTreeCache();
+
+        // Update file content cache: move cached content from old path to new path
+        setFileContentCache(prev => {
+          const next = new Map(prev);
+          const cached = next.get(contextPath);
+          next.delete(contextPath);
+          if (cached) next.set(newPath, cached);
+          return next;
+        });
+
         if (selectedFile === contextPath) setSelectedFile(newPath);
         fetchTree();
       }
@@ -591,7 +789,9 @@ export default function DocsPage() {
   const handleNewFileRoot = useCallback(() => { setContextPath(''); setModalInput(''); setModalType('newFile'); }, []);
   const handleNewFolderRoot = useCallback(() => { setContextPath(''); setModalInput(''); setModalType('newFolder'); }, []);
 
-  const mkdocsDirectUrl = `//${window.location.hostname}:${4003}`;
+  const mkdocsDirectUrl = config
+    ? buildServiceUrl(config.mkdocsSubdomain, config.domain, config.mkdocsPort)
+    : null;
   const toggleTree = useCallback(() => setTreeCollapsed(c => !c), []);
   const toggleFilter = useCallback(() => {
     setFilterVisible(v => {
@@ -607,6 +807,43 @@ export default function DocsPage() {
   const collapseAll = useCallback(() => {
     setExpandedKeys([]);
   }, []);
+
+  const toggleExpand = useCallback((key: string) => {
+    setExpandedKeys(prev =>
+      prev.includes(key)
+        ? prev.filter(k => k !== key)
+        : [...prev, key]
+    );
+  }, []);
+
+  // Resize indicator component for dividers
+  const ResizeIndicator = () => (
+    <Tooltip title="Drag to resize" mouseEnterDelay={0.5}>
+      <div
+        style={{
+          position: 'absolute',
+          bottom: 8,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          width: 24,
+          height: 24,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: 4,
+          background: token.colorBgElevated,
+          border: `1px solid ${token.colorBorderSecondary}`,
+          color: token.colorTextTertiary,
+          fontSize: 12,
+          pointerEvents: 'none',
+          opacity: 0.8,
+          transition: 'opacity 0.2s',
+        }}
+      >
+        <HolderOutlined />
+      </div>
+    </Tooltip>
+  );
 
   // Header actions
   const headerActions = useMemo(() => (
@@ -629,9 +866,11 @@ export default function DocsPage() {
       <Tooltip title="Refresh Preview">
         <Button type="text" icon={<ReloadOutlined />} onClick={refreshPreview} size="middle" />
       </Tooltip>
-      <Tooltip title="Open MkDocs in new tab">
-        <Button type="text" icon={<ExportOutlined />} onClick={() => window.open(mkdocsDirectUrl, '_blank')} size="middle" />
-      </Tooltip>
+      {mkdocsDirectUrl && (
+        <Tooltip title="Open MkDocs in new tab">
+          <Button type="text" icon={<ExportOutlined />} onClick={() => window.open(mkdocsDirectUrl, '_blank')} size="middle" />
+        </Tooltip>
+      )}
       {isSuperAdmin && (
         <>
           <div style={{ width: 1, height: 24, background: token.colorBorderSecondary, margin: '0 4px' }} />
@@ -662,10 +901,10 @@ export default function DocsPage() {
 
   const treeData = useMemo(() => fileNodeToTreeData(filteredTree), [filteredTree]);
 
-  // When filtering, expand all; otherwise just top-level
+  // When filtering, expand all; otherwise collapsed
   const expandedKeysForFilter = useMemo(() => {
     if (filterQuery.trim()) return collectAllDirKeys(filteredTree);
-    return collectTopLevelKeys(fileTree);
+    return [];
   }, [filterQuery, filteredTree, fileTree]);
 
   const [expandedKeys, setExpandedKeys] = useState<React.Key[]>([]);
@@ -722,7 +961,7 @@ export default function DocsPage() {
           line-height: 28px !important;
           border-radius: 0 !important;
           width: 100% !important;
-          transition: background 0.15s !important;
+          transition: background 0.05s !important;
         }
         .docs-tree .ant-tree-treenode:hover {
           background: rgba(255,255,255,0.06) !important;
@@ -857,6 +1096,7 @@ export default function DocsPage() {
                   treeData={treeData}
                   showIcon={false}
                   showLine={false}
+                  motion={false}
                   selectedKeys={selectedFile ? [selectedFile] : []}
                   expandedKeys={expandedKeys}
                   onExpand={(keys) => setExpandedKeys(keys)}
@@ -876,6 +1116,12 @@ export default function DocsPage() {
                         trigger={['contextMenu']}
                       >
                         <span
+                          onClick={(e) => {
+                            if (isDir) {
+                              e.stopPropagation();
+                              toggleExpand(nodePath);
+                            }
+                          }}
                           style={{
                             display: 'block',
                             overflow: 'hidden',
@@ -884,6 +1130,7 @@ export default function DocsPage() {
                             fontSize: 13,
                             lineHeight: '24px',
                             color: isDir ? token.colorTextSecondary : token.colorText,
+                            cursor: isDir ? 'pointer' : 'default',
                           }}
                         >
                           {nodeData.title as string}
@@ -919,6 +1166,7 @@ export default function DocsPage() {
                 onMouseEnter={(e) => { (e.currentTarget.style.background = token.colorPrimary); (e.currentTarget.style.width = '3px'); }}
                 onMouseLeave={(e) => { (e.currentTarget.style.background = token.colorBorderSecondary); (e.currentTarget.style.width = '1px'); }}
               />
+              <ResizeIndicator />
             </div>
           </>
         )}
@@ -1102,19 +1350,34 @@ export default function DocsPage() {
               background: token.colorBorderSecondary,
               flexShrink: 0,
               transition: 'background 0.2s',
+              position: 'relative',
             }}
             onMouseEnter={(e) => { (e.target as HTMLElement).style.background = token.colorPrimary; }}
             onMouseLeave={(e) => { if (!dragging.current) (e.target as HTMLElement).style.background = token.colorBorderSecondary; }}
-          />
+          >
+            <ResizeIndicator />
+          </div>
         )}
 
         {/* MkDocs Preview Panel */}
         {showPreview && (
-          <div style={{ flex: layout === 'preview' ? 1 : undefined, width: layout === 'split' ? `${100 - splitPercent}%` : undefined, height: '100%' }}>
+          <div
+            style={{
+              flex: layout === 'preview' ? 1 : undefined,
+              width: layout === 'split' ? `${100 - splitPercent}%` : undefined,
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            {/* URL Preview Bar */}
+            <URLPreviewBar filePath={selectedFile} config={config} />
+
+            {/* Preview iframe */}
             <iframe
               ref={previewIframeRef}
               src="/mkdocs-proxy/"
-              style={{ width: '100%', height: '100%', border: 'none' }}
+              style={{ width: '100%', flex: 1, border: 'none' }}
               title="MkDocs Preview"
             />
           </div>

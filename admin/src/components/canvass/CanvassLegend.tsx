@@ -9,7 +9,11 @@ const items: { key: string; label: string; color: string }[] = [
   })),
 ];
 
-export default function CanvassLegend() {
+interface CanvassLegendProps {
+  style?: React.CSSProperties;
+}
+
+export default function CanvassLegend({ style }: CanvassLegendProps = {}) {
   return (
     <div
       style={{
@@ -21,6 +25,7 @@ export default function CanvassLegend() {
         borderRadius: 8,
         padding: '8px 10px',
         maxWidth: 180,
+        ...style,
       }}
     >
       {/* Icon type indicators */}

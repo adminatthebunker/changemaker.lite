@@ -215,6 +215,38 @@ function generateBlockHtml(type: string, defaults: Record<string, unknown>): str
             <button type="submit" style="padding: 12px 24px; background: #9d4edd; color: #fff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer;">Send Message</button>
           </form>
         </section>`;
+    case 'video': {
+      const videoId = defaults.videoId || 'PLACEHOLDER';
+      const playerType = defaults.playerType || 'standard';
+      const width = defaults.width || '100%';
+      const height = defaults.height || 'auto';
+
+      // Generate placeholder with data attributes for hydration
+      return `
+        <section style="padding: 60px 40px;">
+          <div class="video-block"
+               data-video-id="${videoId}"
+               data-player-type="${playerType}"
+               data-width="${width}"
+               data-height="${height}"
+               data-autoplay="${defaults.autoplay || false}"
+               data-controls="${defaults.controls !== false}"
+               data-show-reactions="${defaults.showReactions !== false}"
+               style="max-width: ${width}; margin: 0 auto;">
+            <div class="video-placeholder" style="aspect-ratio: 16/9; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden;">
+              <div style="text-align: center; color: #fff; padding: 24px;">
+                <svg style="width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.9;" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" />
+                </svg>
+                <p style="margin: 0; font-size: 1.1rem; font-weight: 600;">Video Player</p>
+                <p style="margin: 8px 0 0; font-size: 0.9rem; opacity: 0.8;">ID: ${videoId}</p>
+                <p style="margin: 4px 0 0; font-size: 0.85rem; opacity: 0.7;">${playerType === 'advanced' ? 'Advanced Player (with reactions)' : 'Standard HTML5 Player'}</p>
+                <p style="margin: 12px 0 0; font-size: 0.75rem; opacity: 0.6; font-style: italic;">Video will render on published page</p>
+              </div>
+            </div>
+          </div>
+        </section>`;
+    }
     default:
       return `<section style="padding: 40px; text-align: center;"><p>Custom block: ${type}</p></section>`;
   }

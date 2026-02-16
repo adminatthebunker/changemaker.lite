@@ -70,7 +70,8 @@ narImportRouter.post(
       await writeProgress(importId, {
         status: 'loading-locations',
         totalRows: 0,
-        created: 0,
+        locationsCreated: 0,
+        addressesCreated: 0,
         skippedDuplicate: 0,
         skippedOutOfBounds: 0,
         skippedNonResidential: 0,
@@ -86,7 +87,8 @@ narImportRouter.post(
         await writeProgress(importId, {
           status: 'failed',
           totalRows: 0,
-          created: 0,
+          locationsCreated: 0,
+          addressesCreated: 0,
           skippedDuplicate: 0,
           skippedOutOfBounds: 0,
           skippedNonResidential: 0,

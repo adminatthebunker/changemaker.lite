@@ -128,6 +128,95 @@ export const locationResultCount = new client.Histogram({
   registers: [register],
 });
 
+// --- Geocoding Metrics ---
+
+export const cm_geocode_cache_hits = new client.Counter({
+  name: 'cm_geocode_cache_hits_total',
+  help: 'Total geocoding cache hits',
+  registers: [register],
+});
+
+export const cm_geocode_cache_misses = new client.Counter({
+  name: 'cm_geocode_cache_misses_total',
+  help: 'Total geocoding cache misses',
+  registers: [register],
+});
+
+export const cm_geocode_requests_total = new client.Counter({
+  name: 'cm_geocode_requests_total',
+  help: 'Total geocoding requests',
+  labelNames: ['provider', 'status'],
+  registers: [register],
+});
+
+export const cm_geocode_duration = new client.Histogram({
+  name: 'cm_geocode_duration_seconds',
+  help: 'Duration of geocoding requests',
+  labelNames: ['provider'],
+  buckets: [0.1, 0.5, 1, 2, 5, 10, 30],
+  registers: [register],
+});
+
+// --- Email Template Metrics ---
+
+export const emailTemplatesUpdated = new client.Counter({
+  name: 'cm_email_templates_updated_total',
+  help: 'Email templates updated',
+  labelNames: ['template_key', 'user_role'],
+  registers: [register],
+});
+
+export const emailTestSent = new client.Counter({
+  name: 'cm_email_test_sent_total',
+  help: 'Test emails sent',
+  labelNames: ['template_key', 'success'],
+  registers: [register],
+});
+
+export const emailTemplateRollback = new client.Counter({
+  name: 'cm_email_template_rollback_total',
+  help: 'Template rollbacks',
+  labelNames: ['template_key'],
+  registers: [register],
+});
+
+export const emailTemplateCacheHit = new client.Counter({
+  name: 'cm_email_template_cache_hit_total',
+  help: 'Template cache hits',
+  labelNames: ['template_key'],
+  registers: [register],
+});
+
+export const emailTemplateCacheMiss = new client.Counter({
+  name: 'cm_email_template_cache_miss_total',
+  help: 'Template cache misses',
+  labelNames: ['template_key'],
+  registers: [register],
+});
+
+// --- Docs Editor Metrics ---
+
+export const cm_docs_cache_hits = new client.Counter({
+  name: 'cm_docs_cache_hits_total',
+  help: 'Documentation cache hits',
+  labelNames: ['type'], // 'tree' or 'file'
+  registers: [register],
+});
+
+export const cm_docs_cache_misses = new client.Counter({
+  name: 'cm_docs_cache_misses_total',
+  help: 'Documentation cache misses',
+  labelNames: ['type'],
+  registers: [register],
+});
+
+export const cm_docs_operations = new client.Counter({
+  name: 'cm_docs_operations_total',
+  help: 'Documentation file operations',
+  labelNames: ['operation'], // 'read', 'write', 'create', 'delete', 'rename'
+  registers: [register],
+});
+
 // --- External Service Health ---
 
 export const externalServiceUp = new client.Gauge({
@@ -187,6 +276,26 @@ export function recordLocationQuery(endpoint: string, hasBounds: boolean, result
 
 export function setServiceUp(service: string, up: boolean) {
   externalServiceUp.set({ service }, up ? 1 : 0);
+}
+
+export function recordEmailTemplateUpdate(templateKey: string, userRole: string) {
+  emailTemplatesUpdated.inc({ template_key: templateKey, user_role: userRole });
+}
+
+export function recordEmailTest(templateKey: string, success: boolean) {
+  emailTestSent.inc({ template_key: templateKey, success: success.toString() });
+}
+
+export function recordTemplateRollback(templateKey: string) {
+  emailTemplateRollback.inc({ template_key: templateKey });
+}
+
+export function recordTemplateCacheHit(templateKey: string) {
+  emailTemplateCacheHit.inc({ template_key: templateKey });
+}
+
+export function recordTemplateCacheMiss(templateKey: string) {
+  emailTemplateCacheMiss.inc({ template_key: templateKey });
 }
 
 export { register };

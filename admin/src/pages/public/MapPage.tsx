@@ -5,6 +5,14 @@ import { ArrowLeftOutlined, AimOutlined, FullscreenOutlined, FullscreenExitOutli
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap, useMapEvents } from 'react-leaflet';
 import type { Map as LeafletMap } from 'leaflet';
 import axios from 'axios';
+
+// Extend Leaflet Map type to include private animation properties
+declare module 'leaflet' {
+  interface Map {
+    _animatingZoom?: boolean;
+    _moving?: boolean;
+  }
+}
 import { useSettingsStore } from '@/stores/settings.store';
 import type { MapSettings, Location, SupportLevel, PublicCut } from '@/types/api';
 import { SUPPORT_LEVEL_LABELS } from '@/types/api';
@@ -67,6 +75,22 @@ function MapEventsHandler({ onMove }: { onMove: (map: LeafletMap) => void }) {
   return null;
 }
 
+function CenterOnSettings({ settings }: { settings: MapSettings | null }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (!settings?.latitude || !settings?.longitude) return;
+    const lat = parseFloat(settings.latitude);
+    const lng = parseFloat(settings.longitude);
+    const zoom = settings.zoom ?? 12;
+
+    // Use setView to imperatively update map center
+    map.setView([lat, lng], zoom);
+  }, [map, settings]);
+
+  return null;
+}
+
 export default function MapPage() {
   const [settings, setSettings] = useState<MapSettings | null>(null);
   const [locations, setLocations] = useState<Location[]>([]);
@@ -77,9 +101,8 @@ export default function MapPage() {
   const [userPosition, setUserPosition] = useState<[number, number] | null>(null);
   const [flyTo, setFlyTo] = useState<[number, number] | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [bounds, setBounds] = useState<BoundsQuery | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const fetchTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const fetchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const abortControllerRef = useRef<AbortController | null>(null);
   const { settings: siteSettings } = useSettingsStore();
 
@@ -110,7 +133,6 @@ export default function MapPage() {
       }
 
       setLocations(res.data);
-      setBounds(b);
     } catch (err) {
       if (!axios.isCancel(err)) {
         message.error('Failed to load locations');
@@ -174,7 +196,7 @@ export default function MapPage() {
     };
   }, []);
 
-  const groups = useMemo(() => groupLocations(locations), [locations]);
+  const groups = useMemo(() => groupLocations(locations as any), [locations]);
 
   const center: [number, number] = settings?.latitude && settings?.longitude
     ? [parseFloat(settings.latitude), parseFloat(settings.longitude)]
@@ -312,6 +334,7 @@ export default function MapPage() {
               scrollWheelZoom={true}
             >
               <FullscreenInvalidator />
+              <CenterOnSettings settings={settings} />
               <MapEventsHandler onMove={handleMapMove} />
               {flyTo && <FlyToPosition position={flyTo} />}
               <TileLayer
@@ -355,16 +378,72 @@ export default function MapPage() {
                     }}
                   >
                     <Popup>
-                      <div style={{ minWidth: 140 }}>
-                        {group.locations.map((loc, i) => (
-                          <div key={loc.id} style={{ marginBottom: i < group.locations.length - 1 ? 8 : 0 }}>
-                            <div style={{ fontWeight: 600, fontSize: 13 }}>
-                              {loc.address || 'Unknown address'}
+                      <div style={{ minWidth: 180, maxWidth: 280 }}>
+                        {group.isMultiUnit ? (
+                          // Multi-unit building display
+                          <>
+                            <div style={{ marginBottom: 8, paddingBottom: 8, borderBottom: '2px solid #a02c8d' }}>
+                              <div style={{ fontWeight: 600, fontSize: 14, color: '#a02c8d' }}>
+                                🏢 {group.location.address || 'Multi-Unit Building'}
+                              </div>
+                              <div style={{ fontSize: 11, color: '#666', marginTop: 2 }}>
+                                {group.location.addresses.length} units
+                              </div>
                             </div>
-                            {loc.unitNumber && (
-                              <div style={{ fontSize: 12, color: '#666' }}>Unit {loc.unitNumber}</div>
+                            {group.location.addresses
+                              .sort((a, b) => {
+                                // Sort by unit number
+                                const aUnit = a.unitNumber || '';
+                                const bUnit = b.unitNumber || '';
+                                return aUnit.localeCompare(bUnit, undefined, { numeric: true });
+                              })
+                              .map((addr, i) => (
+                                <div
+                                  key={addr.id}
+                                  style={{
+                                    marginBottom: i < group.location.addresses.length - 1 ? 8 : 0,
+                                    paddingBottom: i < group.location.addresses.length - 1 ? 8 : 0,
+                                    borderBottom: i < group.location.addresses.length - 1 ? '1px solid #eee' : 'none',
+                                  }}
+                                >
+                                  {addr.unitNumber && (
+                                    <div style={{ fontSize: 12, fontWeight: 600, color: '#555' }}>
+                                      Unit {addr.unitNumber}
+                                    </div>
+                                  )}
+                                  {addr.supportLevel && (
+                                    <div style={{ fontSize: 12, marginTop: 2 }}>
+                                      <span
+                                        style={{
+                                          display: 'inline-block',
+                                          width: 8,
+                                          height: 8,
+                                          borderRadius: '50%',
+                                          backgroundColor: getMarkerColor(addr.supportLevel as SupportLevel),
+                                          marginRight: 4,
+                                        }}
+                                      />
+                                      {SUPPORT_LEVEL_LABELS[addr.supportLevel as SupportLevel]}
+                                    </div>
+                                  )}
+                                  {addr.sign && (
+                                    <div style={{ fontSize: 11, color: '#888', marginTop: 2 }}>
+                                      Sign{addr.signSize ? ` (${addr.signSize})` : ''}
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                          </>
+                        ) : (
+                          // Single unit display
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: 13 }}>
+                              {group.location.address || 'Unknown address'}
+                            </div>
+                            {group.location.addresses[0]?.unitNumber && (
+                              <div style={{ fontSize: 12, color: '#666' }}>Unit {group.location.addresses[0].unitNumber}</div>
                             )}
-                            {loc.supportLevel && (
+                            {group.location.addresses[0]?.supportLevel && (
                               <div style={{ fontSize: 12 }}>
                                 <span
                                   style={{
@@ -372,20 +451,20 @@ export default function MapPage() {
                                     width: 8,
                                     height: 8,
                                     borderRadius: '50%',
-                                    backgroundColor: getMarkerColor(loc.supportLevel as SupportLevel),
+                                    backgroundColor: getMarkerColor(group.location.addresses[0].supportLevel as SupportLevel),
                                     marginRight: 4,
                                   }}
                                 />
-                                {SUPPORT_LEVEL_LABELS[loc.supportLevel as SupportLevel]}
+                                {SUPPORT_LEVEL_LABELS[group.location.addresses[0].supportLevel as SupportLevel]}
                               </div>
                             )}
-                            {loc.sign && (
+                            {group.location.addresses[0]?.sign && (
                               <div style={{ fontSize: 11, color: '#888' }}>
-                                Sign{loc.signSize ? ` (${loc.signSize})` : ''}
+                                Sign{group.location.addresses[0].signSize ? ` (${group.location.addresses[0].signSize})` : ''}
                               </div>
                             )}
                           </div>
-                        ))}
+                        )}
                       </div>
                     </Popup>
                   </CircleMarker>

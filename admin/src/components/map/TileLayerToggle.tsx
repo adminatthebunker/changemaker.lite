@@ -5,6 +5,7 @@ interface Props {
   activeKey: string;
   onChange: (key: string) => void;
   position?: 'bottom-left' | 'bottom-right';
+  style?: React.CSSProperties;
 }
 
 const icons: Record<string, React.ReactNode> = {
@@ -13,10 +14,10 @@ const icons: Record<string, React.ReactNode> = {
   satellite: <GlobalOutlined style={{ transform: 'rotate(45deg)' }} />,
 };
 
-export default function TileLayerToggle({ activeKey, onChange, position = 'bottom-right' }: Props) {
+export default function TileLayerToggle({ activeKey, onChange, position = 'bottom-right', style }: Props) {
   const posStyle = position === 'bottom-left'
-    ? { left: 10, bottom: 80 }
-    : { right: 10, bottom: 80 };
+    ? { left: 10, bottom: 16 }
+    : { right: 10, bottom: 140 }; // Increased from 80 to 140 for legend clearance
 
   return (
     <div
@@ -27,6 +28,7 @@ export default function TileLayerToggle({ activeKey, onChange, position = 'botto
         display: 'flex',
         flexDirection: 'column',
         gap: 4,
+        ...style,
       }}
     >
       {TILE_LAYERS.map((layer) => (

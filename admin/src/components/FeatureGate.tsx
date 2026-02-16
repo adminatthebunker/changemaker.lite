@@ -4,7 +4,7 @@ import { useSettingsStore } from '@/stores/settings.store';
 import type { SiteSettings } from '@/types/api';
 
 interface FeatureGateProps {
-  feature: keyof Pick<SiteSettings, 'enableInfluence' | 'enableMap' | 'enableLandingPages' | 'enableNewsletter'>;
+  feature: keyof Pick<SiteSettings, 'enableInfluence' | 'enableMap' | 'enableLandingPages' | 'enableNewsletter' | 'enableMediaFeatures'>;
   children: ReactNode;
 }
 

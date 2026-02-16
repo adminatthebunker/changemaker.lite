@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+.git
+.gitignore
+*.md
+.env
+.env.*
+!.env.example
+data
+*.log
+dist
+**/dist
+.DS_Store

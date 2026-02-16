@@ -21,6 +21,7 @@ const landingPageSelect = {
   mkdocsExportMode: true,
   mkdocsHideNav: true,
   mkdocsHideToc: true,
+  mkdocsSkipExport: true,
   published: true,
   seoTitle: true,
   seoDescription: true,
@@ -60,17 +61,42 @@ const MKDOCS_OVERRIDES = path.join(env.MKDOCS_DOCS_PATH, 'overrides');
 const MKDOCS_DOCS_ROOT = env.MKDOCS_DOCS_PATH;
 
 function validateMkdocsPath(mkdocsPath: string): void {
-  if (mkdocsPath.includes('..')) {
-    throw new AppError(400, 'mkdocsPath must not contain path traversal (..)', 'INVALID_MKDOCS_PATH');
+  // Check for null bytes
+  if (mkdocsPath.includes('\0')) {
+    throw new AppError(400, 'Invalid path: null byte detected', 'INVALID_MKDOCS_PATH');
   }
+
+  // Normalize and check for traversal
+  const normalized = path.normalize(mkdocsPath);
+  if (normalized.includes('..') || path.isAbsolute(normalized)) {
+    throw new AppError(400, 'Path traversal not allowed', 'INVALID_MKDOCS_PATH');
+  }
+
+  // Check for encoded traversal sequences
+  if (mkdocsPath.includes('%2e') || mkdocsPath.includes('%2E')) {
+    throw new AppError(400, 'Encoded path traversal not allowed', 'INVALID_MKDOCS_PATH');
+  }
+
   if (!mkdocsPath.endsWith('.html')) {
-    throw new AppError(400, 'mkdocsPath must end with .html', 'INVALID_MKDOCS_PATH');
+    throw new AppError(400, 'Path must end with .html', 'INVALID_MKDOCS_PATH');
   }
 }
 
 function validateStubPath(stubPath: string): void {
-  if (stubPath.includes('..')) {
-    throw new AppError(400, 'stubPath must not contain path traversal (..)', 'INVALID_STUB_PATH');
+  // Check for null bytes
+  if (stubPath.includes('\0')) {
+    throw new AppError(400, 'Invalid path: null byte detected', 'INVALID_STUB_PATH');
+  }
+
+  // Normalize and check for traversal
+  const normalized = path.normalize(stubPath);
+  if (normalized.includes('..') || path.isAbsolute(normalized)) {
+    throw new AppError(400, 'Path traversal not allowed', 'INVALID_STUB_PATH');
+  }
+
+  // Check for encoded traversal sequences
+  if (stubPath.includes('%2e') || stubPath.includes('%2E')) {
+    throw new AppError(400, 'Encoded path traversal not allowed', 'INVALID_STUB_PATH');
   }
 }
 
@@ -375,7 +401,7 @@ export const pagesService = {
     });
 
     // Handle MkDocs export/cleanup based on publish state
-    if (page.published && page.mkdocsPath && page.htmlOutput) {
+    if (page.published && !page.mkdocsSkipExport && page.mkdocsPath && page.htmlOutput) {
       const stubPath = await exportToMkDocs({
         mkdocsPath: page.mkdocsPath,
         html: page.htmlOutput,
@@ -396,7 +422,7 @@ export const pagesService = {
           data: { mkdocsStubPath: stubPath },
         });
       }
-    } else if (!page.published && existing.mkdocsPath) {
+    } else if ((!page.published || page.mkdocsSkipExport) && existing.mkdocsPath) {
       await removeFromMkDocs(existing.mkdocsPath, existing.mkdocsStubPath);
       if (existing.mkdocsStubPath) {
         await prisma.landingPage.update({
@@ -520,5 +546,91 @@ export const pagesService = {
 
     logger.info(`syncOverrides: Imported ${imported}, updated ${updated}, stubs created ${stubs}`);
     return { imported, updated, stubs };
+  },
+
+  async validateExports(): Promise<{ validated: number; repaired: number; errors: Array<{ pageId: string; slug: string; error: string }> }> {
+    let validated = 0;
+    let repaired = 0;
+    const errors: Array<{ pageId: string; slug: string; error: string }> = [];
+
+    const pages = await prisma.landingPage.findMany({
+      where: {
+        published: true,
+        mkdocsSkipExport: false,
+        mkdocsPath: { not: null },
+        htmlOutput: { not: null },
+      },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        mkdocsPath: true,
+        mkdocsStubPath: true,
+        htmlOutput: true,
+        cssOutput: true,
+        editorMode: true,
+        mkdocsExportMode: true,
+        mkdocsHideNav: true,
+        mkdocsHideToc: true,
+        seoTitle: true,
+        seoDescription: true,
+      },
+    });
+
+    logger.info(`Validating MkDocs exports for ${pages.length} published pages`);
+
+    for (const page of pages) {
+      validated++;
+      try {
+        // Check override HTML exists
+        const overridePath = path.join(MKDOCS_OVERRIDES, page.mkdocsPath!);
+        let overrideExists = false;
+        try {
+          await fs.access(overridePath);
+          overrideExists = true;
+        } catch {
+          // File doesn't exist
+        }
+
+        // Check stub exists
+        const expectedStubPath = page.mkdocsStubPath || deriveStubPath(page.mkdocsPath!);
+        const stubExists = await stubExistsOnDisk(expectedStubPath);
+
+        // Repair if either missing
+        if (!overrideExists || !stubExists) {
+          logger.warn(`Missing exports for ${page.slug}: override=${overrideExists}, stub=${stubExists}. Re-exporting...`);
+
+          const stubPath = await exportToMkDocs({
+            mkdocsPath: page.mkdocsPath!,
+            html: page.htmlOutput!,
+            css: page.cssOutput,
+            editorMode: page.editorMode,
+            exportMode: page.mkdocsExportMode,
+            title: page.title,
+            seoTitle: page.seoTitle,
+            seoDescription: page.seoDescription,
+            hideNav: page.mkdocsHideNav,
+            hideToc: page.mkdocsHideToc,
+          });
+
+          if (stubPath !== page.mkdocsStubPath) {
+            await prisma.landingPage.update({
+              where: { id: page.id },
+              data: { mkdocsStubPath: stubPath },
+            });
+          }
+
+          repaired++;
+          logger.info(`✓ Repaired exports for ${page.slug}`);
+        }
+      } catch (err) {
+        const errorMsg = err instanceof Error ? err.message : String(err);
+        logger.error(`Failed to validate/repair ${page.slug}:`, err);
+        errors.push({ pageId: page.id, slug: page.slug, error: errorMsg });
+      }
+    }
+
+    logger.info(`Validation complete: ${validated} validated, ${repaired} repaired, ${errors.length} errors`);
+    return { validated, repaired, errors };
   },
 };

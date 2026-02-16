@@ -3,12 +3,12 @@ import { Drawer, Form, Input, Select, Switch, Button, message } from 'antd';
 import type { CanvassLocation } from '@/types/canvass';
 import type { SupportLevel } from '@/types/api';
 import { SUPPORT_LEVEL_LABELS } from '@/types/api';
-import { useCanvassStore } from '@/stores/canvass.store';
 
 interface LocationEditDrawerProps {
   open: boolean;
   onClose: () => void;
   location: CanvassLocation | null;
+  zIndex?: number;
 }
 
 const supportLevelOptions = (['LEVEL_1', 'LEVEL_2', 'LEVEL_3', 'LEVEL_4'] as SupportLevel[]).map(
@@ -19,9 +19,10 @@ export default function LocationEditDrawer({
   open,
   onClose,
   location,
+  zIndex = 1000,
 }: LocationEditDrawerProps) {
   const [form] = Form.useForm();
-  const { updateLocationFields } = useCanvassStore();
+  // TODO: Update to work with Address model instead of deprecated CanvassLocation
 
   useEffect(() => {
     if (location && open) {
@@ -40,20 +41,16 @@ export default function LocationEditDrawer({
 
   const handleSave = async () => {
     if (!location) return;
-    try {
-      const values = await form.validateFields();
-      await updateLocationFields(location.id, values);
-      message.success('Location updated');
-      onClose();
-    } catch {
-      message.error('Failed to update location');
-    }
+    message.warning('Location editing temporarily disabled - needs Address model update');
+    onClose();
+    // TODO: Implement address update API call
   };
 
   return (
     <Drawer
       placement="bottom"
       open={open}
+      zIndex={zIndex}
       onClose={onClose}
       height="auto"
       styles={{

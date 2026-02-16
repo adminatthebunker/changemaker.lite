@@ -1,14 +1,17 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { MapContainer, TileLayer } from 'react-leaflet';
+import { MapContainer } from 'react-leaflet';
 import type { Map as LeafletMap } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { api } from '@/lib/api';
 import type { LiveVolunteer } from '@/types/tracking';
 import type { PublicCut, MapSettings } from '@/types/api';
 import CutOverlays from '@/components/map/CutOverlays';
+import CutOverlayControls from '@/components/map/CutOverlayControls';
+import DynamicTileLayer from '@/components/map/DynamicTileLayer';
+import TileLayerToggle from '@/components/map/TileLayerToggle';
+import { getPersistedTileLayer, persistTileLayer, getTileConfig } from '@/components/map/tileLayers';
 import VolunteerMarker from './VolunteerMarker';
 
-const DARK_TILE = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
 const DEFAULT_CENTER: [number, number] = [45.42, -75.69];
 const DEFAULT_ZOOM = 13;
 const POLL_INTERVAL = 15000;
@@ -16,10 +19,13 @@ const POLL_INTERVAL = 15000;
 interface AdminLiveMapProps {
   cuts: PublicCut[];
   mapSettings: MapSettings | null;
+  visibleCutIds: Set<string>;
+  onToggleCut: (id: string) => void;
 }
 
-export default function AdminLiveMap({ cuts, mapSettings }: AdminLiveMapProps) {
+export default function AdminLiveMap({ cuts, mapSettings, visibleCutIds, onToggleCut }: AdminLiveMapProps) {
   const [volunteers, setVolunteers] = useState<LiveVolunteer[]>([]);
+  const [tileKey, setTileKey] = useState(getPersistedTileLayer);
   const mapRef = useRef<LeafletMap | null>(null);
 
   const fetchLive = useCallback(async () => {
@@ -42,8 +48,6 @@ export default function AdminLiveMap({ cuts, mapSettings }: AdminLiveMapProps) {
     : DEFAULT_CENTER;
   const zoom = mapSettings?.zoom ?? DEFAULT_ZOOM;
 
-  const visibleCutIds = new Set(cuts.map((c) => c.id));
-
   return (
     <MapContainer
       center={center}
@@ -52,9 +56,22 @@ export default function AdminLiveMap({ cuts, mapSettings }: AdminLiveMapProps) {
       zoomControl={true}
       ref={mapRef}
     >
-      <TileLayer
-        attribution='&copy; <a href="https://carto.com">CARTO</a>'
-        url={DARK_TILE}
+      <DynamicTileLayer config={getTileConfig(tileKey)} />
+
+      <TileLayerToggle
+        activeKey={tileKey}
+        onChange={(key) => {
+          setTileKey(key);
+          persistTileLayer(key);
+        }}
+        position="bottom-right"
+      />
+
+      <CutOverlayControls
+        cuts={cuts}
+        visibleCutIds={visibleCutIds}
+        onToggleCut={onToggleCut}
+        variant="admin"
       />
 
       <CutOverlays cuts={cuts} visibleCutIds={visibleCutIds} />

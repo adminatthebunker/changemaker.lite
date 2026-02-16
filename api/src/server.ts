@@ -8,7 +8,7 @@ import { prisma } from './config/database';
 import { redis } from './config/redis';
 import { register, httpRequestDuration, httpRequestsTotal } from './utils/metrics';
 import { errorHandler } from './middleware/error-handler';
-import { globalRateLimit } from './middleware/rate-limit';
+import { globalRateLimit, healthMetricsRateLimit } from './middleware/rate-limit';
 import { authRouter } from './modules/auth/auth.routes';
 import { usersRouter } from './modules/users/users.routes';
 import { campaignsRouter } from './modules/influence/campaigns/campaigns.routes';
@@ -18,8 +18,10 @@ import { representativesRouter } from './modules/influence/representatives/repre
 import { campaignPublicRouter } from './modules/influence/campaigns/campaigns-public.routes';
 import { responseCampaignPublicRouter, responsesPublicRouter, responsesAdminRouter } from './modules/influence/responses/responses.routes';
 import { locationsAdminRouter, locationsPublicRouter } from './modules/map/locations/locations.routes';
+import { bulkGeocodeRouter } from './modules/map/locations/bulk-geocode.routes';
 import { cutsAdminRouter, cutsPublicRouter } from './modules/map/cuts/cuts.routes';
 import { shiftsAdminRouter, shiftsPublicRouter, shiftsVolunteerRouter } from './modules/map/shifts/shifts.routes';
+import shiftSeriesRouter from './modules/map/shifts/shift-series.routes';
 import { mapSettingsRouter } from './modules/map/settings/settings.routes';
 import { qrRouter } from './modules/qr/qr.routes';
 import { listmonkRouter } from './modules/listmonk/listmonk.routes';
@@ -34,15 +36,21 @@ import { trackingVolunteerRouter, trackingAdminRouter } from './modules/map/trac
 import { geocodingRouter } from './modules/map/geocoding/geocoding.routes';
 import { pangolinRouter } from './modules/pangolin/pangolin.routes';
 import { narImportRouter } from './modules/map/locations/nar-import.routes';
+import emailTemplatesRouter from './modules/email-templates/email-templates-admin.routes';
+import { observabilityRouter } from './modules/observability/observability.routes';
 import { initEncryption } from './utils/crypto';
 import { emailService } from './services/email.service';
 import { emailQueueService } from './services/email-queue.service';
+import { geocodeQueueService } from './services/geocode-queue.service';
 import { startProxy, stopProxy } from './services/listmonk-proxy.service';
 import { pagesService } from './modules/pages/pages.service';
 import { canvassService } from './modules/map/canvass/canvass.service';
 import { trackingService } from './modules/map/tracking/tracking.service';
 
 const app = express();
+
+// Trust proxy for reverse proxy (nginx adds X-Forwarded-For)
+app.set('trust proxy', 1);
 
 // --- Middleware Stack ---
 app.use(helmet({
@@ -72,7 +80,7 @@ app.use((req, res, next) => {
 });
 
 // --- Health Check ---
-app.get('/api/health', async (_req, res) => {
+app.get('/api/health', healthMetricsRateLimit, async (_req, res) => {
   const checks: Record<string, string> = {};
 
   try {
@@ -94,7 +102,7 @@ app.get('/api/health', async (_req, res) => {
 });
 
 // --- Metrics Endpoint ---
-app.get('/api/metrics', async (_req, res) => {
+app.get('/api/metrics', healthMetricsRateLimit, async (_req, res) => {
   res.set('Content-Type', register.contentType);
   res.end(await register.metrics());
 });
@@ -113,16 +121,19 @@ app.use('/api/email-queue', emailQueueRouter);
 app.use('/api/representatives', representativesRouter);
 app.use('/api/map/locations', locationsPublicRouter);    // Public map data (no auth)
 app.use('/api/map/locations', locationsAdminRouter);     // Admin location CRUD (auth required)
+app.use('/api/map/locations/bulk-geocode', bulkGeocodeRouter); // Bulk re-geocoding (admin auth required)
 app.use('/api/map/nar-import', narImportRouter);         // NAR server-side import (MAP_ADMIN+)
 app.use('/api/map/cuts', cutsPublicRouter);              // Public cut polygons (no auth)
 app.use('/api/map/cuts', cutsAdminRouter);               // Admin cut CRUD (auth required)
 app.use('/api/map/shifts', shiftsPublicRouter);          // Public shift listing + signup (no auth)
 app.use('/api/map/shifts', shiftsVolunteerRouter);       // Volunteer shift signup (auth required)
+app.use('/api/map/shifts/series', shiftSeriesRouter);    // Shift series management (MAP_ADMIN+)
 app.use('/api/map/shifts', shiftsAdminRouter);           // Admin shift CRUD (auth required)
 app.use('/api/map/geocoding', geocodingRouter);          // Geocoding search (MAP_ADMIN+)
 app.use('/api/map/settings', mapSettingsRouter);         // Map settings (public GET, auth PUT)
 app.use('/api/qr', qrRouter);                           // QR code generation (public)
 app.use('/api/listmonk', listmonkRouter);               // Listmonk newsletter sync (SUPER_ADMIN)
+app.use('/api/email-templates', emailTemplatesRouter);  // Email template management (ADMIN roles)
 app.use('/api/pages', pagesPublicRouter);                // Public landing pages (no auth)
 app.use('/api/pages', pagesAdminRouter);                 // Admin landing page CRUD (auth required)
 app.use('/api/page-blocks', blocksRouter);               // Admin page block library (auth required)
@@ -134,6 +145,7 @@ app.use('/api/map/tracking', trackingVolunteerRouter);    // Volunteer GPS track
 app.use('/api/map/tracking', trackingAdminRouter);        // Admin GPS tracking (MAP_ADMIN+)
 app.use('/api/settings', siteSettingsRouter);              // Site settings (public GET, SUPER_ADMIN PUT)
 app.use('/api/pangolin', pangolinRouter);                  // Pangolin tunnel management (SUPER_ADMIN)
+app.use('/api/observability', observabilityRouter);        // Observability / monitoring (SUPER_ADMIN)
 
 // --- Error Handler (must be last) ---
 app.use(errorHandler);
@@ -145,12 +157,17 @@ async function start() {
     logger.info('Database connected');
 
     // Initialize encryption for DB-stored secrets (SMTP password, etc.)
+    // In production, require separate encryption key (not JWT secret reuse)
+    if (env.NODE_ENV === 'production' && !env.ENCRYPTION_KEY) {
+      throw new Error('ENCRYPTION_KEY must be set in production (do not reuse JWT_ACCESS_SECRET)');
+    }
     initEncryption(env.ENCRYPTION_KEY || env.JWT_ACCESS_SECRET);
 
     // Rebuild SMTP transporter from DB settings (env fallback for empty fields)
     await emailService.rebuildTransporter();
 
     emailQueueService.startWorker();
+    geocodeQueueService.startWorker();
     startProxy();
 
     // Close abandoned canvass sessions on startup + hourly
@@ -178,6 +195,22 @@ async function start() {
         logger.warn('Startup sync of MkDocs overrides failed:', err);
       });
 
+    // Validate MkDocs exports on startup
+    pagesService.validateExports()
+      .then(({ validated, repaired, errors }) => {
+        if (repaired > 0 || errors.length > 0) {
+          logger.info(`Validation: ${validated} checked, ${repaired} repaired, ${errors.length} errors`);
+        }
+      })
+      .catch((err) => logger.warn('Validation failed:', err));
+
+    // Schedule daily validation
+    setInterval(() => {
+      pagesService.validateExports().catch((err) => {
+        logger.warn('Scheduled validation failed:', err);
+      });
+    }, 24 * 60 * 60 * 1000);
+
     app.listen(env.PORT, () => {
       logger.info(`API server running on port ${env.PORT} [${env.NODE_ENV}]`);
     });
@@ -195,6 +228,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
     logger.info(`${signal} received, shutting down...`);
     await stopProxy();
     await emailQueueService.close();
+    await geocodeQueueService.close();
     await prisma.$disconnect();
     redis.disconnect();
     process.exit(0);

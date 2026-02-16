@@ -44,8 +44,8 @@ export default function MyActivityPage() {
       key: 'address',
       render: (_: unknown, record: CanvassVisit) => (
         <span>
-          {record.location?.address ?? 'Unknown'}
-          {record.location?.unitNumber && ` #${record.location.unitNumber}`}
+          {record.address?.location?.address ?? 'Unknown'}
+          {record.address?.unitNumber && ` #${record.address.unitNumber}`}
         </span>
       ),
     },

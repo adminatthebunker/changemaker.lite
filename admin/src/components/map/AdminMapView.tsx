@@ -2,12 +2,23 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Spin, Checkbox, Button, Typography, message } from 'antd';
 import { EditOutlined, DragOutlined } from '@ant-design/icons';
 import { MapContainer, CircleMarker, Popup, Marker, useMap, useMapEvents } from 'react-leaflet';
+import MarkerClusterGroup from 'react-leaflet-cluster';
 import type { Map as LeafletMap } from 'leaflet';
 import L from 'leaflet';
+import { useDebounce } from '@/hooks/useDebounce';
+
+// Extend Leaflet Map type to include private animation properties
+declare module 'leaflet' {
+  interface Map {
+    _animatingZoom?: boolean;
+    _moving?: boolean;
+  }
+}
 import { api } from '@/lib/api';
 import type { Location, MapSettings, SupportLevel, Cut } from '@/types/api';
 import { SUPPORT_LEVEL_LABELS, SUPPORT_LEVEL_COLORS } from '@/types/api';
 import { groupLocations, getMarkerColor } from './mapUtils';
+import { createLocationIcon } from './mapIcons';
 import MapLegend from './MapLegend';
 import MapControls from './MapControls';
 import AddLocationMode from './AddLocationMode';
@@ -37,6 +48,32 @@ const homeIcon = L.divIcon({
   iconAnchor: [15, 15],
   className: '',
 });
+
+// Cluster icon factory for admin map
+const createClusterCustomIcon = (cluster: any) => {
+  const count = cluster.getChildCount();
+  let size = 'small';
+  if (count >= 100) size = 'large';
+  else if (count >= 25) size = 'medium';
+
+  return L.divIcon({
+    html: `<div class="cluster-marker cluster-${size}"><span>${count}</span></div>`,
+    className: 'custom-cluster-icon',
+    iconSize: L.point(40, 40, true),
+  });
+};
+
+// Static cluster configuration (extracted to prevent re-mount on zoom changes)
+const STATIC_CLUSTER_CONFIG = {
+  disableClusteringAtZoom: 18,
+  spiderfyOnMaxZoom: false,
+  showCoverageOnHover: false,
+  zoomToBoundsOnClick: true,
+  animate: true,
+  animateAddingMarkers: false,
+  removeOutsideVisibleBounds: true,
+  chunkedLoading: true,
+};
 
 interface Props {
   locations: Location[];
@@ -76,19 +113,28 @@ function FullscreenInvalidator() {
   return null;
 }
 
-function MapEventsHandler({ onMove }: { onMove?: (map: LeafletMap) => void }) {
+function MapEventsHandler({
+  onMove,
+  setMapInstance,
+  setCurrentZoom
+}: {
+  onMove?: (map: LeafletMap) => void;
+  setMapInstance: (map: LeafletMap | null) => void;
+  setCurrentZoom: (zoom: number) => void;
+}) {
   const map = useMapEvents({
     moveend: () => {
       // Only trigger if not animating to prevent Leaflet state corruption
       if (!map._animatingZoom && !map._moving) {
-        onMove?.(map);
+        setMapInstance(map); // Trigger debounced callback
       }
     },
     zoomend: () => {
+      setCurrentZoom(map.getZoom()); // Track current zoom
       // Wait a tick for Leaflet to finish internal zoom state updates
       setTimeout(() => {
         if (!map._animatingZoom && !map._moving) {
-          onMove?.(map);
+          setMapInstance(map);
         }
       }, 100);
     },
@@ -101,6 +147,22 @@ function FlyToPosition({ position }: { position: [number, number] }) {
   useEffect(() => {
     map.flyTo(position, 17, { duration: 1.5 });
   }, [map, position]);
+  return null;
+}
+
+function CenterOnSettings({ settings }: { settings: MapSettings | null }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (!settings?.latitude || !settings?.longitude) return;
+    const lat = parseFloat(settings.latitude);
+    const lng = parseFloat(settings.longitude);
+    const zoom = settings.zoom ?? 12;
+
+    // Use setView to imperatively update map center
+    map.setView([lat, lng], zoom);
+  }, [map, settings]);
+
   return null;
 }
 
@@ -127,6 +189,11 @@ export default function AdminMapView({
   const containerRef = useRef<HTMLDivElement>(null);
   const autoRefreshRef = useRef<ReturnType<typeof setInterval>>(undefined);
 
+  // Debounced map state for performance
+  const [mapInstance, setMapInstance] = useState<LeafletMap | null>(null);
+  const debouncedMapInstance = useDebounce(mapInstance, 1500);
+  const [currentZoom, setCurrentZoom] = useState(12); // Default zoom, updated from map events
+
   // Cuts state
   const [cuts, setCuts] = useState<Cut[]>([]);
   const [visibleCutIds, setVisibleCutIds] = useState<Set<string>>(new Set());
@@ -134,6 +201,20 @@ export default function AdminMapView({
   useEffect(() => {
     api.get<MapSettings>('/map/settings').then(({ data }) => setSettings(data)).catch(() => {});
   }, []);
+
+  // Sync currentZoom with settings when they load
+  useEffect(() => {
+    if (settings?.zoom) {
+      setCurrentZoom(settings.zoom);
+    }
+  }, [settings?.zoom]);
+
+  // Trigger onMapMove when debounced map instance updates
+  useEffect(() => {
+    if (debouncedMapInstance && onMapMove) {
+      onMapMove(debouncedMapInstance);
+    }
+  }, [debouncedMapInstance, onMapMove]);
 
   // Fetch cuts
   useEffect(() => {
@@ -172,12 +253,12 @@ export default function AdminMapView({
     };
   }, []);
 
-  const groups = useMemo(() => groupLocations(locations), [locations]);
+  const groups = useMemo(() => groupLocations(locations as any), [locations]);
 
   const filteredGroups = useMemo(() => {
     return groups.filter((g) =>
-      g.locations.some((loc) => {
-        const level = loc.supportLevel || 'NONE';
+      g.location.addresses.some((addr) => {
+        const level = addr.supportLevel || 'NONE';
         return visibleLevels.has(level);
       })
     );
@@ -265,6 +346,203 @@ export default function AdminMapView({
     });
   }, []);
 
+  // Memoized cluster config with zoom-aware radius
+  const clusterConfig = useMemo(() => {
+    // Zoom-aware cluster radius (30/50/80px like volunteer map)
+    const maxClusterRadius = currentZoom >= 15 ? 30 : currentZoom >= 12 ? 50 : 80;
+
+    return {
+      ...STATIC_CLUSTER_CONFIG,
+      maxClusterRadius,
+      iconCreateFunction: createClusterCustomIcon,
+    };
+  }, [currentZoom]);
+
+  // Memoized marker rendering to prevent unnecessary re-renders
+  const markers = useMemo(() => {
+    return filteredGroups.map((group, idx) => {
+      const color = getMarkerColor(group.dominantLevel);
+      const icon = createLocationIcon(color, group.isMultiUnit);
+
+      return (
+        <Marker
+          key={`${group.location.id}-${idx}`}
+          position={[group.latitude, group.longitude]}
+          icon={icon}
+        >
+          <Popup>
+            <div style={{ minWidth: 200, maxWidth: 300 }}>
+              {group.isMultiUnit ? (
+                // Multi-unit building display
+                <>
+                  <div style={{ marginBottom: 8, paddingBottom: 8, borderBottom: '2px solid #a02c8d' }}>
+                    <div style={{ fontWeight: 600, fontSize: 14, color: '#a02c8d' }}>
+                      🏢 {group.location.address || 'Multi-Unit Building'}
+                    </div>
+                    <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 2 }}>
+                      {group.location.addresses.length} units
+                    </div>
+                  </div>
+                  {group.location.addresses
+                    .sort((a, b) => {
+                      const aUnit = a.unitNumber || '';
+                      const bUnit = b.unitNumber || '';
+                      return aUnit.localeCompare(bUnit, undefined, { numeric: true });
+                    })
+                    .map((addr, i) => {
+                      const name = [addr.firstName, addr.lastName].filter(Boolean).join(' ');
+                      return (
+                        <div
+                          key={addr.id}
+                          style={{
+                            marginBottom: i < group.location.addresses.length - 1 ? 8 : 0,
+                            paddingBottom: i < group.location.addresses.length - 1 ? 8 : 0,
+                            borderBottom: i < group.location.addresses.length - 1 ? '1px solid rgba(255,255,255,0.1)' : 'none',
+                          }}
+                        >
+                          {addr.unitNumber && (
+                            <div style={{ fontSize: 12, fontWeight: 600, color: '#555', marginBottom: 2 }}>
+                              Unit {addr.unitNumber}
+                            </div>
+                          )}
+                          {name && <div style={{ fontSize: 12, marginBottom: 2 }}>{name}</div>}
+                          {addr.email && <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>{addr.email}</div>}
+                          {addr.phone && <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>{addr.phone}</div>}
+                          {addr.supportLevel && (
+                            <div style={{ fontSize: 12, marginTop: 4 }}>
+                              <span
+                                style={{
+                                  display: 'inline-block',
+                                  width: 8,
+                                  height: 8,
+                                  borderRadius: '50%',
+                                  backgroundColor: getMarkerColor(addr.supportLevel),
+                                  marginRight: 4,
+                                }}
+                              />
+                              {SUPPORT_LEVEL_LABELS[addr.supportLevel]}
+                            </div>
+                          )}
+                          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>
+                            {addr.sign && <>Sign{addr.signSize ? ` (${addr.signSize})` : ''} &middot; </>}
+                            {group.location.geocodeConfidence != null && <>Confidence: {group.location.geocodeConfidence}%</>}
+                          </div>
+                          {addr.notes && (
+                            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginTop: 4, fontStyle: 'italic' }}>
+                              {addr.notes}
+                            </div>
+                          )}
+                          <div style={{ marginTop: 4, display: 'flex', gap: 8 }}>
+                            <Button
+                              type="link"
+                              size="small"
+                              icon={<EditOutlined />}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEditLocation(group.location);
+                              }}
+                              style={{ padding: 0, height: 'auto', fontSize: 12 }}
+                            >
+                              Edit
+                            </Button>
+                            {onMoveLocation && (
+                              <Button
+                                type="link"
+                                size="small"
+                                icon={<DragOutlined />}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  startMoveMode(group.location.id);
+                                }}
+                                style={{ padding: 0, height: 'auto', fontSize: 12 }}
+                              >
+                                Move
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                </>
+              ) : (
+                // Single unit display
+                <>
+                  {(() => {
+                    const addr = group.location.addresses[0];
+                    const name = addr ? [addr.firstName, addr.lastName].filter(Boolean).join(' ') : '';
+                    return (
+                      <div>
+                        <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4 }}>
+                          {group.location.address || 'Unknown address'}
+                          {addr?.unitNumber && <Text type="secondary" style={{ fontSize: 12 }}> Unit {addr.unitNumber}</Text>}
+                        </div>
+                        {name && <div style={{ fontSize: 12, marginBottom: 2 }}>{name}</div>}
+                        {addr?.email && <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>{addr.email}</div>}
+                        {addr?.phone && <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>{addr.phone}</div>}
+                        {addr?.supportLevel && (
+                          <div style={{ fontSize: 12, marginTop: 4 }}>
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                width: 8,
+                                height: 8,
+                                borderRadius: '50%',
+                                backgroundColor: getMarkerColor(addr.supportLevel),
+                                marginRight: 4,
+                              }}
+                            />
+                            {SUPPORT_LEVEL_LABELS[addr.supportLevel]}
+                          </div>
+                        )}
+                        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>
+                          {addr?.sign && <>Sign{addr.signSize ? ` (${addr.signSize})` : ''} &middot; </>}
+                          {group.location.geocodeConfidence != null && <>Confidence: {group.location.geocodeConfidence}%</>}
+                        </div>
+                        {addr?.notes && (
+                          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginTop: 4, fontStyle: 'italic' }}>
+                            {addr.notes}
+                          </div>
+                        )}
+                        <div style={{ marginTop: 4, display: 'flex', gap: 8 }}>
+                          <Button
+                            type="link"
+                            size="small"
+                            icon={<EditOutlined />}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEditLocation(group.location);
+                            }}
+                            style={{ padding: 0, height: 'auto', fontSize: 12 }}
+                          >
+                            Edit
+                          </Button>
+                          {onMoveLocation && (
+                            <Button
+                              type="link"
+                              size="small"
+                              icon={<DragOutlined />}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                startMoveMode(group.location.id);
+                              }}
+                              style={{ padding: 0, height: 'auto', fontSize: 12 }}
+                            >
+                              Move
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </>
+              )}
+            </div>
+          </Popup>
+        </Marker>
+      );
+    });
+  }, [filteredGroups, onEditLocation, onMoveLocation, startMoveMode]);
+
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 400 }}>
@@ -277,7 +555,7 @@ export default function AdminMapView({
     <div
       ref={containerRef}
       id="admin-map-container"
-      style={{ position: 'relative', width: '100%', height: 'calc(100vh - 340px)', minHeight: 500, background: '#1a1025' }}
+      style={{ position: 'relative', width: '100%', height: 'calc(100vh - 240px)', minHeight: 500, background: '#1a1025' }}
     >
       {/* Support level filter overlay */}
       <div
@@ -286,13 +564,14 @@ export default function AdminMapView({
         style={{
           position: 'absolute',
           top: 10,
-          left: 10,
+          left: 70,
           zIndex: 1000,
           background: 'rgba(26, 16, 37, 0.92)',
           borderRadius: 8,
           padding: '8px 12px',
           backdropFilter: 'blur(8px)',
           border: '1px solid rgba(255,255,255,0.12)',
+          maxWidth: 160,
         }}
       >
         <div style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.65)', marginBottom: 4 }}>
@@ -365,6 +644,39 @@ export default function AdminMapView({
         .admin-map .leaflet-popup-content {
           margin: 10px 14px;
         }
+        .custom-cluster-icon {
+          background: transparent;
+        }
+        .cluster-marker {
+          background-color: rgba(157, 78, 221, 0.8);
+          border: 2px solid #fff;
+          border-radius: 50%;
+          color: #fff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: 700;
+          font-size: 14px;
+          box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+          width: 40px;
+          height: 40px;
+        }
+        .cluster-marker.cluster-medium {
+          width: 50px;
+          height: 50px;
+          font-size: 16px;
+          background-color: rgba(157, 78, 221, 0.9);
+        }
+        .cluster-marker.cluster-large {
+          width: 60px;
+          height: 60px;
+          font-size: 18px;
+          background-color: rgba(157, 78, 221, 1);
+        }
+        .location-icon-marker {
+          background: transparent;
+          border: none;
+        }
       `}</style>
 
       <MapContainer
@@ -376,7 +688,12 @@ export default function AdminMapView({
       >
         <InvalidateSizeOnVisible visible={visible} />
         <FullscreenInvalidator />
-        <MapEventsHandler onMove={onMapMove} />
+        <CenterOnSettings settings={settings} />
+        <MapEventsHandler
+          onMove={onMapMove}
+          setMapInstance={setMapInstance}
+          setCurrentZoom={setCurrentZoom}
+        />
         {flyTo && <FlyToPosition position={flyTo} />}
         <DynamicTileLayer config={getTileConfig(tileKey)} />
 
@@ -416,104 +733,13 @@ export default function AdminMapView({
           />
         )}
 
-        {/* Location markers */}
-        {filteredGroups.map((group, idx) => {
-          const color = getMarkerColor(group.dominantLevel);
-          const radius = group.isMultiUnit ? 10 : 7;
-
-          return (
-            <CircleMarker
-              key={idx}
-              center={[group.latitude, group.longitude]}
-              radius={radius}
-              pathOptions={{
-                fillColor: color,
-                fillOpacity: 0.8,
-                color: '#fff',
-                weight: group.isMultiUnit ? 2 : 1,
-                opacity: 0.9,
-              }}
-            >
-              <Popup>
-                <div style={{ minWidth: 200, maxWidth: 280 }}>
-                  {group.locations.map((loc, i) => {
-                    const name = [loc.firstName, loc.lastName].filter(Boolean).join(' ');
-                    return (
-                      <div
-                        key={loc.id}
-                        style={{
-                          marginBottom: i < group.locations.length - 1 ? 10 : 0,
-                          paddingBottom: i < group.locations.length - 1 ? 10 : 0,
-                          borderBottom: i < group.locations.length - 1 ? '1px solid rgba(255,255,255,0.1)' : 'none',
-                        }}
-                      >
-                        <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 4 }}>
-                          {loc.address || 'Unknown address'}
-                          {loc.unitNumber && <Text type="secondary" style={{ fontSize: 12 }}> Unit {loc.unitNumber}</Text>}
-                        </div>
-                        {name && <div style={{ fontSize: 12, marginBottom: 2 }}>{name}</div>}
-                        {loc.email && <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>{loc.email}</div>}
-                        {loc.phone && <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)' }}>{loc.phone}</div>}
-                        {loc.supportLevel && (
-                          <div style={{ fontSize: 12, marginTop: 4 }}>
-                            <span
-                              style={{
-                                display: 'inline-block',
-                                width: 8,
-                                height: 8,
-                                borderRadius: '50%',
-                                backgroundColor: getMarkerColor(loc.supportLevel),
-                                marginRight: 4,
-                              }}
-                            />
-                            {SUPPORT_LEVEL_LABELS[loc.supportLevel]}
-                          </div>
-                        )}
-                        <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>
-                          {loc.sign && <>Sign{loc.signSize ? ` (${loc.signSize})` : ''} &middot; </>}
-                          {loc.geocodeConfidence != null && <>Confidence: {loc.geocodeConfidence}%</>}
-                        </div>
-                        {loc.notes && (
-                          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', marginTop: 4, fontStyle: 'italic' }}>
-                            {loc.notes}
-                          </div>
-                        )}
-                        <div style={{ marginTop: 4, display: 'flex', gap: 8 }}>
-                          <Button
-                            type="link"
-                            size="small"
-                            icon={<EditOutlined />}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onEditLocation(loc);
-                            }}
-                            style={{ padding: 0, height: 'auto', fontSize: 12 }}
-                          >
-                            Edit
-                          </Button>
-                          {onMoveLocation && (
-                            <Button
-                              type="link"
-                              size="small"
-                              icon={<DragOutlined />}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                startMoveMode(loc.id);
-                              }}
-                              style={{ padding: 0, height: 'auto', fontSize: 12 }}
-                            >
-                              Move
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </Popup>
-            </CircleMarker>
-          );
-        })}
+        {/* Location markers with clustering */}
+        <MarkerClusterGroup
+          key={currentZoom >= 18 ? 'unclustered' : 'clustered'}
+          {...clusterConfig}
+        >
+          {markers}
+        </MarkerClusterGroup>
       </MapContainer>
 
       <MapLegend variant="admin" />
@@ -521,7 +747,7 @@ export default function AdminMapView({
       <TileLayerToggle
         activeKey={tileKey}
         onChange={(key) => { setTileKey(key); persistTileLayer(key); }}
-        position="bottom-right"
+        position="bottom-left"
       />
 
       {/* Cut overlay controls */}
@@ -531,6 +757,7 @@ export default function AdminMapView({
           visibleCutIds={visibleCutIds}
           onToggleCut={toggleCut}
           variant="admin"
+          style={{ top: 180, left: 10, bottom: 'auto' }}
         />
       )}
     </div>

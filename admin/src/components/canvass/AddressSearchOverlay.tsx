@@ -1,20 +1,23 @@
 import { useState, useRef } from 'react';
-import { Input, Button, App } from 'antd';
+import { Input, Button, App, Grid } from 'antd';
 import type { InputRef } from 'antd';
 import { SearchOutlined, CloseOutlined } from '@ant-design/icons';
 import { useCanvassStore } from '@/stores/canvass.store';
 
 interface Props {
   onFlyTo: (lat: number, lng: number) => void;
+  style?: React.CSSProperties;
 }
 
-export default function AddressSearchOverlay({ onFlyTo }: Props) {
+export default function AddressSearchOverlay({ onFlyTo, style }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const inputRef = useRef<InputRef>(null);
   const { message } = App.useApp();
   const { geocodeSearch } = useCanvassStore();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
 
   const handleSearch = async () => {
     if (!query.trim()) return;
@@ -37,10 +40,7 @@ export default function AddressSearchOverlay({ onFlyTo }: Props) {
         onClick={() => setExpanded(true)}
         title="Search address"
         style={{
-          position: 'absolute',
-          top: 12,
-          left: 60,
-          zIndex: 1000,
+          ...style,
           width: 40,
           height: 40,
           borderRadius: 8,
@@ -63,10 +63,7 @@ export default function AddressSearchOverlay({ onFlyTo }: Props) {
   return (
     <div
       style={{
-        position: 'absolute',
-        top: 12,
-        left: 60,
-        zIndex: 1000,
+        ...style,
         display: 'flex',
         gap: 4,
         background: 'rgba(0,0,0,0.75)',
@@ -83,7 +80,13 @@ export default function AddressSearchOverlay({ onFlyTo }: Props) {
         onChange={(e) => setQuery(e.target.value)}
         onPressEnter={handleSearch}
         size="small"
-        style={{ width: 200, background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff' }}
+        style={{
+          width: isMobile ? '100%' : 200,
+          maxWidth: isMobile ? '100%' : 200,
+          background: 'rgba(255,255,255,0.1)',
+          border: 'none',
+          color: '#fff',
+        }}
         autoFocus
       />
       <Button

@@ -1,0 +1,125 @@
+import Fastify from 'fastify';
+import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
+import { env } from './config/env';
+import { logger } from './utils/logger';
+import { videosRoutes } from './modules/media/routes/videos.routes';
+import { videoStreamingRoutes } from './modules/media/routes/video-streaming.routes';
+import { reactionsRoutes } from './modules/media/routes/reactions.routes';
+import { publicRoutes } from './modules/media/routes/public.routes';
+import { chatStreamRoutes } from './modules/media/routes/chat-stream.routes';
+import { uploadRoutes } from './modules/media/routes/upload.routes';
+import { videoActionsRoutes } from './modules/media/routes/video-actions.routes';
+import { videoScheduleRoutes } from './modules/media/routes/video-schedule.routes';
+import { videoTrackingRoutes } from './modules/media/routes/video-tracking.routes';
+import { videoScheduleQueueService } from './services/video-schedule-queue.service';
+
+// Add BigInt serialization support for Prisma BigInt fields
+// This converts BigInt values to strings when JSON.stringify() is called
+(BigInt.prototype as any).toJSON = function() {
+  return this.toString();
+};
+
+const fastify = Fastify({
+  logger: {
+    level: env.NODE_ENV === 'production' ? 'info' : 'debug',
+  },
+  maxParamLength: 500,
+  trustProxy: true,
+});
+
+// Graceful shutdown handler
+process.on('SIGTERM', async () => {
+  logger.info('SIGTERM received, shutting down gracefully...');
+  await videoScheduleQueueService.close();
+  fastify.close(() => {
+    logger.info('Media API server closed');
+    process.exit(0);
+  });
+});
+
+// Global error handlers
+process.on('unhandledRejection', (reason, promise) => {
+  logger.error('Unhandled Promise Rejection in Media API', { reason: JSON.stringify(reason), promise: JSON.stringify(promise) });
+});
+
+process.on('uncaughtException', (error) => {
+  logger.error('Uncaught Exception in Media API', { error: error instanceof Error ? error.message : JSON.stringify(error) });
+  fastify.close(() => {
+    process.exit(1);
+  });
+});
+
+// Start server
+const start = async () => {
+  try {
+    // CORS configuration
+    const allowedOrigins = env.CORS_ORIGINS.split(',').map(o => o.trim());
+
+    await fastify.register(cors, {
+      origin: (origin, cb) => {
+        // Allow requests with no origin (mobile apps, curl, etc.)
+        if (!origin) {
+          cb(null, true);
+          return;
+        }
+
+        // Check if origin is in allowed list
+        if (allowedOrigins.includes(origin)) {
+          cb(null, true);
+        } else {
+          cb(new Error('CORS not allowed'), false);
+        }
+      },
+      credentials: true,
+    });
+
+    // Multipart support for file uploads (10GB limit)
+    await fastify.register(multipart, {
+      limits: {
+        fileSize: env.MAX_UPLOAD_SIZE_GB * 1024 * 1024 * 1024,
+      },
+    });
+
+    // Health check
+    fastify.get('/health', async () => {
+      return {
+        status: 'ok',
+        timestamp: new Date().toISOString(),
+        service: 'media-api'
+      };
+    });
+
+    // Register routes
+    await fastify.register(videosRoutes, { prefix: '/api/videos' });
+    await fastify.register(videoStreamingRoutes, { prefix: '/api/videos' });
+    await fastify.register(uploadRoutes, { prefix: '/api/videos' });
+    await fastify.register(videoActionsRoutes, { prefix: '/api/videos' });
+    await fastify.register(videoScheduleRoutes, { prefix: '/api/videos' });
+    await fastify.register(videoTrackingRoutes, { prefix: '/api/track' });
+    await fastify.register(reactionsRoutes, { prefix: '/api/reactions' });
+    await fastify.register(publicRoutes, { prefix: '/api' });
+    await fastify.register(chatStreamRoutes, { prefix: '/api/media' });
+    // TODO: Add more routes
+    // await fastify.register(jobsRoutes, { prefix: '/api/jobs' });
+
+    const port = env.MEDIA_API_PORT;
+    const host = '0.0.0.0';
+
+    await fastify.listen({ port, host });
+    logger.info(`Media API listening on http://${host}:${port}`);
+
+    // Start video schedule queue worker
+    videoScheduleQueueService.startWorker();
+    logger.info('Video schedule queue worker initialized');
+
+    if (env.ENABLE_MEDIA_FEATURES !== 'true') {
+      logger.warn('Media features are disabled (ENABLE_MEDIA_FEATURES=false)');
+    }
+  } catch (err) {
+    logger.error('Media API startup error', { error: err instanceof Error ? err.message : JSON.stringify(err) });
+    process.exit(1);
+  }
+};
+
+start();

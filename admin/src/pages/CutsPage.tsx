@@ -426,9 +426,13 @@ export default function CutsPage() {
   ), [activeTab]);
 
   useEffect(() => {
-    setPageHeader({ title: 'Cuts', actions: headerActions });
+    setPageHeader({
+      title: 'Cuts',
+      actions: headerActions,
+      fullBleed: activeTab === 'map'
+    });
     return () => setPageHeader(null);
-  }, [setPageHeader, headerActions]);
+  }, [setPageHeader, headerActions, activeTab]);
 
   return (
     <>

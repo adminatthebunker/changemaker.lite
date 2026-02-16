@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import { ConfigProvider, Layout, Typography, theme } from 'antd';
+import { ConfigProvider, Layout, Typography, theme, Space } from 'antd';
 import { Outlet, Link } from 'react-router-dom';
+import { PlayCircleOutlined } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
 
 const { Header, Content, Footer } = Layout;
@@ -53,12 +54,13 @@ export default function PublicLayout() {
             background: headerGradient,
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'center',
+            justifyContent: 'space-between',
             padding: '0 24px',
             height: 56,
             borderBottom: 'none',
           }}
         >
+          {/* Left: Logo */}
           <Link to="/campaigns" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10 }}>
             {logoUrl && (
               <img
@@ -71,6 +73,31 @@ export default function PublicLayout() {
               {orgName}
             </Typography.Text>
           </Link>
+
+          {/* Right: Navigation */}
+          <Space size={24}>
+            <Link
+              to="/gallery"
+              style={{
+                color: 'rgba(255, 255, 255, 0.85)',
+                textDecoration: 'none',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 14,
+                transition: 'color 0.2s',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.color = '#fff';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.color = 'rgba(255, 255, 255, 0.85)';
+              }}
+            >
+              <PlayCircleOutlined />
+              <span>Media Gallery</span>
+            </Link>
+          </Space>
         </Header>
         <Content
           style={{
@@ -94,7 +121,11 @@ export default function PublicLayout() {
           <div>{footerText}</div>
           <div style={{ marginTop: 8 }}>
             <Link to="/campaigns" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12 }}>
-              Return to Main Page
+              Campaigns
+            </Link>
+            {' • '}
+            <Link to="/gallery" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12 }}>
+              Media Gallery
             </Link>
           </div>
         </Footer>

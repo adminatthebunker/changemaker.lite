@@ -3,6 +3,7 @@ import { UserRole } from '@prisma/client';
 import { canvassService } from './canvass.service';
 import {
   recordVisitSchema,
+  bulkRecordVisitSchema,
   startSessionSchema,
   walkingRouteSchema,
   listMyVisitsSchema,
@@ -17,7 +18,7 @@ import { geocodingService } from '../geocoding/geocoding.service';
 import { validate } from '../../../middleware/validate';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
-import { canvassVisitRateLimit, canvassGeocodeRateLimit } from '../../../middleware/rate-limit';
+import { canvassVisitRateLimit, canvassBulkVisitRateLimit, canvassGeocodeRateLimit } from '../../../middleware/rate-limit';
 
 const MAP_ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN];
 
@@ -118,7 +119,8 @@ volunteerRouter.get(
         minLng: parseFloat(req.query.minLng as string),
         maxLng: parseFloat(req.query.maxLng as string),
       } : undefined;
-      const locations = await canvassService.getCutLocationsForCanvass(cutId, req.user!.id, bounds);
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
+      const locations = await canvassService.getCutLocationsForCanvass(cutId, req.user!.id, bounds, limit);
       res.json(locations);
     } catch (err) {
       next(err);
@@ -152,7 +154,8 @@ volunteerRouter.get(
         minLng: parseFloat(req.query.minLng as string),
         maxLng: parseFloat(req.query.maxLng as string),
       } : undefined;
-      const locations = await canvassService.getAllLocationsForCanvass(req.user!.id, bounds);
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
+      const locations = await canvassService.getAllLocationsForCanvass(req.user!.id, bounds, limit);
       res.json(locations);
     } catch (err) {
       next(err);
@@ -160,20 +163,20 @@ volunteerRouter.get(
   },
 );
 
-// PUT /api/map/canvass/locations/:id — role-gated location editing
+// PUT /api/map/canvass/locations/:id — role-gated address editing (deprecated path, should be /addresses/:id)
 volunteerRouter.put(
   '/locations/:id',
   validate(volunteerUpdateLocationSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id as string;
-      const location = await canvassService.updateLocationAsVolunteer(
+      const address = await canvassService.updateAddressAsVolunteer(
         id,
         req.user!.id,
         req.user!.role,
         req.body,
       );
-      res.json(location);
+      res.json(address);
     } catch (err) {
       next(err);
     }
@@ -254,6 +257,21 @@ volunteerRouter.post(
     try {
       const visit = await canvassService.recordVisit(req.user!.id, req.body);
       res.status(201).json(visit);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// POST /api/map/canvass/visits/bulk - Record visit to all unvisited units in building
+volunteerRouter.post(
+  '/visits/bulk',
+  canvassBulkVisitRateLimit, // Stricter rate limit for bulk operations
+  validate(bulkRecordVisitSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await canvassService.recordBulkVisit(req.user!.id, req.body);
+      res.status(201).json(result);
     } catch (err) {
       next(err);
     }

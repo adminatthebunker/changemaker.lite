@@ -44,9 +44,10 @@ export default function CanvassDashboardPage() {
   const [mapVisible, setMapVisible] = useState(true);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [_historyRoute, setHistoryRoute] = useState<SessionRoute | null>(null);
+  const [visibleCutIds, setVisibleCutIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    setPageHeader({ title: 'Canvassing' });
+    setPageHeader({ title: 'Canvassing', fullBleed: true });
     return () => setPageHeader(null);
   }, [setPageHeader]);
 
@@ -72,11 +73,30 @@ export default function CanvassDashboardPage() {
     }
   }, [message]);
 
+  const toggleCut = useCallback((id: string) => {
+    setVisibleCutIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
     loadData();
     const interval = setInterval(loadData, 30000);
     return () => clearInterval(interval);
   }, [loadData]);
+
+  // Initialize visible cuts when cuts data loads
+  useEffect(() => {
+    if (cuts.length > 0) {
+      setVisibleCutIds(new Set(cuts.map((c) => c.id)));
+    }
+  }, [cuts]);
 
   const activityColumns: ColumnsType<CanvassVisit> = [
     {
@@ -90,7 +110,7 @@ export default function CanvassDashboardPage() {
       key: 'address',
       ellipsis: true,
       render: (_: unknown, r: CanvassVisit) =>
-        `${r.location?.address ?? '?'}${r.location?.unitNumber ? ` #${r.location.unitNumber}` : ''}`,
+        `${r.address?.location?.address ?? '?'}${r.address?.unitNumber ? ` #${r.address.unitNumber}` : ''}`,
     },
     {
       title: 'Outcome',
@@ -167,7 +187,7 @@ export default function CanvassDashboardPage() {
     bounds: c.bounds,
   }));
 
-  const mapHeight = isMobile ? 350 : isDesktop ? 'calc(100vh - 180px)' : 500;
+  const mapHeight = isMobile ? 350 : isDesktop ? 'calc(100vh - 120px)' : 500;
 
   const mapCard = (
     <Card
@@ -200,7 +220,12 @@ export default function CanvassDashboardPage() {
     >
       {mapVisible && (
         <div style={{ height: mapHeight }}>
-          <AdminLiveMap cuts={publicCuts} mapSettings={mapSettings} />
+          <AdminLiveMap
+            cuts={publicCuts}
+            mapSettings={mapSettings}
+            visibleCutIds={visibleCutIds}
+            onToggleCut={toggleCut}
+          />
         </div>
       )}
       {!mapVisible && (
@@ -215,7 +240,7 @@ export default function CanvassDashboardPage() {
     <div
       style={
         isDesktop
-          ? { position: 'sticky', top: 0, maxHeight: 'calc(100vh - 140px)', overflowY: 'auto', paddingRight: 4 }
+          ? { position: 'sticky', top: 12, maxHeight: 'calc(100vh - 100px)', overflowY: 'auto', paddingRight: 4 }
           : undefined
       }
     >
@@ -284,7 +309,7 @@ export default function CanvassDashboardPage() {
   );
 
   return (
-    <div>
+    <div style={{ padding: isMobile ? 8 : 12 }}>
       {isMobile ? (
         // Mobile: stack vertically
         <>

@@ -105,10 +105,12 @@ adminRouter.get(
         maxLng: parseFloat(req.query.maxLng as string),
       } : undefined;
 
-      const locations = await locationsService.getAllForMap(bounds);
+      const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 5000;
 
-      // Add header if we hit the safety limit
-      if (locations.length === 5000) {
+      const locations = await locationsService.getAllForMap(bounds, limit);
+
+      // Add header if we hit the limit
+      if (locations.length === limit) {
         res.setHeader('X-Location-Limit-Hit', 'true');
       }
 
@@ -204,6 +206,22 @@ adminRouter.get(
       const id = req.params.id as string;
       const location = await locationsService.findById(id);
       res.json(location);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// GET /api/map/locations/:id/history — get location edit history
+adminRouter.get(
+  '/:id/history',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id as string;
+      const page = req.query.page ? parseInt(req.query.page as string, 10) : 1;
+      const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 20;
+      const result = await locationsService.getHistory(id, page, limit);
+      res.json(result);
     } catch (err) {
       next(err);
     }

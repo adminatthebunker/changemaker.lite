@@ -206,13 +206,25 @@ responsesAdminRouter.delete(
 export { campaignPublicRouter as responseCampaignPublicRouter, responsesPublicRouter, responsesAdminRouter };
 
 // --- HTML page builder for verify/report endpoints ---
+function escapeHtml(unsafe: string): string {
+  return unsafe
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;');
+}
+
 function buildResultPage(title: string, message: string, accentColor: string): string {
+  const escapedTitle = escapeHtml(title);
+  const escapedMessage = escapeHtml(message);
+
   return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title} - Changemaker Lite</title>
+  <title>${escapedTitle} - Changemaker Lite</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 40px 20px; background: #f8fafc; color: #334155; }
     .container { max-width: 500px; margin: 0 auto; text-align: center; }
@@ -228,8 +240,8 @@ function buildResultPage(title: string, message: string, accentColor: string): s
   <div class="container">
     <div class="card">
       <div class="icon">${accentColor === '#16a34a' ? '&#10003;' : '&#10007;'}</div>
-      <h1>${title}</h1>
-      <p>${message}</p>
+      <h1>${escapedTitle}</h1>
+      <p>${escapedMessage}</p>
     </div>
     <div class="brand">Powered by <strong>Changemaker Lite</strong></div>
   </div>

@@ -1,4 +1,5 @@
 import { Prisma, CanvassSessionStatus, VisitOutcome, SignupStatus, UserRole } from '@prisma/client';
+import { Decimal } from '@prisma/client/runtime/library';
 import { prisma } from '../../../config/database';
 import { AppError } from '../../../middleware/error-handler';
 import { logger } from '../../../utils/logger';
@@ -8,6 +9,7 @@ import { calculateWalkingRoute } from './canvass-route.service';
 import { recordCanvassVisit, setActiveCanvassSessions } from '../../../utils/metrics';
 import type {
   RecordVisitInput,
+  BulkRecordVisitInput,
   StartSessionInput,
   WalkingRouteInput,
   ListMyVisitsInput,
@@ -16,35 +18,43 @@ import type {
   VolunteerUpdateLocationInput,
 } from './canvass.schemas';
 
-const LOCATION_SELECT = {
+const ADDRESS_SELECT = {
   id: true,
-  latitude: true,
-  longitude: true,
-  address: true,
   unitNumber: true,
   firstName: true,
   lastName: true,
+  email: true,
+  phone: true,
   supportLevel: true,
   sign: true,
   signSize: true,
   notes: true,
+  location: {
+    select: {
+      id: true,
+      latitude: true,
+      longitude: true,
+      address: true,
+      buildingNotes: true,
+    },
+  },
 } as const;
 
-type LocationForCanvass = Prisma.LocationGetPayload<{ select: typeof LOCATION_SELECT }>;
+type AddressForCanvass = Prisma.AddressGetPayload<{ select: typeof ADDRESS_SELECT }>;
 
-async function annotateLocationsWithVisits(
-  locations: LocationForCanvass[],
+async function annotateAddressesWithVisits(
+  addresses: AddressForCanvass[],
   userId: string,
 ) {
-  const locationIds = locations.map((l) => l.id);
-  if (locationIds.length === 0) return [];
+  const addressIds = addresses.map((a) => a.id);
+  if (addressIds.length === 0) return [];
 
   const latestVisits = await prisma.canvassVisit.findMany({
-    where: { locationId: { in: locationIds } },
+    where: { addressId: { in: addressIds } },
     orderBy: { visitedAt: 'desc' },
-    distinct: ['locationId'],
+    distinct: ['addressId'],
     select: {
-      locationId: true,
+      addressId: true,
       outcome: true,
       visitedAt: true,
       userId: true,
@@ -52,14 +62,17 @@ async function annotateLocationsWithVisits(
     },
   });
 
-  const visitMap = new Map(latestVisits.map((v) => [v.locationId, v]));
+  const visitMap = new Map(latestVisits.map((v) => [v.addressId, v]));
 
-  return locations.map((loc) => {
-    const visit = visitMap.get(loc.id);
+  return addresses.map((addr) => {
+    const visit = visitMap.get(addr.id);
     return {
-      ...loc,
-      latitude: Number(loc.latitude),
-      longitude: Number(loc.longitude),
+      ...addr,
+      location: {
+        ...addr.location,
+        latitude: Number(addr.location.latitude),
+        longitude: Number(addr.location.longitude),
+      },
       lastVisit: visit
         ? {
             outcome: visit.outcome,
@@ -72,8 +85,8 @@ async function annotateLocationsWithVisits(
   });
 }
 
-const ADMIN_LOCATION_FIELDS = ['firstName', 'lastName', 'address', 'unitNumber', 'email', 'phone'] as const;
-const VOLUNTEER_LOCATION_FIELDS = ['supportLevel', 'sign', 'signSize', 'notes'] as const;
+const ADMIN_ADDRESS_FIELDS = ['firstName', 'lastName', 'unitNumber', 'email', 'phone'] as const;
+const VOLUNTEER_ADDRESS_FIELDS = ['supportLevel', 'sign', 'signSize', 'notes'] as const;
 
 export const canvassService = {
   // ─── Volunteer Methods ─────────────────────────────────────────────
@@ -144,7 +157,13 @@ export const canvassService = {
         take: limit,
         orderBy: { visitedAt: 'desc' },
         include: {
-          location: { select: { id: true, address: true, unitNumber: true } },
+          address: {
+            select: {
+              id: true,
+              unitNumber: true,
+              location: { select: { address: true } },
+            },
+          },
         },
       }),
       prisma.canvassVisit.count({ where: { userId } }),
@@ -225,6 +244,7 @@ export const canvassService = {
     cutId: string,
     userId: string,
     bounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number },
+    limit?: number,
   ) {
     const startTime = Date.now();
     const cut = await prisma.cut.findUnique({ where: { id: cutId } });
@@ -235,29 +255,87 @@ export const canvassService = {
     const polygons = parseGeoJsonPolygon(cut.geojson);
 
     // Two-stage filtering: bounds first (fast DB query), then polygon (in-memory)
-    const where: Prisma.LocationWhereInput = {
-      latitude: { not: null },
-      longitude: { not: null },
-    };
+    const where: Prisma.LocationWhereInput = {};
 
     if (bounds) {
-      where.latitude = { gte: bounds.minLat, lte: bounds.maxLat, not: null };
-      where.longitude = { gte: bounds.minLng, lte: bounds.maxLng, not: null };
+      // Convert to Decimal for proper PostgreSQL type matching
+      where.latitude = {
+        gte: new Decimal(bounds.minLat.toString()),
+        lte: new Decimal(bounds.maxLat.toString())
+      };
+      where.longitude = {
+        gte: new Decimal(bounds.minLng.toString()),
+        lte: new Decimal(bounds.maxLng.toString())
+      };
     }
+
+    // CRITICAL: Apply limit to ADDRESSES not locations
+    // Fetch more locations than needed to account for multi-unit buildings
+    const addressLimit = Math.min(limit || 5000, 5000);
+    const locationFetchLimit = Math.ceil(addressLimit * 1.5); // Fetch 50% more locations to ensure we get enough addresses
 
     const allLocations = await prisma.location.findMany({
       where,
-      select: LOCATION_SELECT,
-      take: 5000, // Safety limit
+      select: {
+        id: true,
+        latitude: true,
+        longitude: true,
+        address: true,
+        buildingNotes: true,
+        addresses: {
+          select: {
+            id: true,
+            unitNumber: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            supportLevel: true,
+            sign: true,
+            signSize: true,
+            notes: true,
+          },
+        },
+      },
+      take: locationFetchLimit,
     });
 
-    const locationsInCut = allLocations.filter((loc) => {
+    // Filter locations by polygon and flatten addresses, RESPECTING ADDRESS LIMIT
+    const addressesInCut: AddressForCanvass[] = [];
+    let addressCount = 0;
+
+    for (const loc of allLocations) {
+      // Stop if we've reached the address limit
+      if (addressCount >= addressLimit) {
+        break;
+      }
+
       const lat = Number(loc.latitude);
       const lng = Number(loc.longitude);
-      return polygons.some((poly) => isPointInPolygon(lat, lng, poly));
-    });
 
-    const result = await annotateLocationsWithVisits(locationsInCut, userId);
+      if (polygons.some((poly) => isPointInPolygon(lat, lng, poly))) {
+        for (const addr of loc.addresses) {
+          // Check limit before adding each address
+          if (addressCount >= addressLimit) {
+            break;
+          }
+
+          addressesInCut.push({
+            ...addr,
+            location: {
+              id: loc.id,
+              latitude: loc.latitude,
+              longitude: loc.longitude,
+              address: loc.address,
+              buildingNotes: loc.buildingNotes,
+            },
+          });
+          addressCount++;
+        }
+      }
+    }
+
+    const result = await annotateAddressesWithVisits(addressesInCut, userId);
 
     const durationSeconds = (Date.now() - startTime) / 1000;
     recordLocationQuery('canvass_cut', !!bounds, result.length, durationSeconds);
@@ -268,25 +346,85 @@ export const canvassService = {
   async getAllLocationsForCanvass(
     userId: string,
     bounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number },
+    limit?: number,
   ) {
     const startTime = Date.now();
-    const where: Prisma.LocationWhereInput = {
-      latitude: { not: null },
-      longitude: { not: null },
-    };
+    const where: Prisma.LocationWhereInput = {};
 
     if (bounds) {
-      where.latitude = { gte: bounds.minLat, lte: bounds.maxLat, not: null };
-      where.longitude = { gte: bounds.minLng, lte: bounds.maxLng, not: null };
+      // Convert to Decimal for proper PostgreSQL type matching
+      where.latitude = {
+        gte: new Decimal(bounds.minLat.toString()),
+        lte: new Decimal(bounds.maxLat.toString())
+      };
+      where.longitude = {
+        gte: new Decimal(bounds.minLng.toString()),
+        lte: new Decimal(bounds.maxLng.toString())
+      };
     }
+
+    // CRITICAL: Apply limit to ADDRESSES not locations
+    // Fetch more locations than needed to account for multi-unit buildings
+    const addressLimit = Math.min(limit || 5000, 5000);
+    const locationFetchLimit = Math.ceil(addressLimit * 1.5); // Fetch 50% more locations to ensure we get enough addresses
 
     const allLocations = await prisma.location.findMany({
       where,
-      select: LOCATION_SELECT,
-      take: 5000, // Safety limit
+      select: {
+        id: true,
+        latitude: true,
+        longitude: true,
+        address: true,
+        buildingNotes: true,
+        addresses: {
+          select: {
+            id: true,
+            unitNumber: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            supportLevel: true,
+            sign: true,
+            signSize: true,
+            notes: true,
+          },
+        },
+      },
+      take: locationFetchLimit,
     });
 
-    const result = await annotateLocationsWithVisits(allLocations, userId);
+    // Flatten addresses with location embedded, RESPECTING ADDRESS LIMIT
+    const allAddresses: AddressForCanvass[] = [];
+    let addressCount = 0;
+
+    for (const loc of allLocations) {
+      // Stop if we've reached the address limit
+      if (addressCount >= addressLimit) {
+        break;
+      }
+
+      for (const addr of loc.addresses) {
+        // Check limit before adding each address
+        if (addressCount >= addressLimit) {
+          break;
+        }
+
+        allAddresses.push({
+          ...addr,
+          location: {
+            id: loc.id,
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+            address: loc.address,
+            buildingNotes: loc.buildingNotes,
+          },
+        });
+        addressCount++;
+      }
+    }
+
+    const result = await annotateAddressesWithVisits(allAddresses, userId);
 
     const durationSeconds = (Date.now() - startTime) / 1000;
     recordLocationQuery('canvass_all', !!bounds, result.length, durationSeconds);
@@ -294,53 +432,53 @@ export const canvassService = {
     return result;
   },
 
-  async updateLocationAsVolunteer(
-    locationId: string,
+  async updateAddressAsVolunteer(
+    addressId: string,
     userId: string,
     role: UserRole,
     data: VolunteerUpdateLocationInput,
   ) {
-    const existing = await prisma.location.findUnique({ where: { id: locationId } });
+    const existing = await prisma.address.findUnique({ where: { id: addressId } });
     if (!existing) {
-      throw new AppError(404, 'Location not found', 'LOCATION_NOT_FOUND');
+      throw new AppError(404, 'Address not found', 'ADDRESS_NOT_FOUND');
     }
 
     const isAdmin = role === UserRole.SUPER_ADMIN || role === UserRole.MAP_ADMIN;
 
     // Build update data, stripping admin-only fields for non-admins
-    const updateData: Prisma.LocationUncheckedUpdateInput = {
+    const updateData: Prisma.AddressUncheckedUpdateInput = {
       updatedByUserId: userId,
     };
 
-    for (const field of VOLUNTEER_LOCATION_FIELDS) {
+    for (const field of VOLUNTEER_ADDRESS_FIELDS) {
       if (data[field] !== undefined) {
         (updateData as Record<string, unknown>)[field] = data[field];
       }
     }
 
     if (isAdmin) {
-      for (const field of ADMIN_LOCATION_FIELDS) {
+      for (const field of ADMIN_ADDRESS_FIELDS) {
         if (data[field] !== undefined) {
           (updateData as Record<string, unknown>)[field] = data[field];
         }
       }
     }
 
-    return prisma.location.update({ where: { id: locationId }, data: updateData });
+    return prisma.address.update({ where: { id: addressId }, data: updateData });
   },
 
   async getWalkingRoute(cutId: string, userId: string, filters: WalkingRouteInput) {
-    const locations = await this.getCutLocationsForCanvass(cutId, userId);
+    const addresses = await this.getCutLocationsForCanvass(cutId, userId);
 
-    let filtered = locations;
+    let filtered = addresses;
     if (filters.excludeVisited) {
-      filtered = locations.filter((l) => !l.lastVisit);
+      filtered = addresses.filter((a) => !a.lastVisit);
     }
 
-    const routeLocations = filtered.map((l) => ({
-      id: l.id,
-      latitude: l.latitude,
-      longitude: l.longitude,
+    const routeLocations = filtered.map((a) => ({
+      id: a.location.id, // Use location ID for routing
+      latitude: a.location.latitude,
+      longitude: a.location.longitude,
     }));
 
     const cut = await prisma.cut.findUnique({
@@ -357,16 +495,16 @@ export const canvassService = {
   },
 
   async recordVisit(userId: string, data: RecordVisitInput) {
-    // Verify location exists
-    const location = await prisma.location.findUnique({ where: { id: data.locationId } });
-    if (!location) {
-      throw new AppError(404, 'Location not found', 'LOCATION_NOT_FOUND');
+    // Verify address exists
+    const address = await prisma.address.findUnique({ where: { id: data.addressId } });
+    if (!address) {
+      throw new AppError(404, 'Address not found', 'ADDRESS_NOT_FOUND');
     }
 
     // Create visit record
     const visit = await prisma.canvassVisit.create({
       data: {
-        locationId: data.locationId,
+        addressId: data.addressId,
         userId,
         shiftId: data.shiftId,
         sessionId: data.sessionId,
@@ -378,13 +516,19 @@ export const canvassService = {
         durationSeconds: data.durationSeconds,
       },
       include: {
-        location: { select: { id: true, address: true, unitNumber: true } },
+        address: {
+          select: {
+            id: true,
+            unitNumber: true,
+            location: { select: { address: true } },
+          },
+        },
       },
     });
 
-    // If SPOKE_WITH and updateLocation, push data to the location record
+    // If SPOKE_WITH and updateLocation, push data to the address record
     if (data.outcome === VisitOutcome.SPOKE_WITH && data.updateLocation) {
-      const updateData: Prisma.LocationUncheckedUpdateInput = {
+      const updateData: Prisma.AddressUncheckedUpdateInput = {
         updatedByUserId: userId,
       };
 
@@ -394,11 +538,11 @@ export const canvassService = {
       if (data.notes) {
         const timestamp = new Date().toISOString().split('T')[0];
         const prefix = `[${timestamp}] ${data.notes}`;
-        updateData.notes = location.notes ? `${prefix}\n${location.notes}` : prefix;
+        updateData.notes = address.notes ? `${prefix}\n${address.notes}` : prefix;
       }
 
-      await prisma.location.update({
-        where: { id: data.locationId },
+      await prisma.address.update({
+        where: { id: data.addressId },
         data: updateData,
       });
     }
@@ -406,6 +550,88 @@ export const canvassService = {
     recordCanvassVisit(data.outcome);
 
     return visit;
+  },
+
+  async recordBulkVisit(userId: string, data: BulkRecordVisitInput) {
+    // Verify session exists and belongs to user
+    if (data.sessionId) {
+      const session = await prisma.canvassSession.findUnique({
+        where: { id: data.sessionId },
+        include: { cut: true },
+      });
+
+      if (!session || session.userId !== userId) {
+        throw new AppError(403, 'Invalid session', 'INVALID_SESSION');
+      }
+
+      if (session.status !== 'ACTIVE') {
+        throw new AppError(400, 'Session is not active', 'INACTIVE_SESSION');
+      }
+
+      // Verify location is within cut boundary
+      if (session.cutId && session.cut) {
+        const location = await prisma.location.findUnique({
+          where: { id: data.locationId },
+        });
+
+        if (!location) {
+          throw new AppError(404, 'Location not found', 'LOCATION_NOT_FOUND');
+        }
+
+        if (session.cut.geojson) {
+          try {
+            const polygons = parseGeoJsonPolygon(session.cut.geojson);
+            const isWithinBoundary = polygons.some((polygon) =>
+              isPointInPolygon(
+                Number(location.latitude),
+                Number(location.longitude),
+                polygon
+              )
+            );
+
+            if (!isWithinBoundary) {
+              throw new AppError(403, 'Location is outside your assigned territory', 'LOCATION_OUT_OF_BOUNDS');
+            }
+          } catch (err) {
+            logger.error('Failed to validate location boundary for bulk visit', { error: err instanceof Error ? err.message : JSON.stringify(err) });
+            // Don't block the visit if polygon parsing fails, but log it
+          }
+        }
+      }
+    }
+
+    // Get all unvisited addresses at this location
+    const addresses = await prisma.address.findMany({
+      where: {
+        locationId: data.locationId,
+        canvassVisits: { none: {} },
+      },
+    });
+
+    if (addresses.length === 0) {
+      throw new AppError(400, 'No unvisited addresses found at this location', 'NO_UNVISITED_ADDRESSES');
+    }
+
+    // Create visit record for each address
+    const visits = await Promise.all(
+      addresses.map((addr) =>
+        prisma.canvassVisit.create({
+          data: {
+            addressId: addr.id,
+            userId,
+            sessionId: data.sessionId,
+            shiftId: data.shiftId,
+            outcome: data.outcome,
+            notes: data.notes ? `[BULK] ${data.notes}` : null,
+            visitedAt: new Date(),
+          },
+        })
+      )
+    );
+
+    visits.forEach(() => recordCanvassVisit(data.outcome));
+
+    return { created: visits.length, visits };
   },
 
   // ─── Admin Methods ─────────────────────────────────────────────────
@@ -450,25 +676,34 @@ export const canvassService = {
     const polygons = parseGeoJsonPolygon(cut.geojson);
 
     const allLocations = await prisma.location.findMany({
-      where: { latitude: { not: null }, longitude: { not: null } },
-      select: { id: true, latitude: true, longitude: true },
+      // latitude/longitude are non-nullable in schema
+      select: {
+        id: true,
+        latitude: true,
+        longitude: true,
+        addresses: { select: { id: true } },
+      },
     });
 
-    const locationIds = allLocations
-      .filter((l) => polygons.some((p) => isPointInPolygon(Number(l.latitude), Number(l.longitude), p)))
-      .map((l) => l.id);
+    // Filter locations within polygons and collect all address IDs
+    const addressIds: string[] = [];
+    for (const loc of allLocations) {
+      if (polygons.some((p) => isPointInPolygon(Number(loc.latitude), Number(loc.longitude), p))) {
+        addressIds.push(...loc.addresses.map((a) => a.id));
+      }
+    }
 
-    const [totalLocations, visitedLocations, totalVisits, byOutcome] = await Promise.all([
-      Promise.resolve(locationIds.length),
+    const [totalAddresses, visitedAddresses, totalVisits, byOutcome] = await Promise.all([
+      Promise.resolve(addressIds.length),
       prisma.canvassVisit.findMany({
-        where: { locationId: { in: locationIds } },
-        distinct: ['locationId'],
-        select: { locationId: true },
+        where: { addressId: { in: addressIds } },
+        distinct: ['addressId'],
+        select: { addressId: true },
       }),
-      prisma.canvassVisit.count({ where: { locationId: { in: locationIds } } }),
+      prisma.canvassVisit.count({ where: { addressId: { in: addressIds } } }),
       prisma.canvassVisit.groupBy({
         by: ['outcome'],
-        where: { locationId: { in: locationIds } },
+        where: { addressId: { in: addressIds } },
         _count: true,
       }),
     ]);
@@ -481,8 +716,8 @@ export const canvassService = {
     return {
       cutId,
       cutName: cut.name,
-      totalLocations,
-      visitedLocations: visitedLocations.length,
+      totalLocations: totalAddresses,
+      visitedLocations: visitedAddresses.length,
       completionPercentage: cut.completionPercentage,
       totalVisits,
       byOutcome: outcomeMap,
@@ -497,19 +732,27 @@ export const canvassService = {
     if (userId) where.userId = userId;
     if (outcome) where.outcome = outcome;
 
-    // If filtering by cut, we need to find locations in that cut
+    // If filtering by cut, we need to find addresses in that cut
     if (cutId) {
       const cut = await prisma.cut.findUnique({ where: { id: cutId } });
       if (cut) {
         const polygons = parseGeoJsonPolygon(cut.geojson);
         const allLocations = await prisma.location.findMany({
-          where: { latitude: { not: null }, longitude: { not: null } },
-          select: { id: true, latitude: true, longitude: true },
+          // latitude/longitude are non-nullable in schema
+          select: {
+            id: true,
+            latitude: true,
+            longitude: true,
+            addresses: { select: { id: true } },
+          },
         });
-        const locationIds = allLocations
-          .filter((l) => polygons.some((p) => isPointInPolygon(Number(l.latitude), Number(l.longitude), p)))
-          .map((l) => l.id);
-        where.locationId = { in: locationIds };
+        const addressIds: string[] = [];
+        for (const loc of allLocations) {
+          if (polygons.some((p) => isPointInPolygon(Number(loc.latitude), Number(loc.longitude), p))) {
+            addressIds.push(...loc.addresses.map((a) => a.id));
+          }
+        }
+        where.addressId = { in: addressIds };
       }
     }
 
@@ -520,7 +763,13 @@ export const canvassService = {
         take: limit,
         orderBy: { visitedAt: 'desc' },
         include: {
-          location: { select: { id: true, address: true, unitNumber: true } },
+          address: {
+            select: {
+              id: true,
+              unitNumber: true,
+              location: { select: { address: true } },
+            },
+          },
           user: { select: { id: true, name: true, email: true } },
         },
       }),
@@ -583,13 +832,21 @@ export const canvassService = {
       if (cut) {
         const polygons = parseGeoJsonPolygon(cut.geojson);
         const allLocations = await prisma.location.findMany({
-          where: { latitude: { not: null }, longitude: { not: null } },
-          select: { id: true, latitude: true, longitude: true },
+          // latitude/longitude are non-nullable in schema
+          select: {
+            id: true,
+            latitude: true,
+            longitude: true,
+            addresses: { select: { id: true } },
+          },
         });
-        const locationIds = allLocations
-          .filter((l) => polygons.some((p) => isPointInPolygon(Number(l.latitude), Number(l.longitude), p)))
-          .map((l) => l.id);
-        where.locationId = { in: locationIds };
+        const addressIds: string[] = [];
+        for (const loc of allLocations) {
+          if (polygons.some((p) => isPointInPolygon(Number(loc.latitude), Number(loc.longitude), p))) {
+            addressIds.push(...loc.addresses.map((a) => a.id));
+          }
+        }
+        where.addressId = { in: addressIds };
       }
     }
 
@@ -600,7 +857,13 @@ export const canvassService = {
         take: limit,
         orderBy: { [sortBy]: sortOrder },
         include: {
-          location: { select: { id: true, address: true, unitNumber: true } },
+          address: {
+            select: {
+              id: true,
+              unitNumber: true,
+              location: { select: { address: true } },
+            },
+          },
           user: { select: { id: true, name: true, email: true } },
         },
       }),
@@ -622,23 +885,32 @@ export const canvassService = {
     const polygons = parseGeoJsonPolygon(cut.geojson);
 
     const allLocations = await prisma.location.findMany({
-      where: { latitude: { not: null }, longitude: { not: null } },
-      select: { id: true, latitude: true, longitude: true },
+      // latitude/longitude are non-nullable in schema
+      select: {
+        id: true,
+        latitude: true,
+        longitude: true,
+        addresses: { select: { id: true } },
+      },
     });
 
-    const locationIds = allLocations
-      .filter((l) => polygons.some((p) => isPointInPolygon(Number(l.latitude), Number(l.longitude), p)))
-      .map((l) => l.id);
+    // Filter locations within polygons and collect all address IDs
+    const addressIds: string[] = [];
+    for (const loc of allLocations) {
+      if (polygons.some((p) => isPointInPolygon(Number(loc.latitude), Number(loc.longitude), p))) {
+        addressIds.push(...loc.addresses.map((a) => a.id));
+      }
+    }
 
-    if (locationIds.length === 0) return;
+    if (addressIds.length === 0) return;
 
-    const visitedLocations = await prisma.canvassVisit.findMany({
-      where: { locationId: { in: locationIds } },
-      distinct: ['locationId'],
-      select: { locationId: true },
+    const visitedAddresses = await prisma.canvassVisit.findMany({
+      where: { addressId: { in: addressIds } },
+      distinct: ['addressId'],
+      select: { addressId: true },
     });
 
-    const pct = Math.round((visitedLocations.length / locationIds.length) * 100);
+    const pct = Math.round((visitedAddresses.length / addressIds.length) * 100);
 
     await prisma.cut.update({
       where: { id: cutId },

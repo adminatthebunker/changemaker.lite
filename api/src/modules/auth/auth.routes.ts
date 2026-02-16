@@ -40,6 +40,7 @@ router.post(
 // POST /api/auth/refresh
 router.post(
   '/refresh',
+  authRateLimit,
   validate(refreshSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -54,12 +55,11 @@ router.post(
 // POST /api/auth/logout
 router.post(
   '/logout',
+  authRateLimit,
+  validate(refreshSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { refreshToken } = req.body;
-      if (refreshToken) {
-        await authService.logout(refreshToken);
-      }
+      await authService.logout(req.body.refreshToken);
       res.json({ message: 'Logged out' });
     } catch (err) {
       next(err);
@@ -93,7 +93,7 @@ router.get(
       });
 
       if (!user) {
-        res.status(404).json({ error: { message: 'User not found', code: 'USER_NOT_FOUND' } });
+        res.status(401).json({ error: { message: 'Invalid token', code: 'INVALID_TOKEN' } });
         return;
       }
 

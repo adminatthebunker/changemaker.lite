@@ -3,8 +3,9 @@ import { useOutletContext } from 'react-router-dom';
 import { Button, Space, Badge, Spin, Grid, Result } from 'antd';
 import { ReloadOutlined, LinkOutlined, CodeOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
+import { buildServiceUrl } from '@/lib/service-url';
 import type { AppOutletContext } from '@/components/AppLayout';
-import type { DocsStatus, DocsConfig } from '@/types/api';
+import type { DocsStatus, ServicesConfig } from '@/types/api';
 
 export default function CodeEditorPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
@@ -12,17 +13,17 @@ export default function CodeEditorPage() {
   const isMobile = !screens.md;
 
   const [online, setOnline] = useState<boolean | null>(null);
-  const [codeServerPort, setCodeServerPort] = useState<number | null>(null);
+  const [config, setConfig] = useState<ServicesConfig | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchStatus = useCallback(async () => {
     try {
       const [statusRes, configRes] = await Promise.all([
         api.get<DocsStatus>('/docs/status'),
-        api.get<DocsConfig>('/docs/config'),
+        api.get<ServicesConfig>('/services/config'),
       ]);
       setOnline(statusRes.data.codeServer.online);
-      setCodeServerPort(configRes.data.codeServerPort);
+      setConfig(configRes.data);
     } catch {
       setOnline(false);
     } finally {
@@ -34,8 +35,8 @@ export default function CodeEditorPage() {
     fetchStatus();
   }, [fetchStatus]);
 
-  const codeServerUrl = codeServerPort
-    ? `//${window.location.hostname}:${codeServerPort}`
+  const codeServerUrl = config
+    ? buildServiceUrl(config.codeServerSubdomain, config.domain, config.codeServerPort)
     : null;
 
   const handleRefresh = useCallback(() => {

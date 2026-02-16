@@ -24,6 +24,22 @@ function InvalidateOnMount() {
   return null;
 }
 
+function CenterOnSettings({ settings }: { settings: MapSettings | null }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (!settings?.latitude || !settings?.longitude) return;
+    const lat = parseFloat(settings.latitude);
+    const lng = parseFloat(settings.longitude);
+    const zoom = settings.zoom ?? 12;
+
+    // Use setView to imperatively update map center
+    map.setView([lat, lng], zoom);
+  }, [map, settings]);
+
+  return null;
+}
+
 export default function CutEditorMap({ cuts, onFinishDraw }: Props) {
   const [settings, setSettings] = useState<MapSettings | null>(null);
   const [drawing, setDrawing] = useState(false);
@@ -41,7 +57,7 @@ export default function CutEditorMap({ cuts, onFinishDraw }: Props) {
   const allCutIds = new Set(cuts.map((c) => c.id));
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: 'calc(100vh - 200px)', minHeight: 400 }}>
+    <div style={{ position: 'relative', width: '100%', height: 'calc(100vh - 64px)' }}>
       {/* Drawing toolbar */}
       <div
         style={{
@@ -99,6 +115,7 @@ export default function CutEditorMap({ cuts, onFinishDraw }: Props) {
         className="cut-editor-map"
       >
         <InvalidateOnMount />
+        <CenterOnSettings settings={settings} />
         <DynamicTileLayer config={getTileConfig(tileKey)} />
         <CutOverlays cuts={cuts} visibleCutIds={allCutIds} />
         <CutDrawingMode

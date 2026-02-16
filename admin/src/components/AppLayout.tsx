@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { Layout, Menu, Dropdown, Button, Typography, Drawer, Grid, theme } from 'antd';
 import {
@@ -26,24 +26,26 @@ import {
   ApiOutlined,
   BranchesOutlined,
   CloudServerOutlined,
+  QrcodeOutlined,
+  VideoCameraOutlined,
+  FolderOutlined,
+  HistoryOutlined,
+  LineChartOutlined,
+  BarChartOutlined,
+  SoundOutlined,
+  EditOutlined,
 } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
+import type { PageHeaderConfig, AppOutletContext } from '@/types/api';
+
+// Re-export for backward compatibility
+export type { PageHeaderConfig, AppOutletContext };
 
 const { Header, Sider, Content } = Layout;
 const { Text } = Typography;
 const { useBreakpoint } = Grid;
-
-export interface PageHeaderConfig {
-  title?: string;
-  actions?: ReactNode;
-  fullBleed?: boolean;
-}
-
-export interface AppOutletContext {
-  setPageHeader: (config: PageHeaderConfig | null) => void;
-}
 
 function buildMenuItems(settings: import('@/types/api').SiteSettings | null): MenuProps['items'] {
   const items: MenuProps['items'] = [
@@ -70,9 +72,13 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null): Me
 
   if (settings?.enableNewsletter !== false) {
     items.push({
-      key: '/app/listmonk',
+      key: 'broadcast-submenu',
       icon: <NotificationOutlined />,
-      label: 'Newsletter',
+      label: 'Broadcast',
+      children: [
+        { key: '/app/listmonk', icon: <MailOutlined />, label: 'Listmonk' },
+        { key: '/app/email-templates', icon: <FileTextOutlined />, label: 'Email Templates' },
+      ],
     });
   }
 
@@ -97,11 +103,24 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null): Me
       icon: <EnvironmentOutlined />,
       label: 'Map',
       children: [
-        { key: '/app/map', label: 'Locations' },
+        { key: '/app/map', icon: <EnvironmentOutlined />, label: 'Locations' },
+        { key: '/app/map/data-quality', icon: <BarChartOutlined />, label: 'Data Quality' },
         { key: '/app/map/shifts', icon: <CalendarOutlined />, label: 'Shifts' },
         { key: '/app/map/cuts', icon: <ScissorOutlined />, label: 'Cuts' },
         { key: '/app/map/canvass', icon: <TeamOutlined />, label: 'Canvassing' },
         { key: '/app/map/settings', icon: <SettingOutlined />, label: 'Settings' },
+      ],
+    });
+  }
+
+  if (settings?.enableMediaFeatures !== false) {
+    items.push({
+      key: 'media-submenu',
+      icon: <VideoCameraOutlined />,
+      label: 'Media Library',
+      children: [
+        { key: '/app/media/library', icon: <FolderOutlined />, label: 'Videos' },
+        { key: '/app/media/jobs', icon: <HistoryOutlined />, label: 'Processing Jobs' },
       ],
     });
   }
@@ -115,7 +134,10 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null): Me
       { key: '/app/services/n8n', icon: <ApiOutlined />, label: 'Workflows' },
       { key: '/app/services/gitea', icon: <BranchesOutlined />, label: 'Git' },
       { key: '/app/services/mailhog', icon: <MailOutlined />, label: 'MailHog' },
+      { key: '/app/services/miniqr', icon: <QrcodeOutlined />, label: 'QR Codes' },
+      { key: '/app/services/excalidraw', icon: <EditOutlined />, label: 'Whiteboard' },
       { key: '/app/tunnel', icon: <CloudServerOutlined />, label: 'Tunnel' },
+      { key: '/app/observability', icon: <LineChartOutlined />, label: 'Observability' },
     ],
   });
 
@@ -230,7 +252,6 @@ export default function AppLayout() {
         theme="dark"
         mode="inline"
         selectedKeys={[selectedKey]}
-        defaultOpenKeys={['influence-submenu', 'map-submenu', 'web-submenu', 'services-submenu']}
         items={menuItems}
         onClick={handleMenuClick}
       />
@@ -303,6 +324,22 @@ export default function AppLayout() {
             title="Switch to Volunteer Portal"
           >
             {!isMobile && 'Canvass'}
+          </Button>
+          <Button
+            type="text"
+            icon={<VideoCameraOutlined />}
+            onClick={() => navigate('/gallery')}
+            title="Open Video Gallery"
+          >
+            {!isMobile && 'Video'}
+          </Button>
+          <Button
+            type="text"
+            icon={<SoundOutlined />}
+            onClick={() => navigate('/campaigns')}
+            title="View Public Campaigns"
+          >
+            {!isMobile && 'Campaigns'}
           </Button>
           <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
             <Button type="text" icon={<UserOutlined />}>

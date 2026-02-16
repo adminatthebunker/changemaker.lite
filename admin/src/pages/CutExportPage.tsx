@@ -18,7 +18,7 @@ import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { api } from '@/lib/api';
 import type { AppOutletContext } from '@/components/AppLayout';
-import type { Cut, Location, CutStatistics, SupportLevel } from '@/types/api';
+import type { Cut, Location, Address, CutStatistics, SupportLevel } from '@/types/api';
 import {
   SUPPORT_LEVEL_LABELS,
   SUPPORT_LEVEL_COLORS,
@@ -28,11 +28,16 @@ import {
 
 const { Title, Text } = Typography;
 
+// Combined type for table display - Address with parent Location info
+interface AddressWithLocation extends Address {
+  locationAddress: string; // Building street address
+}
+
 export default function CutExportPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [cut, setCut] = useState<Cut | null>(null);
-  const [locations, setLocations] = useState<Location[]>([]);
+  const [addresses, setAddresses] = useState<AddressWithLocation[]>([]);
   const [stats, setStats] = useState<CutStatistics | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -46,7 +51,21 @@ export default function CutExportPage() {
           api.get<CutStatistics>(`/map/cuts/${id}/statistics`),
         ]);
         setCut(cutRes.data);
-        setLocations(locsRes.data);
+
+        // Flatten locations with their addresses
+        const flatAddresses: AddressWithLocation[] = [];
+        for (const loc of locsRes.data) {
+          if (loc.addresses && loc.addresses.length > 0) {
+            for (const addr of loc.addresses) {
+              flatAddresses.push({
+                ...addr,
+                locationAddress: loc.address,
+              });
+            }
+          }
+        }
+        setAddresses(flatAddresses);
+
         setStats(statsRes.data);
       } catch {
         message.error('Failed to load cut data');
@@ -95,21 +114,21 @@ export default function CutExportPage() {
 
   const now = dayjs().format('YYYY-MM-DD HH:mm');
 
-  const withEmail = locations.filter((l) => l.email).length;
-  const withPhone = locations.filter((l) => l.phone).length;
+  const withEmail = addresses.filter((a) => a.email).length;
+  const withPhone = addresses.filter((a) => a.phone).length;
 
-  const columns: ColumnsType<Location> = [
+  const columns: ColumnsType<AddressWithLocation> = [
     {
       title: 'Name',
       key: 'name',
-      render: (_: unknown, record: Location) =>
+      render: (_: unknown, record: AddressWithLocation) =>
         [record.firstName, record.lastName].filter(Boolean).join(' ') || '--',
     },
     {
       title: 'Address',
       key: 'address',
-      render: (_: unknown, record: Location) =>
-        [record.address, record.unitNumber && `#${record.unitNumber}`].filter(Boolean).join(' ') || '--',
+      render: (_: unknown, record: AddressWithLocation) =>
+        [record.locationAddress, record.unitNumber && `#${record.unitNumber}`].filter(Boolean).join(' ') || '--',
     },
     {
       title: 'Support',
@@ -141,7 +160,7 @@ export default function CutExportPage() {
       title: 'Sign',
       key: 'sign',
       width: 80,
-      render: (_: unknown, record: Location) =>
+      render: (_: unknown, record: AddressWithLocation) =>
         record.sign
           ? `Yes${record.signSize ? ` (${record.signSize})` : ''}`
           : 'No',
@@ -278,10 +297,10 @@ export default function CutExportPage() {
           </Row>
         )}
 
-        {/* Location table */}
-        <Table<Location>
+        {/* Address table */}
+        <Table<AddressWithLocation>
           columns={columns}
-          dataSource={locations}
+          dataSource={addresses}
           rowKey="id"
           pagination={false}
           size="small"

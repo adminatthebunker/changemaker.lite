@@ -3,6 +3,8 @@ import { authenticate } from '../../middleware/auth.middleware';
 import { requireNonTemp, requireRole } from '../../middleware/rbac.middleware';
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
+import { isServiceOnline } from '../../utils/health-check';
+import { cm_docs_operations } from '../../utils/metrics';
 import { docsFilesService, PathTraversalError, FileNotFoundError } from './docs-files.service';
 import { mkdocsConfigService } from './mkdocs-config.service';
 
@@ -10,17 +12,7 @@ const router = Router();
 router.use(authenticate);
 router.use(requireNonTemp);
 
-async function checkServiceHealth(url: string, timeoutMs = 3000): Promise<boolean> {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(timer);
-    return res.ok || res.status < 500;
-  } catch {
-    return false;
-  }
-}
+// Removed duplicated isServiceOnline - now using shared utility from utils/health-check.ts
 
 // GET /api/docs/status — check MkDocs and Code Server availability
 router.get(
@@ -28,9 +20,9 @@ router.get(
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
       const [mkdocsOnline, codeServerOnline, siteServerOnline] = await Promise.all([
-        checkServiceHealth(env.MKDOCS_PREVIEW_URL),
-        checkServiceHealth(env.CODE_SERVER_URL),
-        checkServiceHealth(env.MKDOCS_SITE_SERVER_URL),
+        isServiceOnline(env.MKDOCS_PREVIEW_URL),
+        isServiceOnline(env.CODE_SERVER_URL),
+        isServiceOnline(env.MKDOCS_SITE_SERVER_URL),
       ]);
 
       res.json({
@@ -119,6 +111,7 @@ router.get(
   '/files',
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
+      cm_docs_operations.inc({ operation: 'list' });
       const tree = await docsFilesService.listTree();
       res.json(tree);
     } catch (err) {
@@ -133,6 +126,7 @@ router.post(
   '/files/rename',
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      cm_docs_operations.inc({ operation: 'rename' });
       const { from, to } = req.body as { from?: string; to?: string };
       if (!from || !to) {
         res.status(400).json({ error: { message: 'Both "from" and "to" paths are required', code: 'VALIDATION_ERROR' } });
@@ -151,6 +145,7 @@ router.get(
   '/files/*',
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      cm_docs_operations.inc({ operation: 'read' });
       const filePath = extractWildcardPath(req);
       if (!filePath) {
         res.status(400).json({ error: { message: 'File path required', code: 'VALIDATION_ERROR' } });
@@ -169,6 +164,7 @@ router.put(
   '/files/*',
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      cm_docs_operations.inc({ operation: 'write' });
       const filePath = extractWildcardPath(req);
       if (!filePath) {
         res.status(400).json({ error: { message: 'File path required', code: 'VALIDATION_ERROR' } });
@@ -192,6 +188,7 @@ router.post(
   '/files/*',
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      cm_docs_operations.inc({ operation: 'create' });
       const filePath = extractWildcardPath(req);
       if (!filePath) {
         res.status(400).json({ error: { message: 'File path required', code: 'VALIDATION_ERROR' } });
@@ -211,6 +208,7 @@ router.delete(
   '/files/*',
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      cm_docs_operations.inc({ operation: 'delete' });
       const filePath = extractWildcardPath(req);
       if (!filePath) {
         res.status(400).json({ error: { message: 'File path required', code: 'VALIDATION_ERROR' } });

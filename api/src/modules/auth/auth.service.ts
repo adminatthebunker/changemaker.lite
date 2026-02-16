@@ -69,7 +69,7 @@ export const authService = {
         password: hashedPassword,
         name: data.name,
         phone: data.phone,
-        role: data.role || UserRole.USER,
+        role: UserRole.USER, // Always USER for public registration
       },
     });
 
@@ -101,10 +101,35 @@ export const authService = {
       throw new AppError(401, 'Refresh token expired', 'REFRESH_TOKEN_EXPIRED');
     }
 
-    // Rotate: delete old, create new
-    await prisma.refreshToken.delete({ where: { id: stored.id } });
+    // Rotate: delete old and create new atomically
+    const tokens = await prisma.$transaction(async (tx) => {
+      await tx.refreshToken.delete({ where: { id: stored.id } });
 
-    const tokens = await this.generateTokenPair(stored.user);
+      // Generate new token pair
+      const accessToken = this.generateAccessToken(stored.user);
+      const refreshPayload: TokenPayload = {
+        id: stored.user.id,
+        email: stored.user.email,
+        role: stored.user.role
+      };
+      const refreshToken = jwt.sign(refreshPayload, env.JWT_REFRESH_SECRET, {
+        expiresIn: env.JWT_REFRESH_EXPIRY as SignOptions['expiresIn'],
+      });
+
+      const decoded = jwt.decode(refreshToken) as { exp: number };
+      const expiresAt = new Date(decoded.exp * 1000);
+
+      await tx.refreshToken.create({
+        data: {
+          token: refreshToken,
+          userId: stored.user.id,
+          expiresAt,
+        },
+      });
+
+      return { accessToken, refreshToken };
+    });
+
     const { password: _, ...userWithoutPassword } = stored.user;
 
     return { user: userWithoutPassword, ...tokens };

@@ -32,9 +32,12 @@ import {
   UploadOutlined,
   AimOutlined,
   EnvironmentOutlined,
-  CheckOutlined,
   SettingOutlined,
   TableOutlined,
+  WarningOutlined,
+  CheckCircleOutlined,
+  InfoCircleOutlined,
+  ClockCircleOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import type { UploadFile } from 'antd/es/upload';
@@ -44,6 +47,8 @@ import { api } from '@/lib/api';
 import type { AppOutletContext } from '@/components/AppLayout';
 import type {
   Location,
+  Address,
+  BuildingType,
   SupportLevel,
   LocationsListResponse,
   LocationsListParams,
@@ -56,25 +61,33 @@ import type {
   NarDatasetsResponse,
   NarServerImportResult,
   NarImportProgress,
+  LocationHistory,
+  LocationHistoryResponse,
 } from '@/types/api';
-import { SUPPORT_LEVEL_LABELS, SUPPORT_LEVEL_COLORS } from '@/types/api';
+import {
+  LOCATION_HISTORY_ACTION_LABELS,
+  LOCATION_HISTORY_ACTION_COLORS,
+  SUPPORT_LEVEL_LABELS,
+  SUPPORT_LEVEL_COLORS,
+} from '@/types/api';
 import AdminMapView from '@/components/map/AdminMapView';
 
 const { Text } = Typography;
 const { TextArea } = Input;
 
-const supportLevelOptions = [
-  { value: 'LEVEL_1', label: 'Level 1 - Strong Support' },
-  { value: 'LEVEL_2', label: 'Level 2 - Likely Support' },
-  { value: 'LEVEL_3', label: 'Level 3 - Unsure' },
-  { value: 'LEVEL_4', label: 'Level 4 - Opposition' },
-];
+const BUILDING_TYPE_LABELS: Record<BuildingType, string> = {
+  SINGLE_FAMILY: 'Single Family',
+  MULTI_UNIT: 'Multi-Unit',
+  MIXED_USE: 'Mixed Use',
+  COMMERCIAL: 'Commercial',
+};
 
-const signSizeOptions = [
-  { value: 'Regular', label: 'Regular' },
-  { value: 'Large', label: 'Large' },
-  { value: 'Unsure', label: 'Unsure' },
-];
+const BUILDING_TYPE_COLORS: Record<BuildingType, string> = {
+  SINGLE_FAMILY: 'default',
+  MULTI_UNIT: 'blue',
+  MIXED_USE: 'purple',
+  COMMERCIAL: 'orange',
+};
 
 function formatNarSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
@@ -91,13 +104,15 @@ export default function LocationsPage() {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const searchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const [supportFilter, setSupportFilter] = useState<SupportLevel | undefined>();
-  const [signFilter, setSignFilter] = useState<boolean | undefined>();
+  const [confidenceFilter, setConfidenceFilter] = useState<'high' | 'medium' | 'low' | 'none' | undefined>();
 
   // Modals/Drawers
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
   const [editingLocation, setEditingLocation] = useState<Location | null>(null);
+  const [locationHistory, setLocationHistory] = useState<LocationHistory[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyPagination, setHistoryPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [geocodingMissing, setGeocodingMissing] = useState(false);
@@ -124,12 +139,20 @@ export default function LocationsPage() {
   const [narProgress, setNarProgress] = useState<NarImportProgress | null>(null);
   const narPollRef = useRef<ReturnType<typeof setInterval>>(undefined);
 
+  // Bulk Re-Geocoding state
+  const [bulkGeocodeModalOpen, setBulkGeocodeModalOpen] = useState(false);
+  const [bulkGeocoding, setBulkGeocoding] = useState(false);
+  const [bulkGeocodeStatus, setBulkGeocodeStatus] = useState<any>(null);
+  const bulkGeocodePollRef = useRef<ReturnType<typeof setInterval>>(undefined);
+  const [bulkGeocodeForm] = Form.useForm();
+
   // Tabs + map
   const [activeTab, setActiveTab] = useState('table');
   const [allLocations, setAllLocations] = useState<Location[]>([]);
   const [mapLoading, setMapLoading] = useState(false);
-  const fetchTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const fetchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const currentBoundsRef = useRef<{ minLat: number; maxLat: number; minLng: number; maxLng: number } | null>(null);
 
   // Selection for bulk ops
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
@@ -166,8 +189,7 @@ export default function LocationsPage() {
           page: params?.page ?? pagination.page,
           limit: params?.limit ?? pagination.limit,
           search: params?.search ?? (debouncedSearch || undefined),
-          supportLevel: params?.supportLevel ?? supportFilter,
-          hasSign: params?.hasSign ?? signFilter,
+          confidenceLevel: params?.confidenceLevel ?? confidenceFilter,
         },
       });
       setLocations(data.locations);
@@ -177,14 +199,31 @@ export default function LocationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [pagination.page, pagination.limit, debouncedSearch, supportFilter, signFilter]);
+  }, [pagination.page, pagination.limit, debouncedSearch, confidenceFilter]);
 
   const fetchStats = useCallback(async () => {
     try {
       const { data } = await api.get<LocationStats>('/map/locations/stats');
       setStats(data);
+    } catch (error) {
+      console.error('Failed to fetch location stats:', error);
+      message.error('Failed to load location statistics. Please refresh the page.');
+      // Keep stats as null to prevent rendering broken UI
+    }
+  }, []);
+
+  const fetchLocationHistory = useCallback(async (locationId: string, page: number = 1) => {
+    setHistoryLoading(true);
+    try {
+      const { data } = await api.get<LocationHistoryResponse>(`/map/locations/${locationId}/history`, {
+        params: { page, limit: 20 },
+      });
+      setLocationHistory(data.history);
+      setHistoryPagination(data.pagination);
     } catch {
-      // silent
+      message.error('Failed to load location history');
+    } finally {
+      setHistoryLoading(false);
     }
   }, []);
 
@@ -193,7 +232,7 @@ export default function LocationsPage() {
     maxLat: number;
     minLng: number;
     maxLng: number;
-  }, isBackgroundFetch = false) => {
+  }, isBackgroundFetch = false, zoom?: number) => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
@@ -208,11 +247,15 @@ export default function LocationsPage() {
     try {
       let url = '/map/locations/all';
       if (bounds) {
+        // Zoom-aware limits (500/1000/2000)
+        const limit = zoom && zoom >= 15 ? 2000 : zoom && zoom >= 12 ? 1000 : 500;
+
         const params = new URLSearchParams({
           minLat: bounds.minLat.toString(),
           maxLat: bounds.maxLat.toString(),
           minLng: bounds.minLng.toString(),
           maxLng: bounds.maxLng.toString(),
+          limit: limit.toString(),
         });
         url += `?${params}`;
       }
@@ -220,8 +263,9 @@ export default function LocationsPage() {
         signal: controller.signal,
       });
 
-      // Check if we hit the safety limit
-      if (data.length === 5000) {
+      // Check if we hit the limit
+      const expectedLimit = zoom && zoom >= 15 ? 2000 : zoom && zoom >= 12 ? 1000 : 500;
+      if (data.length === expectedLimit) {
         message.warning('Too many locations in view. Zoom in for more detail.', 3);
       }
 
@@ -244,19 +288,34 @@ export default function LocationsPage() {
       return;
     }
 
-    const b = map.getBounds();
+    const bounds = map.getBounds();
+    const paddedBounds = bounds.pad(0.1); // 10% padding for smoother panning
+    const zoom = map.getZoom();
+
     const newBounds = {
-      minLat: b.getSouth(),
-      maxLat: b.getNorth(),
-      minLng: b.getWest(),
-      maxLng: b.getEast(),
+      minLat: paddedBounds.getSouth(),
+      maxLat: paddedBounds.getNorth(),
+      minLng: paddedBounds.getWest(),
+      maxLng: paddedBounds.getEast(),
     };
+
+    // Store current bounds for auto-refresh
+    currentBoundsRef.current = newBounds;
 
     clearTimeout(fetchTimerRef.current);
     fetchTimerRef.current = setTimeout(() => {
       // Mark as background fetch to prevent loading state during viewport changes
-      fetchAllLocations(newBounds, true);
+      fetchAllLocations(newBounds, true, zoom);
     }, 800); // Increased debounce to 800ms to allow zoom animations to complete
+  }, [fetchAllLocations]);
+
+  // Refresh handler that uses current viewport bounds
+  const handleRefresh = useCallback(() => {
+    if (currentBoundsRef.current) {
+      fetchAllLocations(currentBoundsRef.current, true);
+    } else {
+      fetchAllLocations(undefined, false);
+    }
   }, [fetchAllLocations]);
 
   const fetchCuts = useCallback(async () => {
@@ -272,7 +331,7 @@ export default function LocationsPage() {
     fetchLocations({ page: 1 });
     fetchStats();
     fetchCuts();
-  }, [debouncedSearch, supportFilter, signFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [debouncedSearch, confidenceFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Fetch all locations when switching to map tab
   useEffect(() => {
@@ -542,6 +601,54 @@ export default function LocationsPage() {
     }
   };
 
+  // Bulk Re-Geocoding Functions
+  const stopBulkGeocodePolling = useCallback(() => {
+    if (bulkGeocodePollRef.current) {
+      clearInterval(bulkGeocodePollRef.current);
+      bulkGeocodePollRef.current = undefined;
+    }
+  }, []);
+
+  const handleBulkGeocode = async (values: { confidenceThreshold?: number; buildingType?: string; limit?: number }) => {
+    setBulkGeocoding(true);
+    try {
+      const { data } = await api.post<{ jobId: string; message: string }>('/map/locations/bulk-geocode', values);
+      message.success(data.message);
+
+      // Start polling for job status
+      bulkGeocodePollRef.current = setInterval(async () => {
+        try {
+          const { data: status } = await api.get(`/map/locations/bulk-geocode/${data.jobId}`);
+          setBulkGeocodeStatus(status);
+
+          if (status.state === 'completed') {
+            stopBulkGeocodePolling();
+            setBulkGeocoding(false);
+            if (status.result) {
+              message.success(
+                `Bulk geocoding complete: ${status.result.improved} locations improved, ${status.result.unchanged} unchanged, ${status.result.failed} failed`
+              );
+            }
+            fetchLocations({ page: 1 });
+            fetchStats();
+          } else if (status.state === 'failed') {
+            stopBulkGeocodePolling();
+            setBulkGeocoding(false);
+            message.error(status.failedReason || 'Bulk geocoding failed');
+          }
+        } catch {
+          // Polling error — don't stop
+        }
+      }, 2000);
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { error?: { message?: string } } } })
+          ?.response?.data?.error?.message || 'Failed to start bulk geocoding';
+      message.error(msg);
+      setBulkGeocoding(false);
+    }
+  };
+
   const handleAddFromMap = async (lat: number, lng: number) => {
     // Reverse geocode to get address, then pre-fill create form
     try {
@@ -582,19 +689,103 @@ export default function LocationsPage() {
     setEditingLocation(location);
     editForm.setFieldsValue({
       address: location.address,
-      firstName: location.firstName,
-      lastName: location.lastName,
-      email: location.email,
-      phone: location.phone,
-      unitNumber: location.unitNumber,
-      supportLevel: location.supportLevel,
-      sign: location.sign,
-      signSize: location.signSize,
-      notes: location.notes,
+      buildingType: location.buildingType,
+      buildingNotes: location.buildingNotes,
       latitude: location.latitude ? parseFloat(location.latitude) : undefined,
       longitude: location.longitude ? parseFloat(location.longitude) : undefined,
     });
     setEditDrawerOpen(true);
+    // Fetch history for this location
+    fetchLocationHistory(location.id, 1);
+  };
+
+  // Expandable row renderer to show addresses (units) for multi-unit buildings
+  const expandedRowRender = (location: Location) => {
+    if (!location.addresses || location.addresses.length === 0) {
+      return (
+        <div style={{ padding: '12px 24px', textAlign: 'center' }}>
+          <Text type="secondary">
+            No units/addresses defined for this location yet.
+          </Text>
+          <div style={{ marginTop: 8, fontSize: 12 }}>
+            <Text type="secondary">
+              Units can be added during canvassing or imported via NAR data.
+            </Text>
+          </div>
+        </div>
+      );
+    }
+
+    const addressColumns: ColumnsType<Address> = [
+      {
+        title: 'Unit',
+        dataIndex: 'unitNumber',
+        key: 'unitNumber',
+        width: 100,
+        render: (unit: string | null) => unit || '--',
+      },
+      {
+        title: 'Name',
+        key: 'name',
+        render: (_: unknown, addr: Address) => {
+          const name = [addr.firstName, addr.lastName].filter(Boolean).join(' ');
+          return name || '--';
+        },
+      },
+      {
+        title: 'Contact',
+        key: 'contact',
+        render: (_: unknown, addr: Address) => {
+          const parts: string[] = [];
+          if (addr.email) parts.push(addr.email);
+          if (addr.phone) parts.push(addr.phone);
+          return parts.length > 0 ? parts.join(' • ') : '--';
+        },
+        responsive: ['md'],
+      },
+      {
+        title: 'Support Level',
+        dataIndex: 'supportLevel',
+        key: 'supportLevel',
+        width: 120,
+        render: (level: SupportLevel | null) => {
+          if (!level) return <Tag>None</Tag>;
+          return <Tag color={SUPPORT_LEVEL_COLORS[level]}>{SUPPORT_LEVEL_LABELS[level]}</Tag>;
+        },
+        responsive: ['md'],
+      },
+      {
+        title: 'Sign',
+        key: 'sign',
+        width: 100,
+        render: (_: unknown, addr: Address) => {
+          if (!addr.sign) return 'No';
+          return addr.signSize ? `Yes (${addr.signSize})` : 'Yes';
+        },
+        responsive: ['lg'],
+      },
+      {
+        title: 'Notes',
+        dataIndex: 'notes',
+        key: 'notes',
+        ellipsis: true,
+        render: (notes: string | null) => notes || '--',
+        responsive: ['lg'],
+      },
+    ];
+
+    return (
+      <div style={{ padding: '0 24px 12px' }}>
+        <Table<Address>
+          columns={addressColumns}
+          dataSource={location.addresses}
+          rowKey="id"
+          pagination={false}
+          size="small"
+          bordered
+        />
+      </div>
+    );
   };
 
   const columns: ColumnsType<Location> = [
@@ -602,65 +793,82 @@ export default function LocationsPage() {
       title: 'Address',
       dataIndex: 'address',
       key: 'address',
-      render: (addr: string, record: Location) => (
-        <div>
-          <span style={{ fontWeight: 500 }}>{addr || '--'}</span>
-          {record.unitNumber && (
-            <span style={{ color: 'rgba(255,255,255,0.45)', marginLeft: 4 }}>
-              Unit {record.unitNumber}
-            </span>
-          )}
-        </div>
+      render: (addr: string) => (
+        <span style={{ fontWeight: 500 }}>{addr || '--'}</span>
       ),
     },
     {
-      title: 'Name',
-      key: 'name',
-      render: (_: unknown, record: Location) => {
-        const name = [record.firstName, record.lastName].filter(Boolean).join(' ');
-        return name || '--';
-      },
+      title: 'Building Type',
+      dataIndex: 'buildingType',
+      key: 'buildingType',
+      render: (type: BuildingType) => (
+        <Tag color={BUILDING_TYPE_COLORS[type]}>
+          {BUILDING_TYPE_LABELS[type]}
+        </Tag>
+      ),
       responsive: ['md'],
     },
     {
-      title: 'Support',
-      dataIndex: 'supportLevel',
-      key: 'supportLevel',
-      render: (level: SupportLevel | null) =>
-        level ? (
-          <Tag color={SUPPORT_LEVEL_COLORS[level]}>{SUPPORT_LEVEL_LABELS[level]}</Tag>
-        ) : (
-          <Tag>None</Tag>
-        ),
+      title: 'Total Units',
+      dataIndex: 'totalUnits',
+      key: 'totalUnits',
+      align: 'center',
+      width: 120,
+      responsive: ['md'],
     },
     {
-      title: 'Sign',
-      key: 'sign',
+      title: 'Coordinates',
+      key: 'coords',
       render: (_: unknown, record: Location) =>
-        record.sign ? (
-          <Space size={4}>
-            <CheckOutlined style={{ color: '#52c41a' }} />
-            {record.signSize && <Text type="secondary" style={{ fontSize: 12 }}>{record.signSize}</Text>}
-          </Space>
-        ) : '--',
+        record.latitude && record.longitude
+          ? `${Number(record.latitude).toFixed(5)}, ${Number(record.longitude).toFixed(5)}`
+          : '--',
       responsive: ['lg'],
     },
     {
       title: 'Geocode',
       key: 'geocode',
-      render: (_: unknown, record: Location) =>
-        record.geocodeConfidence != null ? (
-          <Progress
-            percent={record.geocodeConfidence}
-            size="small"
-            strokeColor={record.geocodeConfidence >= 85 ? '#52c41a' : record.geocodeConfidence >= 60 ? '#faad14' : '#ff4d4f'}
-            style={{ width: 80 }}
-          />
-        ) : record.latitude ? (
-          <Tag color="blue">Manual</Tag>
-        ) : (
-          <Tag>None</Tag>
-        ),
+      render: (_: unknown, record: Location) => {
+        if (record.geocodeConfidence != null && record.geocodeConfidence > 0) {
+          const confidence = record.geocodeConfidence;
+          let color: string;
+          let icon: React.ReactNode;
+          let label: string;
+
+          if (confidence >= 85) {
+            color = 'success';
+            icon = <CheckCircleOutlined />;
+            label = `High (${confidence}%)`;
+          } else if (confidence >= 60) {
+            color = 'warning';
+            icon = <InfoCircleOutlined />;
+            label = `Medium (${confidence}%)`;
+          } else {
+            color = 'error';
+            icon = <WarningOutlined />;
+            label = `Low (${confidence}%)`;
+          }
+
+          return (
+            <Space direction="vertical" size={0}>
+              <Tag color={color} icon={icon}>
+                {label}
+              </Tag>
+              {record.geocodeProvider && (
+                <Text type="secondary" style={{ fontSize: 11 }}>
+                  {record.geocodeProvider.toLowerCase()}
+                </Text>
+              )}
+            </Space>
+          );
+        }
+
+        if (record.latitude && record.longitude) {
+          return <Tag color="blue">Manual</Tag>;
+        }
+
+        return <Tag>None</Tag>;
+      },
       responsive: ['lg'],
     },
     {
@@ -680,14 +888,24 @@ export default function LocationsPage() {
             type="link"
             size="small"
             icon={<EditOutlined />}
-            onClick={() => openEdit(record)}
+            onClick={(e) => {
+              e.stopPropagation();
+              openEdit(record);
+            }}
             title="Edit"
           />
           <Popconfirm
             title="Delete this location?"
             onConfirm={() => handleDelete(record.id)}
           >
-            <Button type="link" size="small" danger icon={<DeleteOutlined />} title="Delete" />
+            <Button
+              type="link"
+              size="small"
+              danger
+              icon={<DeleteOutlined />}
+              title="Delete"
+              onClick={(e) => e.stopPropagation()}
+            />
           </Popconfirm>
         </Space>
       ),
@@ -698,10 +916,12 @@ export default function LocationsPage() {
     <>
       <Form.Item
         name="address"
-        label="Address"
+        label="Street Address"
         rules={[{ required: true, message: 'Address is required' }]}
+        help="Base building address (without unit number)"
       >
         <Input
+          placeholder="123 Main St, City, Province"
           addonAfter={
             <Button
               type="link"
@@ -710,6 +930,7 @@ export default function LocationsPage() {
               loading={geocoding}
               onClick={() => handleGeocode(form)}
               style={{ padding: 0, height: 'auto' }}
+              aria-label="Geocode address to get coordinates"
             >
               Geocode
             </Button>
@@ -718,73 +939,35 @@ export default function LocationsPage() {
       </Form.Item>
       <Row gutter={12}>
         <Col span={12}>
-          <Form.Item name="latitude" label="Latitude">
-            <InputNumber style={{ width: '100%' }} step={0.0001} />
+          <Form.Item
+            name="latitude"
+            label="Latitude"
+            rules={[{ required: true, message: 'Latitude is required' }]}
+          >
+            <InputNumber style={{ width: '100%' }} step={0.00001} precision={5} />
           </Form.Item>
         </Col>
         <Col span={12}>
-          <Form.Item name="longitude" label="Longitude">
-            <InputNumber style={{ width: '100%' }} step={0.0001} />
+          <Form.Item
+            name="longitude"
+            label="Longitude"
+            rules={[{ required: true, message: 'Longitude is required' }]}
+          >
+            <InputNumber style={{ width: '100%' }} step={0.00001} precision={5} />
           </Form.Item>
         </Col>
       </Row>
-      <Row gutter={12}>
-        <Col span={12}>
-          <Form.Item name="firstName" label="First Name">
-            <Input />
-          </Form.Item>
-        </Col>
-        <Col span={12}>
-          <Form.Item name="lastName" label="Last Name">
-            <Input />
-          </Form.Item>
-        </Col>
-      </Row>
-      <Row gutter={12}>
-        <Col span={12}>
-          <Form.Item name="email" label="Email">
-            <Input type="email" />
-          </Form.Item>
-        </Col>
-        <Col span={12}>
-          <Form.Item name="phone" label="Phone">
-            <Input />
-          </Form.Item>
-        </Col>
-      </Row>
-      <Form.Item name="unitNumber" label="Unit Number">
-        <Input />
-      </Form.Item>
-      <Form.Item name="supportLevel" label="Support Level">
-        <Radio.Group>
-          {supportLevelOptions.map((opt) => (
-            <Radio.Button
-              key={opt.value}
-              value={opt.value}
-              style={{
-                borderColor: SUPPORT_LEVEL_COLORS[opt.value as SupportLevel],
-                color: SUPPORT_LEVEL_COLORS[opt.value as SupportLevel],
-              }}
-            >
-              {opt.label}
+      <Form.Item name="buildingType" label="Building Type" initialValue="SINGLE_FAMILY">
+        <Radio.Group buttonStyle="solid">
+          {(Object.keys(BUILDING_TYPE_LABELS) as BuildingType[]).map((type) => (
+            <Radio.Button key={type} value={type}>
+              {BUILDING_TYPE_LABELS[type]}
             </Radio.Button>
           ))}
         </Radio.Group>
       </Form.Item>
-      <Row gutter={12}>
-        <Col span={8}>
-          <Form.Item name="sign" label="Has Sign" valuePropName="checked">
-            <Switch />
-          </Form.Item>
-        </Col>
-        <Col span={16}>
-          <Form.Item name="signSize" label="Sign Size">
-            <Select options={signSizeOptions} allowClear placeholder="Select size" />
-          </Form.Item>
-        </Col>
-      </Row>
-      <Form.Item name="notes" label="Notes">
-        <TextArea rows={2} />
+      <Form.Item name="buildingNotes" label="Building Notes" help="Access codes, manager contact, etc.">
+        <TextArea rows={3} placeholder="e.g., Access code: 1234, Ring buzzer for manager" />
       </Form.Item>
     </>
   );
@@ -808,6 +991,12 @@ export default function LocationsPage() {
         loading={geocodingMissing}
       >
         Geocode Missing
+      </Button>
+      <Button
+        icon={<TableOutlined />}
+        onClick={() => setBulkGeocodeModalOpen(true)}
+      >
+        Bulk Re-Geocode
       </Button>
       <Button
         type="primary"
@@ -837,36 +1026,36 @@ export default function LocationsPage() {
           <Col xs={12} sm={8} md={4}>
             <Card size="small">
               <Statistic
-                title="Strong Support"
-                value={stats.supportLevels.LEVEL_1}
-                valueStyle={{ color: SUPPORT_LEVEL_COLORS.LEVEL_1 }}
+                title="Single Family"
+                value={stats.buildingTypes.SINGLE_FAMILY}
+                valueStyle={{ color: '#1890ff' }}
               />
             </Card>
           </Col>
           <Col xs={12} sm={8} md={4}>
             <Card size="small">
               <Statistic
-                title="Likely Support"
-                value={stats.supportLevels.LEVEL_2}
-                valueStyle={{ color: SUPPORT_LEVEL_COLORS.LEVEL_2 }}
+                title="Multi-Unit"
+                value={stats.buildingTypes.MULTI_UNIT}
+                valueStyle={{ color: '#52c41a' }}
               />
             </Card>
           </Col>
           <Col xs={12} sm={8} md={4}>
             <Card size="small">
               <Statistic
-                title="Unsure"
-                value={stats.supportLevels.LEVEL_3}
-                valueStyle={{ color: SUPPORT_LEVEL_COLORS.LEVEL_3 }}
+                title="Mixed Use"
+                value={stats.buildingTypes.MIXED_USE}
+                valueStyle={{ color: '#faad14' }}
               />
             </Card>
           </Col>
           <Col xs={12} sm={8} md={4}>
             <Card size="small">
               <Statistic
-                title="Opposition"
-                value={stats.supportLevels.LEVEL_4}
-                valueStyle={{ color: SUPPORT_LEVEL_COLORS.LEVEL_4 }}
+                title="Commercial"
+                value={stats.buildingTypes.COMMERCIAL}
+                valueStyle={{ color: '#722ed1' }}
               />
             </Card>
           </Col>
@@ -883,6 +1072,66 @@ export default function LocationsPage() {
         </Row>
       )}
 
+      {/* Confidence Distribution Stats */}
+      {stats && stats.confidence && (
+        <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+          <Col xs={12} sm={6} md={4}>
+            <Card size="small">
+              <Statistic
+                title="High Confidence"
+                value={stats.confidence.high}
+                prefix={<CheckCircleOutlined />}
+                valueStyle={{ color: '#52c41a' }}
+                suffix={<Text type="secondary" style={{ fontSize: 12 }}>≥85%</Text>}
+              />
+            </Card>
+          </Col>
+          <Col xs={12} sm={6} md={4}>
+            <Card size="small">
+              <Statistic
+                title="Medium Confidence"
+                value={stats.confidence.medium}
+                prefix={<InfoCircleOutlined />}
+                valueStyle={{ color: '#faad14' }}
+                suffix={<Text type="secondary" style={{ fontSize: 12 }}>60-84%</Text>}
+              />
+            </Card>
+          </Col>
+          <Col xs={12} sm={6} md={4}>
+            <Card size="small">
+              <Statistic
+                title="Low Confidence"
+                value={stats.confidence.low}
+                prefix={<WarningOutlined />}
+                valueStyle={{ color: '#ff4d4f' }}
+                suffix={<Text type="secondary" style={{ fontSize: 12 }}>&lt;60%</Text>}
+              />
+            </Card>
+          </Col>
+          <Col xs={12} sm={6} md={4}>
+            <Card size="small">
+              <Statistic
+                title="Manual/None"
+                value={stats.confidence.none}
+                valueStyle={{ color: '#8c8c8c' }}
+              />
+            </Card>
+          </Col>
+          {stats.confidence.average !== null && (
+            <Col xs={12} sm={6} md={4}>
+              <Card size="small">
+                <Statistic
+                  title="Avg Confidence"
+                  value={stats.confidence.average}
+                  suffix="%"
+                  valueStyle={{ color: '#1890ff' }}
+                />
+              </Card>
+            </Col>
+          )}
+        </Row>
+      )}
+
       <Tabs
         activeKey={activeTab}
         onChange={setActiveTab}
@@ -894,34 +1143,26 @@ export default function LocationsPage() {
               <>
                 {/* Filters */}
                 <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-                  <Col xs={24} sm={10} md={8}>
+                  <Col xs={24} sm={14} md={12}>
                     <Input
-                      placeholder="Search address, name, email"
+                      placeholder="Search address, postal code"
                       prefix={<SearchOutlined />}
                       value={search}
                       onChange={(e) => handleSearchChange(e.target.value)}
                       allowClear
                     />
                   </Col>
-                  <Col xs={12} sm={7} md={4}>
+                  <Col xs={12} sm={10} md={6}>
                     <Select
-                      placeholder="Support Level"
-                      options={supportLevelOptions}
-                      value={supportFilter}
-                      onChange={setSupportFilter}
-                      allowClear
-                      style={{ width: '100%' }}
-                    />
-                  </Col>
-                  <Col xs={12} sm={7} md={4}>
-                    <Select
-                      placeholder="Has Sign"
+                      placeholder="Confidence Level"
                       options={[
-                        { value: 'true', label: 'Has Sign' },
-                        { value: 'false', label: 'No Sign' },
+                        { value: 'high', label: 'High (≥85%)' },
+                        { value: 'medium', label: 'Medium (60-84%)' },
+                        { value: 'low', label: 'Low (<60%)' },
+                        { value: 'none', label: 'Manual/None' },
                       ]}
-                      value={signFilter !== undefined ? String(signFilter) : undefined}
-                      onChange={(v) => setSignFilter(v !== undefined ? v === 'true' : undefined)}
+                      value={confidenceFilter}
+                      onChange={setConfidenceFilter}
                       allowClear
                       style={{ width: '100%' }}
                     />
@@ -949,6 +1190,10 @@ export default function LocationsPage() {
                     selectedRowKeys,
                     onChange: (keys) => setSelectedRowKeys(keys as string[]),
                   }}
+                  expandable={{
+                    expandedRowRender,
+                    rowExpandable: (record) => (record.totalUnits ?? 0) > 1 || (record.addresses && record.addresses.length > 0) || false,
+                  }}
                   pagination={{
                     current: pagination.page,
                     pageSize: pagination.limit,
@@ -957,10 +1202,6 @@ export default function LocationsPage() {
                     showTotal: (total) => `${total} locations`,
                   }}
                   onChange={handleTableChange}
-                  onRow={(record) => ({
-                    onClick: () => openEdit(record),
-                    style: { cursor: 'pointer' },
-                  })}
                 />
               </>
             ),
@@ -975,7 +1216,7 @@ export default function LocationsPage() {
                 onEditLocation={openEdit}
                 onAddLocationAtPoint={handleAddFromMap}
                 onMoveLocation={handleMoveLocation}
-                onRefresh={() => fetchAllLocations()}
+                onRefresh={handleRefresh}
                 onMapMove={handleMapMove}
                 visible={activeTab === 'map'}
               />
@@ -1006,10 +1247,12 @@ export default function LocationsPage() {
       <Drawer
         title="Edit Location"
         open={editDrawerOpen}
-        width={520}
+        width={700}
         onClose={() => {
           setEditDrawerOpen(false);
           setEditingLocation(null);
+          setLocationHistory([]);
+          setHistoryPagination({ page: 1, limit: 20, total: 0, totalPages: 0 });
           editForm.resetFields();
         }}
         extra={
@@ -1018,9 +1261,94 @@ export default function LocationsPage() {
           </Button>
         }
       >
-        <Form form={editForm} onFinish={handleEdit} layout="vertical">
-          {locationFormFields(editForm)}
-        </Form>
+        <Tabs
+          defaultActiveKey="details"
+          items={[
+            {
+              key: 'details',
+              label: 'Details',
+              children: (
+                <Form form={editForm} onFinish={handleEdit} layout="vertical">
+                  {locationFormFields(editForm)}
+                </Form>
+              ),
+            },
+            {
+              key: 'history',
+              label: (
+                <span>
+                  <ClockCircleOutlined /> History
+                </span>
+              ),
+              children: (
+                <Table
+                  dataSource={locationHistory}
+                  loading={historyLoading}
+                  rowKey="id"
+                  size="small"
+                  pagination={{
+                    current: historyPagination.page,
+                    pageSize: historyPagination.limit,
+                    total: historyPagination.total,
+                    onChange: (page) => {
+                      if (editingLocation) {
+                        fetchLocationHistory(editingLocation.id, page);
+                      }
+                    },
+                  }}
+                  columns={[
+                    {
+                      title: 'Action',
+                      dataIndex: 'action',
+                      key: 'action',
+                      width: 150,
+                      render: (action: string) => (
+                        <Tag color={LOCATION_HISTORY_ACTION_COLORS[action as keyof typeof LOCATION_HISTORY_ACTION_COLORS]}>
+                          {LOCATION_HISTORY_ACTION_LABELS[action as keyof typeof LOCATION_HISTORY_ACTION_LABELS]}
+                        </Tag>
+                      ),
+                    },
+                    {
+                      title: 'Field',
+                      dataIndex: 'field',
+                      key: 'field',
+                      width: 120,
+                      render: (field: string | null) => field ? <code>{field}</code> : '--',
+                    },
+                    {
+                      title: 'Change',
+                      key: 'change',
+                      render: (_, record) => {
+                        if (!record.field) return '--';
+                        return (
+                          <span style={{ fontSize: 12 }}>
+                            <Text delete type="secondary">{record.oldValue || '(empty)'}</Text>
+                            {' → '}
+                            <Text strong>{record.newValue || '(empty)'}</Text>
+                          </span>
+                        );
+                      },
+                    },
+                    {
+                      title: 'User',
+                      dataIndex: ['user', 'email'],
+                      key: 'user',
+                      width: 180,
+                      render: (email: string | null) => email || <Text type="secondary">System</Text>,
+                    },
+                    {
+                      title: 'When',
+                      dataIndex: 'createdAt',
+                      key: 'createdAt',
+                      width: 180,
+                      render: (date: string) => dayjs(date).format('MMM D, YYYY h:mm A'),
+                    },
+                  ]}
+                />
+              ),
+            },
+          ]}
+        />
       </Drawer>
 
       {/* Import CSV / Bulk Import Modal */}
@@ -1378,7 +1706,9 @@ export default function LocationsPage() {
                 </Button>
 
                 {/* Live progress display */}
-                {importing && narProgress && (
+                {importing && narProgress &&
+                 typeof narProgress.locationsCreated === 'number' &&
+                 typeof narProgress.totalRows === 'number' && (
                   <div style={{ marginTop: 16 }}>
                     <Progress
                       status="active"
@@ -1398,21 +1728,28 @@ export default function LocationsPage() {
                       <Col span={8}>
                         <Statistic
                           title="Rows Processed"
-                          value={narProgress.totalRows.toLocaleString()}
+                          value={narProgress.totalRows?.toLocaleString() ?? '0'}
                           valueStyle={{ fontSize: 16 }}
                         />
                       </Col>
                       <Col span={8}>
                         <Statistic
-                          title="Created"
-                          value={narProgress.created.toLocaleString()}
+                          title="Locations Created"
+                          value={narProgress.locationsCreated?.toLocaleString() ?? '0'}
                           valueStyle={{ fontSize: 16, color: '#52c41a' }}
                         />
                       </Col>
                       <Col span={8}>
                         <Statistic
                           title="Skipped"
-                          value={(narProgress.skippedDuplicate + narProgress.skippedOutOfBounds + narProgress.skippedNonResidential + narProgress.skippedInvalid).toLocaleString()}
+                          value={
+                            (
+                              (narProgress.skippedDuplicate ?? 0) +
+                              (narProgress.skippedOutOfBounds ?? 0) +
+                              (narProgress.skippedNonResidential ?? 0) +
+                              (narProgress.skippedInvalid ?? 0)
+                            ).toLocaleString()
+                          }
                           valueStyle={{ fontSize: 16, color: '#faad14' }}
                         />
                       </Col>
@@ -1470,6 +1807,157 @@ export default function LocationsPage() {
             )}
           </>
         )}
+      </Modal>
+
+      {/* Bulk Re-Geocode Modal */}
+      <Modal
+        title="Bulk Re-Geocode Locations"
+        open={bulkGeocodeModalOpen}
+        onCancel={() => {
+          setBulkGeocodeModalOpen(false);
+          setBulkGeocoding(false);
+          setBulkGeocodeStatus(null);
+          stopBulkGeocodePolling();
+          bulkGeocodeForm.resetFields();
+        }}
+        footer={null}
+        width={600}
+      >
+        {!bulkGeocoding && !bulkGeocodeStatus ? (
+          <Form
+            form={bulkGeocodeForm}
+            onFinish={handleBulkGeocode}
+            layout="vertical"
+            initialValues={{ confidenceThreshold: 60, limit: 1000 }}
+          >
+            <Typography.Paragraph type="secondary">
+              Re-geocode multiple locations in the background to improve their confidence scores.
+              Only locations with improved results will be updated.
+            </Typography.Paragraph>
+
+            <Form.Item
+              label="Confidence Threshold (%)"
+              name="confidenceThreshold"
+              help="Only geocode locations with confidence below this threshold"
+            >
+              <InputNumber min={0} max={100} style={{ width: '100%' }} />
+            </Form.Item>
+
+            <Form.Item label="Building Type Filter" name="buildingType">
+              <Select placeholder="All types" allowClear>
+                <Select.Option value="SINGLE_FAMILY">Single Family</Select.Option>
+                <Select.Option value="MULTI_UNIT">Multi-Unit</Select.Option>
+                <Select.Option value="MIXED_USE">Mixed Use</Select.Option>
+                <Select.Option value="COMMERCIAL">Commercial</Select.Option>
+              </Select>
+            </Form.Item>
+
+            <Form.Item
+              label="Maximum Locations"
+              name="limit"
+              help="Process up to this many locations (max 5000)"
+            >
+              <InputNumber min={1} max={5000} style={{ width: '100%' }} />
+            </Form.Item>
+
+            <Form.Item>
+              <Button type="primary" htmlType="submit" block size="large">
+                Start Bulk Re-Geocode
+              </Button>
+            </Form.Item>
+          </Form>
+        ) : bulkGeocoding && bulkGeocodeStatus ? (
+          <>
+            <Typography.Title level={5}>Processing...</Typography.Title>
+            {bulkGeocodeStatus.progress && (
+              <>
+                <Progress
+                  percent={Math.round((bulkGeocodeStatus.progress.processed / bulkGeocodeStatus.progress.total) * 100)}
+                  status="active"
+                />
+                <Typography.Paragraph type="secondary" style={{ marginTop: 16, fontSize: 12 }}>
+                  {bulkGeocodeStatus.progress.currentAddress && (
+                    <>Current: {bulkGeocodeStatus.progress.currentAddress}</>
+                  )}
+                </Typography.Paragraph>
+
+                <Row gutter={16} style={{ marginTop: 16 }}>
+                  <Col span={12}>
+                    <Card size="small">
+                      <Statistic title="Processed" value={bulkGeocodeStatus.progress.processed} suffix={`/ ${bulkGeocodeStatus.progress.total}`} />
+                    </Card>
+                  </Col>
+                  <Col span={12}>
+                    <Card size="small">
+                      <Statistic title="Improved" value={bulkGeocodeStatus.progress.improved} valueStyle={{ color: '#52c41a' }} />
+                    </Card>
+                  </Col>
+                </Row>
+
+                <Row gutter={16} style={{ marginTop: 8 }}>
+                  <Col span={12}>
+                    <Card size="small">
+                      <Statistic title="Unchanged" value={bulkGeocodeStatus.progress.unchanged} />
+                    </Card>
+                  </Col>
+                  <Col span={12}>
+                    <Card size="small">
+                      <Statistic title="Failed" value={bulkGeocodeStatus.progress.failed} valueStyle={{ color: '#ff4d4f' }} />
+                    </Card>
+                  </Col>
+                </Row>
+              </>
+            )}
+          </>
+        ) : bulkGeocodeStatus?.state === 'completed' && bulkGeocodeStatus.result ? (
+          <>
+            <Typography.Title level={5}>Complete!</Typography.Title>
+            <Row gutter={16}>
+              <Col span={8}>
+                <Card size="small">
+                  <Statistic title="Total" value={bulkGeocodeStatus.result.total} />
+                </Card>
+              </Col>
+              <Col span={8}>
+                <Card size="small">
+                  <Statistic title="Improved" value={bulkGeocodeStatus.result.improved} valueStyle={{ color: '#52c41a' }} />
+                </Card>
+              </Col>
+              <Col span={8}>
+                <Card size="small">
+                  <Statistic title="Duration" value={bulkGeocodeStatus.result.duration} suffix="s" />
+                </Card>
+              </Col>
+            </Row>
+            <Row gutter={16} style={{ marginTop: 8 }}>
+              <Col span={12}>
+                <Card size="small">
+                  <Statistic title="Unchanged" value={bulkGeocodeStatus.result.unchanged} />
+                </Card>
+              </Col>
+              <Col span={12}>
+                <Card size="small">
+                  <Statistic title="Failed" value={bulkGeocodeStatus.result.failed} valueStyle={{ color: '#ff4d4f' }} />
+                </Card>
+              </Col>
+            </Row>
+            <Button
+              type="primary"
+              block
+              size="large"
+              style={{ marginTop: 16 }}
+              onClick={() => {
+                setBulkGeocodeModalOpen(false);
+                setBulkGeocoding(false);
+                setBulkGeocodeStatus(null);
+                stopBulkGeocodePolling();
+                bulkGeocodeForm.resetFields();
+              }}
+            >
+              Close
+            </Button>
+          </>
+        ) : null}
       </Modal>
     </>
   );

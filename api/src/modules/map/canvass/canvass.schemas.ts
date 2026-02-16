@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { VisitOutcome, SupportLevel } from '@prisma/client';
 
 export const recordVisitSchema = z.object({
-  locationId: z.string().min(1),
+  addressId: z.string().min(1), // Changed from locationId
   outcome: z.nativeEnum(VisitOutcome),
   supportLevel: z.nativeEnum(SupportLevel).optional(),
   signRequested: z.boolean().optional().default(false),
@@ -12,6 +12,14 @@ export const recordVisitSchema = z.object({
   sessionId: z.string().optional(),
   shiftId: z.string().optional(),
   updateLocation: z.boolean().optional().default(true),
+});
+
+export const bulkRecordVisitSchema = z.object({
+  locationId: z.string().min(1), // Building ID
+  outcome: z.enum(['NOT_HOME', 'REFUSED', 'MOVED']), // Only non-contact outcomes
+  notes: z.string().optional(),
+  sessionId: z.string().optional(),
+  shiftId: z.string().optional(),
 });
 
 export const startSessionSchema = z.object({
@@ -87,6 +95,7 @@ export const volunteerCreateLocationSchema = z.object({
 });
 
 export type RecordVisitInput = z.infer<typeof recordVisitSchema>;
+export type BulkRecordVisitInput = z.infer<typeof bulkRecordVisitSchema>;
 export type StartSessionInput = z.infer<typeof startSessionSchema>;
 export type WalkingRouteInput = z.infer<typeof walkingRouteSchema>;
 export type ListMyVisitsInput = z.infer<typeof listMyVisitsSchema>;

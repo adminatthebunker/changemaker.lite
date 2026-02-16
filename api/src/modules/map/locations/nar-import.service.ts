@@ -8,6 +8,7 @@ import { prisma } from '../../../config/database';
 import { redis } from '../../../config/redis';
 import { logger } from '../../../utils/logger';
 import { isPointInPolygon, parseGeoJsonPolygon } from '../../../utils/spatial';
+import { validateFilePath } from '../../../utils/path-validator';
 import { env } from '../../../config/env';
 
 // Statistics Canada Lambert Conformal Conic (EPSG:3347) → WGS84
@@ -73,7 +74,8 @@ export interface ServerImportResult {
   provinceCode: string;
   provinceName: string;
   totalRows: number;
-  created: number;
+  locationsCreated: number;
+  addressesCreated: number;
   skippedDuplicate: number;
   skippedOutOfBounds: number;
   skippedNonResidential: number;
@@ -145,9 +147,10 @@ const PROGRESS_TTL = 3600; // 1 hour
 const PROGRESS_INTERVAL = 5000; // write every 5000 rows
 
 export interface ImportProgress {
-  status: 'loading-locations' | 'importing' | 'complete' | 'failed';
+  status: 'loading-locations' | 'importing' | 'creating-records' | 'complete' | 'failed';
   totalRows: number;
-  created: number;
+  locationsCreated: number;
+  addressesCreated: number;
   skippedDuplicate: number;
   skippedOutOfBounds: number;
   skippedNonResidential: number;
@@ -173,19 +176,24 @@ export const narImportService = {
     const narDir = findNarDirectory(baseDir);
     if (!narDir) return { narDir: null, datasets: [] };
 
-    const addressDir = path.join(narDir, 'Addresses');
-    const locationDir = path.join(narDir, 'Locations');
+    // Validate directory paths to prevent traversal attacks
+    const addressDir = await validateFilePath(baseDir, path.relative(baseDir, path.join(narDir, 'Addresses')));
+    const locationDir = await validateFilePath(baseDir, path.relative(baseDir, path.join(narDir, 'Locations')));
     const files: NarFileInfo[] = [];
 
     if (fs.existsSync(addressDir)) {
       for (const f of fs.readdirSync(addressDir)) {
-        const info = parseFileInfo(path.join(addressDir, f), f);
+        // Validate each file path
+        const filePath = await validateFilePath(addressDir, f);
+        const info = parseFileInfo(filePath, f);
         if (info) files.push(info);
       }
     }
     if (fs.existsSync(locationDir)) {
       for (const f of fs.readdirSync(locationDir)) {
-        const info = parseFileInfo(path.join(locationDir, f), f);
+        // Validate each file path
+        const filePath = await validateFilePath(locationDir, f);
+        const info = parseFileInfo(filePath, f);
         if (info) files.push(info);
       }
     }
@@ -288,7 +296,8 @@ export const narImportService = {
       provinceCode: dataset.provinceCode,
       provinceName: dataset.provinceName,
       totalRows: 0,
-      created: 0,
+      locationsCreated: 0,
+      addressesCreated: 0,
       skippedDuplicate: 0,
       skippedOutOfBounds: 0,
       skippedNonResidential: 0,
@@ -301,7 +310,8 @@ export const narImportService = {
     const progress: ImportProgress = {
       status: 'loading-locations',
       totalRows: 0,
-      created: 0,
+      locationsCreated: 0,
+      addressesCreated: 0,
       skippedDuplicate: 0,
       skippedOutOfBounds: 0,
       skippedNonResidential: 0,
@@ -344,9 +354,8 @@ export const narImportService = {
     const existingCoords = new Set<string>();
     if (options.deduplicateRadius > 0) {
       const existing = await prisma.location.findMany({
-        where: { latitude: { not: null }, longitude: { not: null } },
         select: { latitude: true, longitude: true },
-      });
+      }); // No where clause needed - latitude/longitude are non-nullable
       for (const loc of existing) {
         const key = `${roundCoord(Number(loc.latitude))}:${roundCoord(Number(loc.longitude))}`;
         existingCoords.add(key);
@@ -354,9 +363,28 @@ export const narImportService = {
     }
     const inFileCoords = new Set<string>();
 
-    // Phase 2: Stream Address file(s) and join with Location lookup
+    // Phase 2: Stream Address file(s) and group by LOC_GUID
     await updateProgress({ status: 'importing' });
-    const batch: Prisma.LocationCreateManyInput[] = [];
+
+    interface AddressRecord {
+      addrGuid: string;
+      locGuid: string;
+      unitNumber?: string;
+      civicNo: string;
+      civicSuffix: string;
+      streetName: string;
+      streetType: string;
+      streetDir: string;
+      city: string;
+      prov: string;
+      postalCode?: string;
+      buUse?: number;
+      lat?: number;
+      lng?: number;
+      federalDistrict?: string;
+    }
+
+    const addressesByLocGuid = new Map<string, AddressRecord[]>();
 
     for (const addressFile of dataset.addressFiles) {
       logger.info(`Processing ${addressFile.filename} (${addressFile.sizeFormatted})`);
@@ -370,6 +398,12 @@ export const narImportService = {
         result.totalRows++;
 
         try {
+          const locGuid = (record.LOC_GUID ?? '').trim();
+          if (!locGuid) {
+            result.skippedInvalid++;
+            continue;
+          }
+
           // Extract BU_USE for residential filter
           const buUse = parseInt(record.BU_USE ?? '', 10);
           if (options.residentialOnly && buUse === 3) {
@@ -377,7 +411,7 @@ export const narImportService = {
             continue;
           }
 
-          // Build civic address
+          // Extract address components
           const civicNo = (record.CIVIC_NO ?? '').trim();
           const civicSuffix = (record.CIVIC_NO_SUFFIX ?? '').trim();
           const streetName = (record.OFFICIAL_STREET_NAME ?? '').trim();
@@ -387,7 +421,7 @@ export const narImportService = {
           const prov = (record.MAIL_PROV_ABVN ?? '').trim();
           const postalCode = (record.MAIL_POSTAL_CODE ?? '').trim() || undefined;
           const unitNumber = (record.APT_NO_LABEL ?? '').trim() || undefined;
-          const locGuid = (record.LOC_GUID ?? '').trim();
+          const addrGuid = (record.ADDR_GUID ?? '').trim();
 
           // City filter
           if (options.filterType === 'city' && options.filterCity) {
@@ -397,7 +431,7 @@ export const narImportService = {
             }
           }
 
-          // Postal prefix filter (first 3 characters = FSA)
+          // Postal prefix filter
           if (options.filterType === 'postalPrefix' && options.filterPostalPrefix && postalCode) {
             if (!postalCode.toUpperCase().startsWith(options.filterPostalPrefix.toUpperCase())) {
               result.skippedOutOfBounds++;
@@ -408,28 +442,17 @@ export const narImportService = {
             continue;
           }
 
-          const streetParts = [
-            civicNo + (civicSuffix || ''),
-            streetName,
-            streetType,
-            streetDir,
-          ].filter(Boolean);
-          let address = streetParts.join(' ');
-
-          if (!address) {
+          if (!streetName) {
             result.skippedInvalid++;
             continue;
           }
-
-          if (city) address += `, ${city}`;
-          if (prov) address += `, ${prov}`;
 
           // Get coordinates + federal district from Location lookup
           let lat: number | undefined;
           let lng: number | undefined;
           let federalDistrict: string | undefined;
 
-          const locData = locGuid ? locationLookup.get(locGuid) : undefined;
+          const locData = locationLookup.get(locGuid);
           if (locData) {
             lat = locData.lat;
             lng = locData.lng;
@@ -459,44 +482,34 @@ export const narImportService = {
             }
           }
 
-          // Deduplication
-          if (options.deduplicateRadius > 0) {
-            const coordKey = `${roundCoord(lat)}:${roundCoord(lng)}`;
-            if (existingCoords.has(coordKey) || inFileCoords.has(coordKey)) {
-              result.skippedDuplicate++;
-              continue;
-            }
-            inFileCoords.add(coordKey);
+          // Group addresses by LOC_GUID
+          if (!addressesByLocGuid.has(locGuid)) {
+            addressesByLocGuid.set(locGuid, []);
           }
-
-          batch.push({
-            address,
+          addressesByLocGuid.get(locGuid)!.push({
+            addrGuid,
+            locGuid,
             unitNumber,
-            latitude: lat,
-            longitude: lng,
+            civicNo,
+            civicSuffix,
+            streetName,
+            streetType,
+            streetDir,
+            city,
+            prov,
             postalCode,
-            province: prov || undefined,
+            buUse: isNaN(buUse) ? undefined : buUse,
+            lat,
+            lng,
             federalDistrict,
-            buildingUse: isNaN(buUse) ? undefined : buUse,
-            createdByUserId: userId,
           });
-
-          // Flush batch
-          if (batch.length >= options.batchSize) {
-            const res = await prisma.location.createMany({ data: [...batch], skipDuplicates: true });
-            result.created += res.count;
-            batch.length = 0;
-            // Log progress every 10 batches
-            if (result.totalRows % (options.batchSize * 10) === 0) {
-              logger.info(`NAR import progress: ${result.totalRows} rows processed, ${result.created} created`);
-            }
-          }
 
           // Write progress to Redis every PROGRESS_INTERVAL rows
           if (result.totalRows % PROGRESS_INTERVAL === 0) {
             await updateProgress({
               totalRows: result.totalRows,
-              created: result.created,
+              locationsCreated: result.locationsCreated,
+              addressesCreated: result.addressesCreated,
               skippedDuplicate: result.skippedDuplicate,
               skippedOutOfBounds: result.skippedOutOfBounds,
               skippedNonResidential: result.skippedNonResidential,
@@ -513,21 +526,103 @@ export const narImportService = {
       }
     }
 
-    // Flush remaining batch
-    if (batch.length > 0) {
-      const res = await prisma.location.createMany({ data: batch, skipDuplicates: true });
-      result.created += res.count;
+    // Phase 3: Create Locations and Addresses in batches
+    logger.info(`Creating locations and addresses from ${addressesByLocGuid.size} unique buildings`);
+    await updateProgress({ status: 'creating-records' });
+
+    const locationBatch: Prisma.LocationCreateManyInput[] = [];
+    const addressBatch: Prisma.AddressCreateManyInput[] = [];
+    const locationIdByGuid = new Map<string, string>();
+
+    // Helper function to build base address without unit number
+    const buildBaseAddress = (addr: AddressRecord): string => {
+      const streetParts = [
+        addr.civicNo + (addr.civicSuffix || ''),
+        addr.streetName,
+        addr.streetType,
+        addr.streetDir,
+      ].filter(Boolean);
+      let baseAddr = streetParts.join(' ');
+      if (addr.city) baseAddr += `, ${addr.city}`;
+      if (addr.prov) baseAddr += `, ${addr.prov}`;
+      return baseAddr;
+    };
+
+    for (const [locGuid, addressRecords] of addressesByLocGuid.entries()) {
+      const firstRecord = addressRecords[0]!;
+
+      // Deduplication check (using first address coordinates)
+      if (options.deduplicateRadius > 0) {
+        const coordKey = `${roundCoord(firstRecord.lat!)}:${roundCoord(firstRecord.lng!)}`;
+        if (existingCoords.has(coordKey) || inFileCoords.has(coordKey)) {
+          result.skippedDuplicate += addressRecords.length;
+          continue;
+        }
+        inFileCoords.add(coordKey);
+      }
+
+      // Create Location (one per LOC_GUID)
+      const locationId = `loc_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+
+      locationBatch.push({
+        id: locationId,
+        latitude: firstRecord.lat!,
+        longitude: firstRecord.lng!,
+        address: buildBaseAddress(firstRecord),
+        postalCode: firstRecord.postalCode,
+        province: firstRecord.prov || undefined,
+        federalDistrict: firstRecord.federalDistrict,
+        buildingUse: firstRecord.buUse,
+        locGuid,
+        buildingType: addressRecords.length > 1 ? 'MULTI_UNIT' : 'SINGLE_FAMILY',
+        totalUnits: addressRecords.length,
+        createdByUserId: userId,
+      });
+
+      locationIdByGuid.set(locGuid, locationId);
+
+      // Create Addresses (one per unit)
+      for (const record of addressRecords) {
+        addressBatch.push({
+          id: `addr_${Date.now()}_${Math.random().toString(36).substring(7)}`,
+          locationId,
+          unitNumber: record.unitNumber,
+          addrGuid: record.addrGuid,
+          createdByUserId: userId,
+        });
+      }
+
+      // Batch insert every 1000 locations
+      if (locationBatch.length >= 1000) {
+        await prisma.location.createMany({ data: locationBatch, skipDuplicates: true });
+        await prisma.address.createMany({ data: addressBatch, skipDuplicates: true });
+        result.locationsCreated += locationBatch.length;
+        result.addressesCreated += addressBatch.length;
+        locationBatch.length = 0;
+        addressBatch.length = 0;
+
+        logger.info(`Progress: ${result.locationsCreated} locations, ${result.addressesCreated} addresses created`);
+      }
+    }
+
+    // Flush remaining batches
+    if (locationBatch.length > 0) {
+      await prisma.location.createMany({ data: locationBatch, skipDuplicates: true });
+      await prisma.address.createMany({ data: addressBatch, skipDuplicates: true });
+      result.locationsCreated += locationBatch.length;
+      result.addressesCreated += addressBatch.length;
     }
 
     result.durationMs = Date.now() - startTime;
     logger.info(
-      `NAR import complete for ${dataset.provinceName}: ${result.created} created from ${result.totalRows} rows in ${(result.durationMs / 1000).toFixed(1)}s`
+      `NAR import complete for ${dataset.provinceName}: ${result.locationsCreated} locations, ${result.addressesCreated} addresses created from ${result.totalRows} rows in ${(result.durationMs / 1000).toFixed(1)}s`
     );
 
     await updateProgress({
       status: 'complete',
       totalRows: result.totalRows,
-      created: result.created,
+      locationsCreated: result.locationsCreated,
+      addressesCreated: result.addressesCreated,
       skippedDuplicate: result.skippedDuplicate,
       skippedOutOfBounds: result.skippedOutOfBounds,
       skippedNonResidential: result.skippedNonResidential,

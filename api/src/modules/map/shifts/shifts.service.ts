@@ -750,4 +750,37 @@ export const shiftsService = {
 
     return { sent, failed };
   },
+
+  async getCalendarData(startDate: string, endDate: string) {
+    const shifts = await prisma.shift.findMany({
+      where: {
+        date: {
+          gte: new Date(startDate),
+          lte: new Date(endDate),
+        },
+      },
+      include: {
+        cut: { select: { id: true, name: true } },
+        signups: true,
+        series: { select: { id: true, frequency: true } },
+      },
+      orderBy: { startTime: 'asc' },
+    });
+
+    // Group by date
+    const dateMap: Record<string, { count: number; shifts: any[] }> = {};
+
+    for (const shift of shifts) {
+      const dateKey = shift.date.toISOString().split('T')[0];
+
+      if (!dateMap[dateKey]) {
+        dateMap[dateKey] = { count: 0, shifts: [] };
+      }
+
+      dateMap[dateKey].count++;
+      dateMap[dateKey].shifts.push(shift);
+    }
+
+    return { dates: dateMap };
+  },
 };

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button, Badge } from 'antd';
 import {
   AimOutlined,
@@ -8,6 +9,51 @@ import {
   FullscreenExitOutlined,
   MenuOutlined,
 } from '@ant-design/icons';
+
+interface ToolbarButtonProps {
+  icon: React.ReactNode;
+  onClick: () => void;
+  label: string;
+  disabled?: boolean;
+  type?: 'default' | 'primary' | 'text' | 'link' | 'dashed';
+  ghost?: boolean;
+  children?: React.ReactNode;
+}
+
+function ToolbarButton({
+  icon,
+  onClick,
+  label,
+  disabled,
+  type = 'default',
+  ghost,
+  children,
+}: ToolbarButtonProps) {
+  const [isPressed, setIsPressed] = useState(false);
+
+  return (
+    <Button
+      type={type}
+      icon={icon}
+      onClick={onClick}
+      disabled={disabled}
+      size="middle"
+      ghost={ghost}
+      aria-label={label}
+      onMouseDown={() => setIsPressed(true)}
+      onMouseUp={() => setIsPressed(false)}
+      onMouseLeave={() => setIsPressed(false)}
+      onTouchStart={() => setIsPressed(true)}
+      onTouchEnd={() => setIsPressed(false)}
+      style={{
+        transform: isPressed ? 'scale(0.95)' : 'scale(1)',
+        transition: 'transform 0.1s ease',
+      }}
+    >
+      {children}
+    </Button>
+  );
+}
 
 interface CanvassBottomToolbarProps {
   visitedCount: number;
@@ -47,7 +93,8 @@ export default function CanvassBottomToolbar({
     <div
       style={{
         position: 'absolute',
-        bottom: bottomOffset,
+        bottom: `max(${bottomOffset}px, calc(${bottomOffset}px + env(safe-area-inset-bottom)))`,
+        paddingBottom: 'env(safe-area-inset-bottom)',
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: 1000,
@@ -60,59 +107,53 @@ export default function CanvassBottomToolbar({
       }}
     >
       {onMenuOpen && (
-        <Button
+        <ToolbarButton
           type="default"
           icon={<MenuOutlined />}
           onClick={onMenuOpen}
-          size="middle"
-          aria-label="Open menu"
+          label="Open menu"
         />
       )}
       {sessionActive && (
         <>
-          <Button
+          <ToolbarButton
             type="primary"
             icon={<ArrowRightOutlined />}
             onClick={onNextDoor}
-            size="middle"
-            aria-label="Next door"
+            label="Next door"
           >
             Next
-          </Button>
-          <Button
+          </ToolbarButton>
+          <ToolbarButton
             type={routeVisible ? 'primary' : 'default'}
             icon={<NodeIndexOutlined />}
             onClick={onToggleRoute}
-            size="middle"
             ghost={routeVisible}
-            aria-label="Toggle walking route"
+            label="Toggle walking route"
           />
         </>
       )}
-      <Button
+      <ToolbarButton
         type={gpsFollowing ? 'primary' : 'default'}
         icon={<AimOutlined />}
         onClick={onToggleGps}
-        size="middle"
         ghost={gpsFollowing}
-        aria-label="Toggle GPS following"
+        label="Toggle GPS following"
       />
       {onToggleFullscreen && (
-        <Button
+        <ToolbarButton
           type={fullscreen ? 'primary' : 'default'}
           icon={fullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
           onClick={onToggleFullscreen}
-          size="middle"
-          aria-label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+          label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
         />
       )}
       {onAddAtCenter && (
-        <Button
+        <ToolbarButton
           type="default"
           icon={<PlusOutlined />}
           onClick={onAddAtCenter}
-          size="middle"
-          aria-label="Add location at crosshair"
+          label="Add location at crosshair"
         />
       )}
       {sessionActive && (

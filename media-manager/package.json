@@ -1,0 +1,16 @@
+{
+  "name": "media-manager",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm -r --parallel run dev",
+    "build": "pnpm -r run build",
+    "import": "pnpm --filter @media-manager/api run import",
+    "db:push": "pnpm --filter @media-manager/api run db:push",
+    "db:studio": "pnpm --filter @media-manager/api run db:studio"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3"
+  }
+}

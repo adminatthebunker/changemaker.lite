@@ -29,10 +29,11 @@ import {
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
-import { useNavigate } from 'react-router-dom';
+import { useOutletContext } from 'react-router-dom';
 import { api } from '@/lib/api';
 import { useMkDocsBuild } from '@/hooks/useMkDocsBuild';
-import type { LandingPage, EditorMode, LandingPagesListResponse, LandingPagesListParams } from '@/types/api';
+import LandingPageEditor from '@/components/landing-pages/LandingPageEditor';
+import type { LandingPage, EditorMode, LandingPagesListResponse, LandingPagesListParams, AppOutletContext } from '@/types/api';
 
 const { Title } = Typography;
 const { TextArea } = Input;
@@ -44,10 +45,12 @@ const publishedOptions = [
 
 export default function LandingPagesPage() {
   const { building, confirmAndBuild, isSuperAdmin } = useMkDocsBuild();
+  const { setPageHeader } = useOutletContext<AppOutletContext>();
   const [pages, setPages] = useState<LandingPage[]>([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [validating, setValidating] = useState(false);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const searchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -55,9 +58,9 @@ export default function LandingPagesPage() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [editingPage, setEditingPage] = useState<LandingPage | null>(null);
+  const [editingPageId, setEditingPageId] = useState<string | null>(null);
   const [createForm] = Form.useForm();
   const [settingsForm] = Form.useForm();
-  const navigate = useNavigate();
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
@@ -103,7 +106,7 @@ export default function LandingPagesPage() {
       message.success('Page created');
       setCreateModalOpen(false);
       createForm.resetFields();
-      navigate(`/app/pages/${data.id}/edit`);
+      setEditingPageId(data.id);
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { error?: { message?: string } } } })
@@ -126,6 +129,24 @@ export default function LandingPagesPage() {
       message.error('Failed to sync overrides');
     } finally {
       setSyncing(false);
+    }
+  };
+
+  const handleValidateExports = async () => {
+    setValidating(true);
+    try {
+      const { data } = await api.post<{validated: number; repaired: number; errors: Array<{pageId: string; slug: string; error: string}>}>('/pages/validate');
+      if (data.repaired > 0 || data.errors.length > 0) {
+        const msg = `Validated ${data.validated} pages: ${data.repaired} repaired`;
+        data.errors.length > 0 ? message.warning(`${msg}, ${data.errors.length} errors`) : message.success(msg);
+        fetchPages();
+      } else {
+        message.info(`Validated ${data.validated} pages - all OK`);
+      }
+    } catch {
+      message.error('Failed to validate exports');
+    } finally {
+      setValidating(false);
     }
   };
 
@@ -175,6 +196,7 @@ export default function LandingPagesPage() {
       mkdocsExportMode: page.mkdocsExportMode,
       mkdocsHideNav: page.mkdocsHideNav,
       mkdocsHideToc: page.mkdocsHideToc,
+      mkdocsSkipExport: page.mkdocsSkipExport,
       seoTitle: page.seoTitle,
       seoDescription: page.seoDescription,
       seoImage: page.seoImage,
@@ -250,7 +272,7 @@ export default function LandingPagesPage() {
             type="link"
             size="small"
             icon={<EditOutlined />}
-            onClick={() => navigate(`/app/pages/${record.id}/edit`)}
+            onClick={() => setEditingPageId(record.id)}
             title={record.editorMode === 'CODE' ? 'Edit code' : 'Edit in builder'}
           />
           <Button
@@ -289,6 +311,29 @@ export default function LandingPagesPage() {
     },
   ];
 
+  // Set fullBleed when editor is open to remove AppLayout padding/margin
+  useEffect(() => {
+    if (editingPageId) {
+      setPageHeader({ fullBleed: true });
+    } else {
+      setPageHeader(null);
+    }
+    return () => setPageHeader(null);
+  }, [editingPageId, setPageHeader]);
+
+  // If editing a page, show the editor instead of the list
+  if (editingPageId) {
+    return (
+      <LandingPageEditor
+        pageId={editingPageId}
+        onClose={() => {
+          setEditingPageId(null);
+          fetchPages(); // Refresh table data
+        }}
+      />
+    );
+  }
+
   return (
     <>
       <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
@@ -314,6 +359,14 @@ export default function LandingPagesPage() {
               onClick={handleSyncOverrides}
             >
               Sync Overrides
+            </Button>
+            <Button
+              icon={<SyncOutlined spin={validating} />}
+              loading={validating}
+              onClick={handleValidateExports}
+              title="Validate MkDocs export files and repair if missing"
+            >
+              Validate Exports
             </Button>
             <Button
               type="primary"
@@ -432,27 +485,43 @@ export default function LandingPagesPage() {
 
           <Divider>MkDocs Integration</Divider>
 
-          <Form.Item name="mkdocsPath" label="Override Path">
-            <Input placeholder="e.g. about.html" />
-          </Form.Item>
           <Form.Item
-            name="mkdocsExportMode"
+            name="mkdocsSkipExport"
             valuePropName="checked"
-            getValueFromEvent={(e: { target: { checked: boolean } }) => e.target.checked ? 'STANDALONE' : 'THEMED'}
-            getValueProps={(value: string) => ({ checked: value === 'STANDALONE' })}
-            help="Publish as a full HTML page with no MkDocs header, footer, or theme (like lander.html)"
+            help="When enabled, this page will not be exported to MkDocs even when published. Use for pages that should only be accessible via /p/:slug."
           >
-            <Checkbox>Full page MkDocs</Checkbox>
+            <Checkbox>Skip MkDocs Export</Checkbox>
           </Form.Item>
-          <Form.Item noStyle shouldUpdate={(prev, cur) => prev.mkdocsExportMode !== cur.mkdocsExportMode}>
+
+          <Form.Item noStyle shouldUpdate={(prev, cur) => prev.mkdocsSkipExport !== cur.mkdocsSkipExport}>
             {({ getFieldValue }) =>
-              getFieldValue('mkdocsExportMode') !== 'STANDALONE' && (
+              !getFieldValue('mkdocsSkipExport') && (
                 <>
-                  <Form.Item name="mkdocsHideNav" valuePropName="checked">
-                    <Checkbox>Hide navigation sidebar</Checkbox>
+                  <Form.Item name="mkdocsPath" label="Override Path">
+                    <Input placeholder="e.g. about.html" />
                   </Form.Item>
-                  <Form.Item name="mkdocsHideToc" valuePropName="checked">
-                    <Checkbox>Hide table of contents</Checkbox>
+                  <Form.Item
+                    name="mkdocsExportMode"
+                    valuePropName="checked"
+                    getValueFromEvent={(e: { target: { checked: boolean } }) => e.target.checked ? 'STANDALONE' : 'THEMED'}
+                    getValueProps={(value: string) => ({ checked: value === 'STANDALONE' })}
+                    help="Publish as a full HTML page with no MkDocs header, footer, or theme (like lander.html)"
+                  >
+                    <Checkbox>Full page MkDocs</Checkbox>
+                  </Form.Item>
+                  <Form.Item noStyle shouldUpdate={(prev, cur) => prev.mkdocsExportMode !== cur.mkdocsExportMode}>
+                    {({ getFieldValue }) =>
+                      getFieldValue('mkdocsExportMode') !== 'STANDALONE' && (
+                        <>
+                          <Form.Item name="mkdocsHideNav" valuePropName="checked">
+                            <Checkbox>Hide navigation sidebar</Checkbox>
+                          </Form.Item>
+                          <Form.Item name="mkdocsHideToc" valuePropName="checked">
+                            <Checkbox>Hide table of contents</Checkbox>
+                          </Form.Item>
+                        </>
+                      )
+                    }
                   </Form.Item>
                 </>
               )

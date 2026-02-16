@@ -27,12 +27,14 @@ import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '@/lib/api';
+import { buildServiceUrl } from '@/lib/service-url';
 import type { AppOutletContext } from '@/components/AppLayout';
 import type {
   ListmonkStatus,
   ListmonkStats,
   ListmonkSyncResult,
   ListmonkSyncAllResult,
+  ServicesConfig,
 } from '@/types/api';
 
 dayjs.extend(relativeTime);
@@ -41,6 +43,7 @@ export default function ListmonkPage() {
   const { message } = App.useApp();
   const [status, setStatus] = useState<ListmonkStatus | null>(null);
   const [stats, setStats] = useState<ListmonkStats | null>(null);
+  const [config, setConfig] = useState<ServicesConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState<Record<string, boolean>>({});
   const [iframeSrc, setIframeSrc] = useState<string | null>(null);
@@ -67,11 +70,20 @@ export default function ListmonkPage() {
     }
   }, []);
 
+  const fetchConfig = useCallback(async () => {
+    try {
+      const res = await api.get<ServicesConfig>('/services/config');
+      setConfig(res.data);
+    } catch {
+      // Config fetch failed — leave null
+    }
+  }, []);
+
   const fetchAll = useCallback(async () => {
     setLoading(true);
-    await Promise.all([fetchStatus(), fetchStats()]);
+    await Promise.all([fetchStatus(), fetchStats(), fetchConfig()]);
     setLoading(false);
-  }, [fetchStatus, fetchStats]);
+  }, [fetchStatus, fetchStats, fetchConfig]);
 
   useEffect(() => {
     fetchAll();
@@ -170,7 +182,9 @@ export default function ListmonkPage() {
     }
   }, [iframeSrc]);
 
-  const listmonkAdminUrl = `//${window.location.hostname}:9001`;
+  const listmonkAdminUrl = config
+    ? buildServiceUrl(config.listmonkSubdomain, config.domain, config.listmonkPort)
+    : null;
 
   const headerActions = useMemo(() => (
     <Space>
@@ -195,13 +209,15 @@ export default function ListmonkPage() {
       >
         Test Connection
       </Button>
-      <Button
-        icon={<LinkOutlined />}
-        href={listmonkAdminUrl}
-        target="_blank"
-      >
-        Open Listmonk
-      </Button>
+      {listmonkAdminUrl && (
+        <Button
+          icon={<LinkOutlined />}
+          href={listmonkAdminUrl}
+          target="_blank"
+        >
+          Open Listmonk
+        </Button>
+      )}
     </Space>
   ), [activeTab, syncing.test, handleTestConnection, listmonkAdminUrl, loadIframe]);
 

@@ -1,6 +1,10 @@
 import { readdir, readFile, writeFile, mkdir, rm, rename, stat } from 'fs/promises';
 import { resolve as pathResolve, join, normalize, dirname, extname } from 'path';
+import crypto from 'crypto';
 import { env } from '../../config/env';
+import { redis } from '../../config/redis';
+import { logger } from '../../utils/logger';
+import { cm_docs_cache_hits, cm_docs_cache_misses } from '../../utils/metrics';
 
 export interface FileNode {
   name: string;
@@ -10,6 +14,15 @@ export interface FileNode {
 }
 
 const DOCS_ROOT = pathResolve(env.MKDOCS_DOCS_PATH);
+
+// Redis cache configuration
+const CACHE_KEY_PREFIX = 'DOCS_CACHE:';
+const TREE_CACHE_KEY = `${CACHE_KEY_PREFIX}tree`;
+const FILE_CACHE_TTL = 60 * 60; // 1 hour
+
+function hashFilePath(path: string): string {
+  return crypto.createHash('sha256').update(path).digest('hex').substring(0, 16);
+}
 
 /**
  * Resolve and validate a relative path within MKDOCS_DOCS_PATH.
@@ -40,10 +53,25 @@ export class FileNotFoundError extends Error {
 
 /**
  * Recursively list the file tree under MKDOCS_DOCS_PATH.
+ * Cached in Redis with 1-hour TTL for root calls.
  */
 async function listTree(dir: string = DOCS_ROOT, relBase: string = ''): Promise<FileNode[]> {
+  // Try cache for root call only
+  if (dir === DOCS_ROOT && !relBase) {
+    try {
+      const cached = await redis.get(TREE_CACHE_KEY);
+      if (cached) {
+        cm_docs_cache_hits.inc({ type: 'tree' });
+        return JSON.parse(cached) as FileNode[];
+      }
+      cm_docs_cache_misses.inc({ type: 'tree' });
+    } catch (err) {
+      logger.warn('Failed to get cached docs tree:', err);
+      cm_docs_cache_misses.inc({ type: 'tree' });
+    }
+  }
+
   const entries = await readdir(dir, { withFileTypes: true });
-  const nodes: FileNode[] = [];
 
   const sorted = entries
     .filter(e => !e.name.startsWith('.'))
@@ -53,13 +81,25 @@ async function listTree(dir: string = DOCS_ROOT, relBase: string = ''): Promise<
       return a.name.localeCompare(b.name);
     });
 
-  for (const entry of sorted) {
-    const relPath = relBase ? `${relBase}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) {
-      const children = await listTree(join(dir, entry.name), relPath);
-      nodes.push({ name: entry.name, path: relPath, isDirectory: true, children });
-    } else {
-      nodes.push({ name: entry.name, path: relPath, isDirectory: false });
+  // Parallel I/O instead of sequential for better performance
+  const nodes = await Promise.all(
+    sorted.map(async (entry) => {
+      const relPath = relBase ? `${relBase}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        const children = await listTree(join(dir, entry.name), relPath);
+        return { name: entry.name, path: relPath, isDirectory: true, children };
+      } else {
+        return { name: entry.name, path: relPath, isDirectory: false };
+      }
+    })
+  );
+
+  // Cache root result
+  if (dir === DOCS_ROOT && !relBase) {
+    try {
+      await redis.setex(TREE_CACHE_KEY, FILE_CACHE_TTL, JSON.stringify(nodes));
+    } catch (err) {
+      logger.warn('Failed to cache docs tree:', err);
     }
   }
 
@@ -67,9 +107,34 @@ async function listTree(dir: string = DOCS_ROOT, relBase: string = ''): Promise<
 }
 
 async function readFileContent(relativePath: string): Promise<string> {
+  const cacheKey = `${CACHE_KEY_PREFIX}file:${hashFilePath(relativePath)}`;
+
+  // Try cache first
+  try {
+    const cached = await redis.get(cacheKey);
+    if (cached) {
+      cm_docs_cache_hits.inc({ type: 'file' });
+      return cached;
+    }
+    cm_docs_cache_misses.inc({ type: 'file' });
+  } catch (err) {
+    logger.warn('Failed to get cached file content:', err);
+    cm_docs_cache_misses.inc({ type: 'file' });
+  }
+
+  // Read from disk
   const fullPath = safeResolve(relativePath);
   try {
-    return await readFile(fullPath, 'utf-8');
+    const content = await readFile(fullPath, 'utf-8');
+
+    // Cache the result
+    try {
+      await redis.setex(cacheKey, FILE_CACHE_TTL, content);
+    } catch (err) {
+      logger.warn('Failed to cache file content:', err);
+    }
+
+    return content;
   } catch (err: unknown) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
       throw new FileNotFoundError(relativePath);
@@ -82,6 +147,14 @@ async function writeFileContent(relativePath: string, content: string): Promise<
   const fullPath = safeResolve(relativePath);
   await mkdir(dirname(fullPath), { recursive: true });
   await writeFile(fullPath, content, 'utf-8');
+
+  // Invalidate file cache (content changed, structure unchanged)
+  const cacheKey = `${CACHE_KEY_PREFIX}file:${hashFilePath(relativePath)}`;
+  try {
+    await redis.del(cacheKey);
+  } catch (err) {
+    logger.warn('Failed to invalidate file cache:', err);
+  }
 }
 
 async function createFile(relativePath: string, content?: string, isDirectory?: boolean): Promise<void> {
@@ -102,6 +175,13 @@ async function createFile(relativePath: string, content?: string, isDirectory?: 
   } else {
     await mkdir(dirname(fullPath), { recursive: true });
     await writeFile(fullPath, content || '', 'utf-8');
+  }
+
+  // Invalidate tree cache (structure changed)
+  try {
+    await redis.del(TREE_CACHE_KEY);
+  } catch (err) {
+    logger.warn('Failed to invalidate tree cache:', err);
   }
 }
 
@@ -124,6 +204,17 @@ async function deleteFile(relativePath: string): Promise<void> {
     }
     throw err;
   }
+
+  // Invalidate both tree and file cache
+  const fileCacheKey = `${CACHE_KEY_PREFIX}file:${hashFilePath(relativePath)}`;
+  try {
+    await Promise.all([
+      redis.del(TREE_CACHE_KEY),
+      redis.del(fileCacheKey),
+    ]);
+  } catch (err) {
+    logger.warn('Failed to invalidate caches on delete:', err);
+  }
 }
 
 async function renameFile(fromPath: string, toPath: string): Promise<void> {
@@ -138,6 +229,19 @@ async function renameFile(fromPath: string, toPath: string): Promise<void> {
 
   await mkdir(dirname(fullTo), { recursive: true });
   await rename(fullFrom, fullTo);
+
+  // Invalidate tree and both file paths
+  const fromCacheKey = `${CACHE_KEY_PREFIX}file:${hashFilePath(fromPath)}`;
+  const toCacheKey = `${CACHE_KEY_PREFIX}file:${hashFilePath(toPath)}`;
+  try {
+    await Promise.all([
+      redis.del(TREE_CACHE_KEY),
+      redis.del(fromCacheKey),
+      redis.del(toCacheKey),
+    ]);
+  } catch (err) {
+    logger.warn('Failed to invalidate caches on rename:', err);
+  }
 }
 
 function isEditableFile(relativePath: string): boolean {

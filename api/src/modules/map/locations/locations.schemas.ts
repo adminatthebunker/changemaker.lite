@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SupportLevel } from '@prisma/client';
+import { SupportLevel, BuildingType } from '@prisma/client';
 
 export const createLocationSchema = z.object({
   address: z.string().min(1, 'Address is required'),
@@ -12,12 +12,21 @@ export const createLocationSchema = z.object({
   sign: z.boolean().optional().default(false),
   signSize: z.string().optional(),
   notes: z.string().optional(),
+  buildingNotes: z.string().max(2000, 'Building notes must be 2000 characters or less').optional(),
   latitude: z.number().min(-90).max(90).optional(),
   longitude: z.number().min(-180).max(180).optional(),
 });
 
 export const updateLocationSchema = z.object({
+  // Location fields
   address: z.string().min(1).optional(),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+  postalCode: z.string().nullable().optional(),
+  province: z.string().nullable().optional(),
+  buildingType: z.nativeEnum(BuildingType).nullable().optional(),
+  buildingNotes: z.string().max(2000, 'Building notes must be 2000 characters or less').nullable().optional(),
+  // Address fields (will update first address)
   firstName: z.string().nullable().optional(),
   lastName: z.string().nullable().optional(),
   email: z.string().email().optional().or(z.literal('')).nullable().optional(),
@@ -27,8 +36,6 @@ export const updateLocationSchema = z.object({
   sign: z.boolean().optional(),
   signSize: z.string().nullable().optional(),
   notes: z.string().nullable().optional(),
-  latitude: z.number().min(-90).max(90).nullable().optional(),
-  longitude: z.number().min(-180).max(180).nullable().optional(),
 });
 
 export const listLocationsSchema = z.object({
@@ -37,6 +44,7 @@ export const listLocationsSchema = z.object({
   search: z.string().optional(),
   supportLevel: z.nativeEnum(SupportLevel).optional(),
   hasSign: z.coerce.boolean().optional(),
+  confidenceLevel: z.enum(['high', 'medium', 'low', 'none']).optional(),
   sortBy: z.enum(['createdAt', 'address', 'supportLevel']).optional().default('createdAt'),
   sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),
 });

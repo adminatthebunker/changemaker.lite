@@ -26,7 +26,8 @@ export default function VolunteerSessionBar({
     <div
       style={{
         position: 'absolute',
-        bottom: 60,
+        bottom: `max(60px, calc(56px + 4px + env(safe-area-inset-bottom)))`,
+        paddingBottom: 'env(safe-area-inset-bottom)',
         left: 0,
         right: 0,
         height: 40,

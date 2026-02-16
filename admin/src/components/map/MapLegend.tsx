@@ -1,6 +1,7 @@
 import { SUPPORT_LEVEL_LABELS, SUPPORT_LEVEL_COLORS } from '@/types/api';
 import type { SupportLevel } from '@/types/api';
 import { NO_LEVEL_COLOR } from './mapUtils';
+import { houseSvg, apartmentSvg } from './mapIcons';
 
 const entries: { level: SupportLevel; label: string; color: string }[] = [
   { level: 'LEVEL_1', label: SUPPORT_LEVEL_LABELS.LEVEL_1, color: SUPPORT_LEVEL_COLORS.LEVEL_1 },
@@ -32,8 +33,21 @@ export default function MapLegend({ variant = 'public' }: Props) {
         backdropFilter: 'blur(8px)',
         border: '1px solid rgba(255,255,255,0.12)',
         minWidth: 140,
+        maxWidth: 180,
       }}
     >
+      {/* Building type icons */}
+      <div style={{ display: 'flex', gap: 12, marginBottom: 12, paddingBottom: 8, borderBottom: '1px solid rgba(255,255,255,0.15)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div dangerouslySetInnerHTML={{ __html: houseSvg('#888', 20) }} />
+          <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.85)' }}>Single</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div dangerouslySetInnerHTML={{ __html: apartmentSvg('#888', 20) }} />
+          <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.85)' }}>Multi-Unit</span>
+        </div>
+      </div>
+
       <div style={{ fontSize: 12, fontWeight: 600, color: '#fff', marginBottom: 6 }}>
         Support Level
       </div>

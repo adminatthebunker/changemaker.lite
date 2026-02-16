@@ -151,13 +151,8 @@ export const cutsService = {
 
     const rings = parseGeoJsonPolygon(cut.geojson);
 
-    // Get all geocoded locations
-    const locations = await prisma.location.findMany({
-      where: {
-        latitude: { not: null },
-        longitude: { not: null },
-      },
-    });
+    // Get all locations (latitude/longitude are non-nullable)
+    const locations = await prisma.location.findMany();
 
     // Filter to those inside the polygon
     const inside = locations.filter((loc) => {
@@ -306,7 +301,38 @@ export const cutsService = {
   },
 
   async getStatistics(id: string) {
-    const locations = await this.getLocationsInCut(id);
+    const cut = await prisma.cut.findUnique({ where: { id } });
+    if (!cut) {
+      throw new AppError(404, 'Cut not found', 'CUT_NOT_FOUND');
+    }
+
+    const rings = parseGeoJsonPolygon(cut.geojson);
+
+    // Get all locations with addresses (latitude/longitude are non-nullable)
+    const locations = await prisma.location.findMany({
+      select: {
+        id: true,
+        latitude: true,
+        longitude: true,
+        addresses: {
+          select: {
+            id: true,
+            supportLevel: true,
+            sign: true,
+          },
+        },
+      },
+    });
+
+    // Filter locations inside polygon and flatten addresses
+    const addressesInCut = [];
+    for (const loc of locations) {
+      const lat = Number(loc.latitude);
+      const lng = Number(loc.longitude);
+      if (rings.some((ring) => isPointInPolygon(lat, lng, ring))) {
+        addressesInCut.push(...loc.addresses);
+      }
+    }
 
     const byLevel: Record<string, number> = {
       LEVEL_1: 0,
@@ -318,14 +344,14 @@ export const cutsService = {
 
     let withSign = 0;
 
-    for (const loc of locations) {
-      const level = loc.supportLevel || 'NONE';
+    for (const addr of addressesInCut) {
+      const level = addr.supportLevel || 'NONE';
       byLevel[level] = (byLevel[level] || 0) + 1;
-      if (loc.sign) withSign++;
+      if (addr.sign) withSign++;
     }
 
     return {
-      total: locations.length,
+      total: addressesInCut.length,
       byLevel,
       withSign,
     };

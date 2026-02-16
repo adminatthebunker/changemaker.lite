@@ -92,7 +92,12 @@ export const useAuthStore = create<AuthState & AuthActions>()(
         try {
           const { data } = await api.get<User>('/auth/me');
           set({ user: data, isAuthenticated: true, isLoading: false });
-        } catch {
+        } catch (err: unknown) {
+          // Suppress console logging for expected 401 errors (unauthenticated users)
+          const is401 = (err as { response?: { status?: number } })?.response?.status === 401;
+          if (!is401) {
+            console.error('Unexpected auth error:', err);
+          }
           get().clearAuth();
         }
       },

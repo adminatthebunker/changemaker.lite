@@ -6,7 +6,6 @@ import {
   Select,
   Tag,
   Space,
-  Modal,
   Form,
   Switch,
   Popconfirm,
@@ -21,6 +20,10 @@ import {
   Drawer,
   Card,
   Statistic,
+  Tabs,
+  Segmented,
+  Checkbox,
+  Alert,
 } from 'antd';
 import {
   PlusOutlined,
@@ -47,8 +50,14 @@ import type {
   ShiftStats,
   ShiftStatus,
   Cut,
+  CreateShiftSeriesInput,
+  CalendarData,
+  EditMode,
+  RecurrenceFrequency,
 } from '@/types/api';
 import { SHIFT_STATUS_COLORS, SHIFT_STATUS_LABELS, SIGNUP_SOURCE_COLORS } from '@/types/api';
+import EditModeModal from '@/components/shifts/EditModeModal';
+import ShiftsCalendar from '@/components/shifts/ShiftsCalendar';
 
 const { Text } = Typography;
 
@@ -56,6 +65,16 @@ const statusOptions = Object.entries(SHIFT_STATUS_LABELS).map(([value, label]) =
   value,
   label,
 }));
+
+const DAYS_OF_WEEK = [
+  { label: 'Sun', value: 0 },
+  { label: 'Mon', value: 1 },
+  { label: 'Tue', value: 2 },
+  { label: 'Wed', value: 3 },
+  { label: 'Thu', value: 4 },
+  { label: 'Fri', value: 5 },
+  { label: 'Sat', value: 6 },
+];
 
 export default function ShiftsPage() {
   const [shifts, setShifts] = useState<Shift[]>([]);
@@ -67,8 +86,12 @@ export default function ShiftsPage() {
   const [statusFilter, setStatusFilter] = useState<ShiftStatus | undefined>();
   const [stats, setStats] = useState<ShiftStats | null>(null);
 
-  // Create modal
-  const [createModalOpen, setCreateModalOpen] = useState(false);
+  // Create drawer
+  const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
+  const [createLoading, setCreateLoading] = useState(false);
+  const [createMode, setCreateMode] = useState<'single' | 'series'>('single');
+  const [frequency, setFrequency] = useState<RecurrenceFrequency>('WEEKLY');
+  const [estimatedCount, setEstimatedCount] = useState<number>(0);
   const [createForm] = Form.useForm();
 
   // Edit drawer
@@ -87,6 +110,14 @@ export default function ShiftsPage() {
   // Cuts for area dropdown
   const [cuts, setCuts] = useState<Cut[]>([]);
 
+  // Calendar view state
+  const [activeTab, setActiveTab] = useState<'table' | 'calendar'>('table');
+  const [editModeModalOpen, setEditModeModalOpen] = useState(false);
+  const [editingSeriesShift, setEditingSeriesShift] = useState<Shift | null>(null);
+  const [calendarData, setCalendarData] = useState<CalendarData['dates']>({});
+  const [calendarLoading, setCalendarLoading] = useState(false);
+  const [currentMonth, setCurrentMonth] = useState(dayjs());
+
   const handleSearchChange = (value: string) => {
     setSearch(value);
     clearTimeout(searchTimerRef.current);
@@ -96,6 +127,30 @@ export default function ShiftsPage() {
   useEffect(() => {
     return () => clearTimeout(searchTimerRef.current);
   }, []);
+
+  // Estimate occurrence count for series mode
+  useEffect(() => {
+    if (createMode !== 'series') return;
+
+    const values = createForm.getFieldsValue();
+    if (!values.startDate || !frequency) return;
+
+    const startDate = dayjs(values.startDate);
+    const endDate = values.endDate ? dayjs(values.endDate) : startDate.add(12, 'weeks');
+    const days = endDate.diff(startDate, 'days') + 1;
+
+    let count = 0;
+    if (frequency === 'DAILY') {
+      count = days;
+    } else if (frequency === 'WEEKLY') {
+      const daysOfWeek = values.daysOfWeek?.length || 0;
+      count = Math.floor(days / 7) * daysOfWeek;
+    } else if (frequency === 'MONTHLY') {
+      count = Math.floor(days / 30);
+    }
+
+    setEstimatedCount(Math.min(count, 100)); // Cap at 100
+  }, [createForm, frequency, createMode]);
 
   const fetchStats = useCallback(async () => {
     try {
@@ -112,6 +167,24 @@ export default function ShiftsPage() {
       setCuts(data.cuts ?? data);
     } catch {
       // Non-critical
+    }
+  }, []);
+
+  const fetchCalendarData = useCallback(async (month: dayjs.Dayjs) => {
+    setCalendarLoading(true);
+    try {
+      const startDate = month.startOf('month').format('YYYY-MM-DD');
+      const endDate = month.endOf('month').format('YYYY-MM-DD');
+
+      const { data } = await api.get<CalendarData>('/map/shifts/calendar', {
+        params: { startDate, endDate },
+      });
+
+      setCalendarData(data.dates);
+    } catch {
+      message.error('Failed to load calendar data');
+    } finally {
+      setCalendarLoading(false);
     }
   }, []);
 
@@ -141,34 +214,69 @@ export default function ShiftsPage() {
     fetchCuts();
   }, [debouncedSearch, statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (activeTab === 'calendar') {
+      fetchCalendarData(currentMonth);
+    }
+  }, [activeTab, currentMonth, fetchCalendarData]);
+
   const handleTableChange = (pag: TablePaginationConfig) => {
     fetchShifts({ page: pag.current ?? 1, limit: pag.pageSize ?? 20 });
   };
 
   const handleCreate = async (values: Record<string, unknown>) => {
+    setCreateLoading(true);
     try {
-      const payload = {
-        title: values.title,
-        description: values.description || undefined,
-        date: dayjs(values.date as string).format('YYYY-MM-DD'),
-        startTime: dayjs(values.startTime as string).format('HH:mm'),
-        endTime: dayjs(values.endTime as string).format('HH:mm'),
-        location: values.location || undefined,
-        maxVolunteers: values.maxVolunteers,
-        isPublic: values.isPublic || false,
-        cutId: values.cutId || undefined,
-      };
-      await api.post('/map/shifts', payload);
-      message.success('Shift created');
-      setCreateModalOpen(false);
+      if (createMode === 'single') {
+        // Single shift creation
+        const payload = {
+          title: values.title,
+          description: values.description || undefined,
+          date: dayjs(values.date as string).format('YYYY-MM-DD'),
+          startTime: dayjs(values.startTime as string).format('HH:mm'),
+          endTime: dayjs(values.endTime as string).format('HH:mm'),
+          location: values.location || undefined,
+          maxVolunteers: values.maxVolunteers,
+          isPublic: values.isPublic || false,
+          cutId: values.cutId || undefined,
+        };
+        await api.post('/map/shifts', payload);
+        message.success('Shift created');
+      } else {
+        // Series creation
+        const seriesPayload: CreateShiftSeriesInput = {
+          title: values.title as string,
+          description: values.description as string | undefined,
+          startTime: dayjs(values.startTime as string).format('HH:mm'),
+          endTime: dayjs(values.endTime as string).format('HH:mm'),
+          location: values.location as string | undefined,
+          maxVolunteers: values.maxVolunteers as number,
+          isPublic: (values.isPublic as boolean) ?? false,
+          cutId: values.cutId as string | undefined,
+          frequency: values.frequency as 'DAILY' | 'WEEKLY' | 'MONTHLY',
+          daysOfWeek: values.frequency === 'WEEKLY' ? (values.daysOfWeek as number[]) : undefined,
+          startDate: dayjs(values.startDate as string).format('YYYY-MM-DD'),
+          endDate: values.endDate ? dayjs(values.endDate as string).format('YYYY-MM-DD') : undefined,
+        };
+        await api.post('/map/shifts/series', seriesPayload);
+        message.success('Shift series created');
+      }
+
+      setCreateDrawerOpen(false);
       createForm.resetFields();
+      setCreateMode('single'); // Reset to single mode
       fetchShifts({ page: 1 });
       fetchStats();
+      if (activeTab === 'calendar') {
+        fetchCalendarData(currentMonth);
+      }
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { error?: { message?: string } } } })
-          ?.response?.data?.error?.message || 'Failed to create shift';
+          ?.response?.data?.error?.message || `Failed to create ${createMode === 'single' ? 'shift' : 'shift series'}`;
       message.error(msg);
+    } finally {
+      setCreateLoading(false);
     }
   };
 
@@ -210,6 +318,37 @@ export default function ShiftsPage() {
       fetchStats();
     } catch {
       message.error('Failed to delete shift');
+    }
+  };
+
+
+  const handleEditMode = (editMode: EditMode) => {
+    if (!editingSeriesShift) return;
+
+    setEditModeModalOpen(false);
+
+    // If mode is THIS, set isException and break from series
+    if (editMode.mode === 'THIS') {
+      // Open edit drawer with pre-filled values
+      setEditingShift(editingSeriesShift);
+      setEditDrawerOpen(true);
+    } else {
+      // For FUTURE and ALL, show edit drawer with special handling
+      setEditingShift(editingSeriesShift);
+      setEditDrawerOpen(true);
+    }
+
+    setEditingSeriesShift(null);
+  };
+
+  const handleEditShift = (shift: Shift) => {
+    if (shift.seriesId && !shift.isException) {
+      // Part of a series - show edit mode modal
+      setEditingSeriesShift(shift);
+      setEditModeModalOpen(true);
+    } else {
+      // Regular shift or exception - edit normally
+      openEdit(shift);
     }
   };
 
@@ -373,7 +512,7 @@ export default function ShiftsPage() {
             type="link"
             size="small"
             icon={<EditOutlined />}
-            onClick={(e) => { e.stopPropagation(); openEdit(record); }}
+            onClick={(e) => { e.stopPropagation(); handleEditShift(record); }}
             title="Edit"
           />
           <Popconfirm
@@ -451,6 +590,21 @@ export default function ShiftsPage() {
 
   const shiftFormFields = (isEdit = false) => (
     <>
+      {/* Mode Selector (only for create, not edit) */}
+      {!isEdit && (
+        <Form.Item label="Type">
+          <Segmented
+            value={createMode}
+            onChange={(value) => setCreateMode(value as 'single' | 'series')}
+            options={[
+              { label: 'Single Shift', value: 'single' },
+              { label: 'Shift Series', value: 'series' },
+            ]}
+            block
+          />
+        </Form.Item>
+      )}
+
       <Form.Item
         name="title"
         label="Title"
@@ -461,35 +615,115 @@ export default function ShiftsPage() {
       <Form.Item name="description" label="Description">
         <Input.TextArea rows={3} placeholder="Shift details and instructions" />
       </Form.Item>
-      <Row gutter={12}>
-        <Col xs={24} sm={8}>
-          <Form.Item
-            name="date"
-            label="Date"
-            rules={[{ required: true, message: 'Date is required' }]}
-          >
-            <DatePicker style={{ width: '100%' }} />
-          </Form.Item>
-        </Col>
-        <Col xs={12} sm={8}>
-          <Form.Item
-            name="startTime"
-            label="Start Time"
-            rules={[{ required: true, message: 'Required' }]}
-          >
-            <TimePicker format="HH:mm" style={{ width: '100%' }} minuteStep={5} />
-          </Form.Item>
-        </Col>
-        <Col xs={12} sm={8}>
-          <Form.Item
-            name="endTime"
-            label="End Time"
-            rules={[{ required: true, message: 'Required' }]}
-          >
-            <TimePicker format="HH:mm" style={{ width: '100%' }} minuteStep={5} />
-          </Form.Item>
-        </Col>
-      </Row>
+
+      {/* Date field(s) - conditional based on mode */}
+      {createMode === 'single' || isEdit ? (
+        <Row gutter={12}>
+          <Col xs={24} sm={8}>
+            <Form.Item
+              name="date"
+              label="Date"
+              rules={[{ required: true, message: 'Date is required' }]}
+            >
+              <DatePicker style={{ width: '100%' }} />
+            </Form.Item>
+          </Col>
+          <Col xs={12} sm={8}>
+            <Form.Item
+              name="startTime"
+              label="Start Time"
+              rules={[{ required: true, message: 'Required' }]}
+            >
+              <TimePicker format="HH:mm" style={{ width: '100%' }} minuteStep={5} />
+            </Form.Item>
+          </Col>
+          <Col xs={12} sm={8}>
+            <Form.Item
+              name="endTime"
+              label="End Time"
+              rules={[{ required: true, message: 'Required' }]}
+            >
+              <TimePicker format="HH:mm" style={{ width: '100%' }} minuteStep={5} />
+            </Form.Item>
+          </Col>
+        </Row>
+      ) : (
+        <>
+          <Row gutter={12}>
+            <Col xs={12} sm={8}>
+              <Form.Item
+                name="startTime"
+                label="Start Time"
+                rules={[{ required: true, message: 'Required' }]}
+              >
+                <TimePicker format="HH:mm" style={{ width: '100%' }} minuteStep={5} />
+              </Form.Item>
+            </Col>
+            <Col xs={12} sm={8}>
+              <Form.Item
+                name="endTime"
+                label="End Time"
+                rules={[{ required: true, message: 'Required' }]}
+              >
+                <TimePicker format="HH:mm" style={{ width: '100%' }} minuteStep={5} />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          {/* Recurrence Section for Series Mode */}
+          <div style={{ marginTop: 16, marginBottom: 16, padding: 16, background: 'rgba(255, 255, 255, 0.05)', borderRadius: 8, border: '1px solid rgba(255, 255, 255, 0.1)' }}>
+            <Typography.Title level={5}>Recurrence</Typography.Title>
+
+            <Form.Item
+              name="frequency"
+              label="Repeat"
+              initialValue="WEEKLY"
+              rules={[{ required: true }]}
+            >
+              <Select onChange={(value) => setFrequency(value as RecurrenceFrequency)}>
+                <Select.Option value="DAILY">Daily</Select.Option>
+                <Select.Option value="WEEKLY">Weekly</Select.Option>
+                <Select.Option value="MONTHLY">Monthly</Select.Option>
+              </Select>
+            </Form.Item>
+
+            {frequency === 'WEEKLY' && (
+              <Form.Item
+                name="daysOfWeek"
+                label="Days of Week"
+                rules={[{ required: true, message: 'Select at least one day' }]}
+              >
+                <Checkbox.Group options={DAYS_OF_WEEK} />
+              </Form.Item>
+            )}
+
+            <Row gutter={12}>
+              <Col xs={12}>
+                <Form.Item
+                  name="startDate"
+                  label="Start Date"
+                  rules={[{ required: true, message: 'Required' }]}
+                >
+                  <DatePicker style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col xs={12}>
+                <Form.Item name="endDate" label="End Date (Optional)">
+                  <DatePicker style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+            </Row>
+
+            {estimatedCount > 0 && (
+              <Alert
+                message={`This will create approximately ${estimatedCount} shift${estimatedCount > 1 ? 's' : ''}`}
+                type="info"
+                showIcon
+              />
+            )}
+          </div>
+        </>
+      )}
       <Form.Item name="location" label="Location">
         <Input placeholder="e.g. Campaign HQ, 123 Main St" />
       </Form.Item>
@@ -536,7 +770,7 @@ export default function ShiftsPage() {
       icon={<PlusOutlined />}
       onClick={() => {
         createForm.resetFields();
-        setCreateModalOpen(true);
+        setCreateDrawerOpen(true);
       }}
     >
       Create Shift
@@ -548,10 +782,27 @@ export default function ShiftsPage() {
     return () => setPageHeader(null);
   }, [setPageHeader, headerActions]);
 
+  // Calculate the active drawer width for content adjustment
+  const getActiveDrawerWidth = () => {
+    if (createDrawerOpen) return createMode === 'series' ? 700 : 600;
+    if (editDrawerOpen) return 520;
+    if (signupsDrawerOpen) return 640;
+    return 0;
+  };
+
+  const activeDrawerWidth = getActiveDrawerWidth();
+
   return (
     <>
-      {/* Stats Row */}
-      {stats && (
+      {/* Main Content Container - shifts when drawer opens */}
+      <div
+        style={{
+          marginRight: activeDrawerWidth,
+          transition: 'margin-right 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        }}
+      >
+        {/* Stats Row */}
+        {stats && (
         <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
           <Col xs={12} sm={4}>
             <Card size="small">
@@ -586,72 +837,143 @@ export default function ShiftsPage() {
         </Row>
       )}
 
-      {/* Filters */}
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        <Col xs={24} sm={12} md={8}>
-          <Input
-            placeholder="Search title or location"
-            prefix={<SearchOutlined />}
-            value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            allowClear
-          />
-        </Col>
-        <Col xs={12} sm={6} md={4}>
-          <Select
-            placeholder="Status"
-            options={statusOptions}
-            value={statusFilter}
-            onChange={setStatusFilter}
-            allowClear
-            style={{ width: '100%' }}
-          />
-        </Col>
-      </Row>
+      {/* Tabs: Table and Calendar Views */}
+      <Tabs
+        activeKey={activeTab}
+        onChange={(key) => setActiveTab(key as 'table' | 'calendar')}
+        items={[
+          {
+            key: 'table',
+            label: 'Table View',
+            children: (
+              <>
+                {/* Filters */}
+                <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+                  <Col xs={24} sm={12} md={8}>
+                    <Input
+                      placeholder="Search title or location"
+                      prefix={<SearchOutlined />}
+                      value={search}
+                      onChange={(e) => handleSearchChange(e.target.value)}
+                      allowClear
+                    />
+                  </Col>
+                  <Col xs={12} sm={6} md={4}>
+                    <Select
+                      placeholder="Status"
+                      options={statusOptions}
+                      value={statusFilter}
+                      onChange={setStatusFilter}
+                      allowClear
+                      style={{ width: '100%' }}
+                    />
+                  </Col>
+                </Row>
 
-      {/* Table */}
-      <Table<Shift>
-        columns={columns}
-        dataSource={shifts}
-        rowKey="id"
-        loading={loading}
-        pagination={{
-          current: pagination.page,
-          pageSize: pagination.limit,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total) => `${total} shifts`,
-        }}
-        onChange={handleTableChange}
-        onRow={(record) => ({
-          onClick: () => openSignups(record),
-          style: { cursor: 'pointer' },
-        })}
+                {/* Table */}
+                <Table<Shift>
+                  columns={columns}
+                  dataSource={shifts}
+                  rowKey="id"
+                  loading={loading}
+                  pagination={{
+                    current: pagination.page,
+                    pageSize: pagination.limit,
+                    total: pagination.total,
+                    showSizeChanger: true,
+                    showTotal: (total) => `${total} shifts`,
+                  }}
+                  onChange={handleTableChange}
+                  onRow={(record) => ({
+                    onClick: () => openSignups(record),
+                    style: { cursor: 'pointer' },
+                  })}
+                />
+              </>
+            ),
+          },
+          {
+            key: 'calendar',
+            label: 'Calendar View',
+            children: (
+              <div style={{ marginTop: 16 }}>
+                <ShiftsCalendar
+                  loading={calendarLoading}
+                  calendarData={calendarData}
+                  onSelectDate={(date) => {
+                    // Open create drawer with pre-filled date
+                    createForm.setFieldsValue({
+                      date: date,
+                      startTime: dayjs('09:00', 'HH:mm'),
+                      endTime: dayjs('12:00', 'HH:mm'),
+                      maxVolunteers: 10,
+                      isPublic: false,
+                    });
+                    setCreateDrawerOpen(true);
+                  }}
+                  onSelectShift={handleEditShift}
+                />
+              </div>
+            ),
+          },
+        ]}
+        tabBarExtraContent={
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => setCreateDrawerOpen(true)}
+          >
+            Create Shift
+          </Button>
+        }
       />
+      </div>
 
-      {/* Create Modal */}
-      <Modal
-        title="Create Shift"
-        open={createModalOpen}
-        destroyOnHidden
-        width={560}
-        onCancel={() => {
-          setCreateModalOpen(false);
+      {/* Create Drawer */}
+      <Drawer
+        mask={false}
+        title={createMode === 'single' ? 'Create Shift' : 'Create Shift Series'}
+        open={createDrawerOpen}
+        placement="right"
+        width={createMode === 'series' ? 700 : 600}
+        destroyOnClose
+        rootStyle={{ top: 64, height: 'calc(100vh - 64px)' }}
+        onClose={() => {
+          setCreateDrawerOpen(false);
           createForm.resetFields();
+          setCreateMode('single'); // Reset to single mode
         }}
-        onOk={() => createForm.submit()}
-        okText="Create"
+        footer={
+          <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <Button onClick={() => {
+              setCreateDrawerOpen(false);
+              createForm.resetFields();
+              setCreateMode('single');
+            }} disabled={createLoading}>
+              Cancel
+            </Button>
+            <Button
+              type="primary"
+              loading={createLoading}
+              onClick={() => createForm.submit()}
+            >
+              {createMode === 'single' ? 'Create Shift' : 'Create Series'}
+            </Button>
+          </Space>
+        }
       >
         <Form form={createForm} onFinish={handleCreate} layout="vertical">
           {shiftFormFields(false)}
         </Form>
-      </Modal>
+      </Drawer>
 
       {/* Edit Drawer */}
       <Drawer
         title="Edit Shift"
         open={editDrawerOpen}
         width={520}
+        mask={false}
+        rootStyle={{ top: 64, height: 'calc(100vh - 64px)' }}
         onClose={() => {
           setEditDrawerOpen(false);
           setEditingShift(null);
@@ -678,6 +1000,8 @@ export default function ShiftsPage() {
         }
         open={signupsDrawerOpen}
         width={640}
+        mask={false}
+        rootStyle={{ top: 64, height: 'calc(100vh - 64px)' }}
         onClose={() => {
           setSignupsDrawerOpen(false);
           setSignupsShift(null);
@@ -751,6 +1075,18 @@ export default function ShiftsPage() {
           </Button>
         </div>
       </Drawer>
+
+      {/* Edit Mode Modal */}
+      <EditModeModal
+        open={editModeModalOpen}
+        onCancel={() => {
+          setEditModeModalOpen(false);
+          setEditingSeriesShift(null);
+        }}
+        onConfirm={handleEditMode}
+        shiftDate={editingSeriesShift?.date || ''}
+        shiftsCount={0} // TODO: fetch series shifts count
+      />
     </>
   );
 }

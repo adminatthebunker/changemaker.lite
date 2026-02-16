@@ -27,11 +27,14 @@ services:
       - NODE_ENV=${NODE_ENV:-development}
       - PORT=4000
       - DATABASE_URL=postgresql://${V2_POSTGRES_USER:-changemaker}:${V2_POSTGRES_PASSWORD:-changemaker}@changemaker-v2-postgres:5432/${V2_POSTGRES_DB:-changemaker_v2}
-      - REDIS_URL=redis://redis-changemaker:6379
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-changemaker:6379
       - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
       - JWT_ACCESS_EXPIRY=${JWT_ACCESS_EXPIRY:-15m}
       - JWT_REFRESH_EXPIRY=${JWT_REFRESH_EXPIRY:-7d}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
+      - INITIAL_ADMIN_EMAIL=${INITIAL_ADMIN_EMAIL:-admin@cmlite.org}
+      - INITIAL_ADMIN_PASSWORD=${INITIAL_ADMIN_PASSWORD:-REQUIRED_STRONG_PASSWORD_CHANGE_THIS}
       - SMTP_HOST=${SMTP_HOST:-mailhog-changemaker}
       - SMTP_PORT=${SMTP_PORT:-1025}
       - SMTP_USER=${SMTP_USER:-}
@@ -47,18 +50,72 @@ services:
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost}
       - ADMIN_URL=${ADMIN_URL:-http://localhost:3000}
       - API_URL=${API_URL:-http://localhost:4000}
+      - DOMAIN=${DOMAIN:-cmlite.org}
       - NAR_DATA_DIR=/data
+      - PANGOLIN_API_URL=${PANGOLIN_API_URL:-}
+      - PANGOLIN_API_KEY=${PANGOLIN_API_KEY:-}
+      - PANGOLIN_ORG_ID=${PANGOLIN_ORG_ID:-}
+      - PANGOLIN_SITE_ID=${PANGOLIN_SITE_ID:-}
+      - PANGOLIN_ENDPOINT=${PANGOLIN_ENDPOINT:-}
+      - PANGOLIN_NEWT_ID=${PANGOLIN_NEWT_ID:-}
+      - PANGOLIN_NEWT_SECRET=${PANGOLIN_NEWT_SECRET:-}
+      - NODE_TLS_REJECT_UNAUTHORIZED=${NODE_TLS_REJECT_UNAUTHORIZED:-}
+      - EXCALIDRAW_URL=${EXCALIDRAW_URL:-http://excalidraw-changemaker:80}
+      - EXCALIDRAW_PORT=${EXCALIDRAW_PORT:-8090}
+      - EXCALIDRAW_EMBED_PORT=${EXCALIDRAW_EMBED_PORT:-8886}
     volumes:
       - ./api:/app
       - /app/node_modules
       - ./assets/uploads:/app/uploads
       - ./mkdocs:/mkdocs:rw
       - ./data:/data:ro
+      - ./configs:/app/configs:ro
       - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       v2-postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+    networks:
+      - changemaker-lite
+
+  # Fastify Media API (Microservice for Media Management)
+  media-api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile.media
+      target: development
+    container_name: changemaker-media-api
+    restart: unless-stopped
+    ports:
+      - "${MEDIA_API_PORT:-4100}:4100"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:4100/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    environment:
+      - NODE_ENV=${NODE_ENV:-development}
+      - MEDIA_API_PORT=${MEDIA_API_PORT:-4100}
+      - DATABASE_URL=postgresql://${V2_POSTGRES_USER:-changemaker}:${V2_POSTGRES_PASSWORD:-changemaker}@changemaker-v2-postgres:5432/${V2_POSTGRES_DB:-changemaker_v2}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-changemaker:6379
+      - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost:3100}
+      - ENABLE_MEDIA_FEATURES=${ENABLE_MEDIA_FEATURES:-true}
+      - MEDIA_ROOT=/media/local
+      - MEDIA_UPLOADS=/media/uploads
+      - MAX_UPLOAD_SIZE_GB=${MAX_UPLOAD_SIZE_GB:-10}
+    volumes:
+      - ./api:/app
+      - /app/node_modules
+      - ${MEDIA_ROOT:-./media}:/media:ro
+      - ${MEDIA_ROOT:-./media}/local/inbox:/media/local/inbox:rw
+      - ${MEDIA_ROOT:-./media}/local/thumbnails:/media/local/thumbnails:rw
+      - ${MEDIA_ROOT:-./media}/public:/media/public:rw
+    depends_on:
+      v2-postgres:
         condition: service_healthy
     networks:
       - changemaker-lite
@@ -78,6 +135,12 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+    environment:
+      - DOMAIN=${DOMAIN:-cmlite.org}
+      - NODE_ENV=${NODE_ENV:-development}
+      - VITE_API_URL=http://changemaker-v2-api:4000
+      - VITE_MEDIA_API_URL=${VITE_MEDIA_API_URL:-http://changemaker-media-api:4100}
+      - VITE_MKDOCS_URL=http://mkdocs-changemaker:8000
     volumes:
       - ./admin:/app
       - /app/node_modules
@@ -121,14 +184,20 @@ services:
       - "8882:8882"   # n8n embed proxy
       - "8883:8883"   # Gitea embed proxy
       - "8884:8884"   # MailHog embed proxy
+      - "8885:8885"   # Mini QR embed proxy
+      - "8886:8886"   # Excalidraw embed proxy
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/"]
       interval: 30s
       timeout: 5s
       retries: 3
+    environment:
+      - DOMAIN=${DOMAIN:-cmlite.org}
+      - PANGOLIN_SITE_ID=${PANGOLIN_SITE_ID:-}
     volumes:
-      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      # Note: conf.d is NOT mounted (configs are generated at startup from templates)
       - ./public-web:/usr/share/nginx/public-web:ro
+      - ./configs/pangolin:/etc/pangolin:ro
     depends_on:
       - api
       - admin
@@ -169,14 +238,14 @@ services:
   redis:
     image: redis:7-alpine
     container_name: redis-changemaker
-    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru --requirepass "${REDIS_PASSWORD}"
     ports:
       - "6379:6379"
     volumes:
       - redis-data:/data
     restart: always
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -495,6 +564,24 @@ services:
     networks:
       - changemaker-lite
 
+  # Excalidraw — Collaborative whiteboard
+  excalidraw:
+    image: kiliandeca/excalidraw:latest
+    container_name: excalidraw-changemaker
+    restart: unless-stopped
+    ports:
+      - "${EXCALIDRAW_PORT:-8090}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:80/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    environment:
+      - VITE_APP_COLLAB_SERVER_URL=${EXCALIDRAW_WS_URL:-wss://draw.cmlite.org}
+    networks:
+      - changemaker-lite
+
   # MailHog — Email testing (dev)
   mailhog:
     image: mailhog/mailhog:latest
@@ -560,6 +647,7 @@ services:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_SERVER_ROOT_URL=${GRAFANA_ROOT_URL:-http://localhost:3001}
+      - GF_SECURITY_ALLOW_EMBEDDING=true
     volumes:
       - grafana-data:/var/lib/grafana
       - ./configs/grafana:/etc/grafana/provisioning
