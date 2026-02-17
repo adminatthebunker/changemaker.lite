@@ -109,9 +109,12 @@ router.post(
 // GET /api/docs/files — list file tree
 router.get(
   '/files',
-  async (_req: Request, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response, next: NextFunction) => {
     try {
       cm_docs_operations.inc({ operation: 'list' });
+      if (req.query['force'] === 'true') {
+        await docsFilesService.invalidateTreeCache();
+      }
       const tree = await docsFilesService.listTree();
       res.json(tree);
     } catch (err) {

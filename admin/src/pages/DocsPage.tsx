@@ -48,6 +48,7 @@ import {
   FontSizeOutlined,
   BuildOutlined,
   HolderOutlined,
+  QuestionCircleOutlined,
 } from '@ant-design/icons';
 import Editor from '@monaco-editor/react';
 import type { OnMount } from '@monaco-editor/react';
@@ -402,11 +403,12 @@ export default function DocsPage() {
   const [messageApi, contextHolder] = message.useMessage();
 
   // Fetch file tree
-  const fetchTree = useCallback(async (showLoading = true) => {
+  const fetchTree = useCallback(async (showLoading = true, force = false) => {
     try {
       if (showLoading) setLoading(true);
       setFetchError(false);
-      const res = await api.get<FileNode[]>('/docs/files');
+      const url = force ? '/docs/files?force=true' : '/docs/files';
+      const res = await api.get<FileNode[]>(url);
       setFileTree(res.data);
       setCachedTree(res.data);
     } catch {
@@ -690,6 +692,11 @@ export default function DocsPage() {
     }
   }, []);
 
+  const refreshTree = useCallback(() => {
+    invalidateTreeCache();
+    fetchTree(false, true);
+  }, [fetchTree]);
+
   // File tree context menu
   const getContextMenuItems = useCallback((nodePath: string, isDirectory: boolean): MenuProps['items'] => {
     const items: MenuProps['items'] = [];
@@ -848,6 +855,10 @@ export default function DocsPage() {
   // Header actions
   const headerActions = useMemo(() => (
     <Space size={8}>
+      <Tooltip title="MkDocs Reference">
+        <Button type="text" icon={<QuestionCircleOutlined />} onClick={() => window.open('https://squidfunk.github.io/mkdocs-material/reference/', '_blank', 'noopener,noreferrer')} size="middle" />
+      </Tooltip>
+      <div style={{ width: 1, height: 24, background: token.colorBorderSecondary, margin: '0 4px' }} />
       <Tooltip title="Editor + Preview">
         <Button type={layout === 'split' ? 'primary' : 'text'} icon={<ColumnWidthOutlined />} onClick={() => setLayout('split')} size="middle" />
       </Tooltip>
@@ -1055,6 +1066,9 @@ export default function DocsPage() {
                       aria-label="Filter files"
                       style={{ width: 28, height: 28, color: filterVisible ? token.colorPrimary : token.colorTextSecondary }}
                     />
+                  </Tooltip>
+                  <Tooltip title="Refresh" mouseEnterDelay={0.4}>
+                    <Button type="text" size="small" icon={<ReloadOutlined />} onClick={refreshTree} aria-label="Refresh file tree" style={{ width: 28, height: 28, color: token.colorTextSecondary }} />
                   </Tooltip>
                   <Tooltip title="Expand All" mouseEnterDelay={0.4}>
                     <Button type="text" size="small" icon={<NodeExpandOutlined />} onClick={expandAll} aria-label="Expand all folders" style={{ width: 28, height: 28, color: token.colorTextSecondary }} />

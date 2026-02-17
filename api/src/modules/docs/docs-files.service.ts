@@ -18,7 +18,8 @@ const DOCS_ROOT = pathResolve(env.MKDOCS_DOCS_PATH);
 // Redis cache configuration
 const CACHE_KEY_PREFIX = 'DOCS_CACHE:';
 const TREE_CACHE_KEY = `${CACHE_KEY_PREFIX}tree`;
-const FILE_CACHE_TTL = 60 * 60; // 1 hour
+const TREE_CACHE_TTL = 30; // 30 seconds — short so external changes show quickly
+const FILE_CONTENT_CACHE_TTL = 60 * 60; // 1 hour for file content
 
 function hashFilePath(path: string): string {
   return crypto.createHash('sha256').update(path).digest('hex').substring(0, 16);
@@ -97,7 +98,7 @@ async function listTree(dir: string = DOCS_ROOT, relBase: string = ''): Promise<
   // Cache root result
   if (dir === DOCS_ROOT && !relBase) {
     try {
-      await redis.setex(TREE_CACHE_KEY, FILE_CACHE_TTL, JSON.stringify(nodes));
+      await redis.setex(TREE_CACHE_KEY, TREE_CACHE_TTL, JSON.stringify(nodes));
     } catch (err) {
       logger.warn('Failed to cache docs tree:', err);
     }
@@ -129,7 +130,7 @@ async function readFileContent(relativePath: string): Promise<string> {
 
     // Cache the result
     try {
-      await redis.setex(cacheKey, FILE_CACHE_TTL, content);
+      await redis.setex(cacheKey, FILE_CONTENT_CACHE_TTL, content);
     } catch (err) {
       logger.warn('Failed to cache file content:', err);
     }
@@ -249,6 +250,14 @@ function isEditableFile(relativePath: string): boolean {
   return ['.md', '.txt', '.yml', '.yaml', '.json', '.css', '.html', '.js'].includes(ext);
 }
 
+async function invalidateTreeCache(): Promise<void> {
+  try {
+    await redis.del(TREE_CACHE_KEY);
+  } catch (err) {
+    logger.warn('Failed to invalidate tree cache:', err);
+  }
+}
+
 export const docsFilesService = {
   listTree,
   readFileContent,
@@ -258,4 +267,5 @@ export const docsFilesService = {
   renameFile,
   safeResolve,
   isEditableFile,
+  invalidateTreeCache,
 };
