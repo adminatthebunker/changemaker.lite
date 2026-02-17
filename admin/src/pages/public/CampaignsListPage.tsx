@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Typography,
   Card,
@@ -15,8 +15,10 @@ import {
   Avatar,
   Space,
   Divider,
+  Drawer,
   Grid,
   Tooltip,
+  Popover,
   message,
   theme,
 } from 'antd';
@@ -30,9 +32,15 @@ import {
   GlobalOutlined,
   ArrowRightOutlined,
   CopyOutlined,
+  SendOutlined,
+  EditOutlined,
+  EnvironmentOutlined,
+  BankOutlined,
 } from '@ant-design/icons';
 import axios from 'axios';
 import { useSettingsStore } from '@/stores/settings.store';
+import { useAuthStore } from '@/stores/auth.store';
+import AuthModal from '@/components/AuthModal';
 import type { Campaign, GovernmentLevel, Representative, RepresentativeLookupResponse } from '@/types/api';
 import { GOVERNMENT_LEVEL_COLORS, GOVERNMENT_LEVEL_LABELS } from '@/types/api';
 import { groupRepsByLevel, GOVERNMENT_LEVEL_DISPLAY_COLORS } from '@/utils/representatives';
@@ -47,12 +55,23 @@ export default function CampaignsListPage() {
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const { settings: siteSettings } = useSettingsStore();
+  const { isAuthenticated } = useAuthStore();
+  const navigate = useNavigate();
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  // Derive colors from theme tokens (set by PublicLayout from settings)
+  const colorPrimary = token.colorPrimary;
+  const colorBgContainer = token.colorBgContainer;
+  const headerGradient = siteSettings?.publicHeaderGradient ?? `linear-gradient(135deg, ${colorPrimary} 0%, ${token.colorPrimaryBgHover} 100%)`;
 
   // Rep lookup state
   const [postalCode, setPostalCode] = useState('');
   const [lookupLoading, setLookupLoading] = useState(false);
   const [representatives, setRepresentatives] = useState<Representative[] | null>(null);
   const [lookupLocation, setLookupLocation] = useState<{ city: string | null; province: string | null } | null>(null);
+
+  // Campaign selector drawer (mobile)
+  const [campaignDrawerOpen, setCampaignDrawerOpen] = useState(false);
 
   useEffect(() => {
     fetchCampaigns();
@@ -91,6 +110,19 @@ export default function CampaignsListPage() {
     }
   };
 
+  const navigateToCampaign = (slug: string) => {
+    const pc = postalCode.replace(/\s/g, '').toUpperCase();
+    window.location.href = `/campaign/${slug}?postalCode=${pc}`;
+  };
+
+  const navigateToCreate = () => {
+    if (isAuthenticated) {
+      navigate('/campaigns/create');
+    } else {
+      setAuthModalOpen(true);
+    }
+  };
+
   if (loading) {
     return (
       <div style={{ textAlign: 'center', padding: 80 }}>
@@ -123,6 +155,69 @@ export default function CampaignsListPage() {
     ? [lookupLocation.city, lookupLocation.province].filter(Boolean).join(', ')
     : '';
 
+  // Campaign selector content (shared between Popover desktop + Drawer mobile)
+  const campaignSelectorContent = (
+    <div>
+      {campaigns.map((c) => (
+        <Card
+          key={c.id}
+          hoverable
+          size="small"
+          style={{
+            marginBottom: 8,
+            cursor: 'pointer',
+            borderRadius: 8,
+          }}
+          styles={{ body: { padding: '12px 14px' } }}
+          onClick={() => {
+            setCampaignDrawerOpen(false);
+            navigateToCampaign(c.slug);
+          }}
+        >
+          <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 2 }}>
+            <SendOutlined style={{ marginRight: 6, fontSize: 12, opacity: 0.6 }} />
+            {c.title}
+          </div>
+          {c.description && (
+            <div style={{
+              fontSize: 13,
+              opacity: 0.6,
+              lineHeight: 1.4,
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+              marginLeft: 18,
+            }}>
+              {c.description}
+            </div>
+          )}
+        </Card>
+      ))}
+      {campaigns.length > 0 && <Divider style={{ margin: '12px 0' }} />}
+      <Card
+        hoverable
+        size="small"
+        style={{
+          cursor: 'pointer',
+          borderRadius: 8,
+          borderStyle: 'dashed',
+        }}
+        styles={{ body: { padding: '14px', textAlign: 'center' } }}
+        onClick={() => {
+          setCampaignDrawerOpen(false);
+          navigateToCreate();
+        }}
+      >
+        <EditOutlined style={{ marginRight: 6, fontSize: 14 }} />
+        <span style={{ fontWeight: 600, fontSize: 14 }}>Write Your Own Campaign</span>
+        <div style={{ fontSize: 12, opacity: 0.55, marginTop: 4 }}>
+          Create a custom message for this issue
+        </div>
+      </Card>
+    </div>
+  );
+
   return (
     <div>
       {/* Hero Banner */}
@@ -131,7 +226,7 @@ export default function CampaignsListPage() {
           textAlign: 'center',
           padding: isMobile ? '36px 16px 32px' : '48px 24px 40px',
           marginBottom: 32,
-          background: siteSettings?.publicHeaderGradient ?? 'linear-gradient(135deg, #005a9c 0%, #007acc 50%, #0099ff 100%)',
+          background: headerGradient,
           borderRadius: 12,
           position: 'relative',
           overflow: 'hidden',
@@ -140,7 +235,7 @@ export default function CampaignsListPage() {
         <Title level={2} style={{ color: '#fff', margin: 0, fontSize: isMobile ? 26 : 32, textShadow: '0 2px 4px rgba(0,0,0,0.2)' }}>
           {siteSettings?.organizationName ?? 'Changemaker Lite'}
         </Title>
-        <Paragraph style={{ color: 'rgba(255,255,255,0.85)', fontSize: isMobile ? 14 : 16, margin: '12px 0 0' }}>
+        <Paragraph style={{ color: 'rgba(255,255,255,0.85)', fontSize: isMobile ? 15 : 16, margin: '12px 0 0' }}>
           Connect with your elected representatives across all levels of government
         </Paragraph>
       </div>
@@ -152,24 +247,24 @@ export default function CampaignsListPage() {
         </Title>
         <Card
           style={{
-            background: 'rgba(27, 40, 56, 0.8)',
+            background: colorBgContainer,
             border: '1px solid rgba(255,255,255,0.1)',
             borderRadius: 12,
             maxWidth: 600,
             margin: '0 auto',
           }}
         >
-          <Text style={{ color: 'rgba(255,255,255,0.7)', display: 'block', textAlign: 'center', marginBottom: 12 }}>
+          <Text style={{ color: 'rgba(255,255,255,0.7)', display: 'block', textAlign: 'center', marginBottom: 12, fontSize: isMobile ? 15 : 14 }}>
             Enter your postal code:
           </Text>
-          <div style={{ display: 'flex', gap: 12 }}>
+          <div style={{ display: 'flex', gap: 12, flexDirection: !screens.sm ? 'column' : 'row' }}>
             <Input
               placeholder="e.g. T5K 2M5"
               value={postalCode}
               onChange={(e) => setPostalCode(e.target.value)}
               onPressEnter={handleLookup}
               size="large"
-              style={{ textTransform: 'uppercase', flex: 1 }}
+              style={{ textTransform: 'uppercase', flex: screens.sm ? 1 : undefined }}
               disabled={lookupLoading}
               prefix={lookupLoading ? <Spin size="small" /> : undefined}
             />
@@ -179,7 +274,7 @@ export default function CampaignsListPage() {
               icon={<SearchOutlined />}
               onClick={handleLookup}
               loading={lookupLoading}
-              style={{ background: '#005a9c' }}
+              block={!screens.sm}
             >
               Search
             </Button>
@@ -190,9 +285,21 @@ export default function CampaignsListPage() {
         {repsByLevel && (
           <div style={{ marginTop: 24 }}>
             {locationText && (
-              <Text style={{ color: 'rgba(255,255,255,0.55)', display: 'block', textAlign: 'center', marginBottom: 16 }}>
-                Showing representatives for {locationText}
-              </Text>
+              <Card
+                size="small"
+                style={{
+                  background: `linear-gradient(135deg, ${token.colorPrimaryBg} 0%, ${colorBgContainer} 100%)`,
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  borderRadius: 10,
+                  marginBottom: 20,
+                  textAlign: 'center',
+                }}
+              >
+                <EnvironmentOutlined style={{ marginRight: 6, color: token.colorPrimary }} />
+                <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: isMobile ? 15 : 14 }}>
+                  Showing representatives for <Text strong style={{ color: '#fff' }}>{locationText}</Text>
+                </Text>
+              </Card>
             )}
             {representatives!.length === 0 ? (
               <Result
@@ -202,96 +309,22 @@ export default function CampaignsListPage() {
               />
             ) : (
               Object.entries(repsByLevel).map(([level, reps]) => (
-                <div key={level} style={{ marginBottom: 24 }}>
-                  <Title level={4} style={{ color: GOVERNMENT_LEVEL_DISPLAY_COLORS[level] || '#94a3b8', marginBottom: 12 }}>
+                <div key={level} style={{ marginBottom: 28 }}>
+                  <Title level={4} style={{ color: GOVERNMENT_LEVEL_DISPLAY_COLORS[level] || '#94a3b8', marginBottom: 14, fontSize: isMobile ? 18 : 20 }}>
                     {GOVERNMENT_LEVEL_LABELS[level as GovernmentLevel] || level} Representatives
                   </Title>
                   <Space direction="vertical" size={16} style={{ width: '100%' }}>
                     {reps.map((rep, idx) => (
-                      <Card
+                      <RepCard
                         key={rep.id || idx}
-                        style={{
-                          background: '#1b2838',
-                          border: '1px solid rgba(255,255,255,0.08)',
-                          borderRadius: 10,
-                        }}
-                      >
-                        <div style={{ display: 'flex', gap: 16, flexDirection: isMobile ? 'column' : 'row' }}>
-                          <Avatar src={rep.photoUrl} icon={!rep.photoUrl ? <UserOutlined /> : undefined} size={isMobile ? 64 : 80} />
-                          <div style={{ flex: 1 }}>
-                            <Text strong style={{ color: token.colorPrimary, fontSize: 17 }}>
-                              {rep.name || 'Unknown'}
-                            </Text>
-                            <div style={{ marginTop: 4 }}>
-                              {rep.electedOffice && (
-                                <div><Text style={{ color: 'rgba(255,255,255,0.7)' }}><Text strong style={{ color: 'rgba(255,255,255,0.85)' }}>Office:</Text> {rep.electedOffice}</Text></div>
-                              )}
-                              {rep.districtName && (
-                                <div><Text style={{ color: 'rgba(255,255,255,0.7)' }}><Text strong style={{ color: 'rgba(255,255,255,0.85)' }}>District:</Text> {rep.districtName}</Text></div>
-                              )}
-                              {rep.partyName && (
-                                <div><Text style={{ color: 'rgba(255,255,255,0.7)' }}><Text strong style={{ color: 'rgba(255,255,255,0.85)' }}>Party:</Text> {rep.partyName}</Text></div>
-                              )}
-                              {rep.email && (
-                                <div><Text style={{ color: 'rgba(255,255,255,0.7)' }}><Text strong style={{ color: 'rgba(255,255,255,0.85)' }}>Email:</Text> {rep.email}</Text></div>
-                              )}
-                              {rep.offices?.map((office, oi) => (
-                                office.tel && (
-                                  <div key={oi}><Text style={{ color: 'rgba(255,255,255,0.7)' }}><Text strong style={{ color: 'rgba(255,255,255,0.85)' }}>Phone:</Text> {office.tel}{office.type ? ` (${office.type})` : ''}</Text></div>
-                                )
-                              ))}
-                            </div>
-
-                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-                              {rep.email && (
-                                <Button
-                                  type="primary"
-                                  size="small"
-                                  icon={<MailOutlined />}
-                                  onClick={() => window.open(`mailto:${rep.email}`, '_blank')}
-                                  style={{ background: '#005a9c' }}
-                                >
-                                  Send Email
-                                </Button>
-                              )}
-                              {rep.offices?.some(o => o.tel) && (
-                                <Button
-                                  size="small"
-                                  icon={<PhoneOutlined />}
-                                  style={{ background: '#16a34a', border: 'none', color: '#fff' }}
-                                  onClick={() => {
-                                    const phone = rep.offices?.find(o => o.tel)?.tel;
-                                    if (phone) window.open(`tel:${phone.replace(/\s/g, '')}`, '_blank');
-                                  }}
-                                >
-                                  Call
-                                </Button>
-                              )}
-                              {rep.url && (
-                                <Button
-                                  size="small"
-                                  icon={<GlobalOutlined />}
-                                  onClick={() => window.open(rep.url!, '_blank')}
-                                >
-                                  View Profile
-                                </Button>
-                              )}
-                            </div>
-
-                            {rep.offices && rep.offices.length > 0 && (
-                              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-                                {rep.offices.map((office, oi) => (
-                                  office.postal && (
-                                    <Tag key={oi} color="processing" style={{ fontSize: 11 }}>
-                                      {office.type || 'Office'}: {office.postal}
-                                    </Tag>
-                                  )
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </Card>
+                        rep={rep}
+                        isMobile={isMobile}
+                        token={token}
+                        colorBgContainer={colorBgContainer}
+                        campaigns={campaigns}
+                        onOpenDrawer={() => setCampaignDrawerOpen(true)}
+                        campaignSelectorContent={campaignSelectorContent}
+                      />
                     ))}
                   </Space>
                 </div>
@@ -300,6 +333,20 @@ export default function CampaignsListPage() {
           </div>
         )}
       </div>
+
+      {/* Campaign Selection Drawer (Mobile) */}
+      <Drawer
+        title={campaigns.length > 0 ? 'Choose a Campaign' : 'Take Action'}
+        placement="bottom"
+        open={campaignDrawerOpen}
+        onClose={() => setCampaignDrawerOpen(false)}
+        height="auto"
+        styles={{
+          body: { padding: 16, maxHeight: '70vh', overflowY: 'auto' },
+        }}
+      >
+        {campaignSelectorContent}
+      </Drawer>
 
       <Divider style={{ borderColor: 'rgba(255,255,255,0.08)' }} />
 
@@ -310,7 +357,7 @@ export default function CampaignsListPage() {
             <Card
               hoverable
               style={{
-                background: 'linear-gradient(135deg, #1b2838 0%, #1a3a5c 100%)',
+                background: `linear-gradient(135deg, ${colorBgContainer} 0%, ${token.colorPrimaryBg} 100%)`,
                 border: '1px solid rgba(255,215,0,0.3)',
                 borderRadius: 12,
                 overflow: 'hidden',
@@ -322,7 +369,7 @@ export default function CampaignsListPage() {
               </div>
               <Title level={3} style={{ color: '#fff', margin: '4px 0 8px' }}>{campaign.title}</Title>
               {campaign.description && (
-                <Paragraph style={{ color: 'rgba(255,255,255,0.7)', margin: '0 0 12px' }} ellipsis={{ rows: 2 }}>
+                <Paragraph style={{ color: 'rgba(255,255,255,0.7)', margin: '0 0 12px', fontSize: isMobile ? 15 : 14 }} ellipsis={{ rows: 2 }}>
                   {campaign.description}
                 </Paragraph>
               )}
@@ -347,7 +394,7 @@ export default function CampaignsListPage() {
               </div>
             </Card>
           </Link>
-          <ShareButtons campaign={campaign} />
+          <ShareButtons campaign={campaign} isMobile={isMobile} />
         </div>
       ))}
 
@@ -355,7 +402,7 @@ export default function CampaignsListPage() {
       <Title level={3} style={{ color: 'rgba(255,255,255,0.85)', textAlign: 'center', marginBottom: 8 }}>
         Active Campaigns
       </Title>
-      <Paragraph style={{ color: 'rgba(255,255,255,0.55)', textAlign: 'center', marginBottom: 24 }}>
+      <Paragraph style={{ color: 'rgba(255,255,255,0.55)', textAlign: 'center', marginBottom: 24, fontSize: isMobile ? 15 : 14 }}>
         Join ongoing campaigns to make your voice heard on important issues
       </Paragraph>
 
@@ -377,7 +424,7 @@ export default function CampaignsListPage() {
                 <Card
                   style={{
                     flex: 1,
-                    background: '#1b2838',
+                    background: colorBgContainer,
                     border: '1px solid rgba(255,255,255,0.08)',
                     borderRadius: 10,
                     overflow: 'hidden',
@@ -407,7 +454,7 @@ export default function CampaignsListPage() {
                         style={{
                           height: 140,
                           margin: '-20px -20px 16px -20px',
-                          background: 'linear-gradient(135deg, #1a3a5c 0%, #1b2838 100%)',
+                          background: `linear-gradient(135deg, ${token.colorPrimaryBg} 0%, ${colorBgContainer} 100%)`,
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -420,7 +467,7 @@ export default function CampaignsListPage() {
                     )}
                     {campaign.description && (
                       <Paragraph
-                        style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13, margin: '0 0 12px' }}
+                        style={{ color: 'rgba(255,255,255,0.55)', fontSize: isMobile ? 14 : 13, margin: '0 0 12px', lineHeight: 1.5 }}
                         ellipsis={{ rows: 2 }}
                       >
                         {campaign.description}
@@ -435,13 +482,13 @@ export default function CampaignsListPage() {
                     </div>
                     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
                       {campaign.showEmailCount && (
-                        <span style={{ color: token.colorPrimary, fontSize: 13 }}>
+                        <span style={{ color: token.colorPrimary, fontSize: isMobile ? 14 : 13 }}>
                           <MailOutlined style={{ marginRight: 4 }} />
                           {campaign._count.emails} emails sent
                         </span>
                       )}
                       {campaign.showResponseWall && (
-                        <span style={{ color: token.colorSuccess, fontSize: 13 }}>
+                        <span style={{ color: token.colorSuccess, fontSize: isMobile ? 14 : 13 }}>
                           <MessageOutlined style={{ marginRight: 4 }} />
                           {campaign._count.responses} responses
                         </span>
@@ -449,7 +496,7 @@ export default function CampaignsListPage() {
                     </div>
                   </Link>
                   <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', padding: '8px 20px' }}>
-                    <ShareButtons campaign={campaign} compact />
+                    <ShareButtons campaign={campaign} compact isMobile={isMobile} />
                     <Link to={`/campaign/${campaign.slug}`} style={{ display: 'block', marginTop: 4 }}>
                       <Button type="link" style={{ padding: 0, color: token.colorPrimary, fontSize: 13 }}>
                         Learn More & Participate <ArrowRightOutlined />
@@ -462,15 +509,262 @@ export default function CampaignsListPage() {
           ))}
         </Row>
       )}
+
+      <AuthModal
+        open={authModalOpen}
+        onCancel={() => setAuthModalOpen(false)}
+        onSuccess={() => {
+          setAuthModalOpen(false);
+          navigate('/campaigns/create');
+        }}
+        title="Sign in to Create a Campaign"
+        subtitle="Sign in or create an account to submit your own campaign"
+      />
     </div>
+  );
+}
+
+// --- Representative Card Component ---
+
+function RepCard({
+  rep,
+  isMobile,
+  token: tkn,
+  colorBgContainer,
+  campaigns,
+  onOpenDrawer,
+  campaignSelectorContent,
+}: {
+  rep: Representative;
+  isMobile: boolean;
+  token: ReturnType<typeof theme.useToken>['token'];
+  colorBgContainer: string;
+  campaigns: Campaign[];
+  onOpenDrawer: () => void;
+  campaignSelectorContent: React.ReactNode;
+}) {
+  const firstPhone = rep.offices?.find(o => o.tel);
+
+  return (
+    <Card
+      style={{
+        background: colorBgContainer,
+        border: '1px solid rgba(255,255,255,0.08)',
+        borderRadius: 12,
+      }}
+      styles={{ body: { padding: isMobile ? 16 : 20 } }}
+    >
+      {/* Header: Avatar + Name + Title */}
+      <div style={{
+        display: 'flex',
+        gap: isMobile ? 12 : 16,
+        flexDirection: isMobile ? 'column' : 'row',
+        alignItems: isMobile ? 'center' : 'flex-start',
+      }}>
+        <Avatar
+          src={rep.photoUrl}
+          icon={!rep.photoUrl ? <UserOutlined /> : undefined}
+          size={isMobile ? 80 : 72}
+          style={{ flexShrink: 0, border: '2px solid rgba(255,255,255,0.1)' }}
+        />
+        <div style={{ flex: 1, width: '100%' }}>
+          {/* Name */}
+          <Text strong style={{
+            color: tkn.colorPrimary,
+            fontSize: isMobile ? 20 : 18,
+            display: 'block',
+            textAlign: isMobile ? 'center' : 'left',
+            lineHeight: 1.3,
+          }}>
+            {rep.name || 'Unknown'}
+          </Text>
+
+          {/* Role subtitle */}
+          {rep.electedOffice && (
+            <Text style={{
+              color: 'rgba(255,255,255,0.6)',
+              fontSize: isMobile ? 15 : 14,
+              display: 'block',
+              textAlign: isMobile ? 'center' : 'left',
+              marginTop: 2,
+            }}>
+              {rep.electedOffice}
+            </Text>
+          )}
+
+          {/* Info grid */}
+          <div style={{
+            marginTop: 12,
+            display: 'grid',
+            gridTemplateColumns: isMobile ? '1fr' : 'auto 1fr',
+            gap: isMobile ? '6px 0' : '4px 12px',
+            fontSize: isMobile ? 15 : 14,
+            lineHeight: 1.6,
+          }}>
+            {rep.districtName && (
+              <>
+                <Text style={{ color: 'rgba(255,255,255,0.45)', whiteSpace: 'nowrap' }}>
+                  <EnvironmentOutlined style={{ marginRight: 6 }} />District
+                </Text>
+                <Text style={{ color: 'rgba(255,255,255,0.85)' }}>{rep.districtName}</Text>
+              </>
+            )}
+            {rep.partyName && (
+              <>
+                <Text style={{ color: 'rgba(255,255,255,0.45)', whiteSpace: 'nowrap' }}>
+                  <BankOutlined style={{ marginRight: 6 }} />Party
+                </Text>
+                <Text style={{ color: 'rgba(255,255,255,0.85)' }}>{rep.partyName}</Text>
+              </>
+            )}
+            {rep.email && (
+              <>
+                <Text style={{ color: 'rgba(255,255,255,0.45)', whiteSpace: 'nowrap' }}>
+                  <MailOutlined style={{ marginRight: 6 }} />Email
+                </Text>
+                <Text style={{ color: 'rgba(255,255,255,0.85)', wordBreak: 'break-all' }}>{rep.email}</Text>
+              </>
+            )}
+            {firstPhone && (
+              <>
+                <Text style={{ color: 'rgba(255,255,255,0.45)', whiteSpace: 'nowrap' }}>
+                  <PhoneOutlined style={{ marginRight: 6 }} />Phone
+                </Text>
+                <Text style={{ color: 'rgba(255,255,255,0.85)' }}>
+                  {firstPhone.tel}{firstPhone.type ? ` (${firstPhone.type})` : ''}
+                </Text>
+              </>
+            )}
+            {rep.offices?.filter(o => o.tel && o !== firstPhone).map((office, oi) => (
+              <div key={oi} style={{ gridColumn: isMobile ? '1' : '1 / -1', paddingLeft: isMobile ? 0 : 24 }}>
+                <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: isMobile ? 14 : 13 }}>
+                  <PhoneOutlined style={{ marginRight: 6, opacity: 0.5 }} />
+                  {office.tel}{office.type ? ` (${office.type})` : ''}
+                </Text>
+              </div>
+            ))}
+          </div>
+
+          {/* Office addresses */}
+          {rep.offices && rep.offices.some(o => o.postal) && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+              {rep.offices.filter(o => o.postal).slice(0, 2).map((office, oi) => (
+                <Tag key={oi} color="processing" style={{ fontSize: isMobile ? 12 : 11, lineHeight: '20px' }}>
+                  {office.type || 'Office'}: {office.postal}
+                </Tag>
+              ))}
+              {rep.offices.filter(o => o.postal).length > 2 && (
+                <Tag style={{ fontSize: 11, lineHeight: '20px' }}>
+                  +{rep.offices.filter(o => o.postal).length - 2} more
+                </Tag>
+              )}
+            </div>
+          )}
+
+          {/* Action Buttons */}
+          <div style={{
+            display: 'flex',
+            gap: isMobile ? 10 : 8,
+            flexWrap: 'wrap',
+            marginTop: 16,
+            flexDirection: isMobile ? 'column' : 'row',
+          }}>
+            {rep.email && (
+              isMobile ? (
+                <Button
+                  type="primary"
+                  size="large"
+                  icon={<SendOutlined />}
+                  block
+                  onClick={onOpenDrawer}
+                >
+                  Send via Campaign
+                </Button>
+              ) : (
+                <Popover
+                  trigger="click"
+                  placement="bottomLeft"
+                  title={campaigns.length > 0 ? 'Choose a Campaign' : 'Take Action'}
+                  content={<div style={{ maxWidth: 340, maxHeight: 400, overflowY: 'auto' }}>{campaignSelectorContent}</div>}
+                >
+                  <Button type="primary" icon={<SendOutlined />}>
+                    Send via Campaign
+                  </Button>
+                </Popover>
+              )
+            )}
+            {rep.email && (
+              <Tooltip title="Open your default email app to compose a message">
+                <Button
+                  size={isMobile ? 'large' : 'middle'}
+                  icon={<MailOutlined />}
+                  onClick={() => window.open(`mailto:${rep.email}`, '_blank')}
+                  block={isMobile}
+                >
+                  Email Directly
+                </Button>
+              </Tooltip>
+            )}
+            <div style={{ display: 'flex', gap: isMobile ? 10 : 8, width: isMobile ? '100%' : 'auto' }}>
+              {rep.offices?.some(o => o.tel) && (
+                <Button
+                  size={isMobile ? 'large' : 'middle'}
+                  icon={<PhoneOutlined />}
+                  style={{ background: '#16a34a', border: 'none', color: '#fff', flex: isMobile ? 1 : undefined }}
+                  onClick={() => {
+                    const phone = rep.offices?.find(o => o.tel)?.tel;
+                    if (phone) window.open(`tel:${phone.replace(/\s/g, '')}`, '_blank');
+                  }}
+                >
+                  Call
+                </Button>
+              )}
+              {rep.url && (
+                <Button
+                  size={isMobile ? 'large' : 'middle'}
+                  icon={<GlobalOutlined />}
+                  onClick={() => window.open(rep.url!, '_blank')}
+                  style={{ flex: isMobile ? 1 : undefined }}
+                >
+                  Profile
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </Card>
   );
 }
 
 // --- Share Buttons Component ---
 
-function ShareButtons({ campaign, compact }: { campaign: Campaign; compact?: boolean }) {
+function ShareButtons({ campaign, compact, isMobile }: { campaign: Campaign; compact?: boolean; isMobile?: boolean }) {
   const url = `${window.location.origin}/campaign/${campaign.slug}`;
   const text = `${campaign.title} - Take action now!`;
+
+  // On mobile, use native share API if available
+  if (isMobile && typeof navigator !== 'undefined' && navigator.share) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: compact ? 0 : 8 }}>
+        <Button
+          size="small"
+          icon={<CopyOutlined />}
+          onClick={async (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            try {
+              await navigator.share({ title: campaign.title, url });
+            } catch {
+              // User cancelled
+            }
+          }}
+        >
+          Share
+        </Button>
+      </div>
+    );
+  }
 
   const shareLinks = [
     {

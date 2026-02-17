@@ -13,6 +13,7 @@ import {
 } from 'antd';
 import { UserOutlined, SendOutlined } from '@ant-design/icons';
 import { mediaPublicApi, getOrCreateSessionId } from '@/lib/media-public-api';
+import { useAuthStore } from '@/stores/auth.store';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 
@@ -85,8 +86,7 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
     }
 
     // Check if user is logged in
-    const accessToken = localStorage.getItem('accessToken');
-    if (!accessToken) {
+    if (!useAuthStore.getState().isAuthenticated) {
       message.warning('Please log in to comment');
       return;
     }

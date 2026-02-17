@@ -1,0 +1,11 @@
+{{ORGANIZATION_NAME}} — New User Awaiting Approval
+
+A new user has verified their email and is waiting for admin approval:
+
+Name: {{NEW_USER_NAME}}
+Email: {{NEW_USER_EMAIL}}
+Registered: {{REGISTERED_AT}}
+
+Review in admin panel: {{ADMIN_URL}}
+
+— {{ORGANIZATION_NAME}}

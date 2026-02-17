@@ -24,12 +24,15 @@ enum UserStatus {
   INACTIVE
   SUSPENDED
   EXPIRED
+  PENDING_VERIFICATION
+  PENDING_APPROVAL
 }
 
 enum UserCreatedVia {
   ADMIN
   PUBLIC_SHIFT_SIGNUP
   STANDARD
+  SELF_REGISTRATION
 }
 
 model User {
@@ -39,6 +42,7 @@ model User {
   name          String?
   phone         String?
   role          UserRole        @default(USER)
+  roles         Json            @default("[]")    // Array of UserRole strings for multi-role support
   status        UserStatus      @default(ACTIVE)
   permissions   Json?           // Per-app granular permissions
   createdVia    UserCreatedVia  @default(STANDARD)
@@ -51,6 +55,7 @@ model User {
 
   refreshTokens      RefreshToken[]
   campaignsCreated   Campaign[]             @relation("CampaignCreator")
+  campaignsReviewed  Campaign[]             @relation("CampaignReviewer")
   campaignEmails     CampaignEmail[]        @relation("CampaignEmailSender")
   responses          RepresentativeResponse[] @relation("ResponseSubmitter")
   responseUpvotes    ResponseUpvote[]
@@ -154,6 +159,13 @@ enum CampaignStatus {
   ARCHIVED
 }
 
+enum CampaignModerationStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+}
+
 enum GovernmentLevel {
   FEDERAL
   PROVINCIAL
@@ -192,6 +204,15 @@ model Campaign {
   createdByUserEmail     String?
   createdByUserName      String?
 
+  // User-generated campaign moderation
+  isUserGenerated        Boolean                    @default(false)
+  moderationStatus       CampaignModerationStatus?
+  reviewedByUserId       String?
+  reviewedByUser         User?                      @relation("CampaignReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  reviewedAt             DateTime?
+  rejectionReason        String?                    @db.Text
+  moderationNotes        String?                    @db.Text
+
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
 
@@ -200,6 +221,8 @@ model Campaign {
   customRecipients       CustomRecipient[]
   calls                  Call[]
 
+  @@index([moderationStatus])
+  @@index([isUserGenerated])
   @@map("campaigns")
 }
 
@@ -803,6 +826,11 @@ model SiteSettings {
   emailTestMode          Boolean  @default(true)
   testEmailRecipient     String   @default("")
 
+  // Registration settings
+  enablePublicRegistration    Boolean  @default(true)
+  enableEmailVerification     Boolean  @default(true)
+  autoApproveVerifiedUsers    Boolean  @default(true)
+
   // Feature toggles
   enableInfluence        Boolean  @default(true)
   enableMap              Boolean  @default(true)
@@ -1350,6 +1378,7 @@ model Video {
   isPublished            Boolean   @default(false) @map("is_published")
   publishedAt            DateTime? @map("published_at")
   category               String?   // videos|curated|compilations|playback|highlights
+  isShort                Boolean   @default(false) @map("is_short")
 
   // Moderation system
   isLocked               Boolean   @default(false) @map("is_locked")
@@ -1417,6 +1446,7 @@ model Video {
   @@index([directoryType, isValid, orientation], map: "idx_videos_directory_valid_orientation")
   @@index([isPublished, isLocked], map: "idx_videos_published_locked")
   @@index([category, isPublished], map: "idx_videos_category_published")
+  @@index([isShort, isPublished, isLocked], map: "idx_videos_short_published")
   @@index([uploaderId], map: "idx_videos_uploader")
   @@map("videos")
 }
@@ -1938,7 +1968,7 @@ model PlaylistVideo {
   addedAt    DateTime @default(now()) @map("added_at")
 
   // Relations
-  playlist   Playlist @relation(fields: [playlistId], references: [id])
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
   media      Video    @relation(fields: [mediaId], references: [id])
 
   @@index([playlistId], map: "idx_playlist_videos_playlist")
@@ -1955,7 +1985,7 @@ model FeaturedPlaylist {
   featuredAt DateTime? @map("featured_at")
 
   // Relations
-  playlist   Playlist  @relation(fields: [playlistId], references: [id])
+  playlist   Playlist  @relation(fields: [playlistId], references: [id], onDelete: Cascade)
   featurer   User?     @relation("FeaturedPlaylistFeaturer", fields: [featuredBy], references: [id])
 
   @@index([position], map: "idx_featured_playlists_position")
@@ -1969,7 +1999,7 @@ model PlaylistView {
   createdAt  DateTime @default(now()) @map("created_at")
 
   // Relations
-  playlist   Playlist @relation(fields: [playlistId], references: [id])
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
   session    Session  @relation(fields: [sessionId], references: [id])
 
   @@index([playlistId], map: "idx_playlist_views_playlist")

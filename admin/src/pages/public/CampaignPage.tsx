@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useSearchParams } from 'react-router-dom';
 import {
   Typography,
   Input,
@@ -12,6 +12,7 @@ import {
   Spin,
   Result,
   Grid,
+  Tooltip,
   theme,
 } from 'antd';
 import {
@@ -23,8 +24,11 @@ import {
   CopyOutlined,
   CheckCircleOutlined,
   ArrowRightOutlined,
+  RocketOutlined,
+  ShareAltOutlined,
 } from '@ant-design/icons';
 import axios from 'axios';
+import { useAuthStore } from '@/stores/auth.store';
 import type {
   Campaign,
   Representative,
@@ -41,9 +45,11 @@ type Step = 'info' | 'reps' | 'send';
 
 export default function CampaignPage() {
   const { slug } = useParams<{ slug: string }>();
+  const [searchParams] = useSearchParams();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const { token } = theme.useToken();
+  const { isAuthenticated } = useAuthStore();
 
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,8 +58,8 @@ export default function CampaignPage() {
   // Step tracking
   const [currentStep, setCurrentStep] = useState<Step>('info');
 
-  // Step 1: User info
-  const [postalCode, setPostalCode] = useState('');
+  // Step 1: User info (pre-fill from query param)
+  const [postalCode, setPostalCode] = useState(searchParams.get('postalCode') || '');
   const [userName, setUserName] = useState('');
   const [userEmail, setUserEmail] = useState('');
 
@@ -449,25 +455,29 @@ export default function CampaignPage() {
                       {rep.email && !isSent && (
                         <>
                           {campaign.allowSmtpEmail && (
-                            <Button
-                              type="primary"
-                              size="small"
-                              icon={<SendOutlined />}
-                              loading={sendingTo === rep.email}
-                              onClick={() => handleSendSmtp(rep)}
-                              style={{ background: '#005a9c' }}
-                            >
-                              Send
-                            </Button>
+                            <Tooltip title="Send the campaign email directly through our system">
+                              <Button
+                                type="primary"
+                                size="small"
+                                icon={<SendOutlined />}
+                                loading={sendingTo === rep.email}
+                                onClick={() => handleSendSmtp(rep)}
+                                style={{ background: '#005a9c' }}
+                              >
+                                Send via System
+                              </Button>
+                            </Tooltip>
                           )}
                           {campaign.allowMailtoLink && (
-                            <Button
-                              size="small"
-                              icon={<MailOutlined />}
-                              onClick={() => handleMailto(rep)}
-                            >
-                              Email App
-                            </Button>
+                            <Tooltip title="Opens your default email app with the message pre-filled">
+                              <Button
+                                size="small"
+                                icon={<MailOutlined />}
+                                onClick={() => handleMailto(rep)}
+                              >
+                                Open Your Email
+                              </Button>
+                            </Tooltip>
                           )}
                         </>
                       )}
@@ -553,6 +563,48 @@ export default function CampaignPage() {
           <Button type="link" onClick={() => setCurrentStep('reps')} style={{ padding: 0, color: token.colorPrimary }}>
             Back to Representatives
           </Button>
+        </Card>
+      )}
+
+      {/* Post-Send CTA */}
+      {sentTo.size > 0 && (
+        <Card
+          style={{
+            marginBottom: 24,
+            background: 'linear-gradient(135deg, #1b2838 0%, #0d2137 100%)',
+            border: '1px solid rgba(82, 196, 26, 0.3)',
+            borderRadius: 12,
+            textAlign: 'center',
+          }}
+        >
+          <CheckCircleOutlined style={{ fontSize: 32, color: '#52c41a', marginBottom: 8 }} />
+          <Title level={4} style={{ color: '#fff', margin: '0 0 4px' }}>
+            You've made your voice heard!
+          </Title>
+          <Text style={{ color: 'rgba(255,255,255,0.65)', display: 'block', marginBottom: 20 }}>
+            Want to amplify your impact? Share this campaign or start your own.
+          </Text>
+          <Space wrap size={12} style={{ justifyContent: 'center' }}>
+            {!isAuthenticated && (
+              <Link to={`/login?redirect=/campaigns/create`}>
+                <Button icon={<UserOutlined />} style={{ borderColor: token.colorPrimary, color: token.colorPrimary }}>
+                  Create an Account
+                </Button>
+              </Link>
+            )}
+            <Link to="/campaigns/create">
+              <Button type="primary" icon={<RocketOutlined />}>
+                Start Your Own Campaign
+              </Button>
+            </Link>
+            <Button
+              icon={<ShareAltOutlined />}
+              onClick={handleCopyLink}
+              style={{ borderColor: 'rgba(255,255,255,0.25)', color: 'rgba(255,255,255,0.85)' }}
+            >
+              Share This Campaign
+            </Button>
+          </Space>
         </Card>
       )}
 

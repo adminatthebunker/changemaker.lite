@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useImperativeHandle, forwardRef } from 'react';
 import { Alert, Spin } from 'antd';
 import { PlayCircleOutlined } from '@ant-design/icons';
+import { getAuthCallbacks } from '@/lib/api';
 
 export interface VideoMetadata {
   id: number;
@@ -26,6 +27,8 @@ export interface VideoPlayerProps {
   muted?: boolean;
   poster?: string;
   className?: string;
+  /** When true, sends auth token for metadata fetch and appends token to stream/thumbnail URLs */
+  isAdmin?: boolean;
   onLoadedMetadata?: (metadata: VideoMetadata) => void;
   onError?: (error: Error) => void;
 }
@@ -55,6 +58,7 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(({
   muted = false,
   poster,
   className = '',
+  isAdmin = false,
   onLoadedMetadata,
   onError,
 }, ref) => {
@@ -118,13 +122,31 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(({
     fetchMetadata();
   }, [videoId]);
 
+  const appendToken = (url: string): string => {
+    if (!isAdmin) return url;
+    const { getTokens } = getAuthCallbacks();
+    const { accessToken } = getTokens();
+    if (!accessToken) return url;
+    const sep = url.includes('?') ? '&' : '?';
+    return `${url}${sep}token=${accessToken}`;
+  };
+
   const fetchMetadata = async () => {
     setLoading(true);
     setError(null);
 
     try {
       // Use relative URL to go through nginx proxy
-      const response = await fetch(`/media/videos/${videoId}/metadata`);
+      const headers: Record<string, string> = {};
+      if (isAdmin) {
+        const { getTokens } = getAuthCallbacks();
+        const { accessToken } = getTokens();
+        if (accessToken) {
+          headers['Authorization'] = `Bearer ${accessToken}`;
+        }
+      }
+
+      const response = await fetch(`/media/videos/${videoId}/metadata`, { headers });
 
       if (!response.ok) {
         if (response.status === 404) {
@@ -134,6 +156,13 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(({
       }
 
       const data = await response.json();
+
+      // For admin, append token to stream/thumbnail URLs so <video>/<img> can access them
+      if (isAdmin) {
+        if (data.streamUrl) data.streamUrl = appendToken(data.streamUrl);
+        if (data.thumbnailUrl) data.thumbnailUrl = appendToken(data.thumbnailUrl);
+      }
+
       setMetadata(data);
 
       if (onLoadedMetadata) {
@@ -215,6 +244,7 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(({
           left: 0,
           width: '100%',
           height: '100%',
+          objectFit: 'contain',
           borderRadius: 8,
           background: '#000',
         }}

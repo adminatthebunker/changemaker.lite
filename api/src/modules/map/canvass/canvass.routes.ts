@@ -189,18 +189,18 @@ volunteerRouter.post(
   validate(volunteerCreateLocationSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const role = req.user!.role;
       const data = { ...req.body };
 
       // Strip fields based on role
-      const isAdmin = role === UserRole.SUPER_ADMIN || role === UserRole.MAP_ADMIN;
+      const userRoles = req.user!.roles || [req.user!.role];
+      const isAdmin = userRoles.some((r: string) => r === UserRole.SUPER_ADMIN || r === UserRole.MAP_ADMIN);
       if (!isAdmin) {
         delete data.firstName;
         delete data.lastName;
         delete data.email;
         delete data.phone;
       }
-      if (role === UserRole.TEMP) {
+      if (userRoles.length === 1 && userRoles[0] === UserRole.TEMP) {
         delete data.supportLevel;
         delete data.sign;
         delete data.signSize;

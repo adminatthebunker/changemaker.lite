@@ -71,6 +71,7 @@ import {
   SUPPORT_LEVEL_COLORS,
 } from '@/types/api';
 import AdminMapView from '@/components/map/AdminMapView';
+import AreaImportWizard from '@/components/map/AreaImportWizard';
 
 const { Text } = Typography;
 const { TextArea } = Input;
@@ -116,7 +117,7 @@ export default function LocationsPage() {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [geocodingMissing, setGeocodingMissing] = useState(false);
-  const [importFormat, setImportFormat] = useState<'standard' | 'nar' | 'server'>('standard');
+  const [importFormat, setImportFormat] = useState<'standard' | 'nar' | 'server' | 'area'>('standard');
   const [importFilterType, setImportFilterType] = useState<'none' | 'cut' | 'mapArea' | 'city' | 'province'>('none');
   const [importCutId, setImportCutId] = useState<string | undefined>();
   const [importCity, setImportCity] = useState('');
@@ -1356,7 +1357,7 @@ export default function LocationsPage() {
         title="Import Locations"
         open={importModalOpen}
         destroyOnHidden
-        width={620}
+        width={importFormat === 'area' ? 700 : 620}
         onCancel={() => {
           setImportModalOpen(false);
           setBulkImportResult(null);
@@ -1394,7 +1395,20 @@ export default function LocationsPage() {
           <Radio.Button value="standard">Standard CSV</Radio.Button>
           <Radio.Button value="nar">NAR Upload</Radio.Button>
           <Radio.Button value="server">NAR Server</Radio.Button>
+          <Radio.Button value="area">Area Import</Radio.Button>
         </Radio.Group>
+
+        {importFormat === 'area' && (
+          <AreaImportWizard
+            cuts={cuts}
+            onComplete={() => {
+              setImportModalOpen(false);
+              setImportFormat('standard');
+              fetchLocations();
+              fetchStats();
+            }}
+          />
+        )}
 
         {importFormat === 'standard' && (
           <>

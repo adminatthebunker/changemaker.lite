@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { AppError } from '../../middleware/error-handler';
+import { getPrimaryRole } from '../../utils/roles';
 import type { CreateUserInput, UpdateUserInput, ListUsersInput } from './users.schemas';
 
 const userSelect = {
@@ -10,6 +11,7 @@ const userSelect = {
   name: true,
   phone: true,
   role: true,
+  roles: true,
   status: true,
   permissions: true,
   createdVia: true,
@@ -81,10 +83,19 @@ export const usersService = {
 
     const hashedPassword = await bcrypt.hash(data.password, 12);
 
+    // Compute roles array and primary role
+    const roles = data.roles && data.roles.length > 0
+      ? data.roles
+      : [data.role || 'USER'];
+    const primaryRole = getPrimaryRole(roles as any);
+
     const user = await prisma.user.create({
       data: {
         ...data,
         password: hashedPassword,
+        role: primaryRole,
+        roles: JSON.parse(JSON.stringify(roles)),
+        emailVerified: true, // Admin-created users are pre-verified
         expiresAt: data.expiresAt ? new Date(data.expiresAt) : undefined,
       },
       select: userSelect,
@@ -114,6 +125,18 @@ export const usersService = {
 
     if (data.expiresAt !== undefined) {
       updateData.expiresAt = data.expiresAt ? new Date(data.expiresAt) : null;
+    }
+
+    // Sync roles and primary role
+    if (data.roles) {
+      updateData.roles = JSON.parse(JSON.stringify(data.roles));
+      updateData.role = getPrimaryRole(data.roles as any);
+    } else if (data.role) {
+      // If only primary role changed, update roles array too
+      const currentRoles = Array.isArray(existing.roles) ? existing.roles as string[] : [existing.role];
+      if (!currentRoles.includes(data.role)) {
+        updateData.roles = JSON.parse(JSON.stringify([...currentRoles, data.role]));
+      }
     }
 
     const user = await prisma.user.update({

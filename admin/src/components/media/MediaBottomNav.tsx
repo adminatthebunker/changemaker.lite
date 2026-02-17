@@ -1,108 +1,101 @@
-import { useNavigate, useLocation } from 'react-router-dom';
-import { Typography } from 'antd';
-import {
-  HomeOutlined,
-  ThunderboltOutlined,
-  VideoCameraOutlined,
-  AppstoreOutlined,
-  StarOutlined,
-  PlayCircleOutlined,
-} from '@ant-design/icons';
+import { useState, useEffect } from 'react';
+import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
+import { Input, Select, theme, Grid } from 'antd';
+import { SearchOutlined } from '@ant-design/icons';
 
-const { Text } = Typography;
-
-interface NavItem {
-  key: string;
-  label: string;
-  icon: React.ReactNode;
-  path: string;
-}
+const { useBreakpoint } = Grid;
 
 export default function MediaBottomNav() {
-  const navigate = useNavigate();
+  const { token } = theme.useToken();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
   const location = useLocation();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  // Navigation items (shortened labels for mobile)
-  const navItems: NavItem[] = [
-    { key: 'all', label: 'All', icon: <HomeOutlined />, path: '/gallery' },
-    { key: 'shorts', label: 'Shorts', icon: <ThunderboltOutlined />, path: '/gallery/shorts' },
-    { key: 'videos', label: 'Vids', icon: <VideoCameraOutlined />, path: '/gallery/videos' },
-    {
-      key: 'compilations',
-      label: 'Comps',
-      icon: <AppstoreOutlined />,
-      path: '/gallery/compilations',
-    },
-    { key: 'curated', label: 'Curated', icon: <StarOutlined />, path: '/gallery/curated' },
-    { key: 'playback', label: 'Play', icon: <PlayCircleOutlined />, path: '/gallery/playback' },
-  ];
+  // Initialize from URL params
+  const [searchInput, setSearchInput] = useState(searchParams.get('search') || '');
+  const sort = (searchParams.get('sort') as 'recent' | 'popular' | 'most_viewed') || 'recent';
 
-  // Determine active nav item from current path
-  const getActiveKey = () => {
-    const path = location.pathname;
-    if (path === '/gallery') return 'all';
-    const match = navItems.find((item) => path.startsWith(item.path));
-    return match ? match.key : 'all';
+  const isShorts = location.pathname === '/gallery/shorts';
+
+  // Debounce search → URL param (skip on shorts — search navigates to gallery on Enter)
+  useEffect(() => {
+    if (isShorts) return;
+
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams(searchParams);
+      if (searchInput) {
+        params.set('search', searchInput);
+      } else {
+        params.delete('search');
+      }
+      setSearchParams(params, { replace: true });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, isShorts]);
+
+  const handleSortChange = (value: 'recent' | 'popular' | 'most_viewed') => {
+    if (isShorts) {
+      // Navigate to gallery with sort param
+      navigate(`/gallery?sort=${value}`);
+      return;
+    }
+    const params = new URLSearchParams(searchParams);
+    if (value !== 'recent') {
+      params.set('sort', value);
+    } else {
+      params.delete('sort');
+    }
+    setSearchParams(params, { replace: true });
   };
 
-  const activeKey = getActiveKey();
-
-  const handleNavigate = (path: string) => {
-    navigate(path);
+  // On shorts page, Enter in search navigates to gallery with the search term
+  const handleSearchSubmit = () => {
+    if (isShorts && searchInput.trim()) {
+      navigate(`/gallery?search=${encodeURIComponent(searchInput.trim())}`);
+    }
   };
 
   return (
     <div
-      className="md:hidden" // Hide on desktop (>= 768px), show on mobile (< 768px)
       style={{
         position: 'fixed',
         bottom: 0,
         left: 0,
         right: 0,
-        height: 56,
-        background: '#18181b', // zinc-900
-        borderTop: '1px solid rgba(255,255,255,0.06)',
+        height: 48,
+        background: isShorts ? 'rgba(0, 0, 0, 0.75)' : token.colorBgContainer,
+        backdropFilter: isShorts ? 'blur(12px)' : undefined,
+        borderTop: isShorts ? '1px solid rgba(255,255,255,0.08)' : `1px solid ${token.colorBorderSecondary}`,
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'space-around',
-        padding: '0 4px',
+        gap: 8,
+        padding: isMobile ? '0 8px' : '0 16px',
         zIndex: 1000,
       }}
     >
-      {navItems.map((item) => {
-        const isActive = activeKey === item.key;
-        return (
-          <div
-            key={item.key}
-            onClick={() => handleNavigate(item.path)}
-            style={{
-              flex: 1,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 2,
-              padding: '6px 4px',
-              cursor: 'pointer',
-              color: isActive ? '#9333ea' : 'rgba(255,255,255,0.65)',
-              transition: 'color 0.2s ease',
-            }}
-          >
-            <span style={{ fontSize: 20 }}>{item.icon}</span>
-            <Text
-              style={{
-                fontSize: 10,
-                color: 'inherit',
-                fontWeight: isActive ? 500 : 400,
-                textAlign: 'center',
-                lineHeight: 1.2,
-              }}
-            >
-              {item.label}
-            </Text>
-          </div>
-        );
-      })}
+      <Input
+        placeholder="Search videos..."
+        prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
+        value={searchInput}
+        onChange={(e) => setSearchInput(e.target.value)}
+        onPressEnter={handleSearchSubmit}
+        allowClear
+        size="small"
+        style={{ flex: 1 }}
+      />
+      <Select
+        value={sort}
+        onChange={handleSortChange}
+        size="small"
+        style={{ width: isMobile ? 110 : 140, flexShrink: 0 }}
+        options={[
+          { value: 'recent', label: 'Recent' },
+          { value: 'popular', label: 'Popular' },
+          { value: 'most_viewed', label: 'Most Viewed' },
+        ]}
+      />
     </div>
   );
 }

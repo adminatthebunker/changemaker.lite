@@ -10,16 +10,20 @@ interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
+  errorCode: string | null;
+  registrationMessage: string | null;
 }
 
 interface AuthActions {
   login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<{ requiresVerification?: boolean }>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   fetchMe: () => Promise<void>;
   hydrate: () => Promise<void>;
   setTokens: (accessToken: string, refreshToken: string) => void;
   clearAuth: () => void;
+  clearError: () => void;
 }
 
 export const useAuthStore = create<AuthState & AuthActions>()(
@@ -31,9 +35,11 @@ export const useAuthStore = create<AuthState & AuthActions>()(
       isAuthenticated: false,
       isLoading: true,
       error: null,
+      errorCode: null,
+      registrationMessage: null,
 
       login: async (email: string, password: string) => {
-        set({ error: null, isLoading: true });
+        set({ error: null, errorCode: null, isLoading: true, registrationMessage: null });
         try {
           const { data } = await api.post<AuthResponse>('/auth/login', {
             email,
@@ -41,16 +47,51 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           });
           set({
             user: data.user,
-            accessToken: data.accessToken,
-            refreshToken: data.refreshToken,
+            accessToken: data.accessToken || null,
+            refreshToken: data.refreshToken || null,
             isAuthenticated: true,
             isLoading: false,
           });
         } catch (err: unknown) {
-          const message =
-            (err as { response?: { data?: { error?: { message?: string } } } })
-              ?.response?.data?.error?.message || 'Login failed';
-          set({ error: message, isLoading: false });
+          const resp = (err as { response?: { data?: { error?: { message?: string; code?: string } } } })?.response?.data?.error;
+          const message = resp?.message || 'Login failed';
+          const code = resp?.code || null;
+          set({ error: message, errorCode: code, isLoading: false });
+          throw err;
+        }
+      },
+
+      register: async (name: string, email: string, password: string) => {
+        set({ error: null, errorCode: null, isLoading: true, registrationMessage: null });
+        try {
+          const { data } = await api.post<AuthResponse>('/auth/register', {
+            name,
+            email,
+            password,
+          });
+
+          // If verification is required, don't set tokens — user needs to verify email first
+          if (data.requiresVerification) {
+            set({
+              isLoading: false,
+              registrationMessage: data.message || 'Please check your email to verify your account',
+            });
+            return { requiresVerification: true };
+          }
+
+          set({
+            user: data.user,
+            accessToken: data.accessToken || null,
+            refreshToken: data.refreshToken || null,
+            isAuthenticated: true,
+            isLoading: false,
+          });
+          return {};
+        } catch (err: unknown) {
+          const resp = (err as { response?: { data?: { error?: { message?: string; code?: string } } } })?.response?.data?.error;
+          const message = resp?.message || 'Registration failed';
+          const code = resp?.code || null;
+          set({ error: message, errorCode: code, isLoading: false });
           throw err;
         }
       },
@@ -79,8 +120,8 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           });
           set({
             user: data.user,
-            accessToken: data.accessToken,
-            refreshToken: data.refreshToken,
+            accessToken: data.accessToken || null,
+            refreshToken: data.refreshToken || null,
             isAuthenticated: true,
           });
         } catch {
@@ -127,7 +168,13 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           isAuthenticated: false,
           isLoading: false,
           error: null,
+          errorCode: null,
+          registrationMessage: null,
         });
+      },
+
+      clearError: () => {
+        set({ error: null, errorCode: null, registrationMessage: null });
       },
     }),
     {

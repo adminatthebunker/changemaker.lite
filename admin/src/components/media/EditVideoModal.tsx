@@ -1,4 +1,4 @@
-import { Drawer, Form, Input, Select, Button, Space, message, Spin } from 'antd';
+import { Drawer, Form, Input, Select, Switch, Button, Space, message, Spin } from 'antd';
 import { EditOutlined } from '@ant-design/icons';
 import { useState, useEffect } from 'react';
 import { mediaApi } from '@/lib/media-api';
@@ -39,6 +39,7 @@ export default function EditVideoModal({ video, open, onClose, onSuccess }: Edit
             category: v.category || undefined,
             tags: Array.isArray(v.tags) ? v.tags : [],
             quality: v.quality || '',
+            isShort: v.isShort ?? false,
           });
         })
         .catch(() => {
@@ -50,6 +51,7 @@ export default function EditVideoModal({ video, open, onClose, onSuccess }: Edit
             category: video.category || undefined,
             tags: Array.isArray(video.tags) ? video.tags : [],
             quality: video.quality || '',
+            isShort: video.isShort ?? false,
           });
         })
         .finally(() => setFetching(false));
@@ -70,6 +72,7 @@ export default function EditVideoModal({ video, open, onClose, onSuccess }: Edit
       payload.creator = values.creator || null;
       payload.category = values.category || null;
       payload.tags = values.tags && values.tags.length > 0 ? values.tags : null;
+      if (values.isShort !== undefined) payload.isShort = values.isShort;
 
       await mediaApi.patch(`/videos/${video.id}`, payload);
       message.success('Video updated successfully');
@@ -134,6 +137,10 @@ export default function EditVideoModal({ video, open, onClose, onSuccess }: Edit
               options={CATEGORY_OPTIONS}
               allowClear
             />
+          </Form.Item>
+
+          <Form.Item name="isShort" label="Short Video" valuePropName="checked">
+            <Switch checkedChildren="Yes" unCheckedChildren="No" />
           </Form.Item>
 
           <Form.Item name="tags" label="Tags">

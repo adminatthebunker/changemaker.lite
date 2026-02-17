@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CampaignStatus, GovernmentLevel } from '@prisma/client';
+import { CampaignStatus, CampaignModerationStatus, GovernmentLevel } from '@prisma/client';
 
 export const createCampaignSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -52,6 +52,38 @@ export const campaignIdSchema = z.object({
   id: z.string().min(1),
 });
 
+// User-submitted campaign (restricted fields)
+export const createUserCampaignSchema = z.object({
+  title: z.string().min(3, 'Title must be at least 3 characters').max(200),
+  description: z.string().max(2000).optional(),
+  emailSubject: z.string().min(3, 'Email subject is required').max(200),
+  emailBody: z.string().min(10, 'Email body must be at least 10 characters').max(5000),
+  callToAction: z.string().max(500).optional(),
+  targetGovernmentLevels: z.array(z.nativeEnum(GovernmentLevel)).min(1, 'Select at least one government level'),
+});
+
+// Update own user campaign (same restricted fields)
+export const updateUserCampaignSchema = createUserCampaignSchema.partial();
+
+// Admin moderation action
+export const moderateCampaignSchema = z.object({
+  action: z.enum(['approve', 'reject', 'request_changes']),
+  reason: z.string().max(2000).optional(),
+  notes: z.string().max(2000).optional(),
+});
+
+// Moderation queue filters
+export const listModerationQueueSchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().positive().max(100).default(20),
+  search: z.string().optional(),
+  moderationStatus: z.nativeEnum(CampaignModerationStatus).optional(),
+});
+
 export type CreateCampaignInput = z.infer<typeof createCampaignSchema>;
 export type UpdateCampaignInput = z.infer<typeof updateCampaignSchema>;
 export type ListCampaignsInput = z.infer<typeof listCampaignsSchema>;
+export type CreateUserCampaignInput = z.infer<typeof createUserCampaignSchema>;
+export type UpdateUserCampaignInput = z.infer<typeof updateUserCampaignSchema>;
+export type ModerateCampaignInput = z.infer<typeof moderateCampaignSchema>;
+export type ListModerationQueueInput = z.infer<typeof listModerationQueueSchema>;

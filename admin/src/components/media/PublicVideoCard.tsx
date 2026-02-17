@@ -3,6 +3,7 @@ import { Card, Tag, Space, Typography, theme, Modal } from 'antd';
 import { PlayCircleOutlined, LikeOutlined, EyeOutlined, CommentOutlined, LockOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useExpandedVideo } from '@/contexts/ExpandedVideoContext';
+import { hexToRgba } from '@/utils/color';
 
 interface PublicVideoCardProps {
   video: {
@@ -28,6 +29,7 @@ export default function PublicVideoCard({ video }: PublicVideoCardProps) {
 
   // Hover video preview state
   const [hovering, setHovering] = useState(false);
+  const [thumbnailError, setThumbnailError] = useState(false);
   const hoverTimeout = useRef<number | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -157,10 +159,11 @@ export default function PublicVideoCard({ video }: PublicVideoCardProps) {
                 objectFit: 'cover',
               }}
             />
-          ) : video.thumbnailPath ? (
+          ) : video.thumbnailPath && !thumbnailError ? (
             <img
               src={`/media/public/${video.id}/thumbnail`}
               alt={title}
+              onError={() => setThumbnailError(true)}
               style={{
                 position: 'absolute',
                 top: 0,
@@ -231,7 +234,7 @@ export default function PublicVideoCard({ video }: PublicVideoCardProps) {
                   width: 64,
                   height: 64,
                   borderRadius: '50%',
-                  background: `rgba(147, 51, 234, 0.9)`,
+                  background: hexToRgba(token.colorPrimary, 0.9),
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',

@@ -15,16 +15,21 @@ import {
   Row,
   Col,
   DatePicker,
+  Modal,
+  Badge,
 } from 'antd';
 import {
   PlusOutlined,
   EditOutlined,
   DeleteOutlined,
   SearchOutlined,
+  CheckOutlined,
+  CloseOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { api } from '@/lib/api';
+import { getUserRoles } from '@/utils/roles';
 import type {
   User,
   UserRole,
@@ -50,6 +55,8 @@ const statusColors: Record<UserStatus, string> = {
   INACTIVE: 'default',
   SUSPENDED: 'red',
   EXPIRED: 'orange',
+  PENDING_VERIFICATION: 'purple',
+  PENDING_APPROVAL: 'gold',
 };
 
 const roleOptions: { value: UserRole; label: string }[] = [
@@ -65,6 +72,8 @@ const statusOptions: { value: UserStatus; label: string }[] = [
   { value: 'INACTIVE', label: 'Inactive' },
   { value: 'SUSPENDED', label: 'Suspended' },
   { value: 'EXPIRED', label: 'Expired' },
+  { value: 'PENDING_VERIFICATION', label: 'Pending Verification' },
+  { value: 'PENDING_APPROVAL', label: 'Pending Approval' },
 ];
 
 export default function UsersPage() {
@@ -81,6 +90,9 @@ export default function UsersPage() {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [createForm] = Form.useForm();
   const [editForm] = Form.useForm();
+  const [rejectModalOpen, setRejectModalOpen] = useState(false);
+  const [rejectingUser, setRejectingUser] = useState<User | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   const getActiveDrawerWidth = () => {
     if (createDrawerOpen) return 520;
@@ -185,19 +197,50 @@ export default function UsersPage() {
     }
   };
 
+  const handleApprove = async (user: User) => {
+    try {
+      await api.post(`/users/${user.id}/approve`);
+      message.success(`${user.name || user.email} approved`);
+      fetchUsers();
+    } catch {
+      message.error('Failed to approve user');
+    }
+  };
+
+  const handleReject = async () => {
+    if (!rejectingUser) return;
+    try {
+      await api.post(`/users/${rejectingUser.id}/reject`, {
+        reason: rejectReason || undefined,
+      });
+      message.success(`${rejectingUser.name || rejectingUser.email} rejected`);
+      setRejectModalOpen(false);
+      setRejectingUser(null);
+      setRejectReason('');
+      fetchUsers();
+    } catch {
+      message.error('Failed to reject user');
+    }
+  };
+
   const openEdit = (user: User) => {
     setEditingUser(user);
+    const roles = getUserRoles(user);
     editForm.setFieldsValue({
       email: user.email,
       name: user.name,
       phone: user.phone,
       role: user.role,
+      roles,
       status: user.status,
       expireDays: user.expireDays,
       expiresAtDate: user.expiresAt ? dayjs(user.expiresAt) : null,
     });
     setEditDrawerOpen(true);
   };
+
+  // Count pending approval users
+  const pendingCount = users.filter(u => u.status === 'PENDING_APPROVAL').length;
 
   const columns: ColumnsType<User> = [
     {
@@ -212,19 +255,25 @@ export default function UsersPage() {
       key: 'email',
     },
     {
-      title: 'Role',
-      dataIndex: 'role',
-      key: 'role',
-      render: (role: UserRole) => (
-        <Tag color={roleColors[role]}>{role.replace('_', ' ')}</Tag>
-      ),
+      title: 'Roles',
+      key: 'roles',
+      render: (_: unknown, record: User) => {
+        const roles = getUserRoles(record);
+        return (
+          <Space size={2} wrap>
+            {roles.map((r) => (
+              <Tag key={r} color={roleColors[r]}>{r.replace(/_/g, ' ')}</Tag>
+            ))}
+          </Space>
+        );
+      },
     },
     {
       title: 'Status',
       dataIndex: 'status',
       key: 'status',
       render: (status: UserStatus) => (
-        <Tag color={statusColors[status]}>{status}</Tag>
+        <Tag color={statusColors[status]}>{status.replace(/_/g, ' ')}</Tag>
       ),
     },
     {
@@ -247,6 +296,28 @@ export default function UsersPage() {
       key: 'actions',
       render: (_: unknown, record: User) => (
         <Space>
+          {record.status === 'PENDING_APPROVAL' && (
+            <>
+              <Popconfirm
+                title="Approve this user?"
+                description="They will be able to log in."
+                onConfirm={() => handleApprove(record)}
+              >
+                <Button type="link" size="small" icon={<CheckOutlined />} style={{ color: '#52c41a' }} />
+              </Popconfirm>
+              <Button
+                type="link"
+                size="small"
+                danger
+                icon={<CloseOutlined />}
+                onClick={() => {
+                  setRejectingUser(record);
+                  setRejectReason('');
+                  setRejectModalOpen(true);
+                }}
+              />
+            </>
+          )}
           <Button
             type="link"
             size="small"
@@ -278,9 +349,14 @@ export default function UsersPage() {
       >
         <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
           <Col>
-            <Title level={4} style={{ margin: 0 }}>
-              Users
-            </Title>
+            <Space>
+              <Title level={4} style={{ margin: 0 }}>
+                Users
+              </Title>
+              {pendingCount > 0 && (
+                <Badge count={pendingCount} style={{ backgroundColor: '#faad14' }} />
+              )}
+            </Space>
           </Col>
           <Col>
             <Button
@@ -395,9 +471,16 @@ export default function UsersPage() {
           <Form.Item name="phone" label="Phone">
             <Input />
           </Form.Item>
+          <Form.Item name="roles" label="Roles" initialValue={['USER']}>
+            <Select
+              mode="multiple"
+              options={roleOptions}
+              placeholder="Select roles"
+            />
+          </Form.Item>
           <Row gutter={12}>
             <Col span={12}>
-              <Form.Item name="role" label="Role" initialValue="USER">
+              <Form.Item name="role" label="Primary Role" initialValue="USER">
                 <Select options={roleOptions} />
               </Form.Item>
             </Col>
@@ -477,9 +560,16 @@ export default function UsersPage() {
           <Form.Item name="phone" label="Phone">
             <Input />
           </Form.Item>
+          <Form.Item name="roles" label="Roles">
+            <Select
+              mode="multiple"
+              options={roleOptions}
+              placeholder="Select roles"
+            />
+          </Form.Item>
           <Row gutter={12}>
             <Col span={12}>
-              <Form.Item name="role" label="Role">
+              <Form.Item name="role" label="Primary Role">
                 <Select options={roleOptions} />
               </Form.Item>
             </Col>
@@ -505,6 +595,27 @@ export default function UsersPage() {
           )}
         </Form>
       </Drawer>
+
+      {/* Reject Modal */}
+      <Modal
+        title={`Reject ${rejectingUser?.name || rejectingUser?.email || 'User'}?`}
+        open={rejectModalOpen}
+        onCancel={() => {
+          setRejectModalOpen(false);
+          setRejectingUser(null);
+          setRejectReason('');
+        }}
+        onOk={handleReject}
+        okText="Reject"
+        okButtonProps={{ danger: true }}
+      >
+        <Input.TextArea
+          placeholder="Optional reason for rejection"
+          value={rejectReason}
+          onChange={(e) => setRejectReason(e.target.value)}
+          rows={3}
+        />
+      </Modal>
     </>
   );
 }

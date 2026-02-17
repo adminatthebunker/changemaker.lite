@@ -85,8 +85,10 @@ export function startProxy(): http.Server {
         const payload = jwt.verify(token, env.JWT_ACCESS_SECRET) as {
           id: string;
           role: UserRole;
+          roles?: UserRole[];
         };
-        if (payload.role !== UserRole.SUPER_ADMIN) {
+        const payloadRoles = payload.roles || [payload.role];
+        if (!payloadRoles.includes(UserRole.SUPER_ADMIN)) {
           res.writeHead(403, { 'Content-Type': 'text/plain' });
           res.end('Forbidden — SUPER_ADMIN role required');
           return;

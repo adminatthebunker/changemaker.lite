@@ -15,6 +15,7 @@ interface ListVideosQuery {
   search?: string;
   orientation?: 'H' | 'V';
   producers?: string;
+  isShort?: string;
 }
 
 export async function videosRoutes(fastify: FastifyInstance) {
@@ -30,9 +31,14 @@ export async function videosRoutes(fastify: FastifyInstance) {
       const search = request.query.search;
       const orientation = request.query.orientation;
       const producers = request.query.producers?.split(',').filter(Boolean);
+      const isShort = request.query.isShort;
 
       // Build Prisma WHERE clause
       const where: any = {};
+
+      if (isShort !== undefined) {
+        where.isShort = isShort === 'true';
+      }
 
       if (search) {
         where.title = {
@@ -70,6 +76,7 @@ export async function videosRoutes(fastify: FastifyInstance) {
           scheduledPublishAt: true,
           scheduledUnpublishAt: true,
           category: true,
+          isShort: true,
         },
         orderBy: {
           createdAt: 'desc',

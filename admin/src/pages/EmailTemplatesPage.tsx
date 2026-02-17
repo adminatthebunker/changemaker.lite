@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   Table,
   Button,
@@ -19,6 +19,7 @@ import {
   HistoryOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
+import { useOutletContext } from 'react-router-dom';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { api } from '@/lib/api';
@@ -28,6 +29,7 @@ import type {
   EmailTemplatesListParams,
   EmailTemplateCategory,
   PaginationMeta,
+  AppOutletContext,
 } from '@/types/api';
 import TestEmailModal from '@/components/email-templates/TestEmailModal';
 import VersionHistoryDrawer from '@/components/email-templates/VersionHistoryDrawer';
@@ -35,7 +37,7 @@ import EmailTemplateEditor from '@/components/email-templates/EmailTemplateEdito
 
 dayjs.extend(relativeTime);
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 const categoryOptions: { value: EmailTemplateCategory | 'ALL'; label: string }[] = [
   { value: 'ALL', label: 'All Categories' },
@@ -51,6 +53,7 @@ const activeOptions = [
 ];
 
 export default function EmailTemplatesPage() {
+  const { setPageHeader } = useOutletContext<AppOutletContext>();
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
@@ -247,6 +250,39 @@ export default function EmailTemplatesPage() {
     },
   ];
 
+  const headerActions = useMemo(() => (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <Input
+        placeholder="Search by name or key..."
+        prefix={<SearchOutlined />}
+        value={search}
+        onChange={(e) => handleSearchChange(e.target.value)}
+        style={{ width: 200 }}
+        allowClear
+        size="small"
+      />
+      <Select
+        value={categoryFilter}
+        onChange={setCategoryFilter}
+        options={categoryOptions}
+        style={{ width: 150 }}
+        size="small"
+      />
+      <Select
+        value={activeFilter}
+        onChange={setActiveFilter}
+        options={activeOptions}
+        style={{ width: 120 }}
+        size="small"
+      />
+    </div>
+  ), [search, categoryFilter, activeFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    setPageHeader({ title: 'Email Templates', actions: headerActions });
+    return () => setPageHeader(null);
+  }, [setPageHeader, headerActions]);
+
   // If editing a template, show the editor instead of the list
   if (editingTemplateId) {
     return (
@@ -259,37 +295,7 @@ export default function EmailTemplatesPage() {
 
   return (
     <div style={{ padding: '24px' }}>
-      <div style={{ marginBottom: 24 }}>
-        <Title level={2}>Email Templates</Title>
-        <Text type="secondary">
-          Manage email templates for campaigns, shifts, and system notifications
-        </Text>
-      </div>
-
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-        <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-          <Input
-            placeholder="Search by name or key..."
-            prefix={<SearchOutlined />}
-            value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            style={{ width: 300 }}
-            allowClear
-          />
-          <Select
-            value={categoryFilter}
-            onChange={setCategoryFilter}
-            options={categoryOptions}
-            style={{ width: 180 }}
-          />
-          <Select
-            value={activeFilter}
-            onChange={setActiveFilter}
-            options={activeOptions}
-            style={{ width: 150 }}
-          />
-        </div>
-
         <Table
           columns={columns}
           dataSource={templates}

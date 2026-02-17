@@ -1,0 +1,9 @@
+{{ORGANIZATION_NAME}} — Account Approved
+
+Hi {{RECIPIENT_NAME}},
+
+Your account has been approved. You can now log in and start using the platform.
+
+Log in: {{LOGIN_URL}}
+
+— {{ORGANIZATION_NAME}}

@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { UserRole, UserStatus } from '@prisma/client';
 import { prisma } from '../../../config/database';
 import { env } from '../../../config/env';
+import { hasAnyRole, ADMIN_ROLES as ADMIN_ROLE_LIST, getUserRoles } from '../../../utils/roles';
 
 // Extend FastifyRequest to include user
 declare module 'fastify' {
@@ -11,6 +12,7 @@ declare module 'fastify' {
       id: string;
       email: string;
       role: UserRole;
+      roles: UserRole[];
     };
   }
 }
@@ -19,6 +21,7 @@ interface TokenPayload {
   id: string;
   email: string;
   role: UserRole;
+  roles?: UserRole[];
 }
 
 /**
@@ -58,6 +61,7 @@ export async function authenticate(
       id: true,
       email: true,
       role: true,
+      roles: true,
       status: true,
       expiresAt: true,
     },
@@ -86,10 +90,12 @@ export async function authenticate(
   }
 
   // Attach user to request
+  const userRoles = getUserRoles(user);
   request.user = {
     id: user.id,
     email: user.email,
     role: user.role as UserRole,
+    roles: userRoles,
   };
 }
 
@@ -109,9 +115,8 @@ export async function requireAdminRole(
     return;
   }
 
-  // Check admin role (allow all admin roles)
-  const ADMIN_ROLES: UserRole[] = ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'];
-  if (!request.user || !ADMIN_ROLES.includes(request.user.role)) {
+  // Check admin role using multi-role utility
+  if (!request.user || !hasAnyRole(request.user, ADMIN_ROLE_LIST)) {
     return reply.status(403).send({
       error: 'Admin access required',
       code: 'ADMIN_REQUIRED'
@@ -145,15 +150,18 @@ export async function optionalAuth(
         id: true,
         email: true,
         role: true,
+        roles: true,
         status: true,
       },
     });
 
     if (user && user.status === UserStatus.ACTIVE) {
+      const userRoles = getUserRoles(user);
       request.user = {
         id: user.id,
         email: user.email,
         role: user.role as UserRole,
+        roles: userRoles,
       };
     }
   } catch {

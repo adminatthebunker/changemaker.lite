@@ -16,6 +16,8 @@ import { campaignEmailsPublicRouter, campaignEmailsAdminRouter } from './modules
 import { emailQueueRouter } from './modules/influence/email-queue/email-queue.routes';
 import { representativesRouter } from './modules/influence/representatives/representatives.routes';
 import { campaignPublicRouter } from './modules/influence/campaigns/campaigns-public.routes';
+import { campaignUserRouter } from './modules/influence/campaigns/campaigns-user.routes';
+import { campaignModerationRouter } from './modules/influence/campaigns/campaigns-moderation.routes';
 import { responseCampaignPublicRouter, responsesPublicRouter, responsesAdminRouter } from './modules/influence/responses/responses.routes';
 import { locationsAdminRouter, locationsPublicRouter } from './modules/map/locations/locations.routes';
 import { bulkGeocodeRouter } from './modules/map/locations/bulk-geocode.routes';
@@ -36,8 +38,10 @@ import { trackingVolunteerRouter, trackingAdminRouter } from './modules/map/trac
 import { geocodingRouter } from './modules/map/geocoding/geocoding.routes';
 import { pangolinRouter } from './modules/pangolin/pangolin.routes';
 import { narImportRouter } from './modules/map/locations/nar-import.routes';
+import { areaImportRouter } from './modules/map/locations/area-import.routes';
 import emailTemplatesRouter from './modules/email-templates/email-templates-admin.routes';
 import { observabilityRouter } from './modules/observability/observability.routes';
+import { dashboardRouter } from './modules/dashboard/dashboard.routes';
 import { initEncryption } from './utils/crypto';
 import { emailService } from './services/email.service';
 import { emailQueueService } from './services/email-queue.service';
@@ -46,6 +50,8 @@ import { startProxy, stopProxy } from './services/listmonk-proxy.service';
 import { pagesService } from './modules/pages/pages.service';
 import { canvassService } from './modules/map/canvass/canvass.service';
 import { trackingService } from './modules/map/tracking/tracking.service';
+import { verificationTokenService } from './services/verification-token.service';
+import { passwordResetTokenService } from './services/password-reset-token.service';
 
 const app = express();
 
@@ -113,6 +119,8 @@ app.use('/api/users', usersRouter);
 app.use('/api/campaigns', campaignPublicRouter);          // Public campaign details (no auth)
 app.use('/api/campaigns', responseCampaignPublicRouter);  // Public response routes (no auth)
 app.use('/api/campaigns', campaignEmailsPublicRouter);    // Public email routes (no auth)
+app.use('/api/campaigns', campaignUserRouter);             // User campaign submission (auth, non-temp)
+app.use('/api/campaigns', campaignModerationRouter);       // Moderation queue (admin auth)
 app.use('/api/campaigns', campaignEmailsAdminRouter);     // Admin email routes (auth required)
 app.use('/api/campaigns', campaignsRouter);               // Admin campaign CRUD (auth required)
 app.use('/api/responses', responsesPublicRouter);         // Public response actions (no auth)
@@ -123,6 +131,7 @@ app.use('/api/map/locations', locationsPublicRouter);    // Public map data (no 
 app.use('/api/map/locations', locationsAdminRouter);     // Admin location CRUD (auth required)
 app.use('/api/map/locations/bulk-geocode', bulkGeocodeRouter); // Bulk re-geocoding (admin auth required)
 app.use('/api/map/nar-import', narImportRouter);         // NAR server-side import (MAP_ADMIN+)
+app.use('/api/map/area-import', areaImportRouter);       // Area import from multiple sources (MAP_ADMIN+)
 app.use('/api/map/cuts', cutsPublicRouter);              // Public cut polygons (no auth)
 app.use('/api/map/cuts', cutsAdminRouter);               // Admin cut CRUD (auth required)
 app.use('/api/map/shifts', shiftsPublicRouter);          // Public shift listing + signup (no auth)
@@ -146,6 +155,7 @@ app.use('/api/map/tracking', trackingAdminRouter);        // Admin GPS tracking 
 app.use('/api/settings', siteSettingsRouter);              // Site settings (public GET, SUPER_ADMIN PUT)
 app.use('/api/pangolin', pangolinRouter);                  // Pangolin tunnel management (SUPER_ADMIN)
 app.use('/api/observability', observabilityRouter);        // Observability / monitoring (SUPER_ADMIN)
+app.use('/api/dashboard', dashboardRouter);                  // Dashboard summary (ADMIN roles)
 
 // --- Error Handler (must be last) ---
 app.use(errorHandler);
@@ -169,6 +179,14 @@ async function start() {
     emailQueueService.startWorker();
     geocodeQueueService.startWorker();
     startProxy();
+
+    // Clean expired verification/reset tokens on startup + hourly
+    verificationTokenService.cleanupExpiredTokens().catch(() => {});
+    passwordResetTokenService.cleanupExpiredTokens().catch(() => {});
+    setInterval(() => {
+      verificationTokenService.cleanupExpiredTokens().catch(() => {});
+      passwordResetTokenService.cleanupExpiredTokens().catch(() => {});
+    }, 60 * 60 * 1000);
 
     // Close abandoned canvass sessions on startup + hourly
     canvassService.closeAbandonedSessions().catch(() => {});

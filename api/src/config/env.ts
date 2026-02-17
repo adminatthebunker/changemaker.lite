@@ -114,6 +114,11 @@ const envSchema = z.object({
   // NAR (National Address Register)
   NAR_DATA_DIR: z.string().default('/data'),
 
+  // Overpass / Area Import
+  OVERPASS_API_URL: z.string().default('https://overpass-api.de/api/interpreter'),
+  OVERPASS_MIN_DELAY_MS: z.coerce.number().default(30000),
+  AREA_IMPORT_MAX_GRID_POINTS: z.coerce.number().default(500),
+
   // Media Management
   ENABLE_MEDIA_FEATURES: z.string().default('false'),
   MEDIA_API_PORT: z.coerce.number().default(4100),

@@ -1,6 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import { Spin, Result } from 'antd';
 import { useAuthStore } from '@/stores/auth.store';
+import { hasAnyRole } from '@/utils/roles';
 import type { UserRole } from '@/types/api';
 
 interface ProtectedRouteProps {
@@ -33,7 +34,7 @@ export default function ProtectedRoute({
     return <Navigate to="/login" replace />;
   }
 
-  if (requiredRoles && user && !requiredRoles.includes(user.role)) {
+  if (requiredRoles && user && !hasAnyRole(user, requiredRoles)) {
     return (
       <Result
         status="403"

@@ -1,20 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
-  Row,
-  Col,
-  Input,
-  Select,
   Spin,
   Empty,
   Pagination,
-  theme,
   Grid,
 } from 'antd';
-import { SearchOutlined } from '@ant-design/icons';
 import PublicVideoCard from '@/components/media/PublicVideoCard';
 import ExpandedVideoCard from '@/components/media/ExpandedVideoCard';
+import FeaturedPlaylistCarousel from '@/components/media/FeaturedPlaylistCarousel';
 import { mediaPublicApi } from '@/lib/media-public-api';
-import { useDebounce } from '@/hooks/useDebounce';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { ExpandedVideoProvider, useExpandedVideo } from '@/contexts/ExpandedVideoContext';
 
@@ -35,7 +29,7 @@ interface Video {
   createdAt: string;
 }
 
-interface Pagination {
+interface PaginationInfo {
   total: number;
   limit: number;
   offset: number;
@@ -43,29 +37,25 @@ interface Pagination {
 }
 
 function MediaGalleryContent() {
-  const { token } = theme.useToken();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const { category: urlCategory } = useParams<{ category?: string }>();
   const [searchParams] = useSearchParams();
   const { state: expandedState, expandVideo } = useExpandedVideo();
 
+  // Read search/sort from URL params (set by MediaBottomNav)
+  const search = searchParams.get('search') || '';
+  const sort = (searchParams.get('sort') as 'recent' | 'popular' | 'most_viewed') || 'recent';
+
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(true);
-  const [pagination, setPagination] = useState<Pagination>({
+  const [pagination, setPagination] = useState<PaginationInfo>({
     total: 0,
     limit: 24,
     offset: 0,
     hasMore: false,
   });
-
-  // Filters
-  const [searchInput, setSearchInput] = useState('');
-  const [sort, setSort] = useState<'recent' | 'popular' | 'most_viewed'>('recent');
   const [currentPage, setCurrentPage] = useState(1);
-
-  // Debounce search input
-  const debouncedSearch = useDebounce(searchInput, 300);
 
   // Fetch videos
   const fetchVideos = async () => {
@@ -83,8 +73,8 @@ function MediaGalleryContent() {
         params.category = urlCategory;
       }
 
-      if (debouncedSearch) {
-        params.search = debouncedSearch;
+      if (search) {
+        params.search = search;
       }
 
       const response = await mediaPublicApi.get('/public', { params });
@@ -98,32 +88,30 @@ function MediaGalleryContent() {
     }
   };
 
-  // Fetch on filter changes
+  // Fetch on filter changes (search/sort come from URL params via MediaBottomNav)
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, sort]);
+
   useEffect(() => {
     fetchVideos();
-  }, [urlCategory, debouncedSearch, sort, currentPage]);
+  }, [urlCategory, search, sort, currentPage]);
 
-  // Handle URL ?expanded=123 parameter on mount
+  // Handle URL ?expanded=123 parameter on initial load only
+  // (e.g., shared link or page refresh — not triggered by collapse)
+  const hasRestoredRef = useRef(false);
   useEffect(() => {
+    if (hasRestoredRef.current) return;
     const expandedId = searchParams.get('expanded');
-    if (expandedId && videos.length > 0 && !expandedState.videoId) {
+    if (expandedId && videos.length > 0) {
       const videoId = parseInt(expandedId, 10);
       const video = videos.find(v => v.id === videoId);
       if (video) {
+        hasRestoredRef.current = true;
         expandVideo(videoId, video);
       }
     }
-  }, [searchParams, videos, expandVideo, expandedState.videoId]);
-
-  const handleSortChange = (value: 'recent' | 'popular' | 'most_viewed') => {
-    setSort(value);
-    setCurrentPage(1); // Reset to first page
-  };
-
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchInput(e.target.value);
-    setCurrentPage(1); // Reset to first page
-  };
+  }, [videos]); // Only re-check when videos load
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
@@ -132,32 +120,8 @@ function MediaGalleryContent() {
 
   return (
     <div>
-      {/* Filters Bar */}
-      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-        <Col xs={24} sm={16} md={18}>
-          <Input
-            placeholder="Search videos by title..."
-            prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
-            value={searchInput}
-            onChange={handleSearchChange}
-            size="large"
-            allowClear
-          />
-        </Col>
-        <Col xs={24} sm={8} md={6}>
-          <Select
-            value={sort}
-            onChange={handleSortChange}
-            size="large"
-            style={{ width: '100%' }}
-            options={[
-              { value: 'recent', label: 'Most Recent' },
-              { value: 'popular', label: 'Most Popular' },
-              { value: 'most_viewed', label: 'Most Viewed' },
-            ]}
-          />
-        </Col>
-      </Row>
+      {/* Featured Playlists Carousel — only on main gallery page */}
+      {!urlCategory && !search && <FeaturedPlaylistCarousel />}
 
       {/* Loading State */}
       {loading && (
@@ -170,8 +134,8 @@ function MediaGalleryContent() {
       {!loading && videos.length === 0 && (
         <Empty
           description={
-            debouncedSearch
-              ? `No videos found for "${debouncedSearch}"`
+            search
+              ? `No videos found for "${search}"`
               : 'No videos available'
           }
           style={{ padding: 60 }}

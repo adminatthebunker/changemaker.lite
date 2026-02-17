@@ -1,9 +1,19 @@
 import { Card, Checkbox, Tag, Spin } from 'antd';
-import { ClockCircleOutlined, PlayCircleOutlined, CheckCircleOutlined } from '@ant-design/icons';
+import { ClockCircleOutlined, PlayCircleOutlined, CheckCircleOutlined, ThunderboltFilled } from '@ant-design/icons';
 import { useState } from 'react';
 import type { Video } from '@/types/media';
+import { getAuthCallbacks } from '@/lib/api';
 import VideoActions from './VideoActions';
 import ScheduleBadge from './ScheduleBadge';
+
+/** Append JWT access token as query param for <img>/<video> src URLs */
+function getAuthenticatedUrl(url: string): string {
+  const { getTokens } = getAuthCallbacks();
+  const { accessToken } = getTokens();
+  if (!accessToken) return url;
+  const separator = url.includes('?') ? '&' : '?';
+  return `${url}${separator}token=${accessToken}`;
+}
 
 interface VideoCardProps {
   video: Video;
@@ -15,6 +25,7 @@ interface VideoCardProps {
   onAnalytics?: (video: Video) => void;
   onSchedule?: (video: Video) => void;
   onDelete?: (video: Video) => void;
+  onAddToPlaylist?: (video: Video) => void;
   onRefresh?: () => void;
   onTogglePublish?: (video: Video) => void;
   showActions?: boolean;
@@ -30,6 +41,7 @@ export default function VideoCard({
   onAnalytics,
   onSchedule,
   onDelete,
+  onAddToPlaylist,
   onRefresh,
   onTogglePublish,
   showActions = true,
@@ -67,7 +79,7 @@ export default function VideoCard({
           {video.thumbnailUrl && !thumbnailError ? (
             <>
               <img
-                src={video.thumbnailUrl}
+                src={getAuthenticatedUrl(video.thumbnailUrl)}
                 alt={video.title}
                 style={{
                   position: 'absolute',
@@ -189,6 +201,7 @@ export default function VideoCard({
               onAnalytics={onAnalytics}
               onSchedule={onSchedule}
               onDelete={onDelete}
+              onAddToPlaylist={onAddToPlaylist}
               onRefresh={onRefresh}
             />
           )}
@@ -212,6 +225,29 @@ export default function VideoCard({
             <ClockCircleOutlined />
             {formatDuration(video.duration)}
           </div>
+
+          {/* Short video badge */}
+          {video.isShort && (
+            <div
+              style={{
+                position: 'absolute',
+                bottom: 8,
+                left: 8,
+                background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                color: '#fff',
+                padding: '2px 8px',
+                borderRadius: 4,
+                fontSize: 11,
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+            >
+              <ThunderboltFilled style={{ fontSize: 12 }} />
+              Short
+            </div>
+          )}
 
           {/* Select checkbox */}
           <div

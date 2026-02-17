@@ -1,12 +1,16 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
+import { z } from 'zod';
+import { UserRole, UserStatus } from '@prisma/client';
 import { usersService } from './users.service';
 import { createUserSchema, updateUserSchema, listUsersSchema } from './users.schemas';
 import { validate } from '../../middleware/validate';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
-
-const ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.INFLUENCE_ADMIN, UserRole.MAP_ADMIN];
+import { hasAnyRole, ADMIN_ROLES } from '../../utils/roles';
+import { prisma } from '../../config/database';
+import { emailService } from '../../services/email.service';
+import { env } from '../../config/env';
+import { logger } from '../../utils/logger';
 
 const router = Router();
 
@@ -34,10 +38,10 @@ router.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id as string;
-      const isAdmin = ADMIN_ROLES.includes(req.user!.role);
+      const isAdminUser = hasAnyRole(req.user!, ADMIN_ROLES);
       const isSelf = req.user!.id === id;
 
-      if (!isAdmin && !isSelf) {
+      if (!isAdminUser && !isSelf) {
         res.status(403).json({ error: { message: 'Insufficient permissions', code: 'FORBIDDEN' } });
         return;
       }
@@ -71,23 +75,101 @@ router.put(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id as string;
-      const isAdmin = ADMIN_ROLES.includes(req.user!.role);
+      const isAdminUser = hasAnyRole(req.user!, ADMIN_ROLES);
       const isSelf = req.user!.id === id;
 
-      if (!isAdmin && !isSelf) {
+      if (!isAdminUser && !isSelf) {
         res.status(403).json({ error: { message: 'Insufficient permissions', code: 'FORBIDDEN' } });
         return;
       }
 
-      // Non-admins cannot change role or status
-      if (!isAdmin) {
+      // Non-admins cannot change role, roles, or status
+      if (!isAdminUser) {
         delete req.body.role;
+        delete req.body.roles;
         delete req.body.status;
       }
 
       const parsed = updateUserSchema.parse(req.body);
       const user = await usersService.update(id, parsed);
       res.json(user);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// POST /api/users/:id/approve — approve pending user (admin only)
+const approveSchema = z.object({}).optional();
+
+router.post(
+  '/:id/approve',
+  requireRole(...ADMIN_ROLES),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id as string;
+      const user = await prisma.user.findUnique({ where: { id } });
+
+      if (!user) {
+        res.status(404).json({ error: { message: 'User not found', code: 'USER_NOT_FOUND' } });
+        return;
+      }
+
+      if (user.status !== UserStatus.PENDING_APPROVAL) {
+        res.status(400).json({ error: { message: 'User is not pending approval', code: 'INVALID_STATUS' } });
+        return;
+      }
+
+      await prisma.user.update({
+        where: { id },
+        data: { status: UserStatus.ACTIVE },
+      });
+
+      // Send approval notification email
+      const adminUrl = env.ADMIN_URL || 'http://localhost:3000';
+      await emailService.sendAccountApprovedEmail({
+        recipientEmail: user.email,
+        recipientName: user.name || 'there',
+        loginUrl: `${adminUrl}/login`,
+      }).catch(err => logger.error('Failed to send approval email:', err));
+
+      res.json({ message: 'User approved', userId: id });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// POST /api/users/:id/reject — reject pending user (admin only)
+const rejectSchema = z.object({
+  reason: z.string().max(500).optional(),
+});
+
+router.post(
+  '/:id/reject',
+  requireRole(...ADMIN_ROLES),
+  validate(rejectSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id as string;
+      const user = await prisma.user.findUnique({ where: { id } });
+
+      if (!user) {
+        res.status(404).json({ error: { message: 'User not found', code: 'USER_NOT_FOUND' } });
+        return;
+      }
+
+      if (user.status !== UserStatus.PENDING_APPROVAL) {
+        res.status(400).json({ error: { message: 'User is not pending approval', code: 'INVALID_STATUS' } });
+        return;
+      }
+
+      await prisma.user.update({
+        where: { id },
+        data: { status: UserStatus.INACTIVE },
+      });
+
+      res.json({ message: 'User rejected', userId: id });
     } catch (err) {
       next(err);
     }

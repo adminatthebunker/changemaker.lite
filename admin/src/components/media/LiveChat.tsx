@@ -19,6 +19,7 @@ import {
 } from '@ant-design/icons';
 import { useMediaAuth } from '@/contexts/MediaAuthContext';
 import { mediaPublicApi } from '@/lib/media-public-api';
+import { mediaApi } from '@/lib/media-api';
 
 const { Text } = Typography;
 const { TextArea } = Input;
@@ -163,7 +164,7 @@ export default function LiveChat({
     if (!isOpen || eventSourceRef.current) return;
 
     // Use relative URL to go through nginx proxy
-    const sseUrl = `/media/public/${videoId}/stream`;
+    const sseUrl = `/media/public/${videoId}/chat-stream`;
 
     const eventSource = new EventSource(sseUrl);
 
@@ -260,13 +261,24 @@ export default function LiveChat({
     };
   }, []);
 
+  // Mark thread as read when chat opens
+  const markAsRead = useCallback(async () => {
+    if (!isAuthenticated) return;
+    try {
+      await mediaApi.post(`/media/chat/threads/${videoId}/read`);
+    } catch {
+      // Non-critical
+    }
+  }, [videoId, isAuthenticated]);
+
   // Fetch timeline and setup SSE when component opens
   useEffect(() => {
     if (isOpen) {
       fetchInitialTimeline();
       setupSSE();
+      markAsRead();
     }
-  }, [isOpen, videoId, setupSSE]);
+  }, [isOpen, videoId, setupSSE, markAsRead]);
 
   // Handle comment submission
   const handleSubmitComment = async () => {

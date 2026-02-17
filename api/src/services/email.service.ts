@@ -439,6 +439,261 @@ class EmailService {
     });
   }
 
+  /** Check whether production SMTP is configured (not mailhog test mode) */
+  async isSmtpConfigured(): Promise<boolean> {
+    try {
+      const settings = await siteSettingsService.get();
+      return settings.smtpActiveProvider === 'production' && !!settings.smtpHost;
+    } catch {
+      return env.SMTP_HOST !== 'mailhog-changemaker' && !!env.SMTP_HOST;
+    }
+  }
+
+  async sendVerificationEmail(options: {
+    recipientEmail: string;
+    recipientName: string;
+    verificationUrl: string;
+  }): Promise<SendEmailResult> {
+    const orgName = await this.getOrganizationName();
+    const vars: Record<string, string> = {
+      RECIPIENT_NAME: options.recipientName || 'there',
+      VERIFICATION_URL: options.verificationUrl,
+      ORGANIZATION_NAME: orgName,
+      EXPIRY_HOURS: '24',
+    };
+
+    const dbTemplate = await this.loadTemplateFromDatabase('email-verification');
+
+    let html: string, text: string, subject: string;
+    if (dbTemplate) {
+      html = await this.processTemplate(dbTemplate.html, vars);
+      text = await this.processTextTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+    } else {
+      const htmlTemplate = this.loadTemplate('email-verification', 'html');
+      const txtTemplate = this.loadTemplate('email-verification', 'txt');
+      html = await this.processTemplate(htmlTemplate, vars);
+      text = await this.processTextTemplate(txtTemplate, vars);
+      subject = `Verify your email — ${orgName}`;
+    }
+
+    return this.sendEmail({
+      to: options.recipientEmail,
+      subject,
+      html,
+      text,
+    });
+  }
+
+  async sendPasswordResetEmail(options: {
+    recipientEmail: string;
+    recipientName: string;
+    resetUrl: string;
+  }): Promise<SendEmailResult> {
+    const orgName = await this.getOrganizationName();
+    const vars: Record<string, string> = {
+      RECIPIENT_NAME: options.recipientName || 'there',
+      RESET_URL: options.resetUrl,
+      ORGANIZATION_NAME: orgName,
+    };
+
+    const dbTemplate = await this.loadTemplateFromDatabase('password-reset');
+
+    let html: string, text: string, subject: string;
+    if (dbTemplate) {
+      html = await this.processTemplate(dbTemplate.html, vars);
+      text = await this.processTextTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+    } else {
+      const htmlTemplate = this.loadTemplate('password-reset', 'html');
+      const txtTemplate = this.loadTemplate('password-reset', 'txt');
+      html = await this.processTemplate(htmlTemplate, vars);
+      text = await this.processTextTemplate(txtTemplate, vars);
+      subject = `Reset your password — ${orgName}`;
+    }
+
+    return this.sendEmail({
+      to: options.recipientEmail,
+      subject,
+      html,
+      text,
+    });
+  }
+
+  async sendAccountApprovedEmail(options: {
+    recipientEmail: string;
+    recipientName: string;
+    loginUrl: string;
+  }): Promise<SendEmailResult> {
+    const orgName = await this.getOrganizationName();
+    const vars: Record<string, string> = {
+      RECIPIENT_NAME: options.recipientName || 'there',
+      LOGIN_URL: options.loginUrl,
+      ORGANIZATION_NAME: orgName,
+    };
+
+    const dbTemplate = await this.loadTemplateFromDatabase('account-approved');
+
+    let html: string, text: string, subject: string;
+    if (dbTemplate) {
+      html = await this.processTemplate(dbTemplate.html, vars);
+      text = await this.processTextTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+    } else {
+      const htmlTemplate = this.loadTemplate('account-approved', 'html');
+      const txtTemplate = this.loadTemplate('account-approved', 'txt');
+      html = await this.processTemplate(htmlTemplate, vars);
+      text = await this.processTextTemplate(txtTemplate, vars);
+      subject = `Account approved — ${orgName}`;
+    }
+
+    return this.sendEmail({
+      to: options.recipientEmail,
+      subject,
+      html,
+      text,
+    });
+  }
+
+  async sendPendingApprovalNotification(options: {
+    adminEmails: string[];
+    newUserEmail: string;
+    newUserName: string;
+  }): Promise<void> {
+    const orgName = await this.getOrganizationName();
+    const adminUrl = env.ADMIN_URL || 'http://localhost:3000';
+    const vars: Record<string, string> = {
+      NEW_USER_NAME: options.newUserName || '(not provided)',
+      NEW_USER_EMAIL: options.newUserEmail,
+      REGISTERED_AT: new Date().toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric' }),
+      ADMIN_URL: `${adminUrl}/app/users?status=PENDING_APPROVAL`,
+      ORGANIZATION_NAME: orgName,
+    };
+
+    const dbTemplate = await this.loadTemplateFromDatabase('account-pending-approval');
+
+    let html: string, text: string, subject: string;
+    if (dbTemplate) {
+      html = await this.processTemplate(dbTemplate.html, vars);
+      text = await this.processTextTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+    } else {
+      const htmlTemplate = this.loadTemplate('account-pending-approval', 'html');
+      const txtTemplate = this.loadTemplate('account-pending-approval', 'txt');
+      html = await this.processTemplate(htmlTemplate, vars);
+      text = await this.processTextTemplate(txtTemplate, vars);
+      subject = `New user awaiting approval — ${orgName}`;
+    }
+
+    for (const email of options.adminEmails) {
+      await this.sendEmail({
+        to: email,
+        subject,
+        html,
+        text,
+      });
+    }
+  }
+
+  async sendShiftSignupConfirmation(options: {
+    recipientEmail: string;
+    recipientName: string;
+    shiftTitle: string;
+    shiftDate: string;
+    shiftTime: string;
+    shiftLocation: string;
+    isNewUser: boolean;
+    tempPassword?: string;
+    loginUrl: string;
+  }): Promise<SendEmailResult> {
+    const orgName = await this.getOrganizationName();
+    const vars: Record<string, string> = {
+      USER_NAME: options.recipientName,
+      USER_EMAIL: options.recipientEmail,
+      SHIFT_TITLE: options.shiftTitle,
+      SHIFT_DATE: options.shiftDate,
+      SHIFT_TIME: options.shiftTime,
+      SHIFT_LOCATION: options.shiftLocation,
+      IS_NEW_USER: options.isNewUser ? 'true' : '',
+      TEMP_PASSWORD: options.tempPassword || '',
+      LOGIN_URL: options.loginUrl,
+      ORGANIZATION_NAME: orgName,
+    };
+
+    const dbTemplate = await this.loadTemplateFromDatabase('shift-signup-confirmation');
+
+    let html: string, text: string, subject: string;
+    if (dbTemplate) {
+      html = await this.processTemplate(dbTemplate.html, vars);
+      text = await this.processTextTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+    } else {
+      const htmlTemplate = this.loadTemplate('shift-signup-confirmation', 'html');
+      const txtTemplate = this.loadTemplate('shift-signup-confirmation', 'txt');
+      html = await this.processTemplate(htmlTemplate, vars);
+      text = await this.processTextTemplate(txtTemplate, vars);
+      subject = `Signup Confirmed — ${options.shiftTitle}`;
+    }
+
+    return this.sendEmail({
+      to: options.recipientEmail,
+      subject,
+      html,
+      text,
+    });
+  }
+
+  async sendShiftDetailsEmail(options: {
+    recipientEmail: string;
+    recipientName: string;
+    shiftTitle: string;
+    shiftDate: string;
+    shiftStartTime: string;
+    shiftEndTime: string;
+    shiftLocation: string;
+    shiftDescription: string;
+    currentVolunteers: number;
+    maxVolunteers: number;
+    shiftStatus: string;
+  }): Promise<SendEmailResult> {
+    const orgName = await this.getOrganizationName();
+    const vars: Record<string, string> = {
+      USER_NAME: options.recipientName,
+      SHIFT_TITLE: options.shiftTitle,
+      SHIFT_DATE: options.shiftDate,
+      SHIFT_START_TIME: options.shiftStartTime,
+      SHIFT_END_TIME: options.shiftEndTime,
+      SHIFT_LOCATION: options.shiftLocation,
+      SHIFT_DESCRIPTION: options.shiftDescription,
+      CURRENT_VOLUNTEERS: options.currentVolunteers.toString(),
+      MAX_VOLUNTEERS: options.maxVolunteers.toString(),
+      SHIFT_STATUS: options.shiftStatus,
+      ORGANIZATION_NAME: orgName,
+    };
+
+    const dbTemplate = await this.loadTemplateFromDatabase('shift-details');
+
+    let html: string, text: string, subject: string;
+    if (dbTemplate) {
+      html = await this.processTemplate(dbTemplate.html, vars);
+      text = await this.processTextTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+    } else {
+      const htmlTemplate = this.loadTemplate('shift-details', 'html');
+      const txtTemplate = this.loadTemplate('shift-details', 'txt');
+      html = await this.processTemplate(htmlTemplate, vars);
+      text = await this.processTextTemplate(txtTemplate, vars);
+      subject = `Shift Details — ${options.shiftTitle}`;
+    }
+
+    return this.sendEmail({
+      to: options.recipientEmail,
+      subject,
+      html,
+      text,
+    });
+  }
+
   async sendResponseVerification(options: {
     recipientEmail: string;
     campaignTitle: string;

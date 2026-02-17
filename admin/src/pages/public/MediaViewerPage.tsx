@@ -17,12 +17,15 @@ import {
   LikeFilled,
   EyeOutlined,
   ArrowLeftOutlined,
+  PlusOutlined,
 } from '@ant-design/icons';
 import VideoPlayer from '@/components/media/VideoPlayer';
 import ReactionButtons from '@/components/media/ReactionButtons';
 import CommentSection from '@/components/media/CommentSection';
 import PublicVideoCard from '@/components/media/PublicVideoCard';
+import AddToPlaylistModal from '@/components/media/AddToPlaylistModal';
 import { mediaPublicApi, getOrCreateSessionId } from '@/lib/media-public-api';
+import { useAuthStore } from '@/stores/auth.store';
 
 const { Title, Text } = Typography;
 
@@ -52,7 +55,9 @@ export default function MediaViewerPage() {
   const [loading, setLoading] = useState(true);
   const [upvoted, setUpvoted] = useState(false);
   const [upvoting, setUpvoting] = useState(false);
+  const [addToPlaylistOpen, setAddToPlaylistOpen] = useState(false);
   const currentTime = 0; // TODO: Track video playback time
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 
   const videoId = parseInt(id || '0', 10);
 
@@ -66,8 +71,7 @@ export default function MediaViewerPage() {
 
         // Check if locked and user not authenticated
         if (response.data.video.isLocked) {
-          const accessToken = localStorage.getItem('accessToken');
-          if (!accessToken) {
+          if (!useAuthStore.getState().isAuthenticated) {
             Modal.confirm({
               title: 'Login Required',
               content: 'This video is locked. Please log in to watch.',
@@ -255,6 +259,16 @@ export default function MediaViewerPage() {
             {formatCount(video.upvoteCount)}
           </Button>
 
+          {isAuthenticated && (
+            <Button
+              icon={<PlusOutlined />}
+              size="large"
+              onClick={() => setAddToPlaylistOpen(true)}
+            >
+              Playlist
+            </Button>
+          )}
+
           <Tag color="purple" style={{ fontSize: 14, padding: '4px 12px' }}>
             {video.category}
           </Tag>
@@ -299,6 +313,13 @@ export default function MediaViewerPage() {
       <div>
         <CommentSection videoId={videoId} />
       </div>
+
+      {/* Add to Playlist Modal */}
+      <AddToPlaylistModal
+        videoId={videoId}
+        open={addToPlaylistOpen}
+        onClose={() => setAddToPlaylistOpen(false)}
+      />
     </div>
   );
 }

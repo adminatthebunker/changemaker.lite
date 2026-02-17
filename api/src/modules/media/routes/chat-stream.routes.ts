@@ -25,7 +25,7 @@ export async function chatStreamRoutes(fastify: FastifyInstance) {
    * SSE endpoint for real-time chat updates
    */
   fastify.get(
-    '/public/:id/stream',
+    '/public/:id/chat-stream',
     async (
       request: FastifyRequest<{ Params: { id: string } }>,
       reply: FastifyReply

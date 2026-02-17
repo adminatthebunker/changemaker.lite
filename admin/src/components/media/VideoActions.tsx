@@ -13,6 +13,7 @@ import {
   MoreOutlined,
   LinkOutlined,
   ClockCircleOutlined,
+  OrderedListOutlined,
 } from '@ant-design/icons';
 import { useState } from 'react';
 import type { Video } from '@/types/media';
@@ -25,6 +26,7 @@ interface VideoActionsProps {
   onAnalytics?: (video: Video) => void;
   onSchedule?: (video: Video) => void;
   onDelete?: (video: Video) => void;
+  onAddToPlaylist?: (video: Video) => void;
   onRefresh?: () => void;
 }
 
@@ -35,6 +37,7 @@ export default function VideoActions({
   onAnalytics,
   onSchedule,
   onDelete,
+  onAddToPlaylist,
   onRefresh,
 }: VideoActionsProps) {
   const [loading, setLoading] = useState(false);
@@ -162,6 +165,12 @@ export default function VideoActions({
 
   // Overflow menu items
   const menuItems = [
+    {
+      key: 'add-to-playlist',
+      label: 'Add to Playlist',
+      icon: <OrderedListOutlined />,
+      onClick: () => onAddToPlaylist?.(video),
+    },
     {
       key: 'duplicate',
       label: 'Duplicate',

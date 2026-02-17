@@ -3,8 +3,53 @@ import { createReadStream, stat } from 'fs';
 import { access, readFile } from 'fs/promises';
 import { join } from 'path';
 import { lookup } from 'mime-types';
+import jwt from 'jsonwebtoken';
+import { UserRole, UserStatus } from '@prisma/client';
 import { prisma } from '../../../config/database';
+import { env } from '../../../config/env';
 import { logger } from '../../../utils/logger';
+import { hasAnyRole, ADMIN_ROLES } from '../../../utils/roles';
+
+/**
+ * Check if the request is from an authenticated admin user.
+ * Supports JWT from Authorization header or ?token= query parameter
+ * (needed for <video src> and <img src> which can't send headers).
+ */
+async function isAdminRequest(request: FastifyRequest): Promise<boolean> {
+  try {
+    // Extract token from Authorization header (priority) or query param (fallback)
+    let token: string | undefined;
+    const authHeader = request.headers.authorization;
+    if (authHeader?.startsWith('Bearer ')) {
+      token = authHeader.substring(7);
+    } else {
+      const query = request.query as Record<string, string | undefined>;
+      token = query.token;
+    }
+
+    if (!token) return false;
+
+    // Verify JWT signature
+    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET) as {
+      id: string;
+      role: UserRole;
+      roles?: UserRole[];
+    };
+
+    // Check admin role from token (multi-role aware)
+    if (!hasAnyRole(payload, ADMIN_ROLES)) return false;
+
+    // Verify user is still active in DB
+    const user = await prisma.user.findUnique({
+      where: { id: payload.id },
+      select: { status: true },
+    });
+
+    return user?.status === UserStatus.ACTIVE;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Parse range header for video seeking
@@ -53,13 +98,12 @@ export async function videoStreamingRoutes(fastify: FastifyInstance) {
           return reply.code(400).send({ message: 'Invalid video ID' });
         }
 
-        // Fetch video from database (only published, unlocked videos for public access)
+        // Admin bypass: skip publication filter for authenticated admin users
+        const admin = await isAdminRequest(request);
         const video = await prisma.video.findFirst({
-          where: {
-            id: videoId,
-            isPublished: true,
-            isLocked: false,
-          },
+          where: admin
+            ? { id: videoId }
+            : { id: videoId, isPublished: true, isLocked: false },
         });
 
         if (!video) {
@@ -155,13 +199,12 @@ export async function videoStreamingRoutes(fastify: FastifyInstance) {
           return reply.code(400).send({ message: 'Invalid video ID' });
         }
 
-        // Fetch video from database (only published, unlocked videos for public access)
+        // Admin bypass: skip publication filter for authenticated admin users
+        const admin = await isAdminRequest(request);
         const video = await prisma.video.findFirst({
-          where: {
-            id: videoId,
-            isPublished: true,
-            isLocked: false,
-          },
+          where: admin
+            ? { id: videoId }
+            : { id: videoId, isPublished: true, isLocked: false },
         });
 
         if (!video) {
@@ -222,13 +265,12 @@ export async function videoStreamingRoutes(fastify: FastifyInstance) {
           return reply.code(400).send({ message: 'Invalid video ID' });
         }
 
-        // Fetch video from database (only published, unlocked videos for public access)
+        // Admin bypass: skip publication filter for authenticated admin users
+        const admin = await isAdminRequest(request);
         const video = await prisma.video.findFirst({
-          where: {
-            id: videoId,
-            isPublished: true,
-            isLocked: false,
-          },
+          where: admin
+            ? { id: videoId }
+            : { id: videoId, isPublished: true, isLocked: false },
         });
 
         if (!video) {

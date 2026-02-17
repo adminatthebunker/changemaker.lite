@@ -17,6 +17,7 @@ const UpdateVideoSchema = z.object({
   tags: z.array(z.string().max(100)).max(50).nullable().optional(),
   quality: z.string().max(50).nullable().optional(),
   position: z.number().int().min(0).nullable().optional(),
+  isShort: z.boolean().optional(),
 });
 
 export async function videoActionsRoutes(fastify: FastifyInstance) {
@@ -53,6 +54,7 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
         if (updates.tags !== undefined) data.tags = updates.tags;
         if (updates.quality !== undefined) data.quality = updates.quality;
         if (updates.position !== undefined) data.position = updates.position;
+        if (updates.isShort !== undefined) data.isShort = updates.isShort;
 
         const updatedVideo = await prisma.video.update({
           where: { id: videoId },

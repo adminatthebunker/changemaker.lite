@@ -3,7 +3,6 @@ import { Prisma, ShiftStatus, SignupStatus, SignupSource } from '@prisma/client'
 import { prisma } from '../../../config/database';
 import { AppError } from '../../../middleware/error-handler';
 import { emailService } from '../../../services/email.service';
-import { siteSettingsService } from '../../settings/settings.service';
 import { env } from '../../../config/env';
 import { logger } from '../../../utils/logger';
 import { recordShiftSignup } from '../../../utils/metrics';
@@ -326,6 +325,7 @@ export const shiftsService = {
           name: data.name,
           phone: data.phone,
           role: 'TEMP',
+          roles: JSON.parse(JSON.stringify(['TEMP'])),
           createdVia: 'PUBLIC_SHIFT_SIGNUP',
           expiresAt: shiftDate,
         },
@@ -388,32 +388,16 @@ export const shiftsService = {
         day: 'numeric',
       });
 
-      const htmlTemplate = emailService.loadTemplate('shift-signup-confirmation', 'html');
-      const txtTemplate = emailService.loadTemplate('shift-signup-confirmation', 'txt');
-      let orgName = 'Changemaker Lite';
-      try { orgName = (await siteSettingsService.get()).organizationName || orgName; } catch { /* use default */ }
-
-      const vars: Record<string, string> = {
-        USER_NAME: data.name,
-        USER_EMAIL: data.email,
-        SHIFT_TITLE: shift.title,
-        SHIFT_DATE: dateStr,
-        SHIFT_TIME: `${shift.startTime} — ${shift.endTime}`,
-        SHIFT_LOCATION: shift.location || 'TBD',
-        IS_NEW_USER: isNewUser ? 'true' : '',
-        TEMP_PASSWORD: tempPassword || '',
-        LOGIN_URL: `${env.CORS_ORIGINS.split(',')[0].trim()}/login`,
-        ORGANIZATION_NAME: orgName,
-      };
-
-      const html = emailService.processTemplate(htmlTemplate, vars);
-      const text = emailService.processTemplate(txtTemplate, vars);
-
-      await emailService.sendEmail({
-        to: data.email,
-        subject: `Signup Confirmed — ${shift.title}`,
-        html,
-        text,
+      await emailService.sendShiftSignupConfirmation({
+        recipientEmail: data.email,
+        recipientName: data.name,
+        shiftTitle: shift.title,
+        shiftDate: dateStr,
+        shiftTime: `${shift.startTime} — ${shift.endTime}`,
+        shiftLocation: shift.location || 'TBD',
+        isNewUser,
+        tempPassword,
+        loginUrl: `${env.CORS_ORIGINS.split(',')[0].trim()}/login`,
       });
     } catch (err) {
       logger.error('Failed to send shift signup confirmation email:', err);
@@ -561,32 +545,16 @@ export const shiftsService = {
       const dateStr = shiftDate.toLocaleDateString('en-CA', {
         weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
       });
-      const htmlTemplate = emailService.loadTemplate('shift-signup-confirmation', 'html');
-      const txtTemplate = emailService.loadTemplate('shift-signup-confirmation', 'txt');
-      let orgName = 'Changemaker Lite';
-      try { orgName = (await siteSettingsService.get()).organizationName || orgName; } catch { /* default */ }
 
-      const vars: Record<string, string> = {
-        USER_NAME: user.name || user.email,
-        USER_EMAIL: user.email,
-        SHIFT_TITLE: shift.title,
-        SHIFT_DATE: dateStr,
-        SHIFT_TIME: `${shift.startTime} — ${shift.endTime}`,
-        SHIFT_LOCATION: shift.location || 'TBD',
-        IS_NEW_USER: '',
-        TEMP_PASSWORD: '',
-        LOGIN_URL: `${env.CORS_ORIGINS.split(',')[0].trim()}/login`,
-        ORGANIZATION_NAME: orgName,
-      };
-
-      const html = emailService.processTemplate(htmlTemplate, vars);
-      const text = emailService.processTemplate(txtTemplate, vars);
-
-      await emailService.sendEmail({
-        to: user.email,
-        subject: `Signup Confirmed — ${shift.title}`,
-        html,
-        text,
+      await emailService.sendShiftSignupConfirmation({
+        recipientEmail: user.email,
+        recipientName: user.name || user.email,
+        shiftTitle: shift.title,
+        shiftDate: dateStr,
+        shiftTime: `${shift.startTime} — ${shift.endTime}`,
+        shiftLocation: shift.location || 'TBD',
+        isNewUser: false,
+        loginUrl: `${env.CORS_ORIGINS.split(',')[0].trim()}/login`,
       });
     } catch (err) {
       logger.error('Failed to send volunteer shift signup confirmation email:', err);
@@ -703,38 +671,23 @@ export const shiftsService = {
       day: 'numeric',
     });
 
-    const htmlTemplate = emailService.loadTemplate('shift-details', 'html');
-    const txtTemplate = emailService.loadTemplate('shift-details', 'txt');
-    let orgName = 'Changemaker Lite';
-    try { orgName = (await siteSettingsService.get()).organizationName || orgName; } catch { /* use default */ }
-
     let sent = 0;
     let failed = 0;
 
     for (const signup of shift.signups) {
       try {
-        const vars: Record<string, string> = {
-          USER_NAME: signup.userName || signup.userEmail,
-          SHIFT_TITLE: shift.title,
-          SHIFT_DATE: dateStr,
-          SHIFT_START_TIME: shift.startTime,
-          SHIFT_END_TIME: shift.endTime,
-          SHIFT_LOCATION: shift.location || 'TBD',
-          SHIFT_DESCRIPTION: shift.description || '',
-          CURRENT_VOLUNTEERS: shift.currentVolunteers.toString(),
-          MAX_VOLUNTEERS: shift.maxVolunteers.toString(),
-          SHIFT_STATUS: shift.status,
-          ORGANIZATION_NAME: orgName,
-        };
-
-        const html = emailService.processTemplate(htmlTemplate, vars);
-        const text = emailService.processTemplate(txtTemplate, vars);
-
-        const result = await emailService.sendEmail({
-          to: signup.userEmail,
-          subject: `Shift Details — ${shift.title}`,
-          html,
-          text,
+        const result = await emailService.sendShiftDetailsEmail({
+          recipientEmail: signup.userEmail,
+          recipientName: signup.userName || signup.userEmail,
+          shiftTitle: shift.title,
+          shiftDate: dateStr,
+          shiftStartTime: shift.startTime,
+          shiftEndTime: shift.endTime,
+          shiftLocation: shift.location || 'TBD',
+          shiftDescription: shift.description || '',
+          currentVolunteers: shift.currentVolunteers,
+          maxVolunteers: shift.maxVolunteers,
+          shiftStatus: shift.status,
         });
 
         if (result.success) {

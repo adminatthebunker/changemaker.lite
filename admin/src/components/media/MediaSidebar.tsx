@@ -1,11 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Typography, Space, Tooltip } from 'antd';
+import { Typography, Space, Tooltip, Badge, theme } from 'antd';
 import {
   HomeOutlined,
   ThunderboltOutlined,
   VideoCameraOutlined,
-  AppstoreOutlined,
   StarOutlined,
   PlayCircleOutlined,
   TeamOutlined,
@@ -14,12 +13,15 @@ import {
   LoginOutlined,
   LogoutOutlined,
   BarChartOutlined,
+  MessageOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   DownOutlined,
   RightOutlined,
 } from '@ant-design/icons';
 import { useAuthStore } from '@/stores/auth.store';
+import { hexToRgba } from '@/utils/color';
+import { mediaApi } from '@/lib/media-api';
 
 const { Text } = Typography;
 
@@ -28,6 +30,17 @@ interface NavItem {
   label: string;
   icon: React.ReactNode;
   path: string;
+}
+
+interface ChatThread {
+  mediaId: number;
+  videoTitle: string;
+  unreadCount: number;
+  lastMessage: {
+    content: string;
+    userName: string;
+    createdAt: string;
+  } | null;
 }
 
 interface SectionState {
@@ -40,6 +53,7 @@ interface SectionState {
 export default function MediaSidebar() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { token } = theme.useToken();
 
   // Only hydrate auth if tokens exist (prevents 401 errors on public pages)
   const user = useAuthStore((state) => state.user);
@@ -47,11 +61,9 @@ export default function MediaSidebar() {
   const hydrate = useAuthStore((state) => state.hydrate);
 
   useEffect(() => {
-    // Check if auth tokens exist before attempting to hydrate
-    const accessToken = localStorage.getItem('access_token');
-    const refreshToken = localStorage.getItem('refresh_token');
-
-    if (accessToken || refreshToken) {
+    // Check if auth data exists before attempting to hydrate
+    const authData = localStorage.getItem('cml-auth');
+    if (authData) {
       hydrate();
     }
   }, [hydrate]);
@@ -70,8 +82,29 @@ export default function MediaSidebar() {
       : { content: true, activity: true, online: true, account: true };
   });
 
-  // Mock data for activity feed (currently empty)
-  const recentVideos: any[] = [];
+  // Chat threads state
+  const [chatThreads, setChatThreads] = useState<ChatThread[]>([]);
+
+  const fetchChatThreads = useCallback(async () => {
+    if (!user) return;
+    try {
+      const { data } = await mediaApi.get('/media/chat/threads', { params: { limit: '5' } });
+      setChatThreads(data.threads || []);
+    } catch {
+      // Silent fail for sidebar data
+    }
+  }, [user]);
+
+  // Fetch chat threads periodically when user is logged in
+  useEffect(() => {
+    if (user) {
+      fetchChatThreads();
+      const interval = setInterval(fetchChatThreads, 30000); // Refresh every 30s
+      return () => clearInterval(interval);
+    } else {
+      setChatThreads([]);
+    }
+  }, [user, fetchChatThreads]);
 
   // Save collapse state to localStorage
   useEffect(() => {
@@ -82,26 +115,26 @@ export default function MediaSidebar() {
     localStorage.setItem('media_sidebar_sections', JSON.stringify(sections));
   }, [sections]);
 
+  // Derived hover colors
+  const hoverBg = hexToRgba(token.colorPrimary, 0.1);
+  const userInfoBg = hexToRgba(token.colorPrimary, 0.05);
+
   // Navigation items
   const navItems: NavItem[] = [
     { key: 'all', label: 'All', icon: <HomeOutlined />, path: '/gallery' },
     { key: 'shorts', label: 'Shorts', icon: <ThunderboltOutlined />, path: '/gallery/shorts' },
     { key: 'videos', label: 'Videos', icon: <VideoCameraOutlined />, path: '/gallery/videos' },
-    {
-      key: 'compilations',
-      label: 'Compilations',
-      icon: <AppstoreOutlined />,
-      path: '/gallery/compilations',
-    },
-    { key: 'curated', label: 'Curated', icon: <StarOutlined />, path: '/gallery/curated' },
+{ key: 'curated', label: 'Curated', icon: <StarOutlined />, path: '/gallery/curated' },
     { key: 'playback', label: 'Playback', icon: <PlayCircleOutlined />, path: '/gallery/playback' },
   ];
 
-  // Determine active nav item from current path
+  // Determine active nav item from current path (longest match wins)
   const getActiveKey = () => {
     const path = location.pathname;
     if (path === '/gallery') return 'all';
-    const match = navItems.find((item) => path.startsWith(item.path));
+    const match = [...navItems]
+      .sort((a, b) => b.path.length - a.path.length)
+      .find((item) => path.startsWith(item.path));
     return match ? match.key : 'all';
   };
 
@@ -131,7 +164,7 @@ export default function MediaSidebar() {
       style={{
         width: sidebarWidth,
         height: '100vh',
-        background: '#18181b', // zinc-900
+        background: token.colorBgContainer,
         borderRight: '1px solid rgba(255,255,255,0.06)',
         display: 'flex',
         flexDirection: 'column',
@@ -157,7 +190,7 @@ export default function MediaSidebar() {
               strong
               style={{
                 fontSize: 18,
-                color: '#9333ea',
+                color: token.colorPrimary,
                 letterSpacing: '0.5px',
               }}
             >
@@ -178,7 +211,7 @@ export default function MediaSidebar() {
           <PlayCircleOutlined
             style={{
               fontSize: 24,
-              color: '#9333ea',
+              color: token.colorPrimary,
             }}
           />
         )}
@@ -245,7 +278,7 @@ export default function MediaSidebar() {
                         padding: collapsed ? '12px 0' : '12px 16px',
                         margin: collapsed ? '4px 0' : '2px 0',
                         cursor: 'pointer',
-                        background: isActive ? '#9333ea' : 'transparent',
+                        background: isActive ? token.colorPrimary : 'transparent',
                         borderRadius: collapsed ? 0 : 8,
                         color: isActive
                           ? '#fff'
@@ -255,7 +288,7 @@ export default function MediaSidebar() {
                       }}
                       onMouseEnter={(e) => {
                         if (!isActive) {
-                          e.currentTarget.style.background = 'rgba(147, 51, 234, 0.1)';
+                          e.currentTarget.style.background = hoverBg;
                         }
                       }}
                       onMouseLeave={(e) => {
@@ -306,7 +339,7 @@ export default function MediaSidebar() {
                   letterSpacing: '1px',
                 }}
               >
-                ACTIVITY
+                MY CHATS
               </Text>
               {sections.activity ? (
                 <DownOutlined style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }} />
@@ -323,7 +356,7 @@ export default function MediaSidebar() {
                   overflowY: 'auto',
                 }}
               >
-                {recentVideos.length === 0 ? (
+                {chatThreads.length === 0 ? (
                   <div style={{ padding: '12px 16px' }}>
                     <Text
                       type="secondary"
@@ -332,30 +365,60 @@ export default function MediaSidebar() {
                         color: 'rgba(255,255,255,0.35)',
                       }}
                     >
-                      No recent activity
+                      {user ? 'No chat threads yet' : 'Sign in to see chats'}
                     </Text>
                   </div>
                 ) : (
-                  recentVideos.slice(0, 10).map((video, index) => (
+                  chatThreads.map((thread) => (
                     <div
-                      key={index}
+                      key={thread.mediaId}
+                      onClick={() => navigate(`/gallery/watch/${thread.mediaId}`)}
                       style={{
                         padding: '8px 16px',
                         fontSize: 12,
                         color: 'rgba(255,255,255,0.65)',
                         borderBottom: '1px solid rgba(255,255,255,0.03)',
+                        cursor: 'pointer',
+                        transition: 'background 0.2s',
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = hoverBg;
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = 'transparent';
                       }}
                     >
-                      <div style={{ marginBottom: 4 }}>{video.title}</div>
-                      <Text
-                        type="secondary"
-                        style={{
-                          fontSize: 11,
-                          color: 'rgba(255,255,255,0.35)',
-                        }}
-                      >
-                        {video.timestamp}
-                      </Text>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                        <MessageOutlined style={{ fontSize: 12, color: token.colorPrimary }} />
+                        <Text
+                          ellipsis
+                          style={{
+                            fontSize: 12,
+                            color: 'rgba(255,255,255,0.85)',
+                            fontWeight: thread.unreadCount > 0 ? 600 : 400,
+                            flex: 1,
+                          }}
+                        >
+                          {thread.videoTitle}
+                        </Text>
+                        {thread.unreadCount > 0 && (
+                          <Badge count={thread.unreadCount} size="small" />
+                        )}
+                      </div>
+                      {thread.lastMessage && (
+                        <Text
+                          type="secondary"
+                          ellipsis
+                          style={{
+                            fontSize: 11,
+                            color: 'rgba(255,255,255,0.35)',
+                            display: 'block',
+                            paddingLeft: 18,
+                          }}
+                        >
+                          {thread.lastMessage.userName}: {thread.lastMessage.content}
+                        </Text>
+                      )}
                     </div>
                   ))
                 )}
@@ -398,7 +461,7 @@ export default function MediaSidebar() {
             {sections.online && (
               <div style={{ padding: '12px 16px' }}>
                 <Space>
-                  <TeamOutlined style={{ color: '#9333ea' }} />
+                  <TeamOutlined style={{ color: token.colorPrimary }} />
                   <Text
                     style={{
                       fontSize: 13,
@@ -460,12 +523,12 @@ export default function MediaSidebar() {
                       style={{
                         padding: '12px 16px',
                         marginBottom: 8,
-                        background: 'rgba(147, 51, 234, 0.05)',
+                        background: userInfoBg,
                         borderRadius: 8,
                       }}
                     >
                       <Space>
-                        <UserOutlined style={{ color: '#9333ea' }} />
+                        <UserOutlined style={{ color: token.colorPrimary }} />
                         <Text
                           style={{
                             fontSize: 13,
@@ -479,60 +542,72 @@ export default function MediaSidebar() {
                   )}
 
                   {/* My Stats */}
-                  <Tooltip title={collapsed ? 'My Stats' : ''} placement="right">
-                    <div
-                      onClick={() => navigate('/app')}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 12,
-                        padding: collapsed ? '12px 0' : '12px 16px',
-                        margin: collapsed ? '4px 0' : '2px 0',
-                        cursor: 'pointer',
-                        borderRadius: collapsed ? 0 : 8,
-                        color: 'rgba(255,255,255,0.85)',
-                        transition: 'all 0.2s ease',
-                        justifyContent: collapsed ? 'center' : 'flex-start',
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = 'rgba(147, 51, 234, 0.1)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = 'transparent';
-                      }}
-                    >
-                      <BarChartOutlined style={{ fontSize: 18 }} />
-                      {!collapsed && <Text style={{ fontSize: 14, color: 'inherit' }}>My Stats</Text>}
-                    </div>
-                  </Tooltip>
+                  {(() => {
+                    const isActive = location.pathname === '/gallery/my-stats';
+                    return (
+                      <Tooltip title={collapsed ? 'My Stats' : ''} placement="right">
+                        <div
+                          onClick={() => navigate('/gallery/my-stats')}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 12,
+                            padding: collapsed ? '12px 0' : '12px 16px',
+                            margin: collapsed ? '4px 0' : '2px 0',
+                            cursor: 'pointer',
+                            background: isActive ? token.colorPrimary : 'transparent',
+                            borderRadius: collapsed ? 0 : 8,
+                            color: isActive ? '#fff' : 'rgba(255,255,255,0.85)',
+                            transition: 'all 0.2s ease',
+                            justifyContent: collapsed ? 'center' : 'flex-start',
+                          }}
+                          onMouseEnter={(e) => {
+                            if (!isActive) e.currentTarget.style.background = hoverBg;
+                          }}
+                          onMouseLeave={(e) => {
+                            if (!isActive) e.currentTarget.style.background = 'transparent';
+                          }}
+                        >
+                          <BarChartOutlined style={{ fontSize: 18 }} />
+                          {!collapsed && <Text style={{ fontSize: 14, color: 'inherit', fontWeight: isActive ? 500 : 400 }}>My Stats</Text>}
+                        </div>
+                      </Tooltip>
+                    );
+                  })()}
 
                   {/* Settings */}
-                  <Tooltip title={collapsed ? 'Settings' : ''} placement="right">
-                    <div
-                      onClick={() => navigate('/app/settings')}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 12,
-                        padding: collapsed ? '12px 0' : '12px 16px',
-                        margin: collapsed ? '4px 0' : '2px 0',
-                        cursor: 'pointer',
-                        borderRadius: collapsed ? 0 : 8,
-                        color: 'rgba(255,255,255,0.85)',
-                        transition: 'all 0.2s ease',
-                        justifyContent: collapsed ? 'center' : 'flex-start',
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = 'rgba(147, 51, 234, 0.1)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = 'transparent';
-                      }}
-                    >
-                      <SettingOutlined style={{ fontSize: 18 }} />
-                      {!collapsed && <Text style={{ fontSize: 14, color: 'inherit' }}>Settings</Text>}
-                    </div>
-                  </Tooltip>
+                  {(() => {
+                    const isActive = location.pathname === '/gallery/my-settings';
+                    return (
+                      <Tooltip title={collapsed ? 'Settings' : ''} placement="right">
+                        <div
+                          onClick={() => navigate('/gallery/my-settings')}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 12,
+                            padding: collapsed ? '12px 0' : '12px 16px',
+                            margin: collapsed ? '4px 0' : '2px 0',
+                            cursor: 'pointer',
+                            background: isActive ? token.colorPrimary : 'transparent',
+                            borderRadius: collapsed ? 0 : 8,
+                            color: isActive ? '#fff' : 'rgba(255,255,255,0.85)',
+                            transition: 'all 0.2s ease',
+                            justifyContent: collapsed ? 'center' : 'flex-start',
+                          }}
+                          onMouseEnter={(e) => {
+                            if (!isActive) e.currentTarget.style.background = hoverBg;
+                          }}
+                          onMouseLeave={(e) => {
+                            if (!isActive) e.currentTarget.style.background = 'transparent';
+                          }}
+                        >
+                          <SettingOutlined style={{ fontSize: 18 }} />
+                          {!collapsed && <Text style={{ fontSize: 14, color: 'inherit', fontWeight: isActive ? 500 : 400 }}>Settings</Text>}
+                        </div>
+                      </Tooltip>
+                    );
+                  })()}
 
                   {/* Sign Out */}
                   <Tooltip title={collapsed ? 'Sign Out' : ''} placement="right">
@@ -551,7 +626,7 @@ export default function MediaSidebar() {
                         justifyContent: collapsed ? 'center' : 'flex-start',
                       }}
                       onMouseEnter={(e) => {
-                        e.currentTarget.style.background = 'rgba(147, 51, 234, 0.1)';
+                        e.currentTarget.style.background = hoverBg;
                       }}
                       onMouseLeave={(e) => {
                         e.currentTarget.style.background = 'transparent';
@@ -575,12 +650,12 @@ export default function MediaSidebar() {
                       margin: collapsed ? '4px 0' : '2px 0',
                       cursor: 'pointer',
                       borderRadius: collapsed ? 0 : 8,
-                      color: '#9333ea',
+                      color: token.colorPrimary,
                       transition: 'all 0.2s ease',
                       justifyContent: collapsed ? 'center' : 'flex-start',
                     }}
                     onMouseEnter={(e) => {
-                      e.currentTarget.style.background = 'rgba(147, 51, 234, 0.1)';
+                      e.currentTarget.style.background = hoverBg;
                     }}
                     onMouseLeave={(e) => {
                       e.currentTarget.style.background = 'transparent';
@@ -630,8 +705,8 @@ export default function MediaSidebar() {
             transition: 'all 0.2s ease',
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.background = 'rgba(147, 51, 234, 0.1)';
-            e.currentTarget.style.color = '#9333ea';
+            e.currentTarget.style.background = hoverBg;
+            e.currentTarget.style.color = token.colorPrimary;
           }}
           onMouseLeave={(e) => {
             e.currentTarget.style.background = 'transparent';

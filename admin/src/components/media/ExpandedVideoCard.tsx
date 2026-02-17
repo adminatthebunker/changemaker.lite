@@ -6,13 +6,16 @@ import {
   LikeFilled,
   EyeOutlined,
   CommentOutlined,
+  OrderedListOutlined,
 } from '@ant-design/icons';
 import { useExpandedVideo, type VideoData } from '@/contexts/ExpandedVideoContext';
 import { MediaAuthProvider } from '@/contexts/MediaAuthContext';
+import { useAuthStore } from '@/stores/auth.store';
 import VideoPlayer, { VideoPlayerRef } from './VideoPlayer';
 import LiveChat from './LiveChat';
 import ProgressBarMarkers from './ProgressBarMarkers';
 import ReactionButtons from './ReactionButtons';
+import AddToPlaylistModal from './AddToPlaylistModal';
 import { mediaPublicApi } from '@/lib/media-public-api';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 
@@ -35,30 +38,14 @@ export default function ExpandedVideoCard({ video }: ExpandedVideoCardProps) {
   const [upvoteCount, setUpvoteCount] = useState(video.upvoteCount);
   const [upvoting, setUpvoting] = useState(false);
   const [isMobileChatOpen, setIsMobileChatOpen] = useState(false);
+  const [addToPlaylistOpen, setAddToPlaylistOpen] = useState(false);
   const [videoHeight, setVideoHeight] = useState<number>(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [isExpanding, setIsExpanding] = useState(true);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 
-  // Read sidebar collapse state for full-width calculation
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    const saved = localStorage.getItem('media_sidebar_collapsed');
-    return saved ? JSON.parse(saved) : false;
-  });
-
-  useEffect(() => {
-    const handleStorage = () => {
-      const saved = localStorage.getItem('media_sidebar_collapsed');
-      if (saved !== null) setSidebarCollapsed(JSON.parse(saved));
-    };
-    window.addEventListener('storage', handleStorage);
-    const interval = setInterval(handleStorage, 200);
-    return () => {
-      window.removeEventListener('storage', handleStorage);
-      clearInterval(interval);
-    };
-  }, []);
-
-  const sidebarWidth = isMobile ? 0 : sidebarCollapsed ? 64 : 256;
+  // Parent padding to break out of (matches MediaPublicLayout)
+  const pad = isMobile ? 8 : 12;
 
   // Extract title from filename
   const title = video.filename.replace(/\.[^/.]+$/, '');
@@ -153,10 +140,6 @@ export default function ExpandedVideoCard({ video }: ExpandedVideoCardProps) {
     return count.toString();
   };
 
-  // Break out of parent container (maxWidth + padding) to use full content area
-  // Use viewport width minus sidebar to go truly edge-to-edge
-  const fullWidth = `calc(100vw - ${sidebarWidth}px)`;
-
   return (
     <div
       ref={containerRef}
@@ -168,12 +151,10 @@ export default function ExpandedVideoCard({ video }: ExpandedVideoCardProps) {
         transition: 'opacity 300ms ease-out, max-height 300ms ease-out',
         maxHeight: isExpanding ? 0 : 3000,
         opacity: isExpanding ? 0 : 1,
-        // Break out of parent padding + maxWidth to fill full content area
-        width: fullWidth,
-        position: 'relative',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        marginLeft: `calc(-50% - ${sidebarWidth / 2}px + 50%)`,
+        // Break out of parent padding to fill full content area
+        marginLeft: -pad,
+        marginRight: -pad,
+        width: `calc(100% + ${pad * 2}px)`,
       }}
     >
       {/* Main content: video (left) + chat (right) */}
@@ -192,6 +173,8 @@ export default function ExpandedVideoCard({ video }: ExpandedVideoCardProps) {
               position: 'relative',
               width: '100%',
               aspectRatio: video.orientation === 'V' ? '9/16' : '16/9',
+              // Cap height so player controls stay above the info bar
+              maxHeight: isMobile ? 'calc(100vh - 100px)' : 'calc(100vh - 50px)',
               background: '#000',
             }}
           >
@@ -306,6 +289,18 @@ export default function ExpandedVideoCard({ video }: ExpandedVideoCardProps) {
           {formatCount(upvoteCount)}
         </Button>
 
+        {/* Add to Playlist */}
+        {isAuthenticated && (
+          <Button
+            type="text"
+            icon={<OrderedListOutlined />}
+            onClick={() => setAddToPlaylistOpen(true)}
+            size="small"
+            style={{ flexShrink: 0 }}
+            title="Add to playlist"
+          />
+        )}
+
         {/* Mobile chat toggle */}
         {isMobile && (
           <Button
@@ -337,6 +332,13 @@ export default function ExpandedVideoCard({ video }: ExpandedVideoCardProps) {
           </MediaAuthProvider>
         </div>
       )}
+
+      {/* Add to Playlist Modal */}
+      <AddToPlaylistModal
+        videoId={video.id}
+        open={addToPlaylistOpen}
+        onClose={() => setAddToPlaylistOpen(false)}
+      />
     </div>
   );
 }

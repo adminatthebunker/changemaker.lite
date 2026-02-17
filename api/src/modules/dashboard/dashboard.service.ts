@@ -1,0 +1,621 @@
+import os from 'os';
+import fs from 'fs';
+import { prisma } from '../../config/database';
+import { dockerService } from '../../services/docker.service';
+import { mapSettingsService } from '../map/settings/settings.service';
+import { env } from '../../config/env';
+import { fetchWithTimeout } from '../../utils/fetch-with-timeout';
+import { validatePromQLQueries } from '../../utils/promql-validator';
+import { isServiceOnline } from '../../utils/health-check';
+import { logger } from '../../utils/logger';
+
+// --- Types ---
+
+export interface DashboardSummary {
+  users: {
+    total: number;
+    byRole: Record<string, number>;
+    active: number;
+    suspended: number;
+  };
+  campaigns: {
+    total: number;
+    active: number;
+    draft: number;
+    paused: number;
+    archived: number;
+  };
+  locations: {
+    total: number;
+    geocoded: number;
+    addresses: number;
+  };
+  emails: {
+    total: number;
+    sent: number;
+    failed: number;
+    queued: number;
+  };
+  shifts: {
+    total: number;
+    open: number;
+    upcoming: number;
+  };
+  canvass: {
+    totalSessions: number;
+    totalVisits: number;
+    activeSessions: number;
+  };
+  responses: {
+    total: number;
+    pending: number;
+    approved: number;
+  };
+  videos: {
+    total: number;
+    published: number;
+  };
+  pages: {
+    total: number;
+    published: number;
+  };
+  emailTemplates: {
+    total: number;
+  };
+  cuts: {
+    total: number;
+  };
+  representatives: {
+    totalCached: number;
+  };
+  campaignModeration: {
+    pendingReview: number;
+  };
+}
+
+export interface SystemInfo {
+  hostname: string;
+  platform: string;
+  arch: string;
+  nodeVersion: string;
+  uptime: number; // seconds
+  cpu: {
+    model: string;
+    cores: number;
+    loadAvg: number[]; // 1, 5, 15 min
+  };
+  memory: {
+    totalMB: number;
+    usedMB: number;
+    freeMB: number;
+    usagePercent: number;
+  };
+  disk: {
+    totalGB: number;
+    usedGB: number;
+    freeGB: number;
+    usagePercent: number;
+  } | null;
+  process: {
+    heapUsedMB: number;
+    heapTotalMB: number;
+    rssMB: number;
+    uptimeSeconds: number;
+  };
+}
+
+export interface ContainerInfo {
+  name: string;
+  label: string;
+  running: boolean;
+  status: string;
+}
+
+export interface WeatherData {
+  latitude: number;
+  longitude: number;
+  temperature: number;
+  apparentTemperature: number;
+  humidity: number;
+  windSpeed: number;
+  windDirection: number;
+  weatherCode: number;
+  weatherDescription: string;
+  isDay: boolean;
+  precipitation: number;
+  cloudCover: number;
+  time: string;
+}
+
+// --- Container definitions ---
+
+const CONTAINERS: { name: string; label: string }[] = [
+  { name: 'changemaker-v2-api', label: 'API' },
+  { name: 'changemaker-media-api', label: 'Media API' },
+  { name: 'changemaker-v2-admin', label: 'Admin' },
+  { name: 'changemaker-v2-postgres', label: 'PostgreSQL' },
+  { name: 'redis-changemaker', label: 'Redis' },
+  { name: 'changemaker-v2-nginx', label: 'Nginx' },
+  { name: 'changemaker-v2-nocodb', label: 'NocoDB' },
+  { name: 'listmonk-app', label: 'Listmonk' },
+  { name: 'n8n-changemaker', label: 'n8n' },
+  { name: 'gitea-changemaker', label: 'Gitea' },
+  { name: 'mailhog-changemaker', label: 'MailHog' },
+  { name: 'mini-qr', label: 'Mini QR' },
+  { name: 'code-server-changemaker', label: 'Code Server' },
+  { name: 'mkdocs-changemaker', label: 'MkDocs' },
+  { name: 'newt-changemaker', label: 'Newt Tunnel' },
+];
+
+// --- WMO weather code descriptions ---
+
+const WMO_CODES: Record<number, string> = {
+  0: 'Clear sky',
+  1: 'Mainly clear',
+  2: 'Partly cloudy',
+  3: 'Overcast',
+  45: 'Fog',
+  48: 'Depositing rime fog',
+  51: 'Light drizzle',
+  53: 'Moderate drizzle',
+  55: 'Dense drizzle',
+  56: 'Light freezing drizzle',
+  57: 'Dense freezing drizzle',
+  61: 'Slight rain',
+  63: 'Moderate rain',
+  65: 'Heavy rain',
+  66: 'Light freezing rain',
+  67: 'Heavy freezing rain',
+  71: 'Slight snowfall',
+  73: 'Moderate snowfall',
+  75: 'Heavy snowfall',
+  77: 'Snow grains',
+  80: 'Slight rain showers',
+  81: 'Moderate rain showers',
+  82: 'Violent rain showers',
+  85: 'Slight snow showers',
+  86: 'Heavy snow showers',
+  95: 'Thunderstorm',
+  96: 'Thunderstorm with slight hail',
+  99: 'Thunderstorm with heavy hail',
+};
+
+// --- Service functions ---
+
+export async function getDashboardSummary(): Promise<DashboardSummary> {
+  const now = new Date();
+
+  const [
+    usersTotal, usersSuperAdmin, usersInfluenceAdmin, usersMapAdmin, usersUser, usersTemp,
+    usersActive, usersSuspended,
+    campaignsTotal, campaignsActive, campaignsDraft, campaignsPaused, campaignsArchived,
+    locationsTotal, locationsGeocoded, addressesTotal,
+    emailsTotal, emailsSent, emailsFailed, emailsQueued,
+    shiftsTotal, shiftsOpen, shiftsUpcoming,
+    canvassSessions, canvassVisits, canvassActive,
+    responsesTotal, responsesPending, responsesApproved,
+    videosTotal, videosPublished,
+    pagesTotal, pagesPublished,
+    emailTemplatesTotal,
+    cutsTotal,
+    repsCached,
+    campaignsPendingReview,
+  ] = await Promise.all([
+    prisma.user.count(),
+    prisma.user.count({ where: { role: 'SUPER_ADMIN' } }),
+    prisma.user.count({ where: { role: 'INFLUENCE_ADMIN' } }),
+    prisma.user.count({ where: { role: 'MAP_ADMIN' } }),
+    prisma.user.count({ where: { role: 'USER' } }),
+    prisma.user.count({ where: { role: 'TEMP' } }),
+    prisma.user.count({ where: { status: 'ACTIVE' } }),
+    prisma.user.count({ where: { status: 'SUSPENDED' } }),
+    prisma.campaign.count(),
+    prisma.campaign.count({ where: { status: 'ACTIVE' } }),
+    prisma.campaign.count({ where: { status: 'DRAFT' } }),
+    prisma.campaign.count({ where: { status: 'PAUSED' } }),
+    prisma.campaign.count({ where: { status: 'ARCHIVED' } }),
+    prisma.location.count(),
+    prisma.location.count({ where: { geocodeProvider: { not: null } } }),
+    prisma.address.count(),
+    prisma.campaignEmail.count(),
+    prisma.campaignEmail.count({ where: { status: 'SENT' } }),
+    prisma.campaignEmail.count({ where: { status: 'FAILED' } }),
+    prisma.campaignEmail.count({ where: { status: 'QUEUED' } }),
+    prisma.shift.count(),
+    prisma.shift.count({ where: { status: 'OPEN' } }),
+    prisma.shift.count({ where: { date: { gte: now }, status: { not: 'CANCELLED' } } }),
+    prisma.canvassSession.count(),
+    prisma.canvassVisit.count(),
+    prisma.canvassSession.count({ where: { status: 'ACTIVE' } }),
+    prisma.representativeResponse.count(),
+    prisma.representativeResponse.count({ where: { status: 'PENDING' } }),
+    prisma.representativeResponse.count({ where: { status: 'APPROVED' } }),
+    prisma.video.count(),
+    prisma.video.count({ where: { isPublished: true } }),
+    prisma.landingPage.count(),
+    prisma.landingPage.count({ where: { published: true } }),
+    prisma.emailTemplate.count(),
+    prisma.cut.count(),
+    prisma.representative.count(),
+    prisma.campaign.count({ where: { moderationStatus: 'PENDING_REVIEW' } }),
+  ]);
+
+  return {
+    users: {
+      total: usersTotal,
+      byRole: {
+        SUPER_ADMIN: usersSuperAdmin, INFLUENCE_ADMIN: usersInfluenceAdmin,
+        MAP_ADMIN: usersMapAdmin, USER: usersUser, TEMP: usersTemp,
+      },
+      active: usersActive, suspended: usersSuspended,
+    },
+    campaigns: { total: campaignsTotal, active: campaignsActive, draft: campaignsDraft, paused: campaignsPaused, archived: campaignsArchived },
+    locations: { total: locationsTotal, geocoded: locationsGeocoded, addresses: addressesTotal },
+    emails: { total: emailsTotal, sent: emailsSent, failed: emailsFailed, queued: emailsQueued },
+    shifts: { total: shiftsTotal, open: shiftsOpen, upcoming: shiftsUpcoming },
+    canvass: { totalSessions: canvassSessions, totalVisits: canvassVisits, activeSessions: canvassActive },
+    responses: { total: responsesTotal, pending: responsesPending, approved: responsesApproved },
+    videos: { total: videosTotal, published: videosPublished },
+    pages: { total: pagesTotal, published: pagesPublished },
+    emailTemplates: { total: emailTemplatesTotal },
+    cuts: { total: cutsTotal },
+    representatives: { totalCached: repsCached },
+    campaignModeration: { pendingReview: campaignsPendingReview },
+  };
+}
+
+export function getSystemInfo(): SystemInfo {
+  const totalMem = os.totalmem();
+  const freeMem = os.freemem();
+  const usedMem = totalMem - freeMem;
+  const cpus = os.cpus();
+  const mem = process.memoryUsage();
+
+  let disk: SystemInfo['disk'] = null;
+  try {
+    const stats = fs.statfsSync('/');
+    const totalBytes = stats.bsize * stats.blocks;
+    const freeBytes = stats.bsize * stats.bavail;
+    const usedBytes = totalBytes - freeBytes;
+    disk = {
+      totalGB: Math.round((totalBytes / 1073741824) * 10) / 10,
+      usedGB: Math.round((usedBytes / 1073741824) * 10) / 10,
+      freeGB: Math.round((freeBytes / 1073741824) * 10) / 10,
+      usagePercent: Math.round((usedBytes / totalBytes) * 100),
+    };
+  } catch {
+    // statfsSync may not be available on all platforms
+  }
+
+  return {
+    hostname: os.hostname(),
+    platform: `${os.type()} ${os.release()}`,
+    arch: os.arch(),
+    nodeVersion: process.version,
+    uptime: Math.floor(os.uptime()),
+    cpu: {
+      model: cpus[0]?.model?.trim() || 'Unknown',
+      cores: cpus.length,
+      loadAvg: os.loadavg().map(v => Math.round(v * 100) / 100),
+    },
+    memory: {
+      totalMB: Math.round(totalMem / 1048576),
+      usedMB: Math.round(usedMem / 1048576),
+      freeMB: Math.round(freeMem / 1048576),
+      usagePercent: Math.round((usedMem / totalMem) * 100),
+    },
+    disk,
+    process: {
+      heapUsedMB: Math.round(mem.heapUsed / 1048576),
+      heapTotalMB: Math.round(mem.heapTotal / 1048576),
+      rssMB: Math.round(mem.rss / 1048576),
+      uptimeSeconds: Math.floor(process.uptime()),
+    },
+  };
+}
+
+export async function getContainerStatuses(): Promise<ContainerInfo[]> {
+  const results = await Promise.all(
+    CONTAINERS.map(async (c) => {
+      try {
+        const status = await dockerService.getContainerStatus(c.name);
+        return { name: c.name, label: c.label, running: status.running, status: status.status };
+      } catch {
+        return { name: c.name, label: c.label, running: false, status: 'unknown' };
+      }
+    }),
+  );
+  return results;
+}
+
+export async function getWeather(): Promise<WeatherData | null> {
+  try {
+    const settings = await mapSettingsService.get();
+    const lat = settings.latitude ? Number(settings.latitude) : null;
+    const lng = settings.longitude ? Number(settings.longitude) : null;
+
+    if (!lat || !lng) return null;
+
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,is_day&temperature_unit=celsius&wind_speed_unit=kmh`;
+
+    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) return null;
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const data = await response.json() as { current: Record<string, any> };
+    const current = data.current;
+
+    return {
+      latitude: lat,
+      longitude: lng,
+      temperature: current.temperature_2m,
+      apparentTemperature: current.apparent_temperature,
+      humidity: current.relative_humidity_2m,
+      windSpeed: current.wind_speed_10m,
+      windDirection: current.wind_direction_10m,
+      weatherCode: current.weather_code,
+      weatherDescription: WMO_CODES[current.weather_code] || 'Unknown',
+      isDay: current.is_day === 1,
+      precipitation: current.precipitation,
+      cloudCover: current.cloud_cover,
+      time: current.time,
+    };
+  } catch (err) {
+    logger.warn('Failed to fetch weather data', err);
+    return null;
+  }
+}
+
+// --- Time-Series from Prometheus ---
+
+/** Predefined metric key → PromQL mapping (prevents PromQL injection) */
+const METRIC_QUERIES: Record<string, string> = {
+  request_rate_2xx: 'sum(rate(http_requests_total{status_code=~"2.."}[5m]))',
+  request_rate_4xx: 'sum(rate(http_requests_total{status_code=~"4.."}[5m]))',
+  request_rate_5xx: 'sum(rate(http_requests_total{status_code=~"5.."}[5m]))',
+  latency_p50: 'histogram_quantile(0.50, sum by(le) (rate(http_request_duration_seconds_bucket[5m])))',
+  latency_p95: 'histogram_quantile(0.95, sum by(le) (rate(http_request_duration_seconds_bucket[5m])))',
+  latency_p99: 'histogram_quantile(0.99, sum by(le) (rate(http_request_duration_seconds_bucket[5m])))',
+  email_sent_rate: 'rate(cm_emails_sent_total[5m])',
+  email_failed_rate: 'rate(cm_emails_failed_total[5m])',
+  email_queue_size: 'cm_email_queue_size',
+  cpu_usage: '100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)',
+  memory_usage: '(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100',
+  active_sessions: 'cm_active_sessions',
+  login_rate: 'rate(cm_login_attempts_total[5m])',
+};
+
+const ALLOWED_RANGES: Record<string, number> = { '1h': 3600, '6h': 21600, '24h': 86400 };
+const ALLOWED_STEPS: Record<string, string> = { '1m': '60', '5m': '300', '15m': '900' };
+
+export interface TimeSeriesPoint {
+  timestamps: number[];
+  values: number[];
+}
+
+export type TimeSeriesResult = Record<string, TimeSeriesPoint>;
+
+export async function getTimeSeries(
+  metricKeys: string[],
+  range: string,
+  step: string,
+): Promise<TimeSeriesResult> {
+  const online = await isServiceOnline(`${env.PROMETHEUS_URL}/api/v1/status/config`);
+  if (!online) return {};
+
+  const rangeSec = ALLOWED_RANGES[range];
+  const stepSec = ALLOWED_STEPS[step];
+  if (!rangeSec || !stepSec) return {};
+
+  const now = Math.floor(Date.now() / 1000);
+  const start = now - rangeSec;
+
+  const result: TimeSeriesResult = {};
+
+  await Promise.all(
+    metricKeys
+      .filter(k => METRIC_QUERIES[k])
+      .map(async (key) => {
+        try {
+          const query = METRIC_QUERIES[key];
+          const url = `${env.PROMETHEUS_URL}/api/v1/query_range?query=${encodeURIComponent(query)}&start=${start}&end=${now}&step=${stepSec}`;
+          const response = await fetchWithTimeout(url, {}, 8000);
+          const data = await response.json() as {
+            data?: { result?: Array<{ values?: Array<[number, string]> }> };
+          };
+          const values = data?.data?.result?.[0]?.values || [];
+          result[key] = {
+            timestamps: values.map(v => v[0]),
+            values: values.map(v => {
+              const n = parseFloat(v[1]);
+              return isNaN(n) || !isFinite(n) ? 0 : Math.round(n * 1000) / 1000;
+            }),
+          };
+        } catch (err) {
+          logger.debug(`Failed to fetch time-series for ${key}`, err);
+          result[key] = { timestamps: [], values: [] };
+        }
+      }),
+  );
+
+  return result;
+}
+
+// --- Container Resources from cAdvisor Prometheus metrics ---
+
+export interface ContainerResource {
+  name: string;
+  label: string;
+  cpuPercent: number;
+  memoryMB: number;
+  memoryLimitMB: number;
+  networkRxKBps: number;
+  networkTxKBps: number;
+}
+
+export async function getContainerResources(): Promise<ContainerResource[]> {
+  const online = await isServiceOnline(`${env.PROMETHEUS_URL}/api/v1/status/config`);
+  if (!online) return [];
+
+  const containerNames = CONTAINERS.map(c => c.name).join('|');
+  const nameFilter = `name=~"${containerNames}"`;
+
+  const queries = [
+    `rate(container_cpu_usage_seconds_total{${nameFilter}}[1m])`,
+    `container_memory_usage_bytes{${nameFilter}}`,
+    `container_spec_memory_limit_bytes{${nameFilter}}`,
+    `rate(container_network_receive_bytes_total{${nameFilter}}[1m])`,
+    `rate(container_network_transmit_bytes_total{${nameFilter}}[1m])`,
+  ];
+
+  try {
+    const results = await Promise.all(
+      queries.map(async (q) => {
+        const response = await fetchWithTimeout(
+          `${env.PROMETHEUS_URL}/api/v1/query?query=${encodeURIComponent(q)}`,
+          {},
+          5000,
+        );
+        const data = await response.json() as {
+          data?: { result?: Array<{ metric?: { name?: string }; value?: [number, string] }> };
+        };
+        return data?.data?.result || [];
+      }),
+    );
+
+    const [cpuResults, memResults, memLimitResults, rxResults, txResults] = results;
+
+    const getVal = (results: typeof cpuResults, containerName: string): number => {
+      const item = results.find(r => r.metric?.name === containerName);
+      const v = parseFloat(item?.value?.[1] || '0');
+      return isNaN(v) || !isFinite(v) ? 0 : v;
+    };
+
+    return CONTAINERS.map(c => ({
+      name: c.name,
+      label: c.label,
+      cpuPercent: Math.round(getVal(cpuResults, c.name) * 100 * 100) / 100,
+      memoryMB: Math.round(getVal(memResults, c.name) / 1048576),
+      memoryLimitMB: Math.round(getVal(memLimitResults, c.name) / 1048576),
+      networkRxKBps: Math.round(getVal(rxResults, c.name) / 1024 * 100) / 100,
+      networkTxKBps: Math.round(getVal(txResults, c.name) / 1024 * 100) / 100,
+    }));
+  } catch (err) {
+    logger.warn('Failed to fetch container resources', err);
+    return [];
+  }
+}
+
+// --- API Metrics from Prometheus ---
+
+export interface ApiMetrics {
+  requestRate: number;       // req/s over last 5m
+  errorRate: number;         // 4xx+5xx rate
+  avgLatencyMs: number;      // average response time
+  p95LatencyMs: number;      // 95th percentile
+  topRoutes: { method: string; route: string; count: number }[];
+  slowRoutes: { method: string; route: string; p95Ms: number }[];
+  statusBreakdown: { status: string; count: number }[];
+}
+
+async function queryPrometheus(query: string): Promise<any> {
+  const response = await fetchWithTimeout(
+    `${env.PROMETHEUS_URL}/api/v1/query?query=${encodeURIComponent(query)}`,
+    {},
+    5000,
+  );
+  return response.json();
+}
+
+export async function getApiMetrics(): Promise<ApiMetrics | null> {
+  try {
+    const online = await isServiceOnline(`${env.PROMETHEUS_URL}/api/v1/status/config`);
+    if (!online) return null;
+
+    const queries = [
+      // Total request rate
+      'sum(rate(http_requests_total[5m]))',
+      // Error rate (4xx + 5xx)
+      'sum(rate(http_requests_total{status_code=~"[45].."}[5m]))',
+      // Average latency
+      'sum(rate(http_request_duration_seconds_sum[5m])) / sum(rate(http_request_duration_seconds_count[5m]))',
+      // P95 latency
+      'histogram_quantile(0.95, sum by(le) (rate(http_request_duration_seconds_bucket[5m])))',
+      // Top 10 routes by request count (last 15m for more data)
+      'topk(10, sum by(method, route) (increase(http_requests_total[15m])))',
+      // Slowest 10 routes by p95
+      'topk(10, histogram_quantile(0.95, sum by(method, route, le) (rate(http_request_duration_seconds_bucket[5m]))))',
+      // Status code breakdown
+      'sum by(status_code) (increase(http_requests_total[15m]))',
+    ];
+
+    validatePromQLQueries(queries);
+
+    const [rateRes, errorRes, avgLatRes, p95Res, topRes, slowRes, statusRes] = await Promise.all(
+      queries.map(q => queryPrometheus(q).catch(() => null)),
+    );
+
+    const extractScalar = (res: any): number => {
+      const val = parseFloat(res?.data?.result?.[0]?.value?.[1] || '0');
+      return isNaN(val) || !isFinite(val) ? 0 : val;
+    };
+
+    // Parse top routes
+    const topRoutes: ApiMetrics['topRoutes'] = [];
+    for (const item of (topRes?.data?.result || [])) {
+      const route = item.metric?.route || '';
+      // Skip internal routes
+      if (route === '/api/metrics' || route === '/api/health') continue;
+      const count = parseFloat(item.value?.[1] || '0');
+      if (count > 0) {
+        topRoutes.push({
+          method: item.metric?.method || '?',
+          route,
+          count: Math.round(count),
+        });
+      }
+    }
+
+    // Parse slow routes
+    const slowRoutes: ApiMetrics['slowRoutes'] = [];
+    for (const item of (slowRes?.data?.result || [])) {
+      const route = item.metric?.route || '';
+      if (route === '/api/metrics' || route === '/api/health') continue;
+      const p95 = parseFloat(item.value?.[1] || '0');
+      if (p95 > 0 && isFinite(p95)) {
+        slowRoutes.push({
+          method: item.metric?.method || '?',
+          route,
+          p95Ms: Math.round(p95 * 1000),
+        });
+      }
+    }
+    slowRoutes.sort((a, b) => b.p95Ms - a.p95Ms);
+
+    // Parse status breakdown
+    const statusBreakdown: ApiMetrics['statusBreakdown'] = [];
+    for (const item of (statusRes?.data?.result || [])) {
+      const count = parseFloat(item.value?.[1] || '0');
+      if (count > 0) {
+        statusBreakdown.push({
+          status: item.metric?.status_code || '?',
+          count: Math.round(count),
+        });
+      }
+    }
+    statusBreakdown.sort((a, b) => b.count - a.count);
+
+    return {
+      requestRate: Math.round(extractScalar(rateRes) * 100) / 100,
+      errorRate: Math.round(extractScalar(errorRes) * 100) / 100,
+      avgLatencyMs: Math.round(extractScalar(avgLatRes) * 1000),
+      p95LatencyMs: Math.round(extractScalar(p95Res) * 1000),
+      topRoutes: topRoutes.slice(0, 8),
+      slowRoutes: slowRoutes.slice(0, 5),
+      statusBreakdown,
+    };
+  } catch (err) {
+    logger.warn('Failed to fetch API metrics from Prometheus', err);
+    return null;
+  }
+}

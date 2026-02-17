@@ -8,7 +8,11 @@ export function requireRole(...roles: UserRole[]) {
       throw new AppError(401, 'Authentication required', 'AUTH_REQUIRED');
     }
 
-    if (!roles.includes(req.user.role)) {
+    // Check multi-role array (falls back to single role via auth middleware)
+    const userRoles = req.user.roles || [req.user.role];
+    const hasRole = userRoles.some(r => roles.includes(r));
+
+    if (!hasRole) {
       throw new AppError(403, 'Insufficient permissions', 'FORBIDDEN');
     }
 
@@ -21,7 +25,9 @@ export function requireNonTemp(req: Request, _res: Response, next: NextFunction)
     throw new AppError(401, 'Authentication required', 'AUTH_REQUIRED');
   }
 
-  if (req.user.role === UserRole.TEMP) {
+  const userRoles = req.user.roles || [req.user.role];
+  // User is "temp only" if their only role is TEMP
+  if (userRoles.length === 1 && userRoles[0] === UserRole.TEMP) {
     throw new AppError(403, 'Temporary accounts cannot access this resource', 'TEMP_FORBIDDEN');
   }
 

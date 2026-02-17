@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Marker, Popup } from 'react-leaflet';
 import { Alert, theme } from 'antd';
 import L from 'leaflet';
@@ -76,6 +76,150 @@ function apartmentSvg(color: string, size: number, selected: boolean): string {
   </svg>`;
 }
 
+/** Compact dropdown UI for multi-unit buildings (replaces long scrollable list) */
+function MultiUnitPopup({
+  group,
+  addresses,
+  selectedAddressId,
+  onAddressClick,
+  token,
+}: {
+  group: AddressGroup;
+  addresses: CanvassAddress[];
+  selectedAddressId: string | null;
+  onAddressClick: (addressId: string) => void;
+  token: ReturnType<typeof theme.useToken>['token'];
+}) {
+  // Default to the selected address in this building, or the first address
+  const initialId = addresses.find((a) => a.id === selectedAddressId)?.id ?? addresses[0]?.id ?? '';
+  const [viewingId, setViewingId] = useState(initialId);
+  const viewingAddr = addresses.find((a) => a.id === viewingId) ?? addresses[0];
+
+  const visitedCount = addresses.filter((a) => a.lastVisit).length;
+
+  return (
+    <>
+      {/* Header */}
+      <div style={{ marginBottom: 8, paddingBottom: 8, borderBottom: `2px solid ${token.colorPrimary}` }}>
+        <div style={{ fontWeight: 600, fontSize: 14, color: token.colorPrimary }}>
+          🏢 {group.baseAddress}
+        </div>
+        <div style={{ fontSize: 11, color: '#666', marginTop: 2 }}>
+          {addresses.length} units · {visitedCount} visited
+        </div>
+      </div>
+
+      {/* Building notes */}
+      {group.buildingNotes && (
+        <Alert
+          message="Building Notes"
+          description={
+            <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(group.buildingNotes) }} />
+          }
+          type="info"
+          showIcon
+          style={{ marginBottom: 12, fontSize: 11 }}
+        />
+      )}
+
+      {/* Native <select> dropdown — Ant Design Select doesn't work inside Leaflet popups */}
+      <select
+        value={viewingId}
+        onChange={(e) => setViewingId(e.target.value)}
+        style={{
+          width: '100%',
+          padding: '8px 10px',
+          fontSize: 13,
+          borderRadius: 6,
+          border: '1px solid #d9d9d9',
+          background: '#fafafa',
+          marginBottom: 10,
+          cursor: 'pointer',
+          appearance: 'auto',
+        }}
+        aria-label="Select unit"
+      >
+        {addresses.map((addr) => {
+          const status = addr.lastVisit
+            ? VISIT_OUTCOME_LABELS[addr.lastVisit.outcome]
+            : 'Not visited';
+          return (
+            <option key={addr.id} value={addr.id}>
+              Unit {addr.unitNumber || '—'} — {status}
+            </option>
+          );
+        })}
+      </select>
+
+      {/* Selected unit detail card */}
+      {viewingAddr && (
+        <button
+          type="button"
+          onClick={() => onAddressClick(viewingAddr.id)}
+          aria-label={`Record visit for unit ${viewingAddr.unitNumber || 'main'}`}
+          style={{
+            all: 'unset',
+            display: 'block',
+            width: '100%',
+            boxSizing: 'border-box',
+            padding: 10,
+            borderRadius: 8,
+            border: `1px solid ${viewingAddr.id === selectedAddressId ? token.colorPrimary : '#e8e8e8'}`,
+            background: viewingAddr.id === selectedAddressId ? 'rgba(52, 152, 219, 0.06)' : '#fafafa',
+            cursor: 'pointer',
+          }}
+        >
+          {viewingAddr.unitNumber && (
+            <div style={{ fontSize: 13, fontWeight: 600, color: '#333', marginBottom: 4 }}>
+              Unit {viewingAddr.unitNumber}
+            </div>
+          )}
+          {viewingAddr.firstName && (
+            <div style={{ fontSize: 12, color: '#555', marginBottom: 4 }}>
+              {viewingAddr.firstName} {viewingAddr.lastName}
+            </div>
+          )}
+          <div style={{ fontSize: 12, marginBottom: viewingAddr.notes ? 4 : 0 }}>
+            {viewingAddr.lastVisit ? (
+              <>
+                <span
+                  style={{
+                    display: 'inline-block',
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    backgroundColor: getMarkerColor(viewingAddr),
+                    marginRight: 5,
+                    verticalAlign: 'middle',
+                  }}
+                />
+                <span style={{ verticalAlign: 'middle' }}>
+                  {VISIT_OUTCOME_LABELS[viewingAddr.lastVisit.outcome]}
+                </span>
+                {viewingAddr.lastVisit.visitorName && (
+                  <span style={{ fontSize: 11, color: '#888', marginLeft: 6 }}>
+                    by {viewingAddr.lastVisit.visitorName}
+                  </span>
+                )}
+              </>
+            ) : (
+              <span style={{ color: '#999' }}>Not visited</span>
+            )}
+          </div>
+          {viewingAddr.notes && (
+            <div style={{ fontSize: 11, color: '#888', fontStyle: 'italic' }}>
+              Note: {viewingAddr.notes}
+            </div>
+          )}
+          <div style={{ fontSize: 11, color: '#1890ff', marginTop: 8, textAlign: 'center' }}>
+            Tap to record visit
+          </div>
+        </button>
+      )}
+    </>
+  );
+}
+
 function CanvassMarkerGroup({ group, selectedAddressId, onAddressClick }: CanvassMarkerGroupProps) {
   const addresses = group.addresses;
   const isMultiUnit = group.isMultiUnit;
@@ -115,107 +259,14 @@ function CanvassMarkerGroup({ group, selectedAddressId, onAddressClick }: Canvas
       <Popup maxWidth={350} minWidth={250}>
         <div style={{ minWidth: 230, maxWidth: 330 }}>
           {isMultiUnit ? (
-            // Multi-unit building display
-            <>
-              <div style={{ marginBottom: 8, paddingBottom: 8, borderBottom: `2px solid ${token.colorPrimary}` }}>
-                <div style={{ fontWeight: 600, fontSize: 14, color: token.colorPrimary }}>
-                  🏢 {group.baseAddress}
-                </div>
-                <div style={{ fontSize: 11, color: '#666', marginTop: 2 }}>
-                  {addresses.length} units
-                </div>
-              </div>
-
-              {/* Building notes */}
-              {group.buildingNotes && (
-                <Alert
-                  message="Building Notes"
-                  description={
-                    <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(group.buildingNotes) }} />
-                  }
-                  type="info"
-                  showIcon
-                  style={{ marginBottom: 12, fontSize: 11 }}
-                />
-              )}
-
-              {/* Already sorted in groupAddressesByLocation helper */}
-              {addresses.map((addr, i) => (
-                <button
-                  key={addr.id}
-                  type="button"
-                  style={{
-                    all: 'unset',
-                    display: 'block',
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    marginBottom: i < addresses.length - 1 ? 8 : 0,
-                    paddingBottom: i < addresses.length - 1 ? 8 : 0,
-                    borderBottom: i < addresses.length - 1 ? '1px solid #eee' : 'none',
-                    cursor: 'pointer',
-                    padding: 4,
-                    borderRadius: 4,
-                    background: addr.id === selectedAddressId ? 'rgba(52, 152, 219, 0.1)' : 'transparent',
-                  }}
-                  onClick={() => onAddressClick(addr.id)}
-                  onKeyPress={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onAddressClick(addr.id);
-                    }
-                  }}
-                  aria-label={`Unit ${addr.unitNumber || 'main'}, ${
-                    addr.firstName ? `${addr.firstName} ${addr.lastName}, ` : ''
-                  }${addr.lastVisit ? VISIT_OUTCOME_LABELS[addr.lastVisit.outcome] : 'not visited'}`}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div style={{ flex: 1 }}>
-                      {addr.unitNumber && (
-                        <div style={{ fontSize: 12, fontWeight: 600, color: '#555' }}>
-                          Unit {addr.unitNumber}
-                        </div>
-                      )}
-                      {addr.firstName && (
-                        <div style={{ fontSize: 11, color: '#666', marginTop: 2 }}>
-                          {addr.firstName} {addr.lastName}
-                        </div>
-                      )}
-                    </div>
-                    <div style={{ marginLeft: 8, textAlign: 'right' }}>
-                      {addr.lastVisit ? (
-                        <>
-                          <div style={{ fontSize: 11, marginBottom: 2 }}>
-                            <span
-                              style={{
-                                display: 'inline-block',
-                                width: 8,
-                                height: 8,
-                                borderRadius: '50%',
-                                backgroundColor: getMarkerColor(addr),
-                                marginRight: 4,
-                              }}
-                            />
-                            {VISIT_OUTCOME_LABELS[addr.lastVisit.outcome]}
-                          </div>
-                          {addr.lastVisit.visitorName && (
-                            <div style={{ fontSize: 10, color: '#999' }}>
-                              by {addr.lastVisit.visitorName}
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <div style={{ fontSize: 11, color: '#999' }}>Not visited</div>
-                      )}
-                    </div>
-                  </div>
-                  {addr.notes && (
-                    <div style={{ fontSize: 10, color: '#888', marginTop: 4, fontStyle: 'italic' }}>
-                      Note: {addr.notes}
-                    </div>
-                  )}
-                </button>
-              ))}
-            </>
+            // Multi-unit building display — compact dropdown
+            <MultiUnitPopup
+              group={group}
+              addresses={addresses}
+              selectedAddressId={selectedAddressId}
+              onAddressClick={onAddressClick}
+              token={token}
+            />
           ) : (
             // Single unit display
             <div style={{ cursor: 'pointer' }} onClick={() => onAddressClick(addresses[0]!.id)}>

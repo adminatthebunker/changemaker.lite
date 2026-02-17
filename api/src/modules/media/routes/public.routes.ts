@@ -180,21 +180,6 @@ export async function publicRoutes(fastify: FastifyInstance) {
     return videos.map((v) => v.producer).filter(Boolean);
   });
 
-  // GET /api/public/:id/comments - Get video comments (unauthenticated)
-  fastify.get(
-    '/public/:id/comments',
-    {
-      preHandler: optionalAuth,
-    },
-    async (request: FastifyRequest<{ Params: { id: string }; Querystring: { limit?: string } }>, reply) => {
-      const videoId = parseInt(request.params.id);
-      const limit = parseInt(request.query.limit || '200');
-
-      // For now, return empty array since comments feature is not yet implemented for public gallery
-      return { comments: [] };
-    }
-  );
-
   // GET /api/public/:id/thumbnail - Get video thumbnail (unauthenticated)
   fastify.get(
     '/public/:id/thumbnail',
@@ -255,7 +240,7 @@ export async function publicRoutes(fastify: FastifyInstance) {
       reply.header('Accept-Ranges', 'bytes');
 
       const stream = createReadStream(thumbnailPath);
-      reply.send(stream);
+      return reply.send(stream);
     }
   );
 
@@ -338,7 +323,7 @@ export async function publicRoutes(fastify: FastifyInstance) {
         reply.header('Content-Type', mimeType);
 
         const stream = createReadStream(filePath, { start, end });
-        reply.send(stream);
+        return reply.send(stream);
       } else {
         // No range - send full file
         reply.header('Content-Length', fileSize);
@@ -346,7 +331,7 @@ export async function publicRoutes(fastify: FastifyInstance) {
         reply.header('Accept-Ranges', 'bytes');
 
         const stream = createReadStream(filePath);
-        reply.send(stream);
+        return reply.send(stream);
       }
     }
   );

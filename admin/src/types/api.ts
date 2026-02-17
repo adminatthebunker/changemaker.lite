@@ -15,9 +15,9 @@ export interface AppOutletContext {
 
 export type UserRole = 'SUPER_ADMIN' | 'INFLUENCE_ADMIN' | 'MAP_ADMIN' | 'USER' | 'TEMP';
 
-export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'EXPIRED';
+export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'EXPIRED' | 'PENDING_VERIFICATION' | 'PENDING_APPROVAL';
 
-export type CreatedVia = 'ADMIN' | 'PUBLIC_SHIFT_SIGNUP' | 'STANDARD';
+export type CreatedVia = 'ADMIN' | 'PUBLIC_SHIFT_SIGNUP' | 'STANDARD' | 'SELF_REGISTRATION';
 
 export interface User {
   id: string;
@@ -25,6 +25,7 @@ export interface User {
   name: string | null;
   phone: string | null;
   role: UserRole;
+  roles: UserRole[];
   status: UserStatus;
   permissions: Record<string, unknown> | null;
   createdVia: CreatedVia;
@@ -38,8 +39,10 @@ export interface User {
 
 export interface AuthResponse {
   user: User;
-  accessToken: string;
-  refreshToken: string;
+  accessToken?: string;
+  refreshToken?: string;
+  requiresVerification?: boolean;
+  message?: string;
 }
 
 export interface PaginationMeta {
@@ -68,6 +71,7 @@ export interface CreateUserPayload {
   name?: string;
   phone?: string;
   role?: UserRole;
+  roles?: UserRole[];
   status?: UserStatus;
   expiresAt?: string;
   expireDays?: number;
@@ -79,6 +83,7 @@ export interface UpdateUserPayload {
   name?: string;
   phone?: string;
   role?: UserRole;
+  roles?: UserRole[];
   status?: UserStatus;
   expiresAt?: string | null;
   expireDays?: number;
@@ -97,6 +102,8 @@ export const ADMIN_ROLES: UserRole[] = ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_A
 // --- Campaigns ---
 
 export type CampaignStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'ARCHIVED';
+
+export type CampaignModerationStatus = 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'CHANGES_REQUESTED';
 
 export type GovernmentLevel = 'FEDERAL' | 'PROVINCIAL' | 'MUNICIPAL' | 'SCHOOL_BOARD';
 
@@ -123,6 +130,12 @@ export interface Campaign {
   createdByUserId: string | null;
   createdByUserEmail: string | null;
   createdByUserName: string | null;
+  isUserGenerated: boolean;
+  moderationStatus: CampaignModerationStatus | null;
+  reviewedByUserId: string | null;
+  reviewedAt: string | null;
+  rejectionReason: string | null;
+  moderationNotes: string | null;
   createdAt: string;
   updatedAt: string;
   _count: {
@@ -182,6 +195,45 @@ export interface CampaignsListParams {
   search?: string;
   status?: CampaignStatus;
 }
+
+// --- User-Generated Campaigns ---
+
+export interface CreateUserCampaignPayload {
+  title: string;
+  description?: string;
+  emailSubject: string;
+  emailBody: string;
+  callToAction?: string;
+  targetGovernmentLevels: GovernmentLevel[];
+}
+
+export interface ModerateCampaignPayload {
+  action: 'approve' | 'reject' | 'request_changes';
+  reason?: string;
+  notes?: string;
+}
+
+export interface CampaignModerationStats {
+  total: number;
+  pending: number;
+  approved: number;
+  rejected: number;
+  changesRequested: number;
+}
+
+export const CAMPAIGN_MODERATION_STATUS_COLORS: Record<CampaignModerationStatus, string> = {
+  PENDING_REVIEW: 'orange',
+  APPROVED: 'green',
+  REJECTED: 'red',
+  CHANGES_REQUESTED: 'gold',
+};
+
+export const CAMPAIGN_MODERATION_STATUS_LABELS: Record<CampaignModerationStatus, string> = {
+  PENDING_REVIEW: 'Pending Review',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+  CHANGES_REQUESTED: 'Changes Requested',
+};
 
 // --- Representatives ---
 
@@ -1010,6 +1062,9 @@ export interface SiteSettings {
   smtpActiveProvider?: 'mailhog' | 'production';
   emailTestMode?: boolean;
   testEmailRecipient?: string;
+  enablePublicRegistration: boolean;
+  enableEmailVerification: boolean;
+  autoApproveVerifiedUsers: boolean;
   enableInfluence: boolean;
   enableMap: boolean;
   enableNewsletter: boolean;
@@ -1224,6 +1279,45 @@ export interface NarImportProgress {
   result?: NarServerImportResult;
 }
 
+// --- Area Import ---
+
+export type AreaImportSourceStatus = 'pending' | 'running' | 'complete' | 'failed' | 'skipped';
+
+export interface AreaImportSourceProgress {
+  status: AreaImportSourceStatus;
+  candidatesFound: number;
+  message?: string;
+  error?: string;
+}
+
+export interface AreaImportProgress {
+  status: 'initializing' | 'running' | 'creating-records' | 'complete' | 'failed';
+  bounds: { minLat: number; maxLat: number; minLng: number; maxLng: number } | null;
+  areaSqKm: number;
+  sources: {
+    osm: AreaImportSourceProgress;
+    nar: AreaImportSourceProgress;
+    reverseGeocode: AreaImportSourceProgress;
+  };
+  locationsCreated: number;
+  addressesCreated: number;
+  skippedDuplicate: number;
+  totalCandidates: number;
+  error?: string;
+}
+
+export interface AreaImportPreviewResult {
+  bounds: { minLat: number; maxLat: number; minLng: number; maxLng: number };
+  areaSqKm: number;
+  existingLocations: number;
+  estimates: {
+    osm: number;
+    nar: number;
+    reverseGeocode: number;
+  };
+  narProvincesDetected: string[];
+}
+
 // --- SMTP Test Results ---
 
 export interface SmtpTestResult {
@@ -1425,3 +1519,162 @@ export const EMAIL_TEMPLATE_CATEGORY_COLORS: Record<EmailTemplateCategory, strin
   MAP: 'green',
   SYSTEM: 'purple',
 };
+
+// --- Dashboard ---
+
+export interface DashboardSummary {
+  users: {
+    total: number;
+    byRole: Record<string, number>;
+    active: number;
+    suspended: number;
+  };
+  campaigns: {
+    total: number;
+    active: number;
+    draft: number;
+    paused: number;
+    archived: number;
+  };
+  locations: {
+    total: number;
+    geocoded: number;
+    addresses: number;
+  };
+  emails: {
+    total: number;
+    sent: number;
+    failed: number;
+    queued: number;
+  };
+  shifts: {
+    total: number;
+    open: number;
+    upcoming: number;
+  };
+  canvass: {
+    totalSessions: number;
+    totalVisits: number;
+    activeSessions: number;
+  };
+  responses: {
+    total: number;
+    pending: number;
+    approved: number;
+  };
+  videos: {
+    total: number;
+    published: number;
+  };
+  pages: {
+    total: number;
+    published: number;
+  };
+  emailTemplates: {
+    total: number;
+  };
+  cuts: {
+    total: number;
+  };
+  representatives: {
+    totalCached: number;
+  };
+  campaignModeration: {
+    pendingReview: number;
+  };
+}
+
+export interface SystemInfo {
+  hostname: string;
+  platform: string;
+  arch: string;
+  nodeVersion: string;
+  uptime: number;
+  cpu: {
+    model: string;
+    cores: number;
+    loadAvg: number[];
+  };
+  memory: {
+    totalMB: number;
+    usedMB: number;
+    freeMB: number;
+    usagePercent: number;
+  };
+  disk: {
+    totalGB: number;
+    usedGB: number;
+    freeGB: number;
+    usagePercent: number;
+  } | null;
+  process: {
+    heapUsedMB: number;
+    heapTotalMB: number;
+    rssMB: number;
+    uptimeSeconds: number;
+  };
+}
+
+export interface ContainerInfo {
+  name: string;
+  label: string;
+  running: boolean;
+  status: string;
+}
+
+export interface WeatherData {
+  latitude: number;
+  longitude: number;
+  temperature: number;
+  apparentTemperature: number;
+  humidity: number;
+  windSpeed: number;
+  windDirection: number;
+  weatherCode: number;
+  weatherDescription: string;
+  isDay: boolean;
+  precipitation: number;
+  cloudCover: number;
+  time: string;
+}
+
+export interface ApiMetrics {
+  requestRate: number;
+  errorRate: number;
+  avgLatencyMs: number;
+  p95LatencyMs: number;
+  topRoutes: { method: string; route: string; count: number }[];
+  slowRoutes: { method: string; route: string; p95Ms: number }[];
+  statusBreakdown: { status: string; count: number }[];
+}
+
+// --- Dashboard Time-Series ---
+
+export interface TimeSeriesPoint {
+  timestamps: number[];
+  values: number[];
+}
+
+export type TimeSeriesResult = Record<string, TimeSeriesPoint>;
+
+export type TimeSeriesMetricKey =
+  | 'request_rate_2xx' | 'request_rate_4xx' | 'request_rate_5xx'
+  | 'latency_p50' | 'latency_p95' | 'latency_p99'
+  | 'email_sent_rate' | 'email_failed_rate' | 'email_queue_size'
+  | 'cpu_usage' | 'memory_usage' | 'active_sessions' | 'login_rate';
+
+// --- Dashboard Container Resources ---
+
+export interface ContainerResource {
+  name: string;
+  label: string;
+  cpuPercent: number;
+  memoryMB: number;
+  memoryLimitMB: number;
+  networkRxKBps: number;
+  networkTxKBps: number;
+}
+
+export interface ContainerResourcesResponse {
+  containers: ContainerResource[];
+}

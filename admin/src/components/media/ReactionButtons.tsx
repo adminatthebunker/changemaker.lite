@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Space, Button, message } from 'antd';
+import { Space, Button, message, theme } from 'antd';
 import { mediaPublicApi } from '@/lib/media-public-api';
+import { useAuthStore } from '@/stores/auth.store';
+import { hexToRgba } from '@/utils/color';
 
 interface ReactionButtonsProps {
   videoId: number;
@@ -24,13 +26,15 @@ interface FloatingEmoji {
 }
 
 export default function ReactionButtons({ videoId, currentTime }: ReactionButtonsProps) {
+  const { token } = theme.useToken();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [floatingEmojis, setFloatingEmojis] = useState<FloatingEmoji[]>([]);
   const [loading, setLoading] = useState(false);
+  const hoverBg = hexToRgba(token.colorPrimary, 0.1);
 
   const handleReaction = async (reactionType: string, emoji: string) => {
     // Check if user is logged in
-    const accessToken = localStorage.getItem('accessToken');
-    if (!accessToken) {
+    if (!isAuthenticated) {
       message.warning('Please log in to add reactions');
       return;
     }
@@ -91,7 +95,7 @@ export default function ReactionButtons({ videoId, currentTime }: ReactionButton
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.transform = 'scale(1.2)';
-              e.currentTarget.style.background = 'rgba(147, 51, 234, 0.1)';
+              e.currentTarget.style.background = hoverBg;
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.transform = 'scale(1)';

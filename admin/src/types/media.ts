@@ -31,6 +31,7 @@ export interface Video {
   scheduledUnpublishAt?: string | null;
   isPublished?: boolean;
   publishedAt?: string | null;
+  isShort?: boolean;
 }
 
 // Video Analytics interfaces
@@ -91,6 +92,7 @@ export interface VideosListParams {
   subdirectories?: string;
   offset?: number;
   limit?: number;
+  isShort?: boolean;
 }
 
 // Public media interfaces
@@ -144,4 +146,75 @@ export interface DirectoryType {
   type: string;
   count: number;
   subdirectories?: string[];
+}
+
+// Playlist interfaces
+export interface PlaylistCreator {
+  id: string;
+  name: string | null;
+  email: string;
+}
+
+export interface PlaylistSummary {
+  id: number;
+  name: string;
+  description: string | null;
+  isPublic: boolean;
+  shareToken?: string | null;
+  videoCount: number;
+  totalDurationSeconds: number;
+  viewCount: number;
+  thumbnailUrl: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+  creator: PlaylistCreator;
+  isFeatured: boolean;
+  featuredPosition: number | null;
+  isOwner: boolean;
+}
+
+export interface PlaylistVideoItem {
+  id: number;
+  mediaId: number;
+  position: number;
+  addedAt: string;
+  video: {
+    id: number;
+    title: string | null;
+    filename: string;
+    durationSeconds: number | null;
+    quality: string | null;
+    orientation: string | null;
+    thumbnailUrl: string | null;
+    viewCount: number;
+    isLocked: boolean;
+    createdAt: string;
+  };
+}
+
+export interface PlaylistDetail extends PlaylistSummary {
+  videos: PlaylistVideoItem[];
+}
+
+export interface PlaylistsListResponse {
+  data: PlaylistSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface CreatePlaylistBody {
+  name: string;
+  description?: string;
+  isPublic?: boolean;
+}
+
+export interface UpdatePlaylistBody {
+  name?: string;
+  description?: string;
+  isPublic?: boolean;
+}
+
+export interface ReorderPlaylistVideosBody {
+  items: Array<{ mediaId: number; position: number }>;
 }

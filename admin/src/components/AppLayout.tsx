@@ -34,6 +34,7 @@ import {
   BarChartOutlined,
   SoundOutlined,
   EditOutlined,
+  OrderedListOutlined,
 } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { useAuthStore } from '@/stores/auth.store';
@@ -63,6 +64,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null): Me
       label: 'Influence',
       children: [
         { key: '/app/campaigns', icon: <SendOutlined />, label: 'Campaigns' },
+        { key: '/app/campaign-moderation', icon: <FileTextOutlined />, label: 'Campaign Review' },
         { key: '/app/representatives', icon: <IdcardOutlined />, label: 'Representatives' },
         { key: '/app/email-queue', icon: <MailOutlined />, label: 'Email Queue' },
         { key: '/app/responses', icon: <MessageOutlined />, label: 'Responses' },
@@ -120,6 +122,8 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null): Me
       label: 'Media Library',
       children: [
         { key: '/app/media/library', icon: <FolderOutlined />, label: 'Videos' },
+        { key: '/app/media/curated', icon: <OrderedListOutlined />, label: 'Curated' },
+        { key: '/app/media/moderation', icon: <MessageOutlined />, label: 'Moderation' },
         { key: '/app/media/jobs', icon: <HistoryOutlined />, label: 'Processing Jobs' },
       ],
     });

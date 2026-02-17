@@ -8,11 +8,23 @@ import { videoStreamingRoutes } from './modules/media/routes/video-streaming.rou
 import { reactionsRoutes } from './modules/media/routes/reactions.routes';
 import { publicRoutes } from './modules/media/routes/public.routes';
 import { chatStreamRoutes } from './modules/media/routes/chat-stream.routes';
+import { commentsRoutes } from './modules/media/routes/comments.routes';
 import { uploadRoutes } from './modules/media/routes/upload.routes';
 import { videoActionsRoutes } from './modules/media/routes/video-actions.routes';
 import { videoScheduleRoutes } from './modules/media/routes/video-schedule.routes';
 import { videoTrackingRoutes } from './modules/media/routes/video-tracking.routes';
+import { commentAdminRoutes } from './modules/media/routes/comment-admin.routes';
+import { chatNotificationsRoutes } from './modules/media/routes/chat-notifications.routes';
+import { chatThreadsRoutes } from './modules/media/routes/chat-threads.routes';
+import { userProfileRoutes } from './modules/media/routes/user-profile.routes';
+import { shortsRoutes } from './modules/media/routes/shorts.routes';
+import { upvoteRoutes } from './modules/media/routes/upvote.routes';
 import { videoScheduleQueueService } from './services/video-schedule-queue.service';
+import { videoFetchQueueService } from './services/video-fetch-queue.service';
+import { fetchRoutes } from './modules/media/routes/fetch.routes';
+import { playlistsPublicRoutes } from './modules/media/routes/playlists-public.routes';
+import { playlistsUserRoutes } from './modules/media/routes/playlists-user.routes';
+import { playlistsAdminRoutes } from './modules/media/routes/playlists-admin.routes';
 
 // Add BigInt serialization support for Prisma BigInt fields
 // This converts BigInt values to strings when JSON.stringify() is called
@@ -32,6 +44,7 @@ const fastify = Fastify({
 process.on('SIGTERM', async () => {
   logger.info('SIGTERM received, shutting down gracefully...');
   await videoScheduleQueueService.close();
+  await videoFetchQueueService.close();
   fastify.close(() => {
     logger.info('Media API server closed');
     process.exit(0);
@@ -99,9 +112,18 @@ const start = async () => {
     await fastify.register(videoTrackingRoutes, { prefix: '/api/track' });
     await fastify.register(reactionsRoutes, { prefix: '/api/reactions' });
     await fastify.register(publicRoutes, { prefix: '/api' });
-    await fastify.register(chatStreamRoutes, { prefix: '/api/media' });
-    // TODO: Add more routes
-    // await fastify.register(jobsRoutes, { prefix: '/api/jobs' });
+    await fastify.register(commentsRoutes, { prefix: '/api' });
+    await fastify.register(chatStreamRoutes, { prefix: '/api' });
+    await fastify.register(commentAdminRoutes, { prefix: '/api/media' });
+    await fastify.register(chatNotificationsRoutes, { prefix: '/api/media' });
+    await fastify.register(chatThreadsRoutes, { prefix: '/api/media' });
+    await fastify.register(userProfileRoutes, { prefix: '/api/media' });
+    await fastify.register(fetchRoutes, { prefix: '/api/videos' });
+    await fastify.register(shortsRoutes, { prefix: '/api' });
+    await fastify.register(upvoteRoutes, { prefix: '/api' });
+    await fastify.register(playlistsPublicRoutes, { prefix: '/api/playlists' });
+    await fastify.register(playlistsUserRoutes, { prefix: '/api/playlists' });
+    await fastify.register(playlistsAdminRoutes, { prefix: '/api/media' });
 
     const port = env.MEDIA_API_PORT;
     const host = '0.0.0.0';
@@ -112,6 +134,10 @@ const start = async () => {
     // Start video schedule queue worker
     videoScheduleQueueService.startWorker();
     logger.info('Video schedule queue worker initialized');
+
+    // Start video fetch queue worker
+    videoFetchQueueService.startWorker();
+    logger.info('Video fetch queue worker initialized');
 
     if (env.ENABLE_MEDIA_FEATURES !== 'true') {
       logger.warn('Media features are disabled (ENABLE_MEDIA_FEATURES=false)');

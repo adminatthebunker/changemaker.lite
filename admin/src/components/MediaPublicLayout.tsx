@@ -3,15 +3,24 @@ import { ConfigProvider, Layout, theme, Grid } from 'antd';
 import { Outlet } from 'react-router-dom';
 import MediaSidebar from '@/components/media/MediaSidebar';
 import MediaBottomNav from '@/components/media/MediaBottomNav';
+import ChatNotificationToast from '@/components/media/ChatNotificationToast';
+import { ChatBarProvider } from '@/components/media/chatbar/ChatBarContext';
+import ChatBar from '@/components/media/chatbar/ChatBar';
+import { useChatNotifications } from '@/hooks/useChatNotifications';
+import { useSettingsStore } from '@/stores/settings.store';
+import { hexToRgba } from '@/utils/color';
 
 const { useBreakpoint } = Grid;
 
 export default function MediaPublicLayout() {
-  // Purple theme tokens matching media-manager aesthetic
-  const colorPrimary = '#9333ea'; // purple-600
-  const colorBgBase = '#0d0d12'; // nearly black
-  const colorBgContainer = '#18181b'; // zinc-900
-  const colorBgElevated = '#27272a'; // zinc-800
+  const { settings } = useSettingsStore();
+  const { notifications, clearNotification } = useChatNotifications();
+
+  // Read colors from site settings (same source as PublicLayout)
+  const colorPrimary = settings?.publicColorPrimary ?? '#3498db';
+  const colorBgBase = settings?.publicColorBgBase ?? '#0d1b2a';
+  const colorBgContainer = settings?.publicColorBgContainer ?? '#1b2838';
+  const orgName = settings?.organizationName ?? 'Changemaker Lite';
 
   const screens = useBreakpoint();
   const isMobile = !screens.md; // < 768px
@@ -43,8 +52,8 @@ export default function MediaPublicLayout() {
 
   // Set document title for media pages
   useEffect(() => {
-    document.title = 'Media Gallery | Changemaker Lite';
-  }, []);
+    document.title = `Media Gallery | ${orgName}`;
+  }, [orgName]);
 
   // Calculate main content left margin based on sidebar state and screen size
   const mainContentMarginLeft = isMobile ? 0 : sidebarCollapsed ? 64 : 256;
@@ -57,48 +66,57 @@ export default function MediaPublicLayout() {
           colorPrimary,
           colorBgBase,
           colorBgContainer,
-          colorBgElevated,
-          colorBorder: 'rgba(147, 51, 234, 0.2)', // purple border
+          colorBgElevated: colorBgContainer,
+          colorBorder: hexToRgba(colorPrimary, 0.2),
           colorBorderSecondary: 'rgba(255,255,255,0.06)',
           borderRadius: 12,
-          colorLink: '#a855f7', // purple-500
-          colorLinkHover: '#c084fc', // purple-400
+          colorLink: colorPrimary,
           colorText: 'rgba(255, 255, 255, 0.85)',
           colorTextSecondary: 'rgba(255, 255, 255, 0.65)',
           colorTextTertiary: 'rgba(255, 255, 255, 0.45)',
         },
       }}
     >
-      <Layout style={{ minHeight: '100vh', background: colorBgBase }}>
-        {/* Desktop: Show sidebar, Mobile: Hide */}
-        {!isMobile && <MediaSidebar />}
+      <ChatBarProvider>
+        <Layout style={{ minHeight: '100vh', background: colorBgBase }}>
+          {/* Desktop: Show sidebar, Mobile: Hide */}
+          {!isMobile && <MediaSidebar />}
 
-        {/* Main content area */}
-        <main
-          style={{
-            marginLeft: mainContentMarginLeft,
-            minHeight: '100vh',
-            overflowY: 'auto',
-            paddingBottom: isMobile ? 56 : 0, // Space for mobile bottom nav
-            transition: 'margin-left 0.3s ease',
-            background: colorBgBase,
-          }}
-        >
-          <div
+          {/* Main content area */}
+          <main
             style={{
-              width: '100%',
-              margin: '0 auto',
-              padding: isMobile ? '16px 12px' : '24px 32px',
-              maxWidth: 1400, // Wider for video grid
+              marginLeft: mainContentMarginLeft,
+              minHeight: '100vh',
+              overflowY: 'auto',
+              paddingBottom: 48, // Space for bottom search bar
+              transition: 'margin-left 0.3s ease',
+              background: colorBgBase,
             }}
           >
-            <Outlet />
-          </div>
-        </main>
+            <div
+              style={{
+                width: '100%',
+                margin: '0 auto',
+                padding: isMobile ? '8px 8px' : '12px 12px',
+              }}
+            >
+              <Outlet />
+            </div>
+          </main>
 
-        {/* Mobile: Show bottom nav, Desktop: Hide */}
-        <MediaBottomNav />
-      </Layout>
+          {/* Mobile: Show bottom nav, Desktop: Hide */}
+          <MediaBottomNav />
+
+          {/* Chat reply notifications */}
+          <ChatNotificationToast
+            notifications={notifications}
+            clearNotification={clearNotification}
+          />
+
+          {/* Messenger-style chat bar */}
+          <ChatBar />
+        </Layout>
+      </ChatBarProvider>
     </ConfigProvider>
   );
 }

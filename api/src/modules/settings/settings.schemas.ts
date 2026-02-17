@@ -36,6 +36,11 @@ export const updateSiteSettingsSchema = z.object({
   emailTestMode: z.boolean().optional(),
   testEmailRecipient: z.string().max(255).optional(),
 
+  // Registration settings
+  enablePublicRegistration: z.boolean().optional(),
+  enableEmailVerification: z.boolean().optional(),
+  autoApproveVerifiedUsers: z.boolean().optional(),
+
   // Feature toggles
   enableInfluence: z.boolean().optional(),
   enableMap: z.boolean().optional(),

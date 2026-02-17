@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useCallback, ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 export interface VideoData {
   id: number;
@@ -43,7 +43,6 @@ interface ExpandedVideoProviderProps {
 
 export function ExpandedVideoProvider({ children }: ExpandedVideoProviderProps) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
 
   const [state, setState] = useState<ExpandedVideoState>({
     videoId: null,
@@ -53,20 +52,20 @@ export function ExpandedVideoProvider({ children }: ExpandedVideoProviderProps) 
   const expandVideo = useCallback((id: number, video: VideoData) => {
     setState({ videoId: id, video });
 
-    // Update URL with ?expanded=id
-    const newParams = new URLSearchParams(searchParams);
+    // Update URL with ?expanded=id (read current params at call time)
+    const newParams = new URLSearchParams(window.location.search);
     newParams.set('expanded', id.toString());
     navigate({ search: newParams.toString() }, { replace: true });
-  }, [navigate, searchParams]);
+  }, [navigate]);
 
   const collapseVideo = useCallback(() => {
     setState({ videoId: null, video: null });
 
-    // Remove URL param
-    const newParams = new URLSearchParams(searchParams);
+    // Remove URL param (read current params at call time)
+    const newParams = new URLSearchParams(window.location.search);
     newParams.delete('expanded');
     navigate({ search: newParams.toString() }, { replace: true });
-  }, [navigate, searchParams]);
+  }, [navigate]);
 
   const value: ExpandedVideoContextValue = {
     state,

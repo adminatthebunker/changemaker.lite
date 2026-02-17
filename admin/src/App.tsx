@@ -41,24 +41,37 @@ import ObservabilityPage from '@/pages/ObservabilityPage';
 import LibraryPage from '@/pages/media/LibraryPage';
 import AnalyticsDashboardPage from '@/pages/media/AnalyticsDashboardPage';
 import MediaJobsPage from '@/pages/media/MediaJobsPage';
+import CommentModerationPage from '@/pages/media/CommentModerationPage';
+import CampaignModerationPage from '@/pages/influence/CampaignModerationPage';
 import PublicLandingPage from '@/pages/public/LandingPage';
 import CampaignsListPage from '@/pages/public/CampaignsListPage';
 import CampaignPage from '@/pages/public/CampaignPage';
+import CreateCampaignPage from '@/pages/public/CreateCampaignPage';
+import MyCampaignsPage from '@/pages/public/MyCampaignsPage';
 import ResponseWallPage from '@/pages/public/ResponseWallPage';
 import MapPage from '@/pages/public/MapPage';
 import PublicShiftsPage from '@/pages/public/ShiftsPage';
 import MediaGalleryPage from '@/pages/public/MediaGalleryPage';
+import ShortsPage from '@/pages/public/ShortsPage';
 import MediaViewerPage from '@/pages/public/MediaViewerPage';
+import PlaylistBrowsePage from '@/pages/public/PlaylistBrowsePage';
+import PlaylistViewerPage from '@/pages/public/PlaylistViewerPage';
+import PlaylistManagementPage from '@/pages/media/PlaylistManagementPage';
+import MyStatsPage from '@/pages/public/MyStatsPage';
+import MySettingsPage from '@/pages/public/MySettingsPage';
 import MyActivityPage from '@/pages/volunteer/MyActivityPage';
 import VolunteerShiftsPage from '@/pages/volunteer/VolunteerShiftsPage';
 import MyRoutesPage from '@/pages/volunteer/MyRoutesPage';
 import VolunteerMapPage from '@/pages/volunteer/VolunteerMapPage';
 import { ADMIN_ROLES } from '@/types/api';
+import { isAdmin } from '@/utils/roles';
+import VerifyEmailPage from '@/pages/VerifyEmailPage';
+import ResetPasswordPage from '@/pages/ResetPasswordPage';
 
 function RoleAwareRedirect() {
   const { user, isAuthenticated } = useAuthStore();
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  if (user && ADMIN_ROLES.includes(user.role)) return <Navigate to="/app" replace />;
+  if (user && isAdmin(user)) return <Navigate to="/app" replace />;
   return <Navigate to="/volunteer" replace />;
 }
 
@@ -126,6 +139,24 @@ export default function App() {
             <Route path="/campaigns" element={<FeatureGate feature="enableInfluence"><PublicLayout /></FeatureGate>}>
               <Route index element={<CampaignsListPage />} />
             </Route>
+            <Route path="/campaigns/create" element={
+              <FeatureGate feature="enableInfluence">
+                <ProtectedRoute>
+                  <PublicLayout />
+                </ProtectedRoute>
+              </FeatureGate>
+            }>
+              <Route index element={<CreateCampaignPage />} />
+            </Route>
+            <Route path="/campaigns/mine" element={
+              <FeatureGate feature="enableInfluence">
+                <ProtectedRoute>
+                  <PublicLayout />
+                </ProtectedRoute>
+              </FeatureGate>
+            }>
+              <Route index element={<MyCampaignsPage />} />
+            </Route>
             <Route path="/campaign" element={<FeatureGate feature="enableInfluence"><PublicLayout /></FeatureGate>}>
               <Route path=":slug" element={<CampaignPage />} />
               <Route path=":slug/responses" element={<ResponseWallPage />} />
@@ -139,7 +170,19 @@ export default function App() {
             {/* Public Media Gallery (purple theme) — feature-gated */}
             <Route path="/gallery" element={<FeatureGate feature="enableMediaFeatures"><MediaPublicLayout /></FeatureGate>}>
               <Route index element={<MediaGalleryPage />} />
+              <Route path="shorts" element={<ShortsPage />} />
               <Route path=":category" element={<MediaGalleryPage />} />
+            </Route>
+            <Route path="/gallery/curated" element={<FeatureGate feature="enableMediaFeatures"><MediaPublicLayout /></FeatureGate>}>
+              <Route index element={<PlaylistBrowsePage />} />
+            </Route>
+            <Route path="/gallery/curated/share/:token" element={<FeatureGate feature="enableMediaFeatures"><PlaylistViewerPage /></FeatureGate>} />
+            <Route path="/gallery/curated/:playlistId" element={<FeatureGate feature="enableMediaFeatures"><PlaylistViewerPage /></FeatureGate>} />
+            <Route path="/gallery/my-stats" element={<FeatureGate feature="enableMediaFeatures"><ProtectedRoute><MediaPublicLayout /></ProtectedRoute></FeatureGate>}>
+              <Route index element={<MyStatsPage />} />
+            </Route>
+            <Route path="/gallery/my-settings" element={<FeatureGate feature="enableMediaFeatures"><ProtectedRoute><MediaPublicLayout /></ProtectedRoute></FeatureGate>}>
+              <Route index element={<MySettingsPage />} />
             </Route>
             <Route path="/gallery/watch/:id" element={<FeatureGate feature="enableMediaFeatures"><MediaViewerPage /></FeatureGate>} />
             {/* Email link alias for video viewer */}
@@ -175,6 +218,8 @@ export default function App() {
             />
 
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route
               path="/app"
               element={
@@ -229,6 +274,14 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={ADMIN_ROLES}>
                     <ResponsesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="campaign-moderation"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <CampaignModerationPage />
                   </ProtectedRoute>
                 }
               />
@@ -421,6 +474,22 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={ADMIN_ROLES}>
                     <MediaJobsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="media/curated"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <PlaylistManagementPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="media/moderation"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <CommentModerationPage />
                   </ProtectedRoute>
                 }
               />

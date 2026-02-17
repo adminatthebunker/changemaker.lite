@@ -1,9 +1,10 @@
-import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
-import { PrismaClient } from '@prisma/client';
+import { FastifyInstance, FastifyRequest } from 'fastify';
+import { randomUUID } from 'crypto';
+import { prisma } from '../../../config/database';
 import { broadcastCommentToVideo } from './chat-stream.routes.js';
-import { v4 as uuidv4 } from 'uuid';
-
-const prisma = new PrismaClient();
+import { optionalAuth } from '../middleware/auth';
+import { checkContent } from '../services/word-filter.service';
+import { notifyUser } from './chat-notifications.routes';
 
 // Rate limiting map: userId/sessionId -> array of timestamps
 const commentRateLimitMap = new Map<string, number[]>();
@@ -31,7 +32,7 @@ export async function commentsRoutes(fastify: FastifyInstance) {
         Params: { id: string };
         Querystring: GetCommentsQuery;
       }>,
-      reply: FastifyReply
+      reply
     ) => {
       try {
         const videoId = parseInt(request.params.id, 10);
@@ -103,8 +104,11 @@ export async function commentsRoutes(fastify: FastifyInstance) {
         Params: { id: string };
         Body: CreateCommentBody;
       }>,
-      reply: FastifyReply
+      reply
     ) => {
+      // Optionally authenticate (attaches request.user if Bearer token present)
+      await optionalAuth(request, reply);
+
       try {
         const videoId = parseInt(request.params.id, 10);
         const { content } = request.body;
@@ -123,27 +127,30 @@ export async function commentsRoutes(fastify: FastifyInstance) {
           });
         }
 
-        // Get or create session
-        let sessionId = request.session?.sessionId;
+        // Get session ID from X-Session-ID header (set by frontend)
+        let sessionId = request.headers['x-session-id'] as string | undefined;
         let userId: string | null = null;
 
-        // Check if user is authenticated (from JWT or session)
+        // Check if user is authenticated (from optionalAuth preHandler)
         if (request.user) {
           userId = request.user.id;
         }
 
-        // If no session exists, create one
+        // If no session ID from header, generate one
         if (!sessionId) {
-          sessionId = uuidv4();
-          // Create a minimal session record
-          await prisma.session.create({
-            data: {
-              id: sessionId,
-              ipAddress: request.ip,
-              userAgent: request.headers['user-agent'] || '',
-            },
-          });
+          sessionId = randomUUID();
         }
+
+        // Ensure session record exists
+        await prisma.session.upsert({
+          where: { id: sessionId },
+          update: {},
+          create: {
+            id: sessionId,
+            ipAddress: request.ip,
+            userAgent: request.headers['user-agent'] || '',
+          },
+        });
 
         // Rate limiting check
         const rateLimitKey = userId || sessionId;
@@ -162,6 +169,31 @@ export async function commentsRoutes(fastify: FastifyInstance) {
         recentTimestamps.push(now);
         commentRateLimitMap.set(rateLimitKey, recentTimestamps);
 
+        // Run word filter check
+        const filterResult = await checkContent(content.trim());
+
+        // High-severity words: block submission entirely
+        if (filterResult.blocked) {
+          return reply.code(400).send({
+            message: 'Your comment contains content that is not allowed.',
+          });
+        }
+
+        // Determine safety status and hidden state based on filter result
+        let safetyStatus = 'pending';
+        let isHidden = false;
+        let hiddenReason: string | null = null;
+
+        if (filterResult.autoHide) {
+          // Medium-severity: save but auto-hide
+          safetyStatus = 'flagged';
+          isHidden = true;
+          hiddenReason = 'word_filter';
+        } else if (filterResult.flagged) {
+          // Low-severity: visible but flagged for review
+          safetyStatus = 'flagged';
+        }
+
         // Create comment
         const newComment = await prisma.comment.create({
           data: {
@@ -169,7 +201,13 @@ export async function commentsRoutes(fastify: FastifyInstance) {
             sessionId,
             userId,
             content: content.trim(),
-            safetyStatus: 'pending', // Will be checked by moderation system
+            safetyStatus,
+            isHidden,
+            hiddenReason,
+            safetyReasoning: filterResult.reason || null,
+            safetyCategories: filterResult.matchedWords.length > 0
+              ? (filterResult.matchedWords as any)
+              : undefined,
           },
           include: {
             user: {
@@ -182,7 +220,7 @@ export async function commentsRoutes(fastify: FastifyInstance) {
           },
         });
 
-        // Broadcast to SSE subscribers
+        // Broadcast to SSE subscribers (only if not hidden)
         const broadcastData = {
           id: newComment.id,
           content: newComment.content,
@@ -196,7 +234,47 @@ export async function commentsRoutes(fastify: FastifyInstance) {
             : null,
         };
 
-        broadcastCommentToVideo(videoId, broadcastData);
+        if (!isHidden) {
+          broadcastCommentToVideo(videoId, broadcastData);
+
+          // Notify other users who commented on this video
+          try {
+            const otherCommenters = await prisma.comment.findMany({
+              where: {
+                mediaId: videoId,
+                userId: { not: null, ...(userId ? { not: userId } : {}) },
+              },
+              select: { userId: true },
+              distinct: ['userId'],
+            });
+
+            const video = await prisma.video.findUnique({
+              where: { id: videoId },
+              select: { filename: true },
+            });
+
+            const commenterName = newComment.user?.name || newComment.user?.email || 'Someone';
+            const contentPreview = content.trim().length > 80
+              ? content.trim().substring(0, 80) + '...'
+              : content.trim();
+
+            for (const { userId: targetUserId } of otherCommenters) {
+              if (targetUserId) {
+                notifyUser(targetUserId, {
+                  type: 'chat_reply',
+                  videoId,
+                  videoTitle: video?.filename || `Video #${videoId}`,
+                  commentId: newComment.id,
+                  commenterName,
+                  contentPreview,
+                });
+              }
+            }
+          } catch (notifyErr) {
+            // Non-critical: don't fail the comment creation
+            console.error('Failed to send chat notifications:', notifyErr);
+          }
+        }
 
         return reply.code(201).send(broadcastData);
       } catch (error) {

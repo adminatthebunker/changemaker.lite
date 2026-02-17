@@ -8,6 +8,9 @@ import {
   BarsOutlined,
   UploadOutlined,
   CalendarOutlined,
+  CloudDownloadOutlined,
+  ThunderboltOutlined,
+  OrderedListOutlined,
 } from '@ant-design/icons';
 import { useOutletContext } from 'react-router-dom';
 import { mediaApi } from '@/lib/media-api';
@@ -25,6 +28,9 @@ import QuickAnalyticsModal from '@/components/media/QuickAnalyticsModal';
 import SchedulePublishModal from '@/components/media/SchedulePublishModal';
 import ScheduleCalendarDrawer from '@/components/media/ScheduleCalendarDrawer';
 import EditVideoModal from '@/components/media/EditVideoModal';
+import FetchVideosDrawer from '@/components/media/FetchVideosDrawer';
+import AddToPlaylistModal from '@/components/media/AddToPlaylistModal';
+import BulkAddToPlaylistModal from '@/components/media/BulkAddToPlaylistModal';
 
 export default function LibraryPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
@@ -48,6 +54,11 @@ export default function LibraryPage() {
   const [scheduleVideo, setScheduleVideo] = useState<Video | null>(null);
   const [calendarModalOpen, setCalendarModalOpen] = useState(false);
   const [editVideo, setEditVideo] = useState<Video | null>(null);
+  const [fetchDrawerOpen, setFetchDrawerOpen] = useState(false);
+  const [shortsFilter, setShortsFilter] = useState<boolean | undefined>();
+  const [scanningShorts, setScanningShorts] = useState(false);
+  const [playlistVideoId, setPlaylistVideoId] = useState<number | null>(null);
+  const [bulkPlaylistOpen, setBulkPlaylistOpen] = useState(false);
 
   useEffect(() => {
     setPageHeader({
@@ -62,7 +73,7 @@ export default function LibraryPage() {
 
   useEffect(() => {
     fetchVideos();
-  }, [debouncedSearch, orientation, selectedProducers, pagination.page, pagination.limit]);
+  }, [debouncedSearch, orientation, selectedProducers, shortsFilter, pagination.page, pagination.limit]);
 
   const fetchProducers = async () => {
     try {
@@ -80,6 +91,7 @@ export default function LibraryPage() {
         search: debouncedSearch || undefined,
         orientation,
         producers: selectedProducers.length > 0 ? selectedProducers : undefined,
+        isShort: shortsFilter,
         offset: (pagination.page - 1) * pagination.limit,
         limit: pagination.limit,
       };
@@ -91,7 +103,22 @@ export default function LibraryPage() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch, orientation, selectedProducers, pagination.page, pagination.limit]);
+  }, [debouncedSearch, orientation, selectedProducers, shortsFilter, pagination.page, pagination.limit]);
+
+  const handleScanShorts = async () => {
+    setScanningShorts(true);
+    try {
+      const { data } = await mediaApi.post<{ classified: number; declassified: number; totalShorts: number }>(
+        '/shorts/scan'
+      );
+      message.success(`Classified ${data.classified} shorts, declassified ${data.declassified}. Total shorts: ${data.totalShorts}`);
+      fetchVideos();
+    } catch (error: any) {
+      message.error(error.response?.data?.message || 'Failed to scan shorts');
+    } finally {
+      setScanningShorts(false);
+    }
+  };
 
   const handleSelect = (id: number) => {
     setSelectedVideoIds((prev) =>
@@ -226,7 +253,20 @@ export default function LibraryPage() {
             style={{ width: '100%' }}
           />
         </Col>
-        <Col xs={24} sm={12} md={8}>
+        <Col xs={12} sm={6} md={3}>
+          <Select
+            placeholder="Shorts"
+            options={[
+              { value: 'true', label: 'Shorts Only' },
+              { value: 'false', label: 'Non-Shorts' },
+            ]}
+            value={shortsFilter === undefined ? undefined : String(shortsFilter)}
+            onChange={(v) => setShortsFilter(v === undefined ? undefined : v === 'true')}
+            allowClear
+            style={{ width: '100%' }}
+          />
+        </Col>
+        <Col xs={24} sm={12} md={9}>
           <Space wrap>
             <Button
               type="primary"
@@ -234,6 +274,19 @@ export default function LibraryPage() {
               onClick={() => setUploadModalOpen(true)}
             >
               Upload Videos
+            </Button>
+            <Button
+              icon={<CloudDownloadOutlined />}
+              onClick={() => setFetchDrawerOpen(true)}
+            >
+              Fetch
+            </Button>
+            <Button
+              icon={<ThunderboltOutlined />}
+              onClick={handleScanShorts}
+              loading={scanningShorts}
+            >
+              Scan Shorts
             </Button>
             <Button
               icon={<CalendarOutlined />}
@@ -282,6 +335,7 @@ export default function LibraryPage() {
                   onAnalytics={handleAnalytics}
                   onSchedule={handleSchedule}
                   onDelete={handleDeleteSingle}
+                  onAddToPlaylist={(v) => setPlaylistVideoId(v.id)}
                   onRefresh={fetchVideos}
                   onTogglePublish={handleTogglePublish}
                 />
@@ -314,6 +368,12 @@ export default function LibraryPage() {
             icon: <GlobalOutlined />,
             onClick: () => setPublishModalOpen(true),
             type: 'primary',
+          },
+          {
+            key: 'add-to-playlist',
+            label: 'Add to Playlist',
+            icon: <OrderedListOutlined />,
+            onClick: () => setBulkPlaylistOpen(true),
           },
           {
             key: 'delete',
@@ -380,6 +440,30 @@ export default function LibraryPage() {
         open={!!editVideo}
         onClose={() => setEditVideo(null)}
         onSuccess={handleEditSuccess}
+      />
+
+      <FetchVideosDrawer
+        open={fetchDrawerOpen}
+        onClose={() => setFetchDrawerOpen(false)}
+        onSuccess={() => { fetchVideos(); fetchProducers(); }}
+      />
+
+      {playlistVideoId && (
+        <AddToPlaylistModal
+          videoId={playlistVideoId}
+          open={!!playlistVideoId}
+          onClose={() => setPlaylistVideoId(null)}
+        />
+      )}
+
+      <BulkAddToPlaylistModal
+        videoIds={selectedVideoIds}
+        open={bulkPlaylistOpen}
+        onClose={() => setBulkPlaylistOpen(false)}
+        onSuccess={() => {
+          setBulkPlaylistOpen(false);
+          setSelectedVideoIds([]);
+        }}
       />
     </div>
   );

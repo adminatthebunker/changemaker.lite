@@ -361,6 +361,44 @@ export default function SettingsPage() {
       ),
     },
     {
+      key: 'registration',
+      label: 'Registration',
+      children: (
+        <div style={{ maxWidth: 600 }}>
+          <Alert
+            type="info"
+            message="These settings control the self-registration flow for new users."
+            showIcon
+            style={{ marginBottom: 24 }}
+          />
+          <Form.Item
+            label="Enable Public Registration"
+            name="enablePublicRegistration"
+            valuePropName="checked"
+            extra="Allow new users to register on the login page"
+          >
+            <Switch />
+          </Form.Item>
+          <Form.Item
+            label="Require Email Verification"
+            name="enableEmailVerification"
+            valuePropName="checked"
+            extra="New registrations must verify their email before accessing the system. Requires SMTP to be configured."
+          >
+            <Switch />
+          </Form.Item>
+          <Form.Item
+            label="Auto-Approve Verified Users"
+            name="autoApproveVerifiedUsers"
+            valuePropName="checked"
+            extra="When enabled, verified users are immediately activated. When disabled, an admin must manually approve each verified user."
+          >
+            <Switch />
+          </Form.Item>
+        </div>
+      ),
+    },
+    {
       key: 'features',
       label: 'Feature Toggles',
       children: (

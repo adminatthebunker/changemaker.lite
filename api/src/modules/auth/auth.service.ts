@@ -5,17 +5,32 @@ import { prisma } from '../../config/database';
 import { env } from '../../config/env';
 import { AppError } from '../../middleware/error-handler';
 import { recordLoginAttempt } from '../../utils/metrics';
+import { siteSettingsService } from '../settings/settings.service';
+import { verificationTokenService } from '../../services/verification-token.service';
+import { emailService } from '../../services/email.service';
+import { getPrimaryRole } from '../../utils/roles';
 import type { RegisterInput } from './auth.schemas';
 
 interface TokenPayload {
   id: string;
   email: string;
   role: UserRole;
+  roles: UserRole[];
 }
 
 interface TokenPair {
   accessToken: string;
   refreshToken: string;
+}
+
+type UserForToken = { id: string; email: string; role: UserRole; roles?: unknown };
+
+/** Parse the roles JSON field into a UserRole[] array */
+function parseRoles(user: UserForToken): UserRole[] {
+  if (Array.isArray(user.roles) && user.roles.length > 0) {
+    return user.roles as UserRole[];
+  }
+  return [user.role];
 }
 
 export const authService = {
@@ -30,6 +45,17 @@ export const authService = {
     if (!valid) {
       recordLoginAttempt('failure');
       throw new AppError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
+    }
+
+    // Status-specific errors
+    if (user.status === UserStatus.PENDING_VERIFICATION) {
+      recordLoginAttempt('failure');
+      throw new AppError(403, 'Please verify your email address before logging in', 'EMAIL_NOT_VERIFIED');
+    }
+
+    if (user.status === UserStatus.PENDING_APPROVAL) {
+      recordLoginAttempt('failure');
+      throw new AppError(403, 'Your account is pending admin approval', 'ACCOUNT_PENDING');
     }
 
     if (user.status !== UserStatus.ACTIVE) {
@@ -56,6 +82,12 @@ export const authService = {
   },
 
   async register(data: RegisterInput) {
+    // Check if public registration is enabled
+    const settings = await siteSettingsService.get();
+    if (!settings.enablePublicRegistration) {
+      throw new AppError(403, 'Public registration is currently disabled', 'REGISTRATION_DISABLED');
+    }
+
     const existing = await prisma.user.findUnique({ where: { email: data.email } });
     if (existing) {
       throw new AppError(409, 'Email already registered', 'EMAIL_EXISTS');
@@ -63,16 +95,45 @@ export const authService = {
 
     const hashedPassword = await bcrypt.hash(data.password, 12);
 
+    // Determine if email verification is needed
+    const smtpReady = await emailService.isSmtpConfigured();
+    const requireVerification = settings.enableEmailVerification && smtpReady;
+
     const user = await prisma.user.create({
       data: {
         email: data.email,
         password: hashedPassword,
         name: data.name,
         phone: data.phone,
-        role: UserRole.USER, // Always USER for public registration
+        role: UserRole.USER,
+        roles: JSON.parse(JSON.stringify([UserRole.USER])),
+        status: requireVerification ? UserStatus.PENDING_VERIFICATION : UserStatus.ACTIVE,
+        emailVerified: !requireVerification,
+        createdVia: 'SELF_REGISTRATION',
       },
     });
 
+    // If verification required, send email and don't issue tokens
+    if (requireVerification) {
+      const token = await verificationTokenService.createToken(user.id);
+      const adminUrl = env.ADMIN_URL || 'http://localhost:3000';
+      const verificationUrl = `${adminUrl}/verify-email?token=${token}`;
+
+      await emailService.sendVerificationEmail({
+        recipientEmail: user.email,
+        recipientName: user.name || 'there',
+        verificationUrl,
+      });
+
+      const { password: _, ...userWithoutPassword } = user;
+      return {
+        user: userWithoutPassword,
+        requiresVerification: true,
+        message: 'Please check your email to verify your account',
+      };
+    }
+
+    // No verification needed — issue tokens immediately
     const tokens = await this.generateTokenPair(user);
     const { password: _, ...userWithoutPassword } = user;
 
@@ -105,12 +166,13 @@ export const authService = {
     const tokens = await prisma.$transaction(async (tx) => {
       await tx.refreshToken.delete({ where: { id: stored.id } });
 
-      // Generate new token pair
+      const userRoles = parseRoles(stored.user);
       const accessToken = this.generateAccessToken(stored.user);
       const refreshPayload: TokenPayload = {
         id: stored.user.id,
         email: stored.user.email,
-        role: stored.user.role
+        role: getPrimaryRole(userRoles),
+        roles: userRoles,
       };
       const refreshToken = jwt.sign(refreshPayload, env.JWT_REFRESH_SECRET, {
         expiresIn: env.JWT_REFRESH_EXPIRY as SignOptions['expiresIn'],
@@ -139,20 +201,31 @@ export const authService = {
     await prisma.refreshToken.deleteMany({ where: { token: refreshToken } });
   },
 
-  generateAccessToken(user: { id: string; email: string; role: UserRole }): string {
-    const payload: TokenPayload = { id: user.id, email: user.email, role: user.role };
+  generateAccessToken(user: UserForToken): string {
+    const userRoles = parseRoles(user);
+    const payload: TokenPayload = {
+      id: user.id,
+      email: user.email,
+      role: getPrimaryRole(userRoles),
+      roles: userRoles,
+    };
     return jwt.sign(payload, env.JWT_ACCESS_SECRET, {
       expiresIn: env.JWT_ACCESS_EXPIRY as SignOptions['expiresIn'],
     });
   },
 
-  async generateRefreshToken(user: { id: string; email: string; role: UserRole }): Promise<string> {
-    const payload: TokenPayload = { id: user.id, email: user.email, role: user.role };
+  async generateRefreshToken(user: UserForToken): Promise<string> {
+    const userRoles = parseRoles(user);
+    const payload: TokenPayload = {
+      id: user.id,
+      email: user.email,
+      role: getPrimaryRole(userRoles),
+      roles: userRoles,
+    };
     const token = jwt.sign(payload, env.JWT_REFRESH_SECRET, {
       expiresIn: env.JWT_REFRESH_EXPIRY as SignOptions['expiresIn'],
     });
 
-    // Parse expiry to get a Date
     const decoded = jwt.decode(token) as { exp: number };
     const expiresAt = new Date(decoded.exp * 1000);
 
@@ -167,7 +240,7 @@ export const authService = {
     return token;
   },
 
-  async generateTokenPair(user: { id: string; email: string; role: UserRole }): Promise<TokenPair> {
+  async generateTokenPair(user: UserForToken): Promise<TokenPair> {
     const accessToken = this.generateAccessToken(user);
     const refreshToken = await this.generateRefreshToken(user);
     return { accessToken, refreshToken };

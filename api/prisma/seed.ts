@@ -41,6 +41,7 @@ async function main() {
         password: hashedPassword,
         name: 'Admin',
         role: UserRole.SUPER_ADMIN,
+        roles: JSON.parse(JSON.stringify([UserRole.SUPER_ADMIN])),
         emailVerified: true,
       },
     });
