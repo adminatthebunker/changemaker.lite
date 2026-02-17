@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile, mkdir, rm, rename, stat } from 'fs/promises';
+import { readdir, readFile, writeFile, mkdir, rm, rename, stat, copyFile } from 'fs/promises';
 import { resolve as pathResolve, join, normalize, dirname, extname } from 'path';
 import crypto from 'crypto';
 import { env } from '../../config/env';
@@ -250,6 +250,29 @@ function isEditableFile(relativePath: string): boolean {
   return ['.md', '.txt', '.yml', '.yaml', '.json', '.css', '.html', '.js'].includes(ext);
 }
 
+const ALLOWED_UPLOAD_EXTENSIONS = new Set([
+  '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.ico',
+  '.pdf', '.zip',
+]);
+
+async function uploadFile(relativePath: string, sourcePath: string): Promise<void> {
+  const ext = extname(relativePath).toLowerCase();
+  if (!ALLOWED_UPLOAD_EXTENSIONS.has(ext)) {
+    throw new Error(`File type not allowed: ${ext}`);
+  }
+
+  const fullPath = safeResolve(relativePath);
+  await mkdir(dirname(fullPath), { recursive: true });
+  await copyFile(sourcePath, fullPath);
+
+  // Invalidate tree cache (structure changed)
+  try {
+    await redis.del(TREE_CACHE_KEY);
+  } catch (err) {
+    logger.warn('Failed to invalidate tree cache after upload:', err);
+  }
+}
+
 async function invalidateTreeCache(): Promise<void> {
   try {
     await redis.del(TREE_CACHE_KEY);
@@ -265,6 +288,7 @@ export const docsFilesService = {
   createFile,
   deleteFile,
   renameFile,
+  uploadFile,
   safeResolve,
   isEditableFile,
   invalidateTreeCache,

@@ -1,0 +1,16 @@
+{
+  "full_name": "squidfunk/mkdocs-material",
+  "name": "mkdocs-material",
+  "description": "Documentation that simply works",
+  "html_url": "https://github.com/squidfunk/mkdocs-material",
+  "language": "Python",
+  "stars_count": 24011,
+  "forks_count": 3825,
+  "open_issues_count": 6,
+  "updated_at": "2025-07-27T00:11:59Z",
+  "created_at": "2016-01-28T22:09:23Z",
+  "clone_url": "https://github.com/squidfunk/mkdocs-material.git",
+  "ssh_url": "git@github.com:squidfunk/mkdocs-material.git",
+  "default_branch": "master",
+  "last_build_update": "2025-07-26T15:53:16Z"
+}
