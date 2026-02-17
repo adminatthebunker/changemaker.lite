@@ -61,18 +61,25 @@ def on_config(config: Dict[str, Any]) -> Dict[str, Any]:
     # Note: We'll need to create a file for this
     env_config_path = 'assets/js/env-config.js'
 
-    # Write the generated config to a file
+    # Write the generated config to a file (only if content changed to avoid
+    # triggering MkDocs file watcher rebuild loop in serve mode)
     import pathlib
     docs_dir = pathlib.Path(config['docs_dir'])
     env_config_file = docs_dir / env_config_path
     env_config_file.parent.mkdir(parents=True, exist_ok=True)
 
-    with open(env_config_file, 'w') as f:
-        f.write(config_script)
+    existing_content = ''
+    if env_config_file.exists():
+        existing_content = env_config_file.read_text()
 
-    logger.info(f"✓ Generated video config: {env_config_file}")
-    logger.info(f"  MEDIA_API_URL: {media_api_url}")
-    logger.info(f"  PUBLIC_URL: {public_url}")
+    if existing_content != config_script:
+        with open(env_config_file, 'w') as f:
+            f.write(config_script)
+        logger.info(f"✓ Generated video config: {env_config_file}")
+        logger.info(f"  MEDIA_API_URL: {media_api_url}")
+        logger.info(f"  PUBLIC_URL: {public_url}")
+    else:
+        logger.info(f"✓ Video config unchanged, skipping write")
 
     # Insert at the beginning of extra_javascript list
     if env_config_path not in config['extra_javascript']:

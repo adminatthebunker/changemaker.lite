@@ -209,6 +209,13 @@ async function exportToMkDocs(opts: ExportOptions): Promise<string> {
       content = wrapInMaterialOverride(html, css);
     }
 
+    // Rewrite relative media/gallery URLs to absolute for MkDocs context
+    const adminUrl = env.ADMIN_URL || 'http://localhost:3000';
+    content = content.replace(/src="\/media\/public\//g, `src="${adminUrl}/media/public/`);
+    content = content.replace(/href="\/gallery\/watch\//g, `href="${adminUrl}/gallery/watch/`);
+    content = content.replace(/href="\/gallery\?expanded=/g, `href="${adminUrl}/gallery?expanded=`);
+    content = content.replace(/src="http:\/\/localhost:4100\//g, `src="${adminUrl.replace(/:\d+$/, ':4100')}/`);
+
     await fs.writeFile(filePath, content, 'utf-8');
     logger.info(`Exported landing page to MkDocs: ${mkdocsPath} (${editorMode}/${exportMode})`);
 

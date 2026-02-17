@@ -262,7 +262,7 @@ export default function SchedulePublishModal({
                     onChange={setUnpublishAt}
                     disabledDate={(current) => {
                       // Unpublish must be after publish
-                      return current && (current < dayjs().startOf('day') || (publishAt && current <= publishAt));
+                      return !!(current && (current < dayjs().startOf('day') || (publishAt && current <= publishAt)));
                     }}
                     style={{ width: '100%' }}
                     placeholder="Select unpublish date and time"

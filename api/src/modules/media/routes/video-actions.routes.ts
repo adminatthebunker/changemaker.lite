@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import { FastifyInstance } from 'fastify';
 import { prisma } from '../../../config/database';
 import { requireAdminRole } from '../middleware/auth';
 import { videoAnalyticsService } from '../services/video-analytics.service';
@@ -25,12 +25,12 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
    * PATCH /videos/:id
    * Update video metadata
    */
-  fastify.patch(
+  fastify.patch<{ Params: { id: string } }>(
     '/:id',
     {
       preHandler: requireAdminRole,
     },
-    async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+    async (request, reply) => {
       const videoId = parseInt(request.params.id);
       const parseResult = UpdateVideoSchema.safeParse(request.body);
 
@@ -82,12 +82,12 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
    * POST /videos/:id/duplicate
    * Duplicate a video with a new title
    */
-  fastify.post(
+  fastify.post<{ Params: { id: string }; Body: { title?: string } }>(
     '/:id/duplicate',
     {
       preHandler: requireAdminRole,
     },
-    async (request: FastifyRequest<{ Params: { id: string }; Body: { title?: string } }>, reply) => {
+    async (request, reply) => {
       const videoId = parseInt(request.params.id);
       const { title } = request.body || {};
 
@@ -119,7 +119,7 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
             width: originalVideo.width,
             height: originalVideo.height,
             thumbnailPath: originalVideo.thumbnailPath,
-            tags: originalVideo.tags,
+            tags: originalVideo.tags as any,
             directoryType: originalVideo.directoryType,
             category: originalVideo.category,
             uploaderId: originalVideo.uploaderId,
@@ -147,25 +147,22 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
    * Replace video file while keeping metadata and URL
    * Note: This endpoint accepts a new file path - actual file upload should go through upload routes
    */
-  fastify.post(
+  fastify.post<{
+    Params: { id: string };
+    Body: {
+      newPath: string;
+      newFilename: string;
+      durationSeconds?: number;
+      width?: number;
+      height?: number;
+      fileSize?: number;
+    };
+  }>(
     '/:id/replace',
     {
       preHandler: requireAdminRole,
     },
-    async (
-      request: FastifyRequest<{
-        Params: { id: string };
-        Body: {
-          newPath: string;
-          newFilename: string;
-          durationSeconds?: number;
-          width?: number;
-          height?: number;
-          fileSize?: number;
-        };
-      }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const videoId = parseInt(request.params.id);
       const { newPath, newFilename, durationSeconds, width, height, fileSize } = request.body;
 
@@ -216,18 +213,15 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
    * GET /videos/:id/analytics
    * Get detailed analytics for a video
    */
-  fastify.get(
+  fastify.get<{
+    Params: { id: string };
+    Querystring: { startDate?: string; endDate?: string };
+  }>(
     '/:id/analytics',
     {
       preHandler: requireAdminRole,
     },
-    async (
-      request: FastifyRequest<{
-        Params: { id: string };
-        Querystring: { startDate?: string; endDate?: string };
-      }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const videoId = parseInt(request.params.id);
       const { startDate, endDate } = request.query;
 
@@ -253,12 +247,12 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
    * POST /videos/:id/reset-analytics
    * Reset all analytics for a video
    */
-  fastify.post(
+  fastify.post<{ Params: { id: string } }>(
     '/:id/reset-analytics',
     {
       preHandler: requireAdminRole,
     },
-    async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+    async (request, reply) => {
       const videoId = parseInt(request.params.id);
 
       try {
@@ -279,12 +273,12 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
    * GET /videos/:id/preview-link
    * Generate a temporary preview link with expiring JWT token
    */
-  fastify.get(
+  fastify.get<{ Params: { id: string } }>(
     '/:id/preview-link',
     {
       preHandler: requireAdminRole,
     },
-    async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+    async (request, reply) => {
       const videoId = parseInt(request.params.id);
 
       try {
@@ -307,7 +301,7 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
           { expiresIn: `${expiryHours}h` }
         );
 
-        const previewUrl = `${env.MEDIA_API_URL}/api/videos/${videoId}/preview?token=${token}`;
+        const previewUrl = `${env.MEDIA_API_PUBLIC_URL}/api/videos/${videoId}/preview?token=${token}`;
 
         logger.info(`Generated preview link for video ${videoId}`, { expiresInHours: expiryHours });
 
@@ -327,17 +321,14 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
    * GET /videos/analytics/top
    * Get top performing videos
    */
-  fastify.get(
+  fastify.get<{
+    Querystring: { metric?: 'views' | 'watchTime'; limit?: string };
+  }>(
     '/analytics/top',
     {
       preHandler: requireAdminRole,
     },
-    async (
-      request: FastifyRequest<{
-        Querystring: { metric?: 'views' | 'watchTime'; limit?: string };
-      }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const metric = request.query.metric || 'views';
       const limit = parseInt(request.query.limit || '10');
 
@@ -364,7 +355,7 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
     {
       preHandler: requireAdminRole,
     },
-    async (request: FastifyRequest, reply) => {
+    async (request, reply) => {
       try {
         const [totalVideos, totalViews, totalWatchTime, avgCompletionRate] = await Promise.all([
           prisma.video.count(),

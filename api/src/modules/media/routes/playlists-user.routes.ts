@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyRequest } from 'fastify';
+import { FastifyInstance } from 'fastify';
 import { prisma } from '../../../config/database';
 import { authenticate } from '../middleware/auth';
 import { logger } from '../../../utils/logger';
@@ -80,7 +80,7 @@ export async function playlistsUserRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/my',
     { preHandler: authenticate },
-    async (request: FastifyRequest, reply) => {
+    async (request, reply) => {
       const userId = request.user!.id;
 
       const playlists = await prisma.playlist.findMany({
@@ -139,10 +139,10 @@ export async function playlistsUserRoutes(fastify: FastifyInstance) {
   );
 
   // POST /api/playlists/ - Create playlist
-  fastify.post(
+  fastify.post<{ Body: CreatePlaylistBody }>(
     '/',
     { preHandler: authenticate },
-    async (request: FastifyRequest<{ Body: CreatePlaylistBody }>, reply) => {
+    async (request, reply) => {
       const userId = request.user!.id;
       const { name, description, isPublic } = request.body;
 
@@ -174,13 +174,10 @@ export async function playlistsUserRoutes(fastify: FastifyInstance) {
   );
 
   // PUT /api/playlists/:id - Update playlist
-  fastify.put(
+  fastify.put<{ Params: PlaylistParams; Body: UpdatePlaylistBody }>(
     '/:id',
     { preHandler: authenticate },
-    async (
-      request: FastifyRequest<{ Params: PlaylistParams; Body: UpdatePlaylistBody }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const playlistId = parseInt(request.params.id);
       if (isNaN(playlistId)) {
         return reply.code(400).send({ message: 'Invalid playlist ID' });
@@ -227,10 +224,10 @@ export async function playlistsUserRoutes(fastify: FastifyInstance) {
   );
 
   // DELETE /api/playlists/:id - Delete playlist
-  fastify.delete(
+  fastify.delete<{ Params: PlaylistParams }>(
     '/:id',
     { preHandler: authenticate },
-    async (request: FastifyRequest<{ Params: PlaylistParams }>, reply) => {
+    async (request, reply) => {
       const playlistId = parseInt(request.params.id);
       if (isNaN(playlistId)) {
         return reply.code(400).send({ message: 'Invalid playlist ID' });
@@ -250,13 +247,10 @@ export async function playlistsUserRoutes(fastify: FastifyInstance) {
   );
 
   // POST /api/playlists/:id/videos - Add video to playlist
-  fastify.post(
+  fastify.post<{ Params: PlaylistParams; Body: AddVideoBody }>(
     '/:id/videos',
     { preHandler: authenticate },
-    async (
-      request: FastifyRequest<{ Params: PlaylistParams; Body: AddVideoBody }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const playlistId = parseInt(request.params.id);
       if (isNaN(playlistId)) {
         return reply.code(400).send({ message: 'Invalid playlist ID' });
@@ -316,10 +310,10 @@ export async function playlistsUserRoutes(fastify: FastifyInstance) {
   );
 
   // DELETE /api/playlists/:id/videos/:mediaId - Remove video from playlist
-  fastify.delete(
+  fastify.delete<{ Params: VideoParams }>(
     '/:id/videos/:mediaId',
     { preHandler: authenticate },
-    async (request: FastifyRequest<{ Params: VideoParams }>, reply) => {
+    async (request, reply) => {
       const playlistId = parseInt(request.params.id);
       const mediaId = parseInt(request.params.mediaId);
 
@@ -350,13 +344,10 @@ export async function playlistsUserRoutes(fastify: FastifyInstance) {
   );
 
   // PUT /api/playlists/:id/videos/reorder - Reorder videos
-  fastify.put(
+  fastify.put<{ Params: PlaylistParams; Body: ReorderBody }>(
     '/:id/videos/reorder',
     { preHandler: authenticate },
-    async (
-      request: FastifyRequest<{ Params: PlaylistParams; Body: ReorderBody }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const playlistId = parseInt(request.params.id);
       if (isNaN(playlistId)) {
         return reply.code(400).send({ message: 'Invalid playlist ID' });
@@ -394,10 +385,10 @@ export async function playlistsUserRoutes(fastify: FastifyInstance) {
   );
 
   // POST /api/playlists/:id/share - Generate share token
-  fastify.post(
+  fastify.post<{ Params: PlaylistParams }>(
     '/:id/share',
     { preHandler: authenticate },
-    async (request: FastifyRequest<{ Params: PlaylistParams }>, reply) => {
+    async (request, reply) => {
       const playlistId = parseInt(request.params.id);
       if (isNaN(playlistId)) {
         return reply.code(400).send({ message: 'Invalid playlist ID' });
@@ -422,10 +413,10 @@ export async function playlistsUserRoutes(fastify: FastifyInstance) {
   );
 
   // DELETE /api/playlists/:id/share - Revoke share token
-  fastify.delete(
+  fastify.delete<{ Params: PlaylistParams }>(
     '/:id/share',
     { preHandler: authenticate },
-    async (request: FastifyRequest<{ Params: PlaylistParams }>, reply) => {
+    async (request, reply) => {
       const playlistId = parseInt(request.params.id);
       if (isNaN(playlistId)) {
         return reply.code(400).send({ message: 'Invalid playlist ID' });

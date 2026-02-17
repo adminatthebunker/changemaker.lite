@@ -43,17 +43,6 @@ async function uploadVideo(request: FastifyRequest, reply: FastifyReply) {
       });
     }
 
-    // Extract metadata fields from form data
-    const metadataFields = data.fields as Record<string, { value: string }>;
-    const metadata = {
-      title: metadataFields.title?.value,
-      producer: metadataFields.producer?.value,
-      creator: metadataFields.creator?.value,
-    };
-
-    // Validate metadata
-    const validatedMetadata = UploadMetadataSchema.parse(metadata);
-
     // Generate unique filename
     const filename = `${randomUUID()}${ext}`;
     const inboxDir = '/media/local/inbox';
@@ -64,9 +53,21 @@ async function uploadVideo(request: FastifyRequest, reply: FastifyReply) {
     const filePath = join(inboxDir, filename);
     tempFilePath = filePath;
 
-    // Stream file to disk
+    // Stream file to disk (must consume file stream BEFORE reading metadata fields,
+    // because Fastify multipart/busboy only makes fields available after the file stream ends)
     logger.info(`Uploading video to ${filePath}`);
     await pipeline(data.file, createWriteStream(filePath));
+
+    // Extract metadata fields from form data (now available after file stream consumed)
+    const metadataFields = data.fields as Record<string, { value: string }>;
+    const metadata = {
+      title: metadataFields.title?.value,
+      producer: metadataFields.producer?.value,
+      creator: metadataFields.creator?.value,
+    };
+
+    // Validate metadata
+    const validatedMetadata = UploadMetadataSchema.parse(metadata);
 
     // Validate video file
     logger.info(`Validating video file: ${filePath}`);
@@ -96,6 +97,7 @@ async function uploadVideo(request: FastifyRequest, reply: FastifyReply) {
         fileSize: videoMetadata.fileSize,
         directoryType: 'inbox',
         isValid: true,
+        isShort: videoMetadata.durationSeconds != null && videoMetadata.durationSeconds <= 60,
         producer: validatedMetadata.producer || null,
         creator: validatedMetadata.creator || null,
       },
@@ -220,6 +222,7 @@ async function uploadBatch(request: FastifyRequest, reply: FastifyReply) {
             fileSize: videoMetadata.fileSize,
             directoryType: 'inbox',
             isValid: true,
+            isShort: videoMetadata.durationSeconds != null && videoMetadata.durationSeconds <= 60,
           },
         });
 

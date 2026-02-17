@@ -1,5 +1,5 @@
 import { Card, Checkbox, Tag, Spin } from 'antd';
-import { ClockCircleOutlined, PlayCircleOutlined, CheckCircleOutlined, ThunderboltFilled } from '@ant-design/icons';
+import { ClockCircleOutlined, CheckCircleOutlined, ThunderboltFilled } from '@ant-design/icons';
 import { useState } from 'react';
 import type { Video } from '@/types/media';
 import { getAuthCallbacks } from '@/lib/api';

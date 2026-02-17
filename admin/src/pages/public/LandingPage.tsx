@@ -121,8 +121,42 @@ export default function PublicLandingPage() {
       });
     };
 
+    // Hydrate video cards (static HTML, just refresh metadata)
+    const hydrateVideoCards = async () => {
+      const cards = contentRef.current?.querySelectorAll('.video-card-block');
+      if (!cards) return;
+
+      const mediaApiUrl = import.meta.env.VITE_MEDIA_API_URL || 'http://localhost:4100';
+
+      for (const card of Array.from(cards)) {
+        const videoId = card.getAttribute('data-video-id');
+        if (!videoId || videoId === 'PLACEHOLDER') continue;
+
+        try {
+          const res = await fetch(`${mediaApiUrl}/api/videos/${videoId}/metadata`);
+          if (!res.ok) continue;
+          const meta = await res.json();
+
+          // Update thumbnail
+          const img = card.querySelector('img');
+          if (img && meta.thumbnailUrl) {
+            img.src = meta.thumbnailUrl;
+          }
+
+          // Update title text (first white text div in card body)
+          const titleEl = card.querySelector('div[style*="font-weight: 600"][style*="color: #fff"]') as HTMLElement | null;
+          if (titleEl && meta.title) {
+            titleEl.textContent = meta.title;
+          }
+        } catch {
+          // Silently skip — card keeps its static content
+        }
+      }
+    };
+
     // Hydrate after DOM is ready
     setTimeout(hydrateVideoBlocks, 100);
+    setTimeout(hydrateVideoCards, 200);
 
     // Cleanup on unmount
     return () => {

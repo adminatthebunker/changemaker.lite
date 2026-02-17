@@ -1,1546 +1,870 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-cat << "EOF"
+# =============================================================================
+# Changemaker Lite V2 — Configuration Wizard
+# Produces a working .env file and stages the full application stack.
+# =============================================================================
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENV_FILE="$SCRIPT_DIR/.env"
+ENV_EXAMPLE="$SCRIPT_DIR/.env.example"
+MKDOCS_YML="$SCRIPT_DIR/mkdocs/mkdocs.yml"
+SERVICES_YAML="$SCRIPT_DIR/configs/homepage/services.yaml"
+
+# --- Colors (respects NO_COLOR convention) ---
+if [[ -t 1 ]] && [[ -z "${NO_COLOR:-}" ]]; then
+  RED='\033[0;31m'  GREEN='\033[0;32m'  YELLOW='\033[0;33m'
+  BLUE='\033[0;34m' CYAN='\033[0;36m'   BOLD='\033[1m'
+  DIM='\033[2m'     NC='\033[0m'
+else
+  RED='' GREEN='' YELLOW='' BLUE='' CYAN='' BOLD='' DIM='' NC=''
+fi
+
+# =============================================================================
+# Utility Functions
+# =============================================================================
+
+info()    { echo -e "${CYAN}[INFO]${NC} $*"; }
+success() { echo -e "${GREEN}[OK]${NC}   $*"; }
+warn()    { echo -e "${YELLOW}[WARN]${NC} $*"; }
+error()   { echo -e "${RED}[ERR]${NC}  $*" >&2; }
+
+header() {
+  echo ""
+  echo -e "${BOLD}${BLUE}── $* ──${NC}"
+  echo ""
+}
+
+generate_secret() {
+  openssl rand -hex 32
+}
+
+generate_password() {
+  local length=${1:-24}
+  openssl rand -base64 48 | tr -dc 'a-zA-Z0-9' | head -c "$length"
+}
+
+# Line-by-line .env replacement — robust with special characters
+update_env_var() {
+  local key=$1
+  local value=$2
+  if grep -q "^${key}=" "$ENV_FILE"; then
+    local tmpfile
+    tmpfile=$(mktemp)
+    while IFS= read -r line; do
+      if [[ "$line" =~ ^${key}= ]]; then
+        echo "${key}=${value}" >> "$tmpfile"
+      else
+        echo "$line" >> "$tmpfile"
+      fi
+    done < "$ENV_FILE"
+    mv "$tmpfile" "$ENV_FILE"
+  else
+    echo "${key}=${value}" >> "$ENV_FILE"
+  fi
+}
+
+backup_env_file() {
+  if [[ -f "$ENV_FILE" ]]; then
+    local ts
+    ts=$(date +"%Y%m%d_%H%M%S")
+    local backup="$ENV_FILE.backup_$ts"
+    cp "$ENV_FILE" "$backup"
+    success "Backed up .env to ${backup##*/}"
+  fi
+}
+
+validate_password() {
+  local pw=$1
+  [[ ${#pw} -ge 12 ]] || return 1
+  [[ "$pw" =~ [A-Z] ]] || return 1
+  [[ "$pw" =~ [a-z] ]] || return 1
+  [[ "$pw" =~ [0-9] ]] || return 1
+  return 0
+}
+
+prompt_yes_no() {
+  local prompt=$1 default=${2:-n}
+  local yn
+  if [[ "$default" == "y" ]]; then
+    read -rp "$prompt [Y/n]: " yn
+    [[ "$yn" =~ ^[Nn]$ ]] && return 1 || return 0
+  else
+    read -rp "$prompt [y/N]: " yn
+    [[ "$yn" =~ ^[Yy]$ ]] && return 0 || return 1
+  fi
+}
+
+# =============================================================================
+# Prerequisites
+# =============================================================================
+
+check_prerequisites() {
+  header "Checking Prerequisites"
+  local ok=true
+
+  if command -v docker &>/dev/null; then
+    success "Docker found: $(docker --version | head -1)"
+  else
+    error "Docker is not installed. See https://docs.docker.com/get-docker/"
+    ok=false
+  fi
+
+  if docker compose version &>/dev/null; then
+    success "Docker Compose found: $(docker compose version --short)"
+  else
+    error "Docker Compose v2 plugin not found. See https://docs.docker.com/compose/install/"
+    ok=false
+  fi
+
+  if command -v openssl &>/dev/null; then
+    success "OpenSSL found"
+  else
+    error "OpenSSL is not installed (needed for secret generation)"
+    ok=false
+  fi
+
+  $ok || { echo ""; error "Missing prerequisites. Install them and re-run."; exit 1; }
+}
+
+# =============================================================================
+# Banner
+# =============================================================================
+
+print_banner() {
+  cat << 'EOF'
+
   ██████╗██╗  ██╗ █████╗ ███╗   ██╗ ██████╗ ███████╗
  ██╔════╝██║  ██║██╔══██╗████╗  ██║██╔════╝ ██╔════╝
- ██║     ███████║███████║██╔██╗ ██║██║  ███╗█████╗  
- ██║     ██╔══██║██╔══██║██║╚██╗██║██║   ██║██╔══╝  
+ ██║     ███████║███████║██╔██╗ ██║██║  ███╗█████╗
+ ██║     ██╔══██║██╔══██║██║╚██╗██║██║   ██║██╔══╝
  ╚██████╗██║  ██║██║  ██║██║ ╚████║╚██████╔╝███████╗
   ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚══════╝
-                                                    
- ███╗   ███╗ █████╗ ██╗  ██╗███████╗██████╗ 
+
+ ███╗   ███╗ █████╗ ██╗  ██╗███████╗██████╗
  ████╗ ████║██╔══██╗██║ ██╔╝██╔════╝██╔══██╗
  ██╔████╔██║███████║█████╔╝ █████╗  ██████╔╝
  ██║╚██╔╝██║██╔══██║██╔═██╗ ██╔══╝  ██╔══██╗
  ██║ ╚═╝ ██║██║  ██║██║  ██╗███████╗██║  ██║
  ╚═╝     ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
-                        Configuration Wizard
+                     V2 Configuration Wizard
 EOF
-
-# Get the absolute path of the script directory
-SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-ENV_FILE="$SCRIPT_DIR/.env"
-MKDOCS_YML="$SCRIPT_DIR/mkdocs/mkdocs.yml"  # Fixed path - removed extra 'docs' directory
-TUNNEL_CONFIG_DIR="$SCRIPT_DIR/configs/cloudflare"
-TUNNEL_CONFIG_FILE="$TUNNEL_CONFIG_DIR/tunnel-config.yml"
-SERVICES_YAML="$SCRIPT_DIR/configs/homepage/services.yaml"
-MAIN_HTML="$SCRIPT_DIR/mkdocs/docs/overrides/main.html"
-MAP_ENV_FILE="$SCRIPT_DIR/map/.env"  # Add the map's .env file path
-DOCKER_COMPOSE_FILE="$SCRIPT_DIR/docker-compose.yml"
-
-echo "Looking for .env file at: $ENV_FILE"
-
-# Function to generate a random secure password
-generate_password() {
-  local length=${1:-16}
-  openssl rand -base64 48 | tr -dc 'a-zA-Z0-9!@#$%^&*()-_=+' | head -c "$length"
-}
-
-# Function to safely update environment variables in .env file
-update_env_var() {
-  local key=$1
-  local value=$2
-  
-  # More robust method to handle special characters in passwords
-  if grep -q "^$key=" "$ENV_FILE"; then
-    # Create a temporary file
-    local tmpfile=$(mktemp)
-    
-    # Process the .env file line by line
-    while IFS= read -r line; do
-      if [[ "$line" =~ ^$key= ]]; then
-        echo "$key=$value" >> "$tmpfile"
-      else
-        echo "$line" >> "$tmpfile"
-      fi
-    done < "$ENV_FILE"
-    
-    # Replace the original file with the temporary file
-    mv "$tmpfile" "$ENV_FILE"
-    echo "Updated $key in .env file"
-  else
-    # Add new key-value pair if it doesn't exist
-    echo "$key=$value" >> "$ENV_FILE"
-    echo "Added $key to .env file"
-  fi
-}
-
-# Function to create a timestamped backup of the .env file
-backup_env_file() {
-  if [ -f "$ENV_FILE" ]; then
-    local timestamp=$(date +"%Y%m%d_%H%M%S")
-    local backup_file="$ENV_FILE.backup_$timestamp"
-    
-    echo "Creating backup of current .env file to: $backup_file"
-    if cp "$ENV_FILE" "$backup_file"; then
-      echo "Backup created successfully!"
-      return 0
-    else
-      echo "Failed to create backup file. Proceeding with caution..."
-      return 1
-    fi
-  fi
-}
-
-# Function to fix permissions on directories that containers need to write to
-# This prevents EACCES errors when containers try to create files/directories
-fix_container_permissions() {
   echo ""
-  echo "=== Fixing Container Directory Permissions ==="
-  echo "Setting up directories that containers need write access to..."
-  
-  # Get the user/group IDs (default to 1000 if not set)
-  local user_id=${USER_ID:-1000}
-  local group_id=${GROUP_ID:-1000}
-  
-  # Define directories that need to be writable by containers
-  # Format: "path:description"
-  local -a writable_dirs=(
-    "$SCRIPT_DIR/configs/code-server/.config:Code Server config"
-    "$SCRIPT_DIR/configs/code-server/.local:Code Server local data"
-    "$SCRIPT_DIR/mkdocs/.cache:MkDocs cache (social cards, etc.)"
-    "$SCRIPT_DIR/mkdocs/site:MkDocs built site"
-    "$SCRIPT_DIR/assets/uploads:Listmonk uploads"
-    "$SCRIPT_DIR/assets/images:Shared images"
-  )
-  
-  local errors=0
-  
-  for dir_entry in "${writable_dirs[@]}"; do
-    local dir_path="${dir_entry%%:*}"
-    local dir_desc="${dir_entry#*:}"
-    
-    # Create directory if it doesn't exist
-    if [ ! -d "$dir_path" ]; then
-      echo "  Creating: $dir_path ($dir_desc)"
-      mkdir -p "$dir_path"
-    fi
-    
-    # Add .gitkeep to track empty directories in git
-    if [ ! -f "$dir_path/.gitkeep" ]; then
-      touch "$dir_path/.gitkeep"
-    fi
-    
-    # Fix permissions - make writable by container user
-    if chmod -R 777 "$dir_path" 2>/dev/null; then
-      echo "  ✅ $dir_desc: permissions fixed"
+  info "This wizard will create your .env file, generate secure secrets,"
+  info "and prepare your system to run the full Changemaker Lite stack."
+  echo ""
+}
+
+# =============================================================================
+# .env Initialization
+# =============================================================================
+
+initialize_env() {
+  header "Environment File Setup"
+
+  if [[ ! -f "$ENV_EXAMPLE" ]]; then
+    error ".env.example not found at $ENV_EXAMPLE"
+    error "Make sure you're running this from the project root."
+    exit 1
+  fi
+
+  if [[ -f "$ENV_FILE" ]]; then
+    warn "Existing .env file found at $ENV_FILE"
+    if prompt_yes_no "Back up existing .env and create a fresh one?"; then
+      backup_env_file
+      cp "$ENV_EXAMPLE" "$ENV_FILE"
+      success "Created fresh .env from .env.example"
     else
-      echo "  ⚠️  $dir_desc: could not fix permissions (may need sudo)"
+      info "Keeping existing .env. Will update values in place."
+    fi
+  else
+    cp "$ENV_EXAMPLE" "$ENV_FILE"
+    success "Created .env from .env.example"
+  fi
+}
+
+# =============================================================================
+# Configuration Sections
+# =============================================================================
+
+configure_domain() {
+  header "Domain Configuration"
+
+  info "Root domain serves MkDocs documentation."
+  info "All application routes are at app.<domain>."
+  echo ""
+
+  read -rp "Enter your domain (e.g., example.org) [default: cmlite.org]: " domain
+  domain=${domain:-cmlite.org}
+
+  update_env_var "DOMAIN" "$domain"
+  update_env_var "BASE_DOMAIN" "https://$domain"
+  update_env_var "GITEA_ROOT_URL" "https://git.$domain"
+  update_env_var "GITEA_DOMAIN" "git.$domain"
+  update_env_var "N8N_HOST" "n8n.$domain"
+  update_env_var "SMTP_FROM" "noreply@$domain"
+  update_env_var "SMTP_FROM_NAME" "Changemaker Lite"
+  update_env_var "INITIAL_ADMIN_EMAIL" "admin@$domain"
+  update_env_var "NC_ADMIN_EMAIL" "admin@$domain"
+  update_env_var "TEST_EMAIL_RECIPIENT" "admin@$domain"
+  update_env_var "EXCALIDRAW_WS_URL" "wss://draw.$domain"
+  update_env_var "LISTMONK_SMTP_FROM" "Changemaker Lite <noreply@$domain>"
+  update_env_var "HOMEPAGE_VAR_BASE_URL" "https://$domain"
+
+  # Update mkdocs.yml
+  if [[ -f "$MKDOCS_YML" ]]; then
+    sed -i "s|^site_url:.*|site_url: https://$domain|" "$MKDOCS_YML"
+    sed -i "s|^repo_url:.*|repo_url: https://git.$domain/admin/changemaker.lite|" "$MKDOCS_YML"
+    success "Updated mkdocs.yml (site_url, repo_url)"
+  else
+    warn "mkdocs.yml not found — skipping"
+  fi
+
+  success "Domain set to: $domain"
+
+  # Store for later use
+  CONFIGURED_DOMAIN="$domain"
+}
+
+configure_admin() {
+  header "Admin Credentials"
+
+  local default_email="admin@${CONFIGURED_DOMAIN:-cmlite.org}"
+  read -rp "Admin email [default: $default_email]: " admin_email
+  admin_email=${admin_email:-$default_email}
+
+  local admin_password=""
+  while true; do
+    echo ""
+    read -rsp "Admin password (min 12 chars, uppercase + lowercase + digit): " admin_password
+    echo ""
+
+    if validate_password "$admin_password"; then
+      read -rsp "Confirm password: " confirm_password
+      echo ""
+      if [[ "$admin_password" == "$confirm_password" ]]; then
+        break
+      else
+        warn "Passwords do not match. Try again."
+      fi
+    else
+      warn "Password must be 12+ characters with uppercase, lowercase, and a digit."
+    fi
+  done
+
+  update_env_var "INITIAL_ADMIN_EMAIL" "$admin_email"
+  update_env_var "INITIAL_ADMIN_PASSWORD" "$admin_password"
+  update_env_var "N8N_USER_EMAIL" "$admin_email"
+
+  success "Admin credentials configured"
+}
+
+generate_all_secrets() {
+  header "Generating Secrets"
+
+  info "Auto-generating 16 unique secrets and passwords..."
+  echo ""
+
+  # JWT & Encryption (64-char hex)
+  local jwt_access jwt_refresh enc_key
+  jwt_access=$(generate_secret)
+  jwt_refresh=$(generate_secret)
+  enc_key=$(generate_secret)
+
+  update_env_var "JWT_ACCESS_SECRET" "$jwt_access"
+  update_env_var "JWT_REFRESH_SECRET" "$jwt_refresh"
+  update_env_var "ENCRYPTION_KEY" "$enc_key"
+  success "JWT secrets + encryption key"
+
+  # Database passwords (24-char alphanum)
+  local pg_pass redis_pass
+  pg_pass=$(generate_password 24)
+  redis_pass=$(generate_password 24)
+
+  update_env_var "V2_POSTGRES_PASSWORD" "$pg_pass"
+  update_env_var "REDIS_PASSWORD" "$redis_pass"
+  update_env_var "REDIS_URL" "redis://:${redis_pass}@redis-changemaker:6379"
+  success "PostgreSQL + Redis passwords"
+
+  # Listmonk
+  local lm_db_pass lm_web_pass lm_api_token
+  lm_db_pass=$(generate_password 24)
+  lm_web_pass=$(generate_password 20)
+  lm_api_token=$(openssl rand -hex 16)
+
+  update_env_var "LISTMONK_DB_PASSWORD" "$lm_db_pass"
+  update_env_var "LISTMONK_WEB_ADMIN_PASSWORD" "$lm_web_pass"
+  update_env_var "LISTMONK_API_TOKEN" "$lm_api_token"
+  update_env_var "LISTMONK_ADMIN_PASSWORD" "$lm_api_token"
+  success "Listmonk passwords + API token"
+
+  # NocoDB
+  local nc_pass
+  nc_pass=$(generate_password 20)
+  update_env_var "NC_ADMIN_PASSWORD" "$nc_pass"
+  success "NocoDB admin password"
+
+  # Gitea
+  local gitea_db gitea_root
+  gitea_db=$(generate_password 20)
+  gitea_root=$(generate_password 20)
+  update_env_var "GITEA_DB_PASSWD" "$gitea_db"
+  update_env_var "GITEA_DB_ROOT_PASSWORD" "$gitea_root"
+  success "Gitea database passwords"
+
+  # n8n
+  local n8n_enc n8n_pass
+  n8n_enc=$(generate_password 32)
+  n8n_pass=$(generate_password 20)
+  update_env_var "N8N_ENCRYPTION_KEY" "$n8n_enc"
+  update_env_var "N8N_USER_PASSWORD" "$n8n_pass"
+  success "n8n encryption key + admin password"
+
+  # Monitoring
+  local grafana_pass gotify_pass
+  grafana_pass=$(generate_password 20)
+  gotify_pass=$(generate_password 20)
+  update_env_var "GRAFANA_ADMIN_PASSWORD" "$grafana_pass"
+  update_env_var "GOTIFY_ADMIN_PASSWORD" "$gotify_pass"
+  success "Grafana + Gotify admin passwords"
+
+  echo ""
+  success "All 16 secrets generated. No placeholder passwords remain."
+}
+
+configure_smtp() {
+  header "Email Configuration"
+
+  info "By default, emails are captured by MailHog (test mode)."
+  info "You can configure a production SMTP server now or later."
+  echo ""
+
+  if prompt_yes_no "Configure production SMTP now?"; then
+    read -rp "  SMTP host (e.g., smtp.protonmail.ch): " smtp_host
+    read -rp "  SMTP port (e.g., 587): " smtp_port
+    read -rp "  SMTP user: " smtp_user
+    read -rsp "  SMTP password: " smtp_pass
+    echo ""
+
+    update_env_var "SMTP_HOST" "$smtp_host"
+    update_env_var "SMTP_PORT" "$smtp_port"
+    update_env_var "SMTP_USER" "$smtp_user"
+    update_env_var "SMTP_PASS" "$smtp_pass"
+    update_env_var "EMAIL_TEST_MODE" "false"
+
+    if prompt_yes_no "  Also use this SMTP for Listmonk newsletters?"; then
+      update_env_var "LISTMONK_SMTP_HOST" "$smtp_host"
+      update_env_var "LISTMONK_SMTP_PORT" "$smtp_port"
+      update_env_var "LISTMONK_SMTP_USER" "$smtp_user"
+      update_env_var "LISTMONK_SMTP_PASSWORD" "$smtp_pass"
+      update_env_var "LISTMONK_SMTP_TLS_TYPE" "STARTTLS"
+      success "Listmonk SMTP configured"
+    fi
+
+    success "Production SMTP configured"
+    SMTP_MODE="production"
+  else
+    info "Using MailHog for email testing (port 8025)"
+    SMTP_MODE="mailhog"
+  fi
+}
+
+configure_features() {
+  header "Feature Flags"
+
+  if prompt_yes_no "Enable Media Manager (video library)?"; then
+    update_env_var "ENABLE_MEDIA_FEATURES" "true"
+    success "Media Manager enabled"
+    MEDIA_ENABLED="yes"
+  else
+    MEDIA_ENABLED="no"
+  fi
+
+  if prompt_yes_no "Enable Listmonk newsletter sync?"; then
+    update_env_var "LISTMONK_SYNC_ENABLED" "true"
+    success "Listmonk sync enabled"
+    LISTMONK_SYNC="yes"
+  else
+    LISTMONK_SYNC="no"
+  fi
+}
+
+configure_pangolin() {
+  header "Tunnel Configuration (Pangolin)"
+
+  info "Pangolin provides secure public access to your services."
+  info "Skip this if you'll configure tunneling later."
+  echo ""
+
+  if prompt_yes_no "Configure Pangolin tunnel now?"; then
+    read -rp "  Pangolin API URL [default: https://api.bnkserve.org/v1]: " pang_url
+    pang_url=${pang_url:-https://api.bnkserve.org/v1}
+    read -rp "  Pangolin API key: " pang_key
+    read -rp "  Pangolin Organization ID: " pang_org
+
+    update_env_var "PANGOLIN_API_URL" "$pang_url"
+    update_env_var "PANGOLIN_API_KEY" "$pang_key"
+    update_env_var "PANGOLIN_ORG_ID" "$pang_org"
+
+    success "Pangolin configured"
+    info "Complete tunnel setup in the admin GUI at /app/pangolin after starting services."
+    PANGOLIN_CONFIGURED="yes"
+  else
+    PANGOLIN_CONFIGURED="no"
+  fi
+}
+
+configure_cors() {
+  local domain="${CONFIGURED_DOMAIN:-cmlite.org}"
+  if [[ "$domain" != "cmlite.org" ]]; then
+    local origins="http://app.$domain,https://app.$domain,http://localhost:3000,http://localhost"
+    update_env_var "CORS_ORIGINS" "$origins"
+    success "CORS origins set for $domain"
+  fi
+}
+
+# =============================================================================
+# Homepage services.yaml
+# =============================================================================
+
+generate_services_yaml() {
+  local domain="${CONFIGURED_DOMAIN:-cmlite.org}"
+
+  mkdir -p "$(dirname "$SERVICES_YAML")"
+
+  cat > "$SERVICES_YAML" << YAML
+---
+# Homepage Services Configuration — Generated by config.sh
+# Production tab: public URLs via $domain
+# Local tab: localhost URLs with ports
+
+- Production - Core:
+
+    - Admin GUI:
+        icon: mdi-view-dashboard
+        href: "https://app.$domain"
+        description: Application dashboard and public pages
+        container: changemaker-v2-admin
+
+    - API:
+        icon: mdi-api
+        href: "https://api.$domain"
+        description: V2 REST API
+        container: changemaker-v2-api
+
+    - Media API:
+        icon: mdi-video
+        href: "https://media.$domain"
+        description: Video library and streaming
+        container: changemaker-media-api
+
+    - Main Site:
+        icon: mdi-web
+        href: "https://$domain"
+        description: Documentation and marketing site
+        container: mkdocs-site-server-changemaker
+
+- Production - Tools:
+
+    - Code Server:
+        icon: mdi-code-braces
+        href: "https://code.$domain"
+        description: VS Code in the browser
+        container: code-server-changemaker
+
+    - NocoDB:
+        icon: mdi-database
+        href: "https://db.$domain"
+        description: Database browser (read-only)
+        container: changemaker-v2-nocodb
+
+    - MkDocs (Live):
+        icon: mdi-book-open-page-variant
+        href: "https://docs.$domain"
+        description: Live documentation with hot reload
+        container: mkdocs-changemaker
+
+    - Mini QR:
+        icon: mdi-qrcode
+        href: "https://qr.$domain"
+        description: QR code generator
+        container: mini-qr
+
+    - Excalidraw:
+        icon: mdi-draw
+        href: "https://draw.$domain"
+        description: Collaborative whiteboard
+        container: excalidraw-changemaker
+
+- Production - Integrations:
+
+    - Listmonk:
+        icon: mdi-email-newsletter
+        href: "https://listmonk.$domain"
+        description: Newsletter and mailing list manager
+        container: listmonk-app
+
+    - MailHog:
+        icon: mdi-email-check
+        href: "https://mail.$domain"
+        description: Email capture for testing
+        container: mailhog-changemaker
+
+    - n8n:
+        icon: mdi-robot-industrial
+        href: "https://n8n.$domain"
+        description: Workflow automation platform
+        container: n8n-changemaker
+
+    - Gitea:
+        icon: mdi-git
+        href: "https://git.$domain"
+        description: Git repository hosting
+        container: gitea-changemaker
+
+- Production - Infrastructure:
+
+    - Nginx:
+        icon: mdi-web-box
+        href: "#"
+        description: Reverse proxy (subdomain routing)
+        container: changemaker-v2-nginx
+
+    - PostgreSQL:
+        icon: mdi-database-outline
+        href: "#"
+        description: Primary database (V2)
+        container: changemaker-v2-postgres
+
+    - Redis:
+        icon: mdi-database-sync
+        href: "#"
+        description: Cache, rate limiting, job queues
+        container: redis-changemaker
+
+- Production - Monitoring:
+
+    - Grafana:
+        icon: mdi-chart-box
+        href: "https://grafana.$domain"
+        description: Monitoring dashboards
+        container: grafana-changemaker
+
+    - Prometheus:
+        icon: mdi-chart-line
+        href: "https://prometheus.$domain"
+        description: Metrics collection
+        container: prometheus-changemaker
+
+    - Alertmanager:
+        icon: mdi-bell-alert
+        href: "https://alertmanager.$domain"
+        description: Alert routing
+        container: alertmanager-changemaker
+
+    - Gotify:
+        icon: mdi-cellphone-message
+        href: "https://gotify.$domain"
+        description: Push notifications
+        container: gotify-changemaker
+
+    - cAdvisor:
+        icon: mdi-docker
+        href: "https://cadvisor.$domain"
+        description: Container metrics
+        container: cadvisor-changemaker
+
+    - Node Exporter:
+        icon: mdi-server
+        href: "#"
+        description: Host system metrics
+        container: node-exporter-changemaker
+
+    - Redis Exporter:
+        icon: mdi-database-export
+        href: "#"
+        description: Redis metrics exporter
+        container: redis-exporter-changemaker
+
+# ─────────────────────────────────────────────────
+# LOCAL DEVELOPMENT
+# ─────────────────────────────────────────────────
+
+- Local - Core:
+
+    - Admin GUI:
+        icon: mdi-view-dashboard
+        href: "http://localhost:3000"
+        description: Application dashboard (port 3000)
+        container: changemaker-v2-admin
+
+    - API:
+        icon: mdi-api
+        href: "http://localhost:4000"
+        description: V2 REST API (port 4000)
+        container: changemaker-v2-api
+
+    - Media API:
+        icon: mdi-video
+        href: "http://localhost:4100"
+        description: Video library API (port 4100)
+        container: changemaker-media-api
+
+    - Main Site:
+        icon: mdi-web
+        href: "http://localhost:4001"
+        description: Documentation site (port 4001)
+        container: mkdocs-site-server-changemaker
+
+    - Homepage:
+        icon: mdi-home
+        href: "http://localhost:3010"
+        description: This dashboard (port 3010)
+        container: homepage-changemaker
+
+- Local - Tools:
+
+    - Code Server:
+        icon: mdi-code-braces
+        href: "http://localhost:8888"
+        description: VS Code in the browser (port 8888)
+        container: code-server-changemaker
+
+    - NocoDB:
+        icon: mdi-database
+        href: "http://localhost:8091"
+        description: Database browser (port 8091)
+        container: changemaker-v2-nocodb
+
+    - MkDocs (Live):
+        icon: mdi-book-open-page-variant
+        href: "http://localhost:4003"
+        description: Live documentation (port 4003)
+        container: mkdocs-changemaker
+
+    - Mini QR:
+        icon: mdi-qrcode
+        href: "http://localhost:8089"
+        description: QR code generator (port 8089)
+        container: mini-qr
+
+    - Excalidraw:
+        icon: mdi-draw
+        href: "http://localhost:8090"
+        description: Collaborative whiteboard (port 8090)
+        container: excalidraw-changemaker
+
+- Local - Integrations:
+
+    - Listmonk:
+        icon: mdi-email-newsletter
+        href: "http://localhost:9001"
+        description: Newsletter manager (port 9001)
+        container: listmonk-app
+
+    - MailHog:
+        icon: mdi-email-check
+        href: "http://localhost:8025"
+        description: Email capture UI (port 8025)
+        container: mailhog-changemaker
+
+    - n8n:
+        icon: mdi-robot-industrial
+        href: "http://localhost:5678"
+        description: Workflow automation (port 5678)
+        container: n8n-changemaker
+
+    - Gitea:
+        icon: mdi-git
+        href: "http://localhost:3030"
+        description: Git repository hosting (port 3030)
+        container: gitea-changemaker
+
+- Local - Infrastructure:
+
+    - Nginx:
+        icon: mdi-web-box
+        href: "#"
+        description: Reverse proxy (port 80)
+        container: changemaker-v2-nginx
+
+    - PostgreSQL:
+        icon: mdi-database-outline
+        href: "#"
+        description: Primary database (port 5433)
+        container: changemaker-v2-postgres
+
+    - Redis:
+        icon: mdi-database-sync
+        href: "#"
+        description: Cache and job queues (port 6379)
+        container: redis-changemaker
+
+- Local - Monitoring:
+
+    - Grafana:
+        icon: mdi-chart-box
+        href: "http://localhost:3001"
+        description: Monitoring dashboards (port 3001)
+        container: grafana-changemaker
+
+    - Prometheus:
+        icon: mdi-chart-line
+        href: "http://localhost:9090"
+        description: Metrics collection (port 9090)
+        container: prometheus-changemaker
+
+    - Alertmanager:
+        icon: mdi-bell-alert
+        href: "http://localhost:9093"
+        description: Alert routing (port 9093)
+        container: alertmanager-changemaker
+
+    - Gotify:
+        icon: mdi-cellphone-message
+        href: "http://localhost:8889"
+        description: Push notifications (port 8889)
+        container: gotify-changemaker
+
+    - cAdvisor:
+        icon: mdi-docker
+        href: "http://localhost:8080"
+        description: Container metrics (port 8080)
+        container: cadvisor-changemaker
+
+    - Node Exporter:
+        icon: mdi-server
+        href: "http://localhost:9100/metrics"
+        description: Host system metrics (port 9100)
+        container: node-exporter-changemaker
+
+    - Redis Exporter:
+        icon: mdi-database-export
+        href: "http://localhost:9121/metrics"
+        description: Redis metrics (port 9121)
+        container: redis-exporter-changemaker
+YAML
+
+  success "Generated services.yaml for Homepage dashboard"
+}
+
+# =============================================================================
+# Directory Permissions
+# =============================================================================
+
+fix_container_permissions() {
+  header "Container Directory Permissions"
+
+  local -a dirs=(
+    "configs/code-server/.config:Code Server config"
+    "configs/code-server/.local:Code Server local data"
+    "mkdocs/.cache:MkDocs cache"
+    "mkdocs/site:MkDocs built site"
+    "assets/uploads:Listmonk uploads"
+    "assets/images:Shared images"
+    "assets/icons:Homepage icons"
+    "media/local/inbox:Media upload inbox"
+    "media/local/thumbnails:Video thumbnails"
+    "media/public:Public media files"
+    "local-files:n8n local files"
+    "data:NAR import data"
+  )
+
+  local errors=0
+  for entry in "${dirs[@]}"; do
+    local dir_path="$SCRIPT_DIR/${entry%%:*}"
+    local dir_desc="${entry#*:}"
+
+    mkdir -p "$dir_path"
+
+    if chmod 775 "$dir_path" 2>/dev/null; then
+      success "$dir_desc"
+    else
+      warn "$dir_desc — could not set permissions (may need sudo)"
       ((errors++))
     fi
   done
-  
-  # Handle directories that may have been created by containers with different UIDs
-  # These need special handling (may require sudo)
-  local -a potentially_owned_by_container=(
-    "$SCRIPT_DIR/mkdocs/site"
-  )
-  
-  for dir_path in "${potentially_owned_by_container[@]}"; do
-    if [ -d "$dir_path" ]; then
-      # Check if we own the directory
-      if [ ! -w "$dir_path" ]; then
-        echo ""
-        echo "  ⚠️  Directory $dir_path is not writable."
-        echo "      This may have been created by a container with a different UID."
-        echo "      To fix, run: sudo chown -R $user_id:$group_id $dir_path"
-        ((errors++))
-      fi
-    fi
-  done
-  
+
   echo ""
-  if [ $errors -eq 0 ]; then
-    echo "✅ All container directories are properly configured!"
+  if [[ $errors -eq 0 ]]; then
+    success "All directories ready"
   else
-    echo "⚠️  Some directories may need manual permission fixes."
-    echo "   You can try: sudo chown -R $user_id:$group_id $SCRIPT_DIR"
-  fi
-  echo ""
-  
-  return $errors
-}
-
-# Function to get all used ports on the system
-get_used_ports() {
-  local used_ports=()
-  
-  # Try different methods to get used ports, in order of preference
-  if command -v ss >/dev/null 2>&1; then
-    # Use ss (preferred, modern replacement for netstat)
-    while IFS= read -r line; do
-      if [[ "$line" =~ :([0-9]+)[[:space:]] ]]; then
-        used_ports+=("${BASH_REMATCH[1]}")
-      fi
-    done < <(ss -tuln 2>/dev/null | grep -E ':[0-9]+[[:space:]]')
-  elif command -v netstat >/dev/null 2>&1; then
-    # Use netstat (fallback)
-    while IFS= read -r line; do
-      if [[ "$line" =~ :([0-9]+)[[:space:]] ]]; then
-        used_ports+=("${BASH_REMATCH[1]}")
-      fi
-    done < <(netstat -tuln 2>/dev/null | grep -E ':[0-9]+[[:space:]]')
-  elif command -v lsof >/dev/null 2>&1; then
-    # Use lsof (another fallback)
-    while IFS= read -r line; do
-      if [[ "$line" =~ :([0-9]+)[[:space:]] ]]; then
-        used_ports+=("${BASH_REMATCH[1]}")
-      fi
-    done < <(lsof -i -P -n 2>/dev/null | grep LISTEN | grep -E ':[0-9]+[[:space:]]')
-  else
-    echo "Warning: No port scanning tools available (ss, netstat, or lsof)"
-    return 1
-  fi
-  
-  # Remove duplicates and sort
-  printf '%s\n' "${used_ports[@]}" | sort -nu
-}
-
-# Function to check if a specific port is available
-is_port_available() {
-  local port=$1
-  local used_ports_list=$2
-  
-  # Check if port is in the used ports list
-  if echo "$used_ports_list" | grep -q "^$port$"; then
-    return 1  # Port is in use
-  else
-    return 0  # Port is available
+    warn "Some directories may need: sudo chown -R $(id -u):$(id -g) $SCRIPT_DIR"
   fi
 }
 
-# Function to find next available port starting from a given port
-find_next_available_port() {
-  local start_port=$1
-  local used_ports_list=$2
-  local max_attempts=${3:-100}  # Maximum ports to check
-  
-  for ((i=0; i<max_attempts; i++)); do
-    local test_port=$((start_port + i))
-    
-    # Skip ports below 1024 (system ports) and above 65535
-    if [ "$test_port" -lt 1024 ] || [ "$test_port" -gt 65535 ]; then
-      continue
-    fi
-    
-    if is_port_available "$test_port" "$used_ports_list"; then
-      echo "$test_port"
-      return 0
-    fi
-  done
-  
-  echo "Error: Could not find available port starting from $start_port" >&2
-  return 1
+# =============================================================================
+# Summary & Next Steps
+# =============================================================================
+
+print_summary() {
+  header "Configuration Complete"
+
+  echo -e "  ${BOLD}Domain:${NC}          ${CONFIGURED_DOMAIN:-cmlite.org}"
+  echo -e "  ${BOLD}Admin email:${NC}     (see .env: INITIAL_ADMIN_EMAIL)"
+  echo -e "  ${BOLD}Admin password:${NC}  [set]"
+  echo -e "  ${BOLD}SMTP:${NC}            ${SMTP_MODE:-mailhog}"
+  echo -e "  ${BOLD}Media Manager:${NC}   ${MEDIA_ENABLED:-no}"
+  echo -e "  ${BOLD}Listmonk sync:${NC}   ${LISTMONK_SYNC:-no}"
+  echo -e "  ${BOLD}Pangolin:${NC}        ${PANGOLIN_CONFIGURED:-no}"
+  echo -e "  ${BOLD}Secrets:${NC}         16 auto-generated"
+  echo ""
+  echo -e "  ${DIM}Config file: $ENV_FILE${NC}"
 }
 
-# Function to initialize available ports for services
-initialize_available_ports() {
-  echo "Scanning system for used ports to avoid conflicts..."
-  
-  # Get list of all used ports
-  local used_ports_list
-  used_ports_list=$(get_used_ports)
-  
-  if [ $? -ne 0 ] || [ -z "$used_ports_list" ]; then
-    echo "Warning: Could not scan system ports. Using default ports."
-    echo "You may need to manually resolve conflicts later."
-    return 1
-  fi
-  
-  echo "Found $(echo "$used_ports_list" | wc -l) ports currently in use"
-  
-  # Define desired starting ports for each service
-  local -A service_ports=(
-    ["CODE_SERVER_PORT"]=8888
-    ["LISTMONK_PORT"]=9000
-    ["LISTMONK_DB_PORT"]=5432
-    ["MKDOCS_PORT"]=4000
-    ["MKDOCS_SITE_SERVER_PORT"]=4001
-    ["N8N_PORT"]=5678
-    ["NOCODB_PORT"]=8090
-    ["HOMEPAGE_PORT"]=3010
-    ["GITEA_WEB_PORT"]=3030
-    ["GITEA_SSH_PORT"]=2222
-    ["MAP_PORT"]=3000
-    ["INFLUENCE_PORT"]=3333
-    ["MINI_QR_PORT"]=8089
-    ["REDIS_PORT"]=6379
-    ["PROMETHEUS_PORT"]=9090
-    ["GRAFANA_PORT"]=3001
-    ["CADVISOR_PORT"]=8080
-    ["NODE_EXPORTER_PORT"]=9100
-    ["REDIS_EXPORTER_PORT"]=9121
-    ["ALERTMANAGER_PORT"]=9093
-    ["GOTIFY_PORT"]=8889
-    ["MAILHOG_SMTP_PORT"]=1025
-    ["MAILHOG_WEB_PORT"]=8025
-  )
-  
-  # Find available ports for each service
-  local -A available_ports
-  for service in "${!service_ports[@]}"; do
-    local preferred_port=${service_ports[$service]}
-    local available_port
-    
-    if is_port_available "$preferred_port" "$used_ports_list"; then
-      available_port=$preferred_port
-      echo "✅ $service: Using preferred port $preferred_port"
-    else
-      available_port=$(find_next_available_port "$preferred_port" "$used_ports_list")
-      if [ $? -eq 0 ]; then
-        echo "⚠️  $service: Port $preferred_port in use, using $available_port instead"
-      else
-        echo "❌ $service: Could not find available port, using $preferred_port (may conflict)"
-        available_port=$preferred_port
-      fi
-    fi
-    
-    available_ports[$service]=$available_port
-    # Add the assigned port to used_ports_list to avoid double-assignment
-    used_ports_list=$(printf '%s\n%s' "$used_ports_list" "$available_port" | sort -nu)
-  done
-  
-  # Export the available ports as global variables
-  for service in "${!available_ports[@]}"; do
-    export "$service=${available_ports[$service]}"
-  done
-  
-  echo "Port assignment completed successfully!"
-  return 0
-}
-
-# Function to initialize the .env file with default values
-initialize_env_file() {
-  echo "Initializing new .env file with available ports..."
-  
-  # Initialize available ports before creating the .env file
-  initialize_available_ports
-  
-  cat > "$ENV_FILE" << EOL
-# Never share this file publicly. It contains sensitive information.
-# This file is used to configure various applications and services.
-# Generated by Changemaker Config Wizard on $(date)
-
-# User and Group Configuration
-USER_NAME=coder
-USER_ID=1000
-GROUP_ID=1000
-
-# Port Configuration (automatically assigned to avoid conflicts)
-CODE_SERVER_PORT=${CODE_SERVER_PORT:-8888}
-LISTMONK_PORT=${LISTMONK_PORT:-9000}
-LISTMONK_DB_PORT=${LISTMONK_DB_PORT:-5432}
-MKDOCS_PORT=${MKDOCS_PORT:-4000}
-MKDOCS_SITE_SERVER_PORT=${MKDOCS_SITE_SERVER_PORT:-4001}
-N8N_PORT=${N8N_PORT:-5678}
-NOCODB_PORT=${NOCODB_PORT:-8090}
-HOMEPAGE_PORT=${HOMEPAGE_PORT:-3010}
-GITEA_WEB_PORT=${GITEA_WEB_PORT:-3030}
-GITEA_SSH_PORT=${GITEA_SSH_PORT:-2222}
-MAP_PORT=${MAP_PORT:-3000}
-INFLUENCE_PORT=${INFLUENCE_PORT:-3333}
-MINI_QR_PORT=${MINI_QR_PORT:-8089}
-
-# Centralized Services Ports
-REDIS_PORT=${REDIS_PORT:-6379}
-PROMETHEUS_PORT=${PROMETHEUS_PORT:-9090}
-GRAFANA_PORT=${GRAFANA_PORT:-3001}
-
-# Monitoring Exporters Ports
-CADVISOR_PORT=${CADVISOR_PORT:-8080}
-NODE_EXPORTER_PORT=${NODE_EXPORTER_PORT:-9100}
-REDIS_EXPORTER_PORT=${REDIS_EXPORTER_PORT:-9121}
-
-# Alerting Services Ports
-ALERTMANAGER_PORT=${ALERTMANAGER_PORT:-9093}
-GOTIFY_PORT=${GOTIFY_PORT:-8889}
-
-# MailHog Email Testing Ports
-MAILHOG_SMTP_PORT=${MAILHOG_SMTP_PORT:-1025}
-MAILHOG_WEB_PORT=${MAILHOG_WEB_PORT:-8025}
-
-# Domain Configuration
-BASE_DOMAIN=https://changeme.org
-DOMAIN=changeme.org
-LISTMONK_HOSTNAME=listmonk.changeme.org
-N8N_HOST=n8n.changeme.org
-GITEA_DOMAIN=git.changeme.org
-GITEA_ROOT_URL=https://git.changeme.org
-HOMEPAGE_VAR_BASE_URL=https://changeme.org
-
-# Cookie and CORS Configuration
-COOKIE_DOMAIN=.changeme.org
-ALLOWED_ORIGINS=https://map.changeme.org,http://localhost:3000
-
-# Cloudflare Configuration
-CF_API_TOKEN=your_cloudflare_api_token
-CF_ZONE_ID=your_cloudflare_zone_id
-CF_TUNNEL_ID=your_cloudflared_tunnel_id
-CF_DOMAIN=changeme.org
-CF_ACCOUNT_ID=your_cloudflare_account_id
-
-# Database Configuration (PostgreSQL for Listmonk)
-POSTGRES_USER=listmonk
-POSTGRES_PASSWORD=changeMe
-POSTGRES_DB=listmonk
-
-# Listmonk Database Performance Settings
-LISTMONK_DB_MAX_OPEN=25
-LISTMONK_DB_MAX_IDLE=25
-LISTMONK_DB_MAX_LIFETIME=300s
-
-# Listmonk Admin Configuration
-LISTMONK_ADMIN_USER=admin
-LISTMONK_ADMIN_PASSWORD=changeMe
-
-# N8N Configuration
-N8N_USER_EMAIL=admin@example.com
-N8N_USER_PASSWORD=changeMe
-N8N_ENCRYPTION_KEY=changeMe
-GENERIC_TIMEZONE=UTC
-
-# Nocodb Configuration
-NOCODB_JWT_SECRET=changeMe
-NOCODB_DB_NAME=nocodb
-NOCODB_DB_USER=noco
-NOCODB_DB_PASSWORD=changeMe
-
-# Gitea Database Configuration
-GITEA_DB_PASSWD=changeMe
-GITEA_DB_ROOT_PASSWORD=changeMe
-
-# Centralized Services Configuration
-# Redis (used by all applications for caching, sessions, queues)
-REDIS_HOST=redis-changemaker
-REDIS_PORT=6379
-REDIS_PASSWORD=
-
-# Prometheus (metrics collection)
-PROMETHEUS_PORT=9090
-PROMETHEUS_RETENTION_TIME=30d
-
-# Grafana (monitoring dashboards)
-GRAFANA_PORT=3001
-GRAFANA_ADMIN_USER=admin
-GRAFANA_ADMIN_PASSWORD=changeMe
-GRAFANA_ROOT_URL=http://localhost:3001
-
-# Monitoring Exporters
-CADVISOR_PORT=8080
-NODE_EXPORTER_PORT=9100
-REDIS_EXPORTER_PORT=9121
-
-# Alertmanager (alert routing)
-ALERTMANAGER_PORT=9093
-
-# Gotify (push notifications)
-GOTIFY_PORT=8889
-GOTIFY_ADMIN_USER=admin
-GOTIFY_ADMIN_PASSWORD=changeMe
-GOTIFY_APP_TOKEN=
-
-# Alert Email Configuration
-ALERT_EMAIL_TO=admin@changeme.org
-EOL
-
-  echo "New .env file created with conflict-free port assignments."
-  
-  # Show port assignments summary
+print_next_steps() {
   echo ""
-  echo "=== Port Assignments Summary ==="
-  echo "Code Server: ${CODE_SERVER_PORT:-8888}"
-  echo "Listmonk: ${LISTMONK_PORT:-9000}"
-  echo "Listmonk DB: ${LISTMONK_DB_PORT:-5432}"
-  echo "MkDocs: ${MKDOCS_PORT:-4000}"
-  echo "MkDocs Site: ${MKDOCS_SITE_SERVER_PORT:-4001}"
-  echo "N8N: ${N8N_PORT:-5678}"
-  echo "NocoDB: ${NOCODB_PORT:-8090}"
-  echo "Homepage: ${HOMEPAGE_PORT:-3010}"
-  echo "Gitea Web: ${GITEA_WEB_PORT:-3030}"
-  echo "Gitea SSH: ${GITEA_SSH_PORT:-2222}"
-  echo "Map: ${MAP_PORT:-3000}"
-  echo "Influence: ${INFLUENCE_PORT:-3333}"
-  echo "Mini QR: ${MINI_QR_PORT:-8089}"
+  echo -e "${BOLD}${BLUE}══════════════════════════════════════${NC}"
+  echo -e "${BOLD}${BLUE}  Next Steps${NC}"
+  echo -e "${BOLD}${BLUE}══════════════════════════════════════${NC}"
   echo ""
-  echo "=== Centralized Services ==="
-  echo "Redis: ${REDIS_PORT:-6379}"
-  echo "Prometheus: ${PROMETHEUS_PORT:-9090}"
-  echo "Grafana: ${GRAFANA_PORT:-3001}"
+  echo -e "  ${BOLD}1.${NC} Start core services:"
+  echo -e "     ${CYAN}docker compose up -d v2-postgres redis api admin${NC}"
   echo ""
-  echo "=== Monitoring Services ==="
-  echo "cAdvisor: ${CADVISOR_PORT:-8080}"
-  echo "Node Exporter: ${NODE_EXPORTER_PORT:-9100}"
-  echo "Redis Exporter: ${REDIS_EXPORTER_PORT:-9121}"
-  echo "Alertmanager: ${ALERTMANAGER_PORT:-9093}"
-  echo "Gotify: ${GOTIFY_PORT:-8889}"
+  echo -e "  ${BOLD}2.${NC} Run database setup:"
+  echo -e "     ${CYAN}docker compose exec api npx prisma migrate deploy${NC}"
+  echo -e "     ${CYAN}docker compose exec api npx prisma db seed${NC}"
   echo ""
-  echo "=== Email Testing ==="
-  echo "MailHog SMTP: ${MAILHOG_SMTP_PORT:-1025}"
-  echo "MailHog Web: ${MAILHOG_WEB_PORT:-8025}"
-  echo "================================"
-}
-
-# Function to update the site_url in mkdocs.yml
-update_mkdocs_yml() {
-  local new_domain=$1
-  
-  if [ ! -f "$MKDOCS_YML" ]; then
-    echo "Warning: mkdocs.yml not found at $MKDOCS_YML"
-    return 1
-  fi
-  
-  echo "Updating site_url in mkdocs.yml..."
-  
-  # Create a backup of the mkdocs.yml file
-  local timestamp=$(date +"%Y%m%d_%H%M%S")
-  local backup_file="${MKDOCS_YML}.backup_${timestamp}"
-  cp "$MKDOCS_YML" "$backup_file"
-  echo "Created backup of mkdocs.yml at $backup_file"
-  
-  # Update the site_url value - handle both http and https
-  sed -i "s|^site_url:.*|site_url: https://$new_domain|" "$MKDOCS_YML"
-  
-  if grep -q "site_url: https://$new_domain" "$MKDOCS_YML"; then
-    echo "✅ Updated site_url in mkdocs.yml to: https://$new_domain"
-    return 0
-  else
-    echo "Warning: Failed to update site_url in mkdocs.yml"
-    return 1
-  fi
-}
-
-# Function to update service URLs in services.yaml
-update_services_yaml() {
-  local new_domain=$1
-  local local_ip=${2:-"localhost"}  # Optional parameter for local IP address
-
-  if [ ! -f "$SERVICES_YAML" ]; then
-    echo "Warning: services.yaml not found at $SERVICES_YAML"
-    return 1
-  fi
-
-  echo "Updating service URLs in services.yaml..."
-
-  # Create a backup of the services.yaml file
-  local timestamp=$(date +"%Y%m%d_%H%M%S")
-  local backup_file="${SERVICES_YAML}.backup_${timestamp}"
-  cp "$SERVICES_YAML" "$backup_file"
-  echo "Created backup of services.yaml at $backup_file"
-
-  # Load environment variables to get port numbers
-  load_env_vars
-
-  # Define service name to subdomain mapping for Production tab
-  # This approach is URL-agnostic - it doesn't matter what the current URLs are
-  declare -A production_mappings=(
-    ["Code Server"]="code.$new_domain"
-    ["Listmonk"]="listmonk.$new_domain"
-    ["NocoDB"]="db.$new_domain"
-    ["Main Site"]="$new_domain"
-    ["MkDocs (Live)"]="docs.$new_domain"
-    ["Mini QR"]="qr.$new_domain"
-    ["MailHog"]="mail.$new_domain"
-    ["n8n"]="n8n.$new_domain"
-    ["Gitea"]="git.$new_domain"
-    ["Prometheus"]="prometheus.$new_domain"
-    ["Grafana"]="grafana.$new_domain"
-    ["Alertmanager"]="alertmanager.$new_domain"
-    ["Gotify"]="gotify.$new_domain"
-    ["cAdvisor"]="cadvisor.$new_domain"
-  )
-
-  # Define service name to local URL mapping for Local tab
-  declare -A local_mappings=(
-    ["Code Server"]="$local_ip:${CODE_SERVER_PORT:-8888}"
-    ["NocoDB"]="$local_ip:${NOCODB_PORT:-8090}"
-    ["Homepage"]="$local_ip:${HOMEPAGE_PORT:-3010}"
-    ["Main Site"]="$local_ip:${MKDOCS_SITE_SERVER_PORT:-4001}"
-    ["MkDocs (Live)"]="$local_ip:${MKDOCS_PORT:-4000}"
-    ["Mini QR"]="$local_ip:${MINI_QR_PORT:-8089}"
-    ["Listmonk"]="$local_ip:${LISTMONK_PORT:-9001}"
-    ["MailHog"]="$local_ip:${MAILHOG_WEB_PORT:-8025}"
-    ["n8n"]="$local_ip:${N8N_PORT:-5678}"
-    ["Gitea"]="$local_ip:${GITEA_WEB_PORT:-3030}"
-    ["Prometheus"]="$local_ip:${PROMETHEUS_PORT:-9090}"
-    ["Grafana"]="$local_ip:${GRAFANA_PORT:-3001}"
-    ["Alertmanager"]="$local_ip:${ALERTMANAGER_PORT:-9093}"
-    ["Gotify"]="$local_ip:${GOTIFY_PORT:-8889}"
-    ["cAdvisor"]="$local_ip:${CADVISOR_PORT:-8080}"
-    ["Node Exporter"]="$local_ip:${NODE_EXPORTER_PORT:-9100}/metrics"
-    ["Redis Exporter"]="$local_ip:${REDIS_EXPORTER_PORT:-9121}/metrics"
-  )
-
-  # Update Production URLs
-  echo "Updating Production tab URLs..."
-  for service_name in "${!production_mappings[@]}"; do
-    local target_url="https://${production_mappings[$service_name]}"
-
-    # Use awk to find and update the href for Production services only
-    awk -v service="$service_name" -v new_url="$target_url" '
-    BEGIN {
-      in_production = 0
-      in_service = 0
-    }
-
-    # Track if we are in Production section
-    /^- Production/ { in_production = 1; in_service = 0 }
-    /^- Local/ { in_production = 0; in_service = 0 }
-
-    # Check if we found the service name in Production section
-    in_production && /^    - [^:]+:/ {
-      if ($0 ~ ("    - " service ":")) {
-        in_service = 1
-      } else {
-        in_service = 0
-      }
-    }
-
-    # If we are in the target service and find href line, update it
-    in_production && in_service && /href:/ {
-      gsub(/href: "[^"]*"/, "href: \"" new_url "\"")
-    }
-
-    # Print the line (modified or not)
-    { print }
-    ' "$SERVICES_YAML" > "${SERVICES_YAML}.tmp"
-
-    mv "${SERVICES_YAML}.tmp" "$SERVICES_YAML"
-    echo "  ✓ Production: $service_name -> $target_url"
-  done
-
-  # Update Local URLs
-  echo "Updating Local tab URLs..."
-  for service_name in "${!local_mappings[@]}"; do
-    local target_url="http://${local_mappings[$service_name]}"
-
-    # Use awk to find and update the href for Local services only
-    awk -v service="$service_name" -v new_url="$target_url" '
-    BEGIN {
-      in_local = 0
-      in_service = 0
-    }
-
-    # Track if we are in Local section
-    /^- Local/ { in_local = 1; in_service = 0 }
-    /^- Production/ { in_local = 0; in_service = 0 }
-
-    # Check if we found the service name in Local section
-    in_local && /^    - [^:]+:/ {
-      if ($0 ~ ("    - " service ":")) {
-        in_service = 1
-      } else {
-        in_service = 0
-      }
-    }
-
-    # If we are in the target service and find href line, update it
-    in_local && in_service && /href:/ {
-      gsub(/href: "[^"]*"/, "href: \"" new_url "\"")
-    }
-
-    # Print the line (modified or not)
-    { print }
-    ' "$SERVICES_YAML" > "${SERVICES_YAML}.tmp"
-
-    mv "${SERVICES_YAML}.tmp" "$SERVICES_YAML"
-    echo "  ✓ Local: $service_name -> $target_url"
-  done
-
-  echo "✅ All service URLs updated:"
-  echo "   - Production tab: $new_domain"
-  echo "   - Local tab: $local_ip"
-  return 0
-}
-
-# Function to update the login URL in main.html
-update_main_html() {
-  local new_domain=$1
-  
-  if [ ! -f "$MAIN_HTML" ]; then
-    echo "Warning: main.html not found at $MAIN_HTML"
-    return 1
-  fi
-  
-  echo "Updating login URL in main.html..."
-  
-  # Create a backup of the main.html file
-  local timestamp=$(date +"%Y%m%d_%H%M%S")
-  local backup_file="${MAIN_HTML}.backup_${timestamp}"
-  cp "$MAIN_HTML" "$backup_file"
-  echo "Created backup of main.html at $backup_file"
-  
-  # Update the login button href - handle current domain
-  sed -i "s|href=\"https://homepage\.[^\"]*\"|href=\"https://homepage.$new_domain\"|g" "$MAIN_HTML"
-  
-  # Also update any albertademocracytaskforce.org references
-  sed -i "s|albertademocracytaskforce\.org|$new_domain|g" "$MAIN_HTML"
-  
-  # Update any test.com or changeme.org references
-  sed -i "s|test\.com|$new_domain|g" "$MAIN_HTML"
-  sed -i "s|changeme\.org|$new_domain|g" "$MAIN_HTML"
-  
-  echo "✅ Updated login URL in main.html to: https://homepage.$new_domain"
-  return 0
-}
-
-# Function to get Cloudflare API Token and Zone ID
-get_cloudflare_credentials() {
+  echo -e "  ${BOLD}3.${NC} Access the application:"
+  echo -e "     Admin GUI:  ${CYAN}http://localhost:3000${NC}"
+  echo -e "     API:        ${CYAN}http://localhost:4000${NC}"
   echo ""
-  echo "To use Cloudflare tunnels, you'll need to configure your credentials."
+  echo -e "  ${BOLD}4.${NC} Optional — start additional services:"
+  echo -e "     ${CYAN}docker compose up -d nginx${NC}              # Reverse proxy"
+  echo -e "     ${CYAN}docker compose up -d media-api${NC}          # Video library"
+  echo -e "     ${CYAN}docker compose up -d listmonk-app${NC}       # Newsletters"
+  echo -e "     ${CYAN}docker compose up -d homepage${NC}            # Service dashboard"
+  echo -e "     ${CYAN}docker compose --profile monitoring up -d${NC} # Monitoring"
   echo ""
-  echo "=== Cloudflare Configuration ==="
+  echo -e "  ${BOLD}5.${NC} Or start everything at once:"
+  echo -e "     ${CYAN}docker compose up -d${NC}"
   echo ""
-  echo "You'll need:"
-  echo "1. Your Cloudflare API Token (with Zone.DNS and Account.Cloudflare Tunnel permissions)"
-  echo "2. Your Cloudflare Zone ID (found in the Cloudflare dashboard overview)"
-  echo "3. Your Cloudflare Account ID (found in the Cloudflare dashboard)"
-  echo ""
-  echo "These credentials will be used for:"
-  echo "- Creating and configuring tunnels"
-  echo "- Managing DNS records"
-  echo "- Setting up access policies"
+  echo -e "  ${YELLOW}IMPORTANT: Change your admin password after first login!${NC}"
   echo ""
 }
 
-# Function to update the tunnel configuration file with new domain
-update_tunnel_config() {
-  local new_domain=$1
-  local tunnel_id=${2:-"(insert-tunnel-id)"}
-  local creds_path=${3:-"/path/to/credentials/file"}
-  
-  # Create directory if it doesn't exist
-  mkdir -p "$TUNNEL_CONFIG_DIR"
-  
-  echo "Updating tunnel configuration with new domain..."
-  
-  # Create a backup if file exists
-  if [ -f "$TUNNEL_CONFIG_FILE" ]; then
-    local timestamp=$(date +"%Y%m%d_%H%M%S")
-    local backup_file="${TUNNEL_CONFIG_FILE}.backup_${timestamp}"
-    cp "$TUNNEL_CONFIG_FILE" "$backup_file"
-    echo "Created backup of tunnel-config.yml at $backup_file"
-  fi
-  
-  # Load current environment variables to get port numbers
-  load_env_vars
-  
-  # Create/update the tunnel configuration
-  cat > "$TUNNEL_CONFIG_FILE" << EOL
-# filepath: /home/bunker-admin/changemaker.lite/configs/cloudflare/tunnel-config.yml
-# Cloudflare Tunnel Configuration
-# Auto-generated by Changemaker Configuration Wizard
+# =============================================================================
+# Main
+# =============================================================================
 
-tunnel: $tunnel_id # e.g. 1234567890abcdef
-credentials-file: $creds_path # e.g. /home/bunker-admin/.cloudflared/[insert tunnel number].json
-ingress:
+main() {
+  print_banner
+  check_prerequisites
+  initialize_env
 
-  - hostname: homepage.$new_domain
-    service: http://localhost:${HOMEPAGE_PORT:-3010}
+  configure_domain
+  configure_admin
+  generate_all_secrets
+  configure_smtp
+  configure_features
+  configure_pangolin
+  configure_cors
+  generate_services_yaml
+  fix_container_permissions
 
-  - hostname: code.$new_domain
-    service: http://localhost:${CODE_SERVER_PORT:-8888}
-
-  - hostname: listmonk.$new_domain
-    service: http://localhost:${LISTMONK_PORT:-9001}
-    
-  - hostname: docs.$new_domain
-    service: http://localhost:${MKDOCS_PORT:-4000}
-    
-  - hostname: $new_domain
-    service: http://localhost:${MKDOCS_SITE_SERVER_PORT:-4002}
-    
-  - hostname: n8n.$new_domain
-    service: http://localhost:${N8N_PORT:-5678}
-    
-  - hostname: db.$new_domain
-    service: http://localhost:${NOCODB_PORT:-8090}
-
-  - hostname: git.$new_domain
-    service: http://localhost:${GITEA_WEB_PORT:-3030}
-
-  - hostname: map.$new_domain
-    service: http://localhost:${MAP_PORT:-3000}
-
-  - hostname: influence.$new_domain
-    service: http://localhost:${INFLUENCE_PORT:-3333}
-
-  - hostname: qr.$new_domain
-    service: http://localhost:${MINI_QR_PORT:-8089}
-
-  - hostname: prometheus.$new_domain
-    service: http://localhost:${PROMETHEUS_PORT:-9090}
-
-  - hostname: grafana.$new_domain
-    service: http://localhost:${GRAFANA_PORT:-3001}
-
-  - hostname: alertmanager.$new_domain
-    service: http://localhost:${ALERTMANAGER_PORT:-9093}
-
-  - hostname: gotify.$new_domain
-    service: http://localhost:${GOTIFY_PORT:-8889}
-
-  - hostname: cadvisor.$new_domain
-    service: http://localhost:${CADVISOR_PORT:-8080}
-
-  # Catch-all rule (required)
-  - service: http_status:404
-EOL
-  
-  echo "✅ Updated tunnel configuration for domain: $new_domain"
-  return 0
+  print_summary
+  print_next_steps
 }
 
-# Function to load environment variables from .env file
-load_env_vars() {
-  if [ -f "$ENV_FILE" ]; then
-    # Load variables from .env file, ignoring comments and empty lines
-    while IFS= read -r line; do
-      if [[ "$line" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
-        export "$line"
-      fi
-    done < <(grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "$ENV_FILE")
-  fi
-}
-
-# Function to sync ports from root .env to map .env
-sync_map_ports() {
-    echo "Syncing ports from root .env to map configuration..."
-    
-    # Load the current port values from root .env
-    local mkdocs_port=$(grep "^MKDOCS_PORT=" "$ENV_FILE" | cut -d'=' -f2)
-    local mkdocs_site_port=$(grep "^MKDOCS_SITE_SERVER_PORT=" "$ENV_FILE" | cut -d'=' -f2)
-    local map_port=$(grep "^MAP_PORT=" "$ENV_FILE" | cut -d'=' -f2)
-    
-    # Set defaults if not found
-    mkdocs_port=${mkdocs_port:-4000}
-    mkdocs_site_port=${mkdocs_site_port:-4002}
-    map_port=${map_port:-3000}
-    
-    # Update the map's .env with the correct ports
-    if grep -q "^PORT=" "$MAP_ENV_FILE"; then
-        sed -i "s|^PORT=.*|PORT=$map_port|" "$MAP_ENV_FILE"
-    else
-        echo "PORT=$map_port" >> "$MAP_ENV_FILE"
-    fi
-    
-    # Add/Update MkDocs configuration
-    if grep -q "^MKDOCS_URL=" "$MAP_ENV_FILE"; then
-        sed -i "s|^MKDOCS_URL=.*|MKDOCS_URL=http://localhost:$mkdocs_site_port|" "$MAP_ENV_FILE"
-    else
-        echo "" >> "$MAP_ENV_FILE"
-        echo "# MkDocs Integration" >> "$MAP_ENV_FILE"
-        echo "MKDOCS_URL=http://localhost:$mkdocs_site_port" >> "$MAP_ENV_FILE"
-    fi
-    
-    if grep -q "^MKDOCS_SEARCH_URL=" "$MAP_ENV_FILE"; then
-        sed -i "s|^MKDOCS_SEARCH_URL=.*|MKDOCS_SEARCH_URL=http://localhost:$mkdocs_site_port|" "$MAP_ENV_FILE"
-    else
-        echo "MKDOCS_SEARCH_URL=http://localhost:$mkdocs_site_port" >> "$MAP_ENV_FILE"
-    fi
-    
-    if grep -q "^MKDOCS_SITE_SERVER_PORT=" "$MAP_ENV_FILE"; then
-        sed -i "s|^MKDOCS_SITE_SERVER_PORT=.*|MKDOCS_SITE_SERVER_PORT=$mkdocs_site_port|" "$MAP_ENV_FILE"
-    else
-        echo "MKDOCS_SITE_SERVER_PORT=$mkdocs_site_port" >> "$MAP_ENV_FILE"
-    fi
-    
-    echo "✅ Synced ports to map configuration:"
-    echo "   - Map Port: $map_port"
-    echo "   - MkDocs Dev Port: $mkdocs_port"
-    echo "   - MkDocs Site Port: $mkdocs_site_port"
-    echo "   - MkDocs URL: http://localhost:$mkdocs_site_port"
-}
-
-# Function to update or create the map's .env file with domain settings
-update_map_env() {
-  local new_domain=$1
-
-  # If the map .env file does not exist, create it with defaults
-  if [ ! -f "$MAP_ENV_FILE" ]; then
-    echo "Map .env file not found at $MAP_ENV_FILE, creating a new one with defaults."
-    cat > "$MAP_ENV_FILE" <<EOL
-NOCODB_API_URL=https://db.$new_domain/api/v1
-NOCODB_API_TOKEN=changeme
-
-# NocoDB View URL is the URL to your NocoDB view where the map data is stored.
-NOCODB_VIEW_URL=
-
-# NOCODB_LOGIN_SHEET is the URL to your NocoDB login sheet.
-NOCODB_LOGIN_SHEET=
-
-# NOCODB_SETTINGS_SHEET is the URL to your NocoDB settings sheet.
-NOCODB_SETTINGS_SHEET=
-
-# NOCODB_SHIFTS_SHEET is the urls to your shifts sheets.
-NOCODB_SHIFTS_SHEET=
-
-# NOCODB_SHIFT_SIGNUPS_SHEET is the URL to your NocoDB shift signups sheet where users can add their own shifts.
-NOCODB_SHIFT_SIGNUPS_SHEET=
-
-# Server Configuration
-PORT=3000
-NODE_ENV=production
-
-# Session Secret (IMPORTANT: Generate a secure random string for production)
-# You can generate one with: openssl rand -hex 32
-SESSION_SECRET=$(openssl rand -hex 32 2>/dev/null || echo "changeme")
-
-# Map Defaults (Edmonton, Alberta, Canada)
-DEFAULT_LAT=53.5461
-DEFAULT_LNG=-113.4938
-DEFAULT_ZOOM=11
-
-# Optional: Map Boundaries (prevents users from adding points outside area)
-# BOUND_NORTH=53.7
-# BOUND_SOUTH=53.4
-# BOUND_EAST=-113.3
-# BOUND_WEST=-113.7
-
-# Cloudflare Settings
-TRUST_PROXY=true
-COOKIE_DOMAIN=.$new_domain
-
-# Update NODE_ENV to production for HTTPS
-NODE_ENV=production
-
-# Add allowed origin
-ALLOWED_ORIGINS=https://map.$new_domain,http://localhost:3000
-
-# Add allowed origin
-ALLOWED_ORIGINS=https://map.$new_domain,http://localhost:3000
-
-# SMTP Configuration
-SMTP_HOST=smtp.insert.here
-SMTP_PORT=insert_port
-SMTP_SECURE=false
-SMTP_USER=changeme@$new_domain
-SMTP_PASS=changeme
-EMAIL_FROM_NAME="$new_domain Map"
-EMAIL_FROM_ADDRESS=changeme@$new_domain
-
-# App Configuration
-APP_NAME="$new_domain Map"
-
-# Listmonk Configuration
-LISTMONK_API_URL=http://listmonk_app:9000/api
-LISTMONK_PASSWORD=changeme
-LISTMONK_SYNC_ENABLED=true
-LISTMONK_INITIAL_SYNC=false  # Set to true to sync existing data
-
-EOL
-    echo "✅ Created new map .env file at $MAP_ENV_FILE"
-    return 0
-  fi
-
-  echo "Updating map .env file with new domain settings..."
-
-  # Create a backup of the map's .env file
-  local timestamp=$(date +"%Y%m%d_%H%M%S")
-  local backup_file="${MAP_ENV_FILE}.backup_${timestamp}"
-  cp "$MAP_ENV_FILE" "$backup_file"
-  echo "Created backup of map .env at $backup_file"
-
-  # Update DOMAIN
-  if grep -q "^DOMAIN=" "$MAP_ENV_FILE"; then
-    sed -i "s|^DOMAIN=.*|DOMAIN=$new_domain|" "$MAP_ENV_FILE"
-  else
-    echo "DOMAIN=$new_domain" >> "$MAP_ENV_FILE"
-  fi
-
-  # Update NOCODB_API_URL to use new domain
-  if grep -q "^NOCODB_API_URL=" "$MAP_ENV_FILE"; then
-    sed -i "s|^NOCODB_API_URL=.*|NOCODB_API_URL=https://db.$new_domain/api/v1|" "$MAP_ENV_FILE"
-  else
-    echo "NOCODB_API_URL=https://db.$new_domain/api/v1" >> "$MAP_ENV_FILE"
-  fi
-
-  # Add NOCODB_CUTS_SHEET if missing
-  if ! grep -q "^NOCODB_CUTS_SHEET=" "$MAP_ENV_FILE"; then
-    echo "NOCODB_CUTS_SHEET=" >> "$MAP_ENV_FILE"
-  fi
-
-  # Update MKDOCS_URL to use new domain
-  if grep -q "^MKDOCS_URL=" "$MAP_ENV_FILE"; then
-    sed -i "s|^MKDOCS_URL=.*|MKDOCS_URL=https://$new_domain|" "$MAP_ENV_FILE"
-  else
-    echo "MKDOCS_URL=https://$new_domain" >> "$MAP_ENV_FILE"
-  fi
-
-  # Update MKDOCS_SEARCH_URL to use new domain
-  if grep -q "^MKDOCS_SEARCH_URL=" "$MAP_ENV_FILE"; then
-    sed -i "s|^MKDOCS_SEARCH_URL=.*|MKDOCS_SEARCH_URL=https://$new_domain|" "$MAP_ENV_FILE"
-  else
-    echo "MKDOCS_SEARCH_URL=https://$new_domain" >> "$MAP_ENV_FILE"
-  fi
-
-  # Update COOKIE_DOMAIN
-  if grep -q "^COOKIE_DOMAIN=" "$MAP_ENV_FILE"; then
-    sed -i "s|^COOKIE_DOMAIN=.*|COOKIE_DOMAIN=.$new_domain|" "$MAP_ENV_FILE"
-  else
-    echo "COOKIE_DOMAIN=.$new_domain" >> "$MAP_ENV_FILE"
-  fi
-
-  # Update ALLOWED_ORIGINS
-  local allowed_origins="https://map.$new_domain,http://localhost:3000"
-  if grep -q "^ALLOWED_ORIGINS=" "$MAP_ENV_FILE"; then
-    sed -i "s|^ALLOWED_ORIGINS=.*|ALLOWED_ORIGINS=$allowed_origins|" "$MAP_ENV_FILE"
-  else
-    echo "ALLOWED_ORIGINS=$allowed_origins" >> "$MAP_ENV_FILE"
-  fi
-
-  # Update EMAIL_FROM_NAME
-  if grep -q "^EMAIL_FROM_NAME=" "$MAP_ENV_FILE"; then
-    sed -i "s|^EMAIL_FROM_NAME=.*|EMAIL_FROM_NAME=\"$new_domain Map\"|" "$MAP_ENV_FILE"
-  else
-    echo "EMAIL_FROM_NAME=\"$new_domain Map\"" >> "$MAP_ENV_FILE"
-  fi
-
-  # Update EMAIL_FROM_ADDRESS if it contains a domain reference
-  if grep -q "^EMAIL_FROM_ADDRESS=" "$MAP_ENV_FILE"; then
-    # Only update if it looks like it contains a domain placeholder
-    if grep -q "changeme@\|insert_from_address" "$MAP_ENV_FILE"; then
-      sed -i "s|^EMAIL_FROM_ADDRESS=.*|EMAIL_FROM_ADDRESS=changeme@$new_domain|" "$MAP_ENV_FILE"
-    fi
-  else
-    echo "EMAIL_FROM_ADDRESS=changeme@$new_domain" >> "$MAP_ENV_FILE"
-  fi
-
-  # Update SMTP_USER if it contains a domain reference
-  if grep -q "^SMTP_USER=" "$MAP_ENV_FILE"; then
-    # Only update if it looks like it contains a domain placeholder
-    if grep -q "changeme@\|@bnkops.ca" "$MAP_ENV_FILE"; then
-      sed -i "s|^SMTP_USER=.*|SMTP_USER=changeme@$new_domain|" "$MAP_ENV_FILE"
-    fi
-  else
-    echo "SMTP_USER=changeme@$new_domain" >> "$MAP_ENV_FILE"
-  fi
-
-  # Update APP_NAME
-  if grep -q "^APP_NAME=" "$MAP_ENV_FILE"; then
-    sed -i "s|^APP_NAME=.*|APP_NAME=\"$new_domain Map\"|" "$MAP_ENV_FILE"
-  else
-    echo "APP_NAME=\"$new_domain Map\"" >> "$MAP_ENV_FILE"
-  fi
-
-  # Update domain references in NocoDB URLs while preserving the sheet IDs and paths
-  # This will update domains like cmlite.org, changeme.org, etc. to the new domain
-  sed -i "s|://db\.cmlite\.org/|://db.$new_domain/|g" "$MAP_ENV_FILE"
-  sed -i "s|://map\.cmlite\.org|://map.$new_domain|g" "$MAP_ENV_FILE"
-
-  echo "✅ Updated map .env file with:"
-  echo "   - NOCODB_API_URL=https://db.$new_domain/api/v1"
-  echo "   - COOKIE_DOMAIN=.$new_domain"
-  echo "   - ALLOWED_ORIGINS=$allowed_origins"
-  echo "   - Updated all NocoDB URLs to use $new_domain domain"
-  
-  # Sync ports to map configuration
-  sync_map_ports
-  
-  return 0
-}
-
-# Function to check for port conflicts in existing .env file
-check_port_conflicts() {
-  echo "Checking for port conflicts in existing configuration..."
-  
-  # Get list of all used ports on system
-  local used_ports_list
-  used_ports_list=$(get_used_ports)
-  
-  if [ $? -ne 0 ] || [ -z "$used_ports_list" ]; then
-    echo "Warning: Could not scan system ports. Skipping conflict check."
-    return 1
-  fi
-  
-  # Check each configured port
-  local -a conflicts=()
-  local -a port_vars=(
-    "CODE_SERVER_PORT"
-    "LISTMONK_PORT"
-    "LISTMONK_DB_PORT"
-    "MKDOCS_PORT"
-    "MKDOCS_SITE_SERVER_PORT"
-    "N8N_PORT"
-    "NOCODB_PORT"
-    "HOMEPAGE_PORT"
-    "GITEA_WEB_PORT"
-    "GITEA_SSH_PORT"
-    "MAP_PORT"
-    "INFLUENCE_PORT"
-    "MINI_QR_PORT"
-    "REDIS_PORT"
-    "PROMETHEUS_PORT"
-    "GRAFANA_PORT"
-    "CADVISOR_PORT"
-    "NODE_EXPORTER_PORT"
-    "REDIS_EXPORTER_PORT"
-    "ALERTMANAGER_PORT"
-    "GOTIFY_PORT"
-    "MAILHOG_SMTP_PORT"
-    "MAILHOG_WEB_PORT"
-  )
-  
-  for var in "${port_vars[@]}"; do
-    local port_value="${!var}"
-    if [ -n "$port_value" ] && ! is_port_available "$port_value" "$used_ports_list"; then
-      conflicts+=("$var=$port_value")
-    fi
-  done
-  
-  if [ ${#conflicts[@]} -gt 0 ]; then
-    echo ""
-    echo "⚠️  WARNING: Port conflicts detected!"
-    echo "The following ports are already in use on your system:"
-    for conflict in "${conflicts[@]}"; do
-      echo "  - $conflict"
-    done
-    echo ""
-    echo "You may need to:"
-    echo "1. Stop services using these ports, or"
-    echo "2. Edit .env file to use different ports"
-    echo ""
-  else
-    echo "✅ No port conflicts detected!"
-  fi
-  
-  return 0
-}
-
-# Function to get instance identifier
-get_instance_identifier() {
-  # Try to get from directory name first
-  local dir_name=$(basename "$SCRIPT_DIR")
-  local default_instance=""
-  
-  # Extract potential instance name from directory
-  if [[ "$dir_name" =~ changemaker\.lite\.(.+)$ ]]; then
-    default_instance="${BASH_REMATCH[1]}"
-  elif [[ "$dir_name" != "changemaker.lite" ]]; then
-    default_instance="$dir_name"
-  fi
-  
-  # Send informational messages to stderr so they don't get captured
-  echo "" >&2
-  echo "=== Instance Configuration ===" >&2
-  echo "To run multiple Changemaker instances on the same machine," >&2
-  echo "each instance needs a unique identifier for containers and networks." >&2
-  echo "" >&2
-  
-  if [ -n "$default_instance" ]; then
-    echo "Detected potential instance name from directory: $default_instance" >&2
-    read -p "Use this instance identifier? [Y/n]: " use_detected
-    if [[ ! "$use_detected" =~ ^[Nn]$ ]]; then
-      echo "$default_instance"
-      return 0
-    fi
-  fi
-  
-  read -p "Enter instance identifier (letters, numbers, hyphens only) [default: main]: " instance_id
-  
-  # Validate and sanitize instance identifier
-  if [ -z "$instance_id" ]; then
-    instance_id="main"
-  fi
-  
-  # Remove invalid characters and convert to lowercase
-  instance_id=$(echo "$instance_id" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]//g')
-  
-  if [ -z "$instance_id" ]; then
-    instance_id="main"
-  fi
-  
-  # Only output the final instance_id to stdout (this gets captured)
-  echo "$instance_id"
-}
-
-# Function to update docker-compose.yml with unique names
-update_docker_compose_names() {
-  local instance_id=$1
-  
-  if [ -z "$instance_id" ] || [ "$instance_id" = "main" ]; then
-    echo "Using default container names (no instance suffix)"
-    return 0
-  fi
-  
-  # Check if docker-compose.yml exists and is not empty
-  if [ ! -f "$DOCKER_COMPOSE_FILE" ] || [ ! -s "$DOCKER_COMPOSE_FILE" ]; then
-    echo "Error: docker-compose.yml does not exist or is empty at: $DOCKER_COMPOSE_FILE"
-    echo "Please ensure docker-compose.yml exists before running this script."
-    return 1
-  fi
-  
-  echo "Updating docker-compose.yml with instance identifier: $instance_id"
-  
-  # Create a backup of the docker-compose.yml file
-  local timestamp=$(date +"%Y%m%d_%H%M%S")
-  local backup_file="${DOCKER_COMPOSE_FILE}.backup_${timestamp}"
-  cp "$DOCKER_COMPOSE_FILE" "$backup_file"
-  echo "Created backup of docker-compose.yml at $backup_file"
-  
-  # Create temporary file for modifications
-  local temp_file=$(mktemp)
-  
-  # Verify temp file was created
-  if [ ! -f "$temp_file" ]; then
-    echo "Error: Could not create temporary file"
-    return 1
-  fi
-  
-  # Update container names, network names, and volume names
-  # Process the file and save to temp file
-  sed \
-      -e "s/container_name: \([^-]*\)-changemaker$/container_name: \1-changemaker-${instance_id}/g" \
-      -e "s/container_name: \([^-]*\)_\([^-]*\)_changemaker$/container_name: \1_\2_changemaker_${instance_id}/g" \
-      -e "s/container_name: \([^-]*\)_\([^-]*\)$/container_name: \1_\2_${instance_id}/g" \
-      -e "s/container_name: \([^-]*\)$/container_name: \1-${instance_id}/g" \
-      -e "s/changemaker-lite:/changemaker-lite-${instance_id}:/g" \
-      -e "s/- changemaker-lite$/- changemaker-lite-${instance_id}/g" \
-      -e "s/listmonk-data:/listmonk-data-${instance_id}:/g" \
-      -e "s/source: listmonk-data$/source: listmonk-data-${instance_id}/g" \
-      -e "s/n8n_data:/n8n_data_${instance_id}:/g" \
-      -e "s/source: n8n_data$/source: n8n_data_${instance_id}/g" \
-      -e "s/nc_data:/nc_data_${instance_id}:/g" \
-      -e "s/source: nc_data$/source: nc_data_${instance_id}/g" \
-      -e "s/db_data:/db_data_${instance_id}:/g" \
-      -e "s/source: db_data$/source: db_data_${instance_id}/g" \
-      -e "s/gitea_data:/gitea_data_${instance_id}:/g" \
-      -e "s/source: gitea_data$/source: gitea_data_${instance_id}/g" \
-      -e "s/mysql_data:/mysql_data_${instance_id}:/g" \
-      -e "s/source: mysql_data$/source: mysql_data_${instance_id}/g" \
-      -e "s/redis-data:/redis-data-${instance_id}:/g" \
-      -e "s/source: redis-data$/source: redis-data-${instance_id}/g" \
-      -e "s/prometheus-data:/prometheus-data-${instance_id}:/g" \
-      -e "s/source: prometheus-data$/source: prometheus-data-${instance_id}/g" \
-      -e "s/grafana-data:/grafana-data-${instance_id}:/g" \
-      -e "s/source: grafana-data$/source: grafana-data-${instance_id}/g" \
-      "$DOCKER_COMPOSE_FILE" > "$temp_file"
-  
-  # Check if temp file has content
-  if [ ! -s "$temp_file" ]; then
-    echo "Error: sed operation produced empty file"
-    echo "Restoring from backup..."
-    cp "$backup_file" "$DOCKER_COMPOSE_FILE"
-    rm -f "$temp_file"
-    return 1
-  fi
-  
-  # Replace the original file only if temp file has content
-  mv "$temp_file" "$DOCKER_COMPOSE_FILE"
-  
-  echo "✅ Updated docker-compose.yml with instance-specific names:"
-  echo "   - Container names: *-${instance_id}"
-  echo "   - Network name: changemaker-lite-${instance_id}"
-  echo "   - Volume names: *-${instance_id}"
-  
-  return 0
-}
-
-# Function to update .env file with instance identifier
-update_env_instance_config() {
-  local instance_id=$1
-  
-  if [ -n "$instance_id" ] && [ "$instance_id" != "main" ]; then
-    update_env_var "INSTANCE_ID" "$instance_id"
-    update_env_var "COMPOSE_PROJECT_NAME" "changemaker-lite-${instance_id}"
-    echo "Updated .env with instance configuration"
-  fi
-}
-
-# Initialize a new .env file if it doesn't exist
-if [ ! -f "$ENV_FILE" ]; then
-  echo "No .env file found. Creating a new one from scratch."
-  touch "$ENV_FILE"
-  initialize_env_file
-else
-  echo "Found existing .env file. Will update values."
-  backup_env_file
-  
-  # For existing .env files, also scan ports and suggest alternatives if conflicts exist
-  echo ""
-  echo "Checking existing port assignments for conflicts..."
-  load_env_vars
-  check_port_conflicts
-fi
-
-# Load existing environment variables
-load_env_vars
-
-echo -e "\n\nWelcome to Changemaker Config!\n"
-echo "This script will help you configure your .env file for Changemaker."
-echo "Please provide the following information:"
-
-# Get instance identifier and update docker-compose.yml
-echo -e "\n---- Instance Configuration ----"
-instance_identifier=$(get_instance_identifier)
-# Strip any whitespace/newlines from the captured value
-instance_identifier=$(echo "$instance_identifier" | tr -d '\n\r' | xargs)
-
-# Only update docker-compose.yml if we have a non-default instance ID
-if [ -n "$instance_identifier" ] && [ "$instance_identifier" != "main" ]; then
-  if update_docker_compose_names "$instance_identifier"; then
-    echo "✅ Docker Compose configuration updated successfully"
-  else
-    echo "⚠️  Warning: Failed to update docker-compose.yml"
-    echo "   Continuing with default configuration..."
-  fi
-else
-  echo "Using default instance configuration (no modifications to docker-compose.yml)"
-fi
-
-update_env_instance_config "$instance_identifier"
-
-# Domain configuration
-echo -e "\n---- Domain Configuration ----"
-read -p "Enter your domain name (without protocol, e.g., example.com): " domain_name
-
-if [ -z "$domain_name" ]; then
-  echo "Domain name cannot be empty. Using default: changeme.org"
-  domain_name="changeme.org"
-fi
-
-# Local IP configuration for Homepage Local tab
-echo -e "\n---- Local Network Configuration ----"
-echo "For the Homepage dashboard, you can configure the Local tab to use a specific"
-echo "IP address for accessing services on your local network (e.g., Tailscale IP)."
-echo ""
-read -p "Enter local IP address [default: localhost]: " local_ip
-
-if [ -z "$local_ip" ]; then
-  local_ip="localhost"
-  echo "Using default: localhost"
-else
-  echo "Using local IP: $local_ip"
-fi
-
-echo -e "\nUpdating domain settings in .env file..."
-
-# Update main domain settings
-update_env_var "DOMAIN" "$domain_name"
-update_env_var "BASE_DOMAIN" "https://$domain_name"
-update_env_var "HOMEPAGE_VAR_BASE_URL" "https://$domain_name"
-update_env_var "LISTMONK_HOSTNAME" "listmonk.$domain_name"
-update_env_var "N8N_HOST" "n8n.$domain_name"
-update_env_var "CF_DOMAIN" "$domain_name"
-update_env_var "GITEA_DOMAIN" "git.$domain_name"
-update_env_var "GITEA_ROOT_URL" "https://git.$domain_name"
-
-# Update cookie and CORS settings
-update_env_var "COOKIE_DOMAIN" ".$domain_name"
-update_env_var "ALLOWED_ORIGINS" "https://map.$domain_name,http://localhost:3000"
-
-# Update alert email to use new domain
-update_env_var "ALERT_EMAIL_TO" "admin@$domain_name"
-
-echo "Domain settings updated successfully!"
-
-# Update the map's .env file
-echo -e "\nUpdating map configuration..."
-update_map_env "$domain_name"
-
-# Cloudflare Configuration
-echo -e "\n---- Cloudflare Configuration ----"
-get_cloudflare_credentials
-
-read -p "Do you want to configure Cloudflare settings now? [Y/n]: " configure_cf
-
-if [[ ! "$configure_cf" =~ ^[Nn]$ ]]; then
-  # Get Cloudflare API token
-  read -p "Enter your Cloudflare API Token: " cf_api_token
-  if [ -z "$cf_api_token" ] || [ "$cf_api_token" = "your_cloudflare_api_token" ]; then
-    echo "Warning: API token is required for Cloudflare integration"
-    cf_api_token="your_cloudflare_api_token"
-  fi
-  update_env_var "CF_API_TOKEN" "$cf_api_token"
-
-  # Get Cloudflare Zone ID
-  read -p "Enter your Cloudflare Zone ID: " cf_zone_id
-  if [ -z "$cf_zone_id" ] || [ "$cf_zone_id" = "your_cloudflare_zone_id" ]; then
-    echo "Warning: Zone ID is required for DNS configuration"
-    cf_zone_id="your_cloudflare_zone_id"
-  fi
-  update_env_var "CF_ZONE_ID" "$cf_zone_id"
-
-  # Get Cloudflare Account ID
-  read -p "Enter your Cloudflare Account ID: " cf_account_id
-  if [ -z "$cf_account_id" ] || [ "$cf_account_id" = "your_cloudflare_account_id" ]; then
-    echo "Warning: Account ID is required for tunnel operations"
-    cf_account_id="your_cloudflare_account_id"
-  fi
-  update_env_var "CF_ACCOUNT_ID" "$cf_account_id"
-  
-  # Note: CF_TUNNEL_ID will be set by start-production.sh when the tunnel is created
-  update_env_var "CF_TUNNEL_ID" "will_be_set_by_start_production"
-  
-  echo ""
-  echo "Cloudflare configuration saved to .env file."
-  echo ""
-  echo "To complete the setup and deploy your services:"
-  echo "1. Start your services with: docker compose up -d"
-  echo "2. Run ./start-production.sh to configure the Cloudflare tunnel"
-  echo ""
-else
-  echo "Skipping Cloudflare configuration."
-  echo "You'll need to configure Cloudflare settings manually before running start-production.sh."
-fi
-
-# Update the site_url in mkdocs.yml
-echo -e "\nUpdating site_url in mkdocs.yml..."
-update_mkdocs_yml "$domain_name"
-
-# Update service URLs in services.yaml
-echo -e "\nUpdating service URLs in services.yaml..."
-update_services_yaml "$domain_name" "$local_ip"
-
-# Update the login URL in main.html
-echo -e "\nUpdating login URL in main.html..."
-update_main_html "$domain_name"
-
-# Listmonk Admin Credentials configuration
-echo -e "\n---- Listmonk Admin Credentials ----"
-read -p "Enter Listmonk admin email/username [default: admin@example.com]: " listmonk_user
-read -sp "Enter Listmonk admin password [default: changeMe]: " listmonk_password
-echo # Add new line after password input
-
-if [ -z "$listmonk_user" ]; then
-  listmonk_user="admin@example.com"
-fi
-
-if [ -z "$listmonk_password" ]; then
-  listmonk_password="changeMe"
-fi
-
-update_env_var "LISTMONK_ADMIN_USER" "$listmonk_user"
-update_env_var "LISTMONK_ADMIN_PASSWORD" "$listmonk_password"
-
-echo "Listmonk admin credentials updated."
-
-# N8N User Credentials configuration
-echo -e "\n---- N8N Admin Credentials ----"
-read -p "Enter N8N admin email [default: admin@example.com]: " n8n_email
-read -sp "Enter N8N admin password [default: changeMe]: " n8n_password
-echo # Add new line after password input
-
-if [ -z "$n8n_email" ]; then
-  n8n_email="admin@example.com"
-fi
-
-if [ -z "$n8n_password" ]; then
-  n8n_password="changeMe"
-fi
-
-update_env_var "N8N_USER_EMAIL" "$n8n_email"
-update_env_var "N8N_USER_PASSWORD" "$n8n_password"
-
-echo "N8N admin credentials updated."
-
-# Generate secure passwords for database and encryption
-echo -e "\n---- Generating Secure Passwords ----"
-echo "Generating secure passwords for database and encryption keys..."
-
-# Generate and update database password
-postgres_password=$(generate_password 20)
-update_env_var "POSTGRES_PASSWORD" "$postgres_password"
-
-# Generate and update N8N encryption key
-n8n_encryption_key=$(generate_password 32)
-update_env_var "N8N_ENCRYPTION_KEY" "$n8n_encryption_key"
-
-# Generate and update NocoDB passwords
-nocodb_jwt_secret=$(generate_password 32)
-update_env_var "NOCODB_JWT_SECRET" "$nocodb_jwt_secret"
-
-nocodb_db_password=$(generate_password 20)
-update_env_var "NOCODB_DB_PASSWORD" "$nocodb_db_password"
-
-# Generate and update Gitea passwords (these should already exist in the file)
-gitea_db_password=$(generate_password 20)
-update_env_var "GITEA_DB_PASSWD" "$gitea_db_password"
-
-gitea_db_root_password=$(generate_password 20)
-update_env_var "GITEA_DB_ROOT_PASSWORD" "$gitea_db_root_password"
-
-# Generate and update Grafana admin password
-grafana_admin_password=$(generate_password 20)
-update_env_var "GRAFANA_ADMIN_PASSWORD" "$grafana_admin_password"
-
-# Generate and update Gotify admin password
-gotify_admin_password=$(generate_password 20)
-update_env_var "GOTIFY_ADMIN_PASSWORD" "$gotify_admin_password"
-
-echo "Secure passwords generated and updated."
-
-# Fix container directory permissions before finishing
-fix_container_permissions
-
-echo -e "\n✅ Configuration completed successfully!"
-echo "Your .env file has been configured with:"
-echo "- Instance ID: $instance_identifier"
-echo "- Domain: $domain_name"
-echo "- Local IP: $local_ip (for Homepage Local tab)"
-echo "- Cookie Domain: .$domain_name"
-echo "- Allowed Origins: https://map.$domain_name,http://localhost:3000"
-echo "- Map .env updated with domain settings"
-echo "- Listmonk Admin: $listmonk_user"
-echo "- N8N Admin Email: $n8n_email"
-echo "- Secure random passwords for database, encryption, and NocoDB"
-echo "- Grafana Admin Password: Generated (see .env file)"
-echo "- Gotify Admin Password: Generated (see .env file)"
-echo "- Centralized services: Redis, Prometheus, Grafana"
-echo "- Monitoring services: cAdvisor, Node Exporter, Redis Exporter, Alertmanager, Gotify"
-echo "- Email testing: MailHog"
-echo "- Tunnel configuration updated at: $TUNNEL_CONFIG_FILE"
-echo "- Homepage services.yaml configured with Production and Local tabs"
-echo -e "\nYour .env file is located at: $ENV_FILE"
-echo "A backup of your original .env file was created before modifications."
-
-echo ""
-echo "======================================"
-echo "Next Steps:"
-echo "======================================"
-echo ""
-if [ -n "$instance_identifier" ] && [ "$instance_identifier" != "main" ]; then
-  echo "Instance: $instance_identifier"
-  echo ""
-fi
-echo "1. Start services locally:"
-echo "   docker compose up -d"
-echo ""
-echo "2. Test all services at:"
-echo "   - Homepage: http://localhost:${HOMEPAGE_PORT:-3010}"
-echo "   - Code Server: http://localhost:${CODE_SERVER_PORT:-8888}"
-echo "   - Listmonk: http://localhost:${LISTMONK_PORT:-9000}"
-echo "   - Documentation: http://localhost:${MKDOCS_PORT:-4000}"
-echo "   - n8n: http://localhost:${N8N_PORT:-5678}"
-echo "   - NocoDB: http://localhost:${NOCODB_PORT:-8090}"
-echo "   - Gitea: http://localhost:${GITEA_WEB_PORT:-3030}"
-echo "   - Map: http://localhost:${MAP_PORT:-3000}"
-echo "   - Influence: http://localhost:${INFLUENCE_PORT:-3333}"
-echo "   - Mini QR: http://localhost:${MINI_QR_PORT:-8089}"
-echo ""
-echo "   Centralized Services:"
-echo "   - Redis: http://localhost:${REDIS_PORT:-6379}"
-echo ""
-echo "   Email Testing:"
-echo "   - MailHog Web UI: http://localhost:${MAILHOG_WEB_PORT:-8025}"
-echo "   - MailHog SMTP: localhost:${MAILHOG_SMTP_PORT:-1025}"
-echo ""
-echo "   Monitoring Services (optional monitoring profile):"
-echo "   - Prometheus: http://localhost:${PROMETHEUS_PORT:-9090}"
-echo "   - Grafana: http://localhost:${GRAFANA_PORT:-3001}"
-echo "   - Alertmanager: http://localhost:${ALERTMANAGER_PORT:-9093}"
-echo "   - Gotify: http://localhost:${GOTIFY_PORT:-8889}"
-echo "   - cAdvisor: http://localhost:${CADVISOR_PORT:-8080}"
-echo "   - Node Exporter: http://localhost:${NODE_EXPORTER_PORT:-9100}/metrics"
-echo "   - Redis Exporter: http://localhost:${REDIS_EXPORTER_PORT:-9121}/metrics"
-echo ""
-echo "   To start with monitoring:"
-echo "   docker compose --profile monitoring up -d"
-echo ""
-echo "   Monitoring Credentials:"
-echo "   - Grafana: admin / (check .env: GRAFANA_ADMIN_PASSWORD)"
-echo "   - Gotify: admin / (check .env: GOTIFY_ADMIN_PASSWORD)"
-echo ""
-echo "3. When ready for production:"
-echo "   ./start-production.sh"
-echo ""
-echo "======================================"
+main "$@"

@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import { FastifyInstance } from 'fastify';
 import { createReadStream, stat } from 'fs';
 import { access } from 'fs/promises';
 import { join } from 'path';
@@ -22,12 +22,12 @@ interface PublicVideosQuery {
 
 export async function publicRoutes(fastify: FastifyInstance) {
   // GET /api/public - List published videos (unauthenticated)
-  fastify.get(
+  fastify.get<{ Querystring: PublicVideosQuery }>(
     '/public',
     {
       preHandler: optionalAuth,
     },
-    async (request: FastifyRequest<{ Querystring: PublicVideosQuery }>, reply) => {
+    async (request, reply) => {
       const limit = parseInt(request.query.limit || '24');
       const offset = parseInt(request.query.offset || '0');
       const search = request.query.search;
@@ -112,12 +112,12 @@ export async function publicRoutes(fastify: FastifyInstance) {
   );
 
   // GET /api/public/:id - Get single published video (unauthenticated)
-  fastify.get(
+  fastify.get<{ Params: { id: string } }>(
     '/public/:id',
     {
       preHandler: optionalAuth,
     },
-    async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+    async (request, reply) => {
       const videoId = parseInt(request.params.id);
 
       const video = await prisma.video.findFirst({
@@ -181,12 +181,12 @@ export async function publicRoutes(fastify: FastifyInstance) {
   });
 
   // GET /api/public/:id/thumbnail - Get video thumbnail (unauthenticated)
-  fastify.get(
+  fastify.get<{ Params: { id: string } }>(
     '/public/:id/thumbnail',
     {
       preHandler: optionalAuth,
     },
-    async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+    async (request, reply) => {
       const videoId = parseInt(request.params.id);
 
       const video = await prisma.video.findFirst({
@@ -245,12 +245,12 @@ export async function publicRoutes(fastify: FastifyInstance) {
   );
 
   // GET /api/public/:id/stream - Stream video file (unauthenticated)
-  fastify.get(
+  fastify.get<{ Params: { id: string } }>(
     '/public/:id/stream',
     {
       preHandler: optionalAuth,
     },
-    async (request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply) => {
+    async (request, reply) => {
       const videoId = parseInt(request.params.id);
 
       const video = await prisma.video.findFirst({

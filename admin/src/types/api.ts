@@ -1003,6 +1003,7 @@ export interface ServicesStatus {
   mailhog: { online: boolean; url: string };
   miniqr: { online: boolean; url: string };
   excalidraw: { online: boolean; url: string };
+  homepage: { online: boolean; url: string };
 }
 
 export interface ServicesConfig {
@@ -1034,6 +1035,9 @@ export interface ServicesConfig {
   // Alertmanager (alert routing)
   alertmanagerPort: number;
   alertmanagerSubdomain: string;
+  // Homepage (service dashboard)
+  homepagePort: number;
+  homepageSubdomain: string;
 }
 
 // --- Site Settings ---

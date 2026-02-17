@@ -50,7 +50,6 @@ export default function VisitRecordingForm({
   const [signSize, setSignSize] = useState<string | undefined>(undefined);
   const [notes, setNotes] = useState('');
   const screens = Grid.useBreakpoint();
-  const isMobile = !screens.md;
   const isNarrow = !screens.sm;
 
   const showDetailFields = userRole !== 'TEMP';

@@ -218,6 +218,27 @@ async function main() {
         showReactions: true,
       },
     },
+    {
+      id: 'default-video-card',
+      type: 'video-card',
+      label: 'Video Card',
+      category: 'Media',
+      sortOrder: 8,
+      schema: {
+        videoId: { type: 'number', label: 'Video ID', required: true },
+        title: { type: 'string', label: 'Title' },
+        durationSeconds: { type: 'number', label: 'Duration (seconds)', default: 0 },
+        quality: { type: 'string', label: 'Quality (e.g. 1080p)' },
+        viewCount: { type: 'number', label: 'View Count', default: 0 },
+      },
+      defaults: {
+        videoId: null,
+        title: '',
+        durationSeconds: 0,
+        quality: '',
+        viewCount: 0,
+      },
+    },
   ];
 
   for (const block of defaultBlocks) {

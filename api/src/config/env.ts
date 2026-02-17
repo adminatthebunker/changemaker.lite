@@ -97,6 +97,10 @@ const envSchema = z.object({
   EXCALIDRAW_PORT: z.coerce.number().default(8090),
   EXCALIDRAW_EMBED_PORT: z.coerce.number().default(8886),
 
+  // Homepage (service dashboard)
+  HOMEPAGE_URL: z.string().default('http://homepage-changemaker:3000'),
+  HOMEPAGE_EMBED_PORT: z.coerce.number().default(8887),
+
   // Pangolin (tunnel / reverse proxy)
   PANGOLIN_API_URL: z.string()
     .default('')

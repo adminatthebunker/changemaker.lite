@@ -94,7 +94,7 @@ export const VideoPickerModal: React.FC<VideoPickerModalProps> = ({
       if (orientation) params.append('orientation', orientation);
       if (producer) params.append('producers', producer);
 
-      const response = await mediaApi.get(`/api/videos?${params.toString()}`);
+      const response = await mediaApi.get(`/videos?${params.toString()}`);
       setVideos(response.data.videos || []);
       setTotal(response.data.total || 0);
     } catch (error) {
@@ -107,7 +107,7 @@ export const VideoPickerModal: React.FC<VideoPickerModalProps> = ({
 
   const fetchProducers = async () => {
     try {
-      const response = await mediaApi.get('/api/videos/producers');
+      const response = await mediaApi.get('/videos/producers');
       setProducers(response.data || []);
     } catch (error) {
       console.error('Failed to fetch producers:', error);
@@ -163,7 +163,9 @@ export const VideoPickerModal: React.FC<VideoPickerModalProps> = ({
     setPage(1);
   };
 
-  const mediaApiUrl = import.meta.env.VITE_MEDIA_API_URL || 'http://localhost:4100';
+  // Use Vite proxy path for browser-facing URLs (img src, etc.)
+  // The raw VITE_MEDIA_API_URL may be a Docker hostname the browser can't resolve
+  const mediaThumbnailBase = '/media';
 
   return (
     <Modal
@@ -275,7 +277,7 @@ export const VideoPickerModal: React.FC<VideoPickerModalProps> = ({
                           >
                             {video.thumbnailPath ? (
                               <img
-                                src={`${mediaApiUrl}/api/videos/${video.id}/thumbnail`}
+                                src={`${mediaThumbnailBase}/videos/${video.id}/thumbnail`}
                                 alt={video.title}
                                 style={{
                                   position: 'absolute',

@@ -28,7 +28,6 @@ const REACTION_COLORS: Record<string, string> = {
 export default function ProgressBarMarkers({
   videoId,
   durationSeconds,
-  playerRef,
 }: ProgressBarMarkersProps) {
   const { token } = theme.useToken();
   const [reactions, setReactions] = useState<Reaction[]>([]);

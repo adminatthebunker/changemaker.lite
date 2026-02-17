@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Button, Badge, Drawer } from 'antd';
 import {
-  MenuOutlined,
   ArrowRightOutlined,
   NodeIndexOutlined,
   AimOutlined,
@@ -14,11 +13,13 @@ import {
   UpOutlined,
   DownOutlined,
   GlobalOutlined,
+  BookOutlined,
 } from '@ant-design/icons';
 import type { PublicCut } from '@/types/api';
 import CutOverlayControls from '@/components/map/CutOverlayControls';
 import CanvassLegend from './CanvassLegend';
 import AddressSearchOverlay from './AddressSearchOverlay';
+import DocsSearchOverlay from './DocsSearchOverlay';
 import { TILE_LAYERS } from '@/components/map/tileLayers';
 
 interface BottomControlPanelProps {
@@ -75,6 +76,7 @@ export default function BottomControlPanel({
   const [showCuts, setShowCuts] = useState(false);
   const [showLegend, setShowLegend] = useState(false);
   const [showTiles, setShowTiles] = useState(false);
+  const [showDocs, setShowDocs] = useState(false);
 
   // Compact icon button with scale feedback
   const IconButton = ({
@@ -218,20 +220,20 @@ export default function BottomControlPanel({
           <div style={{ display: 'flex', gap: 4, flex: sessionActive ? 0 : 1, justifyContent: sessionActive ? 'flex-start' : 'center' }}>
             <IconButton
               icon={<GlobalOutlined />}
-              onClick={() => setShowTiles(!showTiles)}
+              onClick={() => { setShowTiles(!showTiles); setShowSearch(false); setShowCuts(false); setShowLegend(false); setShowDocs(false); }}
               label="Map tiles"
               type={showTiles ? 'primary' : 'default'}
             />
             <IconButton
               icon={<SearchOutlined />}
-              onClick={() => setShowSearch(!showSearch)}
+              onClick={() => { setShowSearch(!showSearch); setShowTiles(false); setShowCuts(false); setShowLegend(false); setShowDocs(false); }}
               label="Search"
               type={showSearch ? 'primary' : 'default'}
             />
             {cuts.length > 0 && (
               <IconButton
                 icon={<EyeOutlined />}
-                onClick={() => setShowCuts(!showCuts)}
+                onClick={() => { setShowCuts(!showCuts); setShowTiles(false); setShowSearch(false); setShowLegend(false); setShowDocs(false); }}
                 label="Cuts"
                 type={showCuts ? 'primary' : 'default'}
                 badge={visibleCutIds.size > 0 ? visibleCutIds.size : undefined}
@@ -239,9 +241,15 @@ export default function BottomControlPanel({
             )}
             <IconButton
               icon={<InfoCircleOutlined />}
-              onClick={() => setShowLegend(!showLegend)}
+              onClick={() => { setShowLegend(!showLegend); setShowTiles(false); setShowSearch(false); setShowCuts(false); setShowDocs(false); }}
               label="Legend"
               type={showLegend ? 'primary' : 'default'}
+            />
+            <IconButton
+              icon={<BookOutlined />}
+              onClick={() => { setShowDocs(!showDocs); setShowTiles(false); setShowSearch(false); setShowCuts(false); setShowLegend(false); }}
+              label="Docs"
+              type={showDocs ? 'primary' : 'default'}
             />
             {onAddAtCenter && (
               <IconButton
@@ -412,6 +420,24 @@ export default function BottomControlPanel({
         }}
       >
         <CanvassLegend style={{ position: 'relative', top: 0, right: 0, maxWidth: '100%' }} />
+      </Drawer>
+
+      {/* Docs search drawer */}
+      <Drawer
+        placement="top"
+        open={showDocs}
+        onClose={() => setShowDocs(false)}
+        height="auto"
+        closable={false}
+        maskClosable
+        mask={false}
+        zIndex={1090}
+        styles={{
+          body: { padding: '12px 16px', background: 'rgba(13, 27, 42, 0.98)' },
+          wrapper: { top: 'env(safe-area-inset-top)' },
+        }}
+      >
+        <DocsSearchOverlay />
       </Drawer>
     </>
   );

@@ -1,6 +1,6 @@
 import { Calendar, Badge, Tag, Spin } from 'antd';
 import type { CalendarProps } from 'antd';
-import dayjs, { Dayjs } from 'dayjs';
+import type { Dayjs } from 'dayjs';
 import type { Shift } from '@/types/api';
 
 interface Props {

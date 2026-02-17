@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Card, Row, Col, Statistic, Table, Spin, Select, Empty, Alert, Button, Skeleton } from 'antd';
+import { Card, Row, Col, Statistic, Table, Select, Empty, Alert, Button, Skeleton } from 'antd';
 import {
   EyeOutlined,
   VideoCameraOutlined,

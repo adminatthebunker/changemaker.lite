@@ -140,23 +140,31 @@ export default function EmailTemplateEditor({
   const processTemplate = (content: string, data: Record<string, string>): string => {
     let processed = content;
 
-    // Process VIDEO variables first (render as video player in preview)
+    // Process VIDEO variables first (render as card preview)
     if (template) {
       template.variables.forEach((variable) => {
         if (variable.type === 'VIDEO' && variable.videoId) {
           const mediaApiUrl = import.meta.env.VITE_MEDIA_API_URL || 'http://localhost:4100';
+          const thumbUrl = `${mediaApiUrl}/api/videos/${variable.videoId}/thumbnail`;
           const videoHtml = `
-            <div style="max-width: 600px; margin: 20px auto; text-align: center;">
-              <video
-                controls
-                style="width: 100%; max-width: 600px; border-radius: 8px;"
-                src="${mediaApiUrl}/api/videos/${variable.videoId}/stream"
-                poster="${mediaApiUrl}/api/videos/${variable.videoId}/thumbnail"
-              >
-                Your browser does not support video playback.
-              </video>
-              <p style="margin-top: 8px; font-size: 12px; color: #999;">
-                ⚠️ In actual emails, this will display as a thumbnail with a link
+            <div style="max-width: 480px; margin: 16px auto;">
+              <div style="border-radius: 8px; overflow: hidden; background: #1b2838;">
+                <div style="position: relative;">
+                  <img src="${thumbUrl}" alt="Video thumbnail" style="width: 100%; display: block;" />
+                  <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 48px; height: 48px; background: rgba(0,0,0,0.5); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                    <span style="color: #fff; font-size: 20px;">&#9654;</span>
+                  </div>
+                </div>
+                <div style="padding: 12px 16px;">
+                  <div style="color: #fff; font-size: 15px; font-weight: 600;">Video #${variable.videoId}</div>
+                  <div style="color: #8899aa; font-size: 12px; margin-top: 4px;">Duration &bull; Quality &bull; Views</div>
+                  <div style="margin-top: 10px; text-align: center;">
+                    <span style="display: inline-block; padding: 8px 20px; background: #9d4edd; color: #fff; border-radius: 6px; font-size: 13px; font-weight: 600;">&#9654; Watch Video</span>
+                  </div>
+                </div>
+              </div>
+              <p style="margin-top: 6px; font-size: 11px; color: #999; text-align: center;">
+                Recipients see a thumbnail card with a "Watch Video" button
               </p>
             </div>
           `;

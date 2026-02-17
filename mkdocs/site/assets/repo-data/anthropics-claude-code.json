@@ -3,14 +3,14 @@
   "name": "claude-code",
   "description": "Claude Code is an agentic coding tool that lives in your terminal, understands your codebase, and helps you code faster by executing routine tasks, explaining complex code, and handling git workflows - all through natural language commands.",
   "html_url": "https://github.com/anthropics/claude-code",
-  "language": "PowerShell",
-  "stars_count": 26166,
-  "forks_count": 1437,
-  "open_issues_count": 2513,
-  "updated_at": "2025-07-27T00:10:38Z",
+  "language": "Shell",
+  "stars_count": 67351,
+  "forks_count": 5255,
+  "open_issues_count": 6188,
+  "updated_at": "2026-02-17T21:23:40Z",
   "created_at": "2025-02-22T17:41:21Z",
   "clone_url": "https://github.com/anthropics/claude-code.git",
   "ssh_url": "git@github.com:anthropics/claude-code.git",
   "default_branch": "main",
-  "last_build_update": "2025-07-25T21:06:46Z"
+  "last_build_update": "2026-02-17T18:53:52Z"
 }

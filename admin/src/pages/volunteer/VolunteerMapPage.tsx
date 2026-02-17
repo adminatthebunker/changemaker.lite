@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Drawer, Spin, App, ConfigProvider, theme, Grid, Typography } from 'antd';
+import { Drawer, Spin, App, ConfigProvider, theme, Typography } from 'antd';
 import { MapContainer, useMapEvents } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
 import type { Map as LeafletMap } from 'leaflet';
@@ -64,7 +64,6 @@ export default function VolunteerMapPage() {
   const { user } = useAuthStore();
   const { settings } = useSettingsStore();
   const trackingStore = useTrackingStore();
-  const screens = Grid.useBreakpoint();
 
   const {
     mode, activeCutId, session,
@@ -101,7 +100,6 @@ export default function VolunteerMapPage() {
   const userRole = user?.role ?? 'TEMP';
   const isAdmin = MAP_ADMIN_ROLES.includes(userRole);
   const sessionActive = mode === 'session' && !!session;
-  const isMobile = !screens.md;
 
   // Footer nav height for positioning (no session bar, controls integrated into bottom panel)
   const FOOTER_HEIGHT = 56;
@@ -381,7 +379,7 @@ export default function VolunteerMapPage() {
     }
 
     const observer = new ResizeObserver((entries) => {
-      const height = entries[0].contentRect.height;
+      const height = entries[0]?.contentRect.height ?? 0;
       // Cap at 60vh to ensure map is always visible
       setMenuDrawerHeight(Math.min(height, window.innerHeight * 0.6));
     });

@@ -116,7 +116,7 @@ export default function ShiftsPage() {
   const [editingSeriesShift, setEditingSeriesShift] = useState<Shift | null>(null);
   const [calendarData, setCalendarData] = useState<CalendarData['dates']>({});
   const [calendarLoading, setCalendarLoading] = useState(false);
-  const [currentMonth, setCurrentMonth] = useState(dayjs());
+  const [currentMonth] = useState(dayjs());
 
   const handleSearchChange = (value: string) => {
     setSearch(value);

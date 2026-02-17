@@ -19,7 +19,7 @@ import type { PublicCut } from '@/types/api';
 interface VolunteerMapDrawerProps {
   open: boolean;
   onClose: () => void;
-  drawerBodyRef?: React.RefObject<HTMLDivElement>;
+  drawerBodyRef?: React.RefObject<HTMLDivElement | null>;
   cuts: PublicCut[];
   onStartSession: (cutId: string, shiftId?: string) => void;
   sessionActive?: boolean;

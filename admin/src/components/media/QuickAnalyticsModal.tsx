@@ -1,4 +1,4 @@
-import { Modal, Spin, Statistic, Row, Col, Empty, Tag, Button, Alert, Skeleton } from 'antd';
+import { Modal, Statistic, Row, Col, Empty, Tag, Button, Alert, Skeleton } from 'antd';
 import {
   EyeOutlined,
   UserOutlined,

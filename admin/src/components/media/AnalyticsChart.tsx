@@ -1,7 +1,4 @@
 import { LineChart, Line, AreaChart, Area, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { theme } from 'antd';
-
-const { useToken } = theme;
 
 interface AnalyticsChartProps {
   type: 'line' | 'area' | 'bar' | 'pie';
@@ -24,7 +21,6 @@ export default function AnalyticsChart({
   color = '#1890ff',
   height = 300,
 }: AnalyticsChartProps) {
-  const { token } = useToken();
 
   if (!data || data.length === 0) {
     return (
@@ -85,12 +81,12 @@ export default function AnalyticsChart({
               cx="50%"
               cy="50%"
               labelLine={false}
-              label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
+              label={({ name, percent }) => `${name}: ${((percent ?? 0) * 100).toFixed(0)}%`}
               outerRadius={80}
               fill={color}
               dataKey={dataKey}
             >
-              {data.map((entry, index) => (
+              {data.map((_entry, index) => (
                 <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
               ))}
             </Pie>

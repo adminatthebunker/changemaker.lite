@@ -63,6 +63,8 @@ services:
       - EXCALIDRAW_URL=${EXCALIDRAW_URL:-http://excalidraw-changemaker:80}
       - EXCALIDRAW_PORT=${EXCALIDRAW_PORT:-8090}
       - EXCALIDRAW_EMBED_PORT=${EXCALIDRAW_EMBED_PORT:-8886}
+      - HOMEPAGE_URL=${HOMEPAGE_URL:-http://homepage-changemaker:3000}
+      - HOMEPAGE_EMBED_PORT=${HOMEPAGE_EMBED_PORT:-8887}
     volumes:
       - ./api:/app
       - /app/node_modules
@@ -186,6 +188,7 @@ services:
       - "8884:8884"   # MailHog embed proxy
       - "8885:8885"   # Mini QR embed proxy
       - "8886:8886"   # Excalidraw embed proxy
+      - "8887:8887"   # Homepage embed proxy
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/"]
       interval: 30s
@@ -421,6 +424,11 @@ services:
       - "${MKDOCS_PORT:-4003}:8000"
     environment:
       - SITE_URL=${BASE_DOMAIN:-https://cmlite.org}
+      - ADMIN_PORT=${ADMIN_PORT:-3000}
+      - ADMIN_URL=${ADMIN_URL:-}
+      - MEDIA_API_PUBLIC_URL=${MEDIA_API_PUBLIC_URL:-http://localhost:4100}
+      - MEDIA_API_PORT=${MEDIA_API_PORT:-4100}
+      - BASE_DOMAIN=${BASE_DOMAIN:-}
     command: serve --dev-addr=0.0.0.0:8000 --watch-theme --livereload
     restart: unless-stopped
     networks:

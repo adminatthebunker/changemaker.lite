@@ -137,13 +137,14 @@ export class VideoAnalyticsService {
           where: { videoId },
         }),
         // Unique viewers (registered users only)
-        prisma.videoView.count({
+        prisma.videoView.findMany({
           where: {
             videoId,
             userId: { not: null },
           },
           distinct: ['userId'],
-        }),
+          select: { userId: true },
+        }).then(views => views.length),
         // Total watch time
         prisma.videoView.aggregate({
           where: { videoId },

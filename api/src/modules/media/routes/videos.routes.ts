@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import { FastifyInstance } from 'fastify';
 import { prisma } from '../../../config/database';
 import { authenticate, requireAdminRole, optionalAuth } from '../middleware/auth';
 import { z } from 'zod';
@@ -20,12 +20,12 @@ interface ListVideosQuery {
 
 export async function videosRoutes(fastify: FastifyInstance) {
   // List videos (admin only)
-  fastify.get(
+  fastify.get<{ Querystring: ListVideosQuery }>(
     '/',
     {
       preHandler: requireAdminRole,
     },
-    async (request: FastifyRequest<{ Querystring: ListVideosQuery }>, reply) => {
+    async (request, reply) => {
       const limit = parseInt(request.query.limit || '50');
       const offset = parseInt(request.query.offset || '0');
       const search = request.query.search;
@@ -91,7 +91,7 @@ export async function videosRoutes(fastify: FastifyInstance) {
       // Map videos to include thumbnailUrl
       const videosWithThumbnails = videos.map((video) => ({
         ...video,
-        duration: video.durationSeconds, // Add duration alias for frontend
+        duration: video.durationSeconds ?? 0, // Add duration alias for frontend
         thumbnailUrl: video.thumbnailPath ? `/media/videos/${video.id}/thumbnail` : null,
       }));
 
@@ -105,12 +105,12 @@ export async function videosRoutes(fastify: FastifyInstance) {
   );
 
   // Get single video (admin only for now)
-  fastify.get(
+  fastify.get<{ Params: { id: string } }>(
     '/:id',
     {
       preHandler: requireAdminRole,
     },
-    async (request: FastifyRequest<{ Params: { id: string } }>, reply) => {
+    async (request, reply) => {
       const videoId = parseInt(request.params.id);
 
       const video = await prisma.video.findUnique({
@@ -124,7 +124,7 @@ export async function videosRoutes(fastify: FastifyInstance) {
       return {
         video: {
           ...video,
-          duration: video.durationSeconds,
+          duration: video.durationSeconds ?? 0,
           thumbnailUrl: video.thumbnailPath ? `/media/videos/${video.id}/thumbnail` : null,
         },
       };
@@ -137,7 +137,7 @@ export async function videosRoutes(fastify: FastifyInstance) {
     {
       preHandler: requireAdminRole,
     },
-    async (request: FastifyRequest, reply) => {
+    async (request, reply) => {
       const videos = await prisma.video.findMany({
         where: {
           producer: { not: null },
@@ -153,7 +153,7 @@ export async function videosRoutes(fastify: FastifyInstance) {
   );
 
   // Health check for videos routes
-  fastify.get('/health', async (request: FastifyRequest, reply) => {
+  fastify.get('/health', async (request, reply) => {
     // Test database connection by counting videos
     const count = await prisma.video.count();
 
@@ -387,8 +387,8 @@ export async function videosRoutes(fastify: FastifyInstance) {
         const thumbnailPath = await ThumbnailService.generateThumbnail({
           videoPath: video.path,
           videoId: video.id,
-          duration: video.durationSeconds,
-          orientation: video.orientation,
+          duration: video.durationSeconds ?? 0,
+          orientation: video.orientation ?? '',
         });
 
         // Update video with thumbnail path
@@ -444,8 +444,8 @@ export async function videosRoutes(fastify: FastifyInstance) {
             const thumbnailPath = await ThumbnailService.generateThumbnail({
               videoPath: video.path,
               videoId: video.id,
-              duration: video.durationSeconds,
-              orientation: video.orientation,
+              duration: video.durationSeconds ?? 0,
+              orientation: video.orientation ?? '',
             });
 
             // Update video with thumbnail path

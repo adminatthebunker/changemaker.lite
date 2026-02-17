@@ -114,7 +114,6 @@ function FullscreenInvalidator() {
 }
 
 function MapEventsHandler({
-  onMove,
   setMapInstance,
   setCurrentZoom
 }: {

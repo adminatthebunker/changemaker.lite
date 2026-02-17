@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyRequest } from 'fastify';
+import { FastifyInstance } from 'fastify';
 import { prisma } from '../../../config/database';
 import { optionalAuth, requireAdminRole } from '../middleware/auth';
 import { logger } from '../../../utils/logger';
@@ -15,12 +15,12 @@ export async function shortsRoutes(fastify: FastifyInstance) {
    * GET /api/shorts - Public shorts feed
    * Returns published short videos (<=60s) for the TikTok-style feed
    */
-  fastify.get(
+  fastify.get<{ Querystring: ShortsQuery }>(
     '/shorts',
     {
       preHandler: optionalAuth,
     },
-    async (request: FastifyRequest<{ Querystring: ShortsQuery }>, reply) => {
+    async (request, reply) => {
       const limit = Math.min(parseInt(request.query.limit || '20'), 50);
       const offset = parseInt(request.query.offset || '0');
       const sort = request.query.sort || 'recent';

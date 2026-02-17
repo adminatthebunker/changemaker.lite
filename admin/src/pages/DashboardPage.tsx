@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Row, Col, Card, Statistic, Typography, Tag, Badge, Button,
-  Progress, Space, Tooltip, Spin, Grid, Flex,
+  Progress, Space, Tooltip, Spin, Grid, Flex, Segmented,
 } from 'antd';
 import {
   TeamOutlined,
@@ -35,6 +35,7 @@ import {
   CloseCircleFilled,
   MinusCircleFilled,
   IdcardOutlined,
+  HomeOutlined,
 } from '@ant-design/icons';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip,
@@ -50,8 +51,9 @@ import RequestTrafficChart from '@/components/dashboard/RequestTrafficChart';
 import LatencyBandsChart from '@/components/dashboard/LatencyBandsChart';
 import ContainerPopover from '@/components/dashboard/ContainerPopover';
 import ContainerMemoryChart from '@/components/dashboard/ContainerMemoryChart';
+import { buildServiceUrl } from '@/lib/service-url';
 import type {
-  DashboardSummary, QueueStats, ServicesStatus,
+  DashboardSummary, QueueStats, ServicesStatus, ServicesConfig,
   SystemInfo, ContainerInfo, WeatherData, ApiMetrics,
   TimeSeriesResult, ContainerResource, ContainerResourcesResponse,
 } from '@/types/api';
@@ -164,6 +166,8 @@ export default function DashboardPage() {
   const [containerResources, setContainerResources] = useState<ContainerResource[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
+  const [activeView, setActiveView] = useState<'dashboard' | 'homepage'>('dashboard');
+  const [homepageUrl, setHomepageUrl] = useState<string | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval>>(undefined);
 
   const fetchData = useCallback(async () => {
@@ -179,6 +183,9 @@ export default function DashboardPage() {
     if (isSuperAdmin) {
       promises.push(
         api.get<ServicesStatus>('/services/status').then(({ data }) => setServices(data)).catch(() => {}),
+        api.get<ServicesConfig>('/services/config').then(({ data }) => {
+          setHomepageUrl(buildServiceUrl(data.homepageSubdomain, data.domain, data.homepagePort));
+        }).catch(() => {}),
         api.get<SystemInfo>('/dashboard/system').then(({ data }) => setSystemInfo(data)).catch(() => {}),
         api.get<ContainerInfo[]>('/dashboard/containers').then(({ data }) => setContainers(data)).catch(() => {}),
         api.get<ApiMetrics>('/dashboard/api-metrics').then(({ data }) => {
@@ -267,42 +274,77 @@ export default function DashboardPage() {
         styles={{ body: { padding: screens.md ? '20px 24px' : '16px' } }}
       >
         <Flex justify="space-between" align="center" wrap="wrap" gap={12}>
-          <div>
-            <Title level={4} style={{ color: '#fff', margin: 0 }}>
-              Welcome{user?.name ? `, ${user.name}` : ''}
-            </Title>
-            <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12 }}>
-              {lastRefresh && `Updated ${lastRefresh.toLocaleTimeString()}`}
-            </Text>
-          </div>
-          <Flex gap={6} wrap="wrap" justify="flex-end">
-            {showInfluence && (
-              <Button size="small" icon={<PlusOutlined />} onClick={() => navigate('/app/campaigns')}>Campaign</Button>
+          <Flex align="center" gap={16} wrap="wrap">
+            <div>
+              <Title level={4} style={{ color: '#fff', margin: 0 }}>
+                Welcome{user?.name ? `, ${user.name}` : ''}
+              </Title>
+              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12 }}>
+                {lastRefresh && `Updated ${lastRefresh.toLocaleTimeString()}`}
+              </Text>
+            </div>
+            {isSuperAdmin && homepageUrl && (
+              <Segmented
+                value={activeView}
+                onChange={(val) => setActiveView(val as 'dashboard' | 'homepage')}
+                options={[
+                  { label: 'Dashboard', value: 'dashboard', icon: <DashboardOutlined /> },
+                  { label: 'Homepage', value: 'homepage', icon: <HomeOutlined /> },
+                ]}
+                style={{ background: 'rgba(255,255,255,0.2)', borderRadius: 6 }}
+              />
             )}
-            {showMap && (
-              <Button size="small" icon={<EnvironmentOutlined />} onClick={() => navigate('/app/map')}>Location</Button>
-            )}
-            {showMedia && (
-              <Button size="small" icon={<UploadOutlined />} onClick={() => navigate('/app/media/library')}>Video</Button>
-            )}
-            <Button size="small" icon={<FileTextOutlined />} onClick={() => navigate('/app/pages')}>Page</Button>
-            {isSuperAdmin && (
-              <>
-                <Button size="small" icon={<BarChartOutlined />} onClick={() => navigate('/app/observability')}>Monitoring</Button>
-                <Button size="small" icon={<CloudServerOutlined />} onClick={() => navigate('/app/tunnel')}>Tunnel</Button>
-                <Button size="small" icon={<DatabaseOutlined />} onClick={() => navigate('/app/services/nocodb')}>NocoDB</Button>
-                <Button size="small" icon={<BranchesOutlined />} onClick={() => navigate('/app/services/n8n')}>Workflows</Button>
-                <Button size="small" icon={<GlobalOutlined />} onClick={() => navigate('/app/services/gitea')}>Git</Button>
-                <Button size="small" icon={<CodeOutlined />} onClick={() => navigate('/app/code')}>Code</Button>
-                <Button size="small" icon={<BookOutlined />} onClick={() => navigate('/app/docs')}>Docs</Button>
-                <Button size="small" icon={<QrcodeOutlined />} onClick={() => navigate('/app/services/miniqr')}>QR</Button>
-                <Button size="small" icon={<DashboardOutlined />} onClick={() => navigate('/app/map/data-quality')}>Data Quality</Button>
-              </>
-            )}
-            <Button size="small" icon={<ReloadOutlined spin={loading} />} onClick={handleRefresh}>Refresh</Button>
           </Flex>
+          {activeView === 'dashboard' && (
+            <Flex gap={6} wrap="wrap" justify="flex-end">
+              {showInfluence && (
+                <Button size="small" icon={<PlusOutlined />} onClick={() => navigate('/app/campaigns')}>Campaign</Button>
+              )}
+              {showMap && (
+                <Button size="small" icon={<EnvironmentOutlined />} onClick={() => navigate('/app/map')}>Location</Button>
+              )}
+              {showMedia && (
+                <Button size="small" icon={<UploadOutlined />} onClick={() => navigate('/app/media/library')}>Video</Button>
+              )}
+              <Button size="small" icon={<FileTextOutlined />} onClick={() => navigate('/app/pages')}>Page</Button>
+              {isSuperAdmin && (
+                <>
+                  <Button size="small" icon={<BarChartOutlined />} onClick={() => navigate('/app/observability')}>Monitoring</Button>
+                  <Button size="small" icon={<CloudServerOutlined />} onClick={() => navigate('/app/tunnel')}>Tunnel</Button>
+                  <Button size="small" icon={<DatabaseOutlined />} onClick={() => navigate('/app/services/nocodb')}>NocoDB</Button>
+                  <Button size="small" icon={<BranchesOutlined />} onClick={() => navigate('/app/services/n8n')}>Workflows</Button>
+                  <Button size="small" icon={<GlobalOutlined />} onClick={() => navigate('/app/services/gitea')}>Git</Button>
+                  <Button size="small" icon={<CodeOutlined />} onClick={() => navigate('/app/code')}>Code</Button>
+                  <Button size="small" icon={<BookOutlined />} onClick={() => navigate('/app/docs')}>Docs</Button>
+                  <Button size="small" icon={<QrcodeOutlined />} onClick={() => navigate('/app/services/miniqr')}>QR</Button>
+                  <Button size="small" icon={<DashboardOutlined />} onClick={() => navigate('/app/map/data-quality')}>Data Quality</Button>
+                </>
+              )}
+              <Button size="small" icon={<ReloadOutlined spin={loading} />} onClick={handleRefresh}>Refresh</Button>
+            </Flex>
+          )}
+          {activeView === 'homepage' && (
+            <Button size="small" icon={<ReloadOutlined spin={loading} />} onClick={handleRefresh}>Refresh</Button>
+          )}
         </Flex>
       </Card>
+
+      {/* === Homepage iframe view === */}
+      {activeView === 'homepage' && homepageUrl && (
+        <iframe
+          src={homepageUrl}
+          style={{
+            width: '100%',
+            height: 'calc(100vh - 160px)',
+            border: 'none',
+            borderRadius: 8,
+          }}
+          title="Homepage Dashboard"
+        />
+      )}
+
+      {/* === Dashboard view === */}
+      {activeView === 'dashboard' && <>
 
       {/* === Weather + Key Metrics Row === */}
       <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
@@ -747,6 +789,8 @@ export default function DashboardPage() {
 
         </>
       )}
+
+      </>}
     </div>
   );
 }
@@ -816,6 +860,7 @@ const SERVICE_LABELS: Record<string, string> = {
   mailhog: 'MailHog',
   miniqr: 'Mini QR',
   excalidraw: 'Excalidraw',
+  homepage: 'Homepage',
 };
 
 const SERVICE_ICONS: Record<string, React.ReactNode> = {
@@ -825,6 +870,7 @@ const SERVICE_ICONS: Record<string, React.ReactNode> = {
   mailhog: <MailOutlined />,
   miniqr: <QrcodeOutlined />,
   excalidraw: <FileTextOutlined />,
+  homepage: <HomeOutlined />,
 };
 
 function ServiceBadge({ name, online, icon }: {

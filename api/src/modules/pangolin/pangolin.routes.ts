@@ -523,7 +523,7 @@ router.post('/setup', pangolinSetupLimiter, async (req: Request, res: Response) 
           logger.warn(`Created ${fullDomain} but failed to set as publicly accessible:`, updateErr);
         }
 
-        created.push({ subdomain: def.subdomain || '(root)', name: def.name, resourceId: resource.resourceId || resource.siteResourceId });
+        created.push({ subdomain: def.subdomain || '(root)', name: def.name, siteResourceId: resource.resourceId || resource.siteResourceId });
         logger.info(`Created HTTP proxy resource: ${fullDomain}`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Unknown error';
@@ -632,7 +632,7 @@ router.post('/sync', pangolinSetupLimiter, async (_req: Request, res: Response) 
 
         if (resourceNeedsUpdate(existingResource, desired)) {
           try {
-            await pangolinClient.updateResource(existingResource.resourceId, {
+            await pangolinClient.updateResource(existingResource.resourceId!, {
               name: desired.name,
               ssl: desired.ssl,
               proxyPort: desired.proxyPort,
@@ -825,7 +825,7 @@ router.post('/test-2step', pangolinSetupLimiter, async (req: Request, res: Respo
     logger.info(`Target payload: ${JSON.stringify(createTargetPayload)}`);
     try {
       logger.info('Attempting target creation with standard endpoint...');
-      const createdTarget = await pangolinClient.createTarget(resourceId, createTargetPayload);
+      const createdTarget = await pangolinClient.createTarget(resourceId!, createTargetPayload);
       logger.info(`✅ Step 2 Success: Target created (standard endpoint)`);
       (results.steps as any).push({
         step: 2,
@@ -900,7 +900,7 @@ router.post('/test-2step', pangolinSetupLimiter, async (req: Request, res: Respo
     // --- Step 3: Verify resource was created ---
     logger.info('Step 3: Verifying resource exists');
     try {
-      const verifiedResource = await pangolinClient.getResource(resourceId);
+      const verifiedResource = await pangolinClient.getResource(resourceId!);
       logger.info(`✅ Step 3 Success: Resource verified`);
       (results.steps as any).push({
         step: 3,
@@ -922,7 +922,7 @@ router.post('/test-2step', pangolinSetupLimiter, async (req: Request, res: Respo
     // --- Step 4: Cleanup ---
     logger.info('Step 4: Cleanup (deleting test resource)');
     try {
-      await pangolinClient.deleteResource(resourceId);
+      await pangolinClient.deleteResource(resourceId!);
       logger.info(`✅ Step 4 Success: Resource deleted`);
       (results.steps as any).push({
         step: 4,

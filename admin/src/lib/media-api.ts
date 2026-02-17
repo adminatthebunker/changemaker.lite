@@ -66,7 +66,7 @@ mediaApi.interceptors.response.use(
         const data = await mediaRefreshPromise;
 
         // Update tokens in auth store via callback
-        callbacks.onTokenRefresh(data.accessToken, data.refreshToken);
+        callbacks.onTokenRefresh(data.accessToken!, data.refreshToken!);
 
         // Retry original request with new token
         originalRequest.headers.Authorization = `Bearer ${data.accessToken}`;

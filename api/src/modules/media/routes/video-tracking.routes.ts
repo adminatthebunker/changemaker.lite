@@ -1,14 +1,8 @@
-import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import { FastifyInstance } from 'fastify';
 import { optionalAuth } from '../middleware/auth';
 import { videoAnalyticsService } from '../services/video-analytics.service';
 import { logger } from '../../../utils/logger';
 import { z } from 'zod';
-
-// Rate limiting: 100 requests per minute per IP for tracking
-const trackingRateLimit = {
-  max: 100,
-  timeWindow: '1 minute',
-};
 
 // Validation schemas
 const recordViewSchema = z.object({
@@ -34,20 +28,14 @@ export async function videoTrackingRoutes(fastify: FastifyInstance) {
    * Record a new video view (called when video starts loading)
    * Public endpoint - no auth required, but optionally uses auth if available
    */
-  fastify.post(
+  fastify.post<{
+    Body: { videoId: number; referer?: string };
+  }>(
     '/view',
     {
       preHandler: optionalAuth,
-      config: {
-        rateLimit: trackingRateLimit,
-      },
     },
-    async (
-      request: FastifyRequest<{
-        Body: { videoId: number; referer?: string };
-      }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const { videoId, referer } = request.body;
 
       // Validate input
@@ -94,24 +82,16 @@ export async function videoTrackingRoutes(fastify: FastifyInstance) {
    * Record a video event (play, pause, seek, complete)
    * Public endpoint - no auth required
    */
-  fastify.post(
+  fastify.post<{
+    Body: {
+      videoId: number;
+      viewId?: number;
+      eventType: 'play' | 'pause' | 'seek' | 'complete';
+      timestamp: number;
+    };
+  }>(
     '/event',
-    {
-      config: {
-        rateLimit: trackingRateLimit,
-      },
-    },
-    async (
-      request: FastifyRequest<{
-        Body: {
-          videoId: number;
-          viewId?: number;
-          eventType: 'play' | 'pause' | 'seek' | 'complete';
-          timestamp: number;
-        };
-      }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const { videoId, viewId, eventType, timestamp } = request.body;
 
       // Validate input
@@ -147,25 +127,14 @@ export async function videoTrackingRoutes(fastify: FastifyInstance) {
    * Update watch time for a view (called every 10 seconds during playback)
    * Public endpoint - no auth required
    */
-  fastify.post(
+  fastify.post<{
+    Body: {
+      viewId: number;
+      watchTimeSeconds: number;
+    };
+  }>(
     '/heartbeat',
-    {
-      config: {
-        rateLimit: {
-          max: 200, // Higher limit for heartbeats (every 10s)
-          timeWindow: '1 minute',
-        },
-      },
-    },
-    async (
-      request: FastifyRequest<{
-        Body: {
-          viewId: number;
-          watchTimeSeconds: number;
-        };
-      }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const { viewId, watchTimeSeconds } = request.body;
 
       // Validate input
@@ -196,27 +165,16 @@ export async function videoTrackingRoutes(fastify: FastifyInstance) {
    * Batch record multiple events (useful for reducing requests)
    * Public endpoint - no auth required
    */
-  fastify.post(
+  fastify.post<{
+    Body: {
+      events: Array<{
+        type: 'view' | 'event' | 'heartbeat';
+        data: any;
+      }>;
+    };
+  }>(
     '/batch',
-    {
-      config: {
-        rateLimit: {
-          max: 50,
-          timeWindow: '1 minute',
-        },
-      },
-    },
-    async (
-      request: FastifyRequest<{
-        Body: {
-          events: Array<{
-            type: 'view' | 'event' | 'heartbeat';
-            data: any;
-          }>;
-        };
-      }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const { events } = request.body;
 
       if (!Array.isArray(events) || events.length === 0) {
@@ -266,7 +224,7 @@ export async function videoTrackingRoutes(fastify: FastifyInstance) {
    * GET /track/health
    * Health check for tracking endpoints
    */
-  fastify.get('/health', async (request: FastifyRequest, reply) => {
+  fastify.get('/health', async (request, reply) => {
     return {
       status: 'ok',
       service: 'video-tracking',

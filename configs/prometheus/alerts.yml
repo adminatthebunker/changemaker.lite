@@ -126,9 +126,9 @@ groups:
           summary: "High memory usage"
           description: "Memory usage is above 85% ({{ $value | humanizePercentage }})."
 
-      # Container CPU throttling
+      # Container CPU throttling (only Docker containers)
       - alert: ContainerCPUThrottling
-        expr: rate(container_cpu_cfs_throttled_seconds_total[5m]) > 0.5
+        expr: rate(container_cpu_cfs_throttled_seconds_total{name!=""}[5m]) > 0.5
         for: 5m
         labels:
           severity: warning
@@ -136,9 +136,9 @@ groups:
           summary: "Container is being CPU throttled"
           description: "Container {{ $labels.name }} is experiencing CPU throttling."
 
-      # Container memory usage high
+      # Container memory usage high (only Docker containers with memory limits)
       - alert: ContainerMemoryHigh
-        expr: (container_memory_usage_bytes / container_spec_memory_limit_bytes) > 0.90
+        expr: (container_memory_usage_bytes{name!=""} / container_spec_memory_limit_bytes{name!=""}) > 0.90 and container_spec_memory_limit_bytes{name!=""} > 0
         for: 5m
         labels:
           severity: warning

@@ -51,6 +51,7 @@ import {
   QuestionCircleOutlined,
   UploadOutlined,
   InboxOutlined,
+  PlayCircleOutlined,
 } from '@ant-design/icons';
 import Editor from '@monaco-editor/react';
 import type { OnMount } from '@monaco-editor/react';
@@ -60,6 +61,9 @@ import { buildServiceUrl } from '@/lib/service-url';
 import { useMkDocsBuild } from '@/hooks/useMkDocsBuild';
 import type { FileNode, ServicesConfig } from '@/types/api';
 import type { AppOutletContext } from '@/components/AppLayout';
+import { VideoPickerModal } from '@/components/media/VideoPickerModal';
+import type { Video as PickerVideo } from '@/components/media/VideoPickerModal';
+import { generateVideoCardHtml } from '@/utils/videoCardHtml';
 
 type LayoutMode = 'split' | 'editor' | 'preview';
 
@@ -308,6 +312,7 @@ const SNIPPETS: MkDocsSnippet[] = [
   { id: 'math-block', label: 'Math Block', group: 'insert', type: 'block', template: '$$\n$CURSOR\n$$' },
   { id: 'footnote', label: 'Footnote', group: 'insert', type: 'insert', template: '[^1]\n\n[^1]: Text' },
   { id: 'def-list', label: 'Definition List', group: 'insert', type: 'insert', template: 'Term\n:   Definition' },
+  { id: 'video-card', label: 'Video Card', group: 'insert', type: 'insert', template: '' },
   { id: 'hr', label: 'Horizontal Rule', group: 'insert', type: 'insert', template: '---' },
 ];
 
@@ -399,6 +404,7 @@ export default function DocsPage() {
   const [modalInput, setModalInput] = useState('');
   const [contextPath, setContextPath] = useState<string>('');
 
+  const [videoPickerOpen, setVideoPickerOpen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const dragCounter = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -573,10 +579,48 @@ export default function DocsPage() {
   }, []);
 
   const handleToolbarSnippet = useCallback((snippetId: string) => {
+    if (snippetId === 'video-card') {
+      setVideoPickerOpen(true);
+      return;
+    }
     const snippet = SNIPPETS.find(s => s.id === snippetId);
     if (!snippet || !monacoEditorRef.current || !monacoRef.current) return;
     applySnippet(monacoEditorRef.current, snippet, monacoRef.current);
   }, []);
+
+  const handleVideoCardInsert = useCallback((video: PickerVideo) => {
+    const adminUrl = config
+      ? `${window.location.protocol}//${config.domain.replace(/^([^.]+)/, 'app')}`
+      : window.location.origin;
+
+    // Use a placeholder thumbnail — video-player.js will hydrate with
+    // the correct MEDIA_API_URL at runtime (avoids Docker hostname issues)
+    const placeholderThumb = 'data:image/svg+xml,' + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">' +
+      '<rect fill="#0d1b2a" width="480" height="270"/>' +
+      '<circle cx="240" cy="135" r="32" fill="rgba(157,78,221,0.6)"/>' +
+      '<polygon points="230,118 258,135 230,152" fill="#fff"/>' +
+      '</svg>'
+    );
+
+    const html = generateVideoCardHtml({
+      id: video.id,
+      title: video.title,
+      durationSeconds: video.durationSeconds || 0,
+      quality: '',
+      viewCount: 0,
+      thumbnailUrl: placeholderThumb,
+    }, { baseUrl: adminUrl });
+
+    const ed = monacoEditorRef.current;
+    if (ed) {
+      const sel = ed.getSelection();
+      if (sel) {
+        ed.executeEdits('video-card-insert', [{ range: sel, text: '\n' + html + '\n' }]);
+      }
+    }
+    setVideoPickerOpen(false);
+  }, [config]);
 
   const handleCtxMenuClick = useCallback((snippetId: string) => {
     setCtxMenu(null);
@@ -1496,7 +1540,7 @@ export default function DocsPage() {
                 <Dropdown menu={{ items: SNIPPETS.filter(s => s.group === 'insert').map(s => ({
                   key: s.id,
                   label: s.label,
-                  icon: s.id === 'link' ? <LinkOutlined /> : s.id === 'image' ? <PictureOutlined /> : s.id === 'table' ? <TableOutlined /> : <PlusOutlined />,
+                  icon: s.id === 'video-card' ? <PlayCircleOutlined /> : s.id === 'link' ? <LinkOutlined /> : s.id === 'image' ? <PictureOutlined /> : s.id === 'table' ? <TableOutlined /> : <PlusOutlined />,
                   onClick: () => handleToolbarSnippet(s.id),
                 })) }} trigger={['click']}>
                   <Button type="text" size="small" style={{ height: 24, fontSize: 12 }}>
@@ -1644,6 +1688,14 @@ export default function DocsPage() {
           </Typography.Text>
         )}
       </Modal>
+
+      {/* Video Card Picker Modal */}
+      <VideoPickerModal
+        open={videoPickerOpen}
+        onClose={() => setVideoPickerOpen(false)}
+        onSelect={handleVideoCardInsert}
+        title="Insert Video Card"
+      />
 
       {/* Custom right-click context menu with submenus */}
       {ctxMenu && (

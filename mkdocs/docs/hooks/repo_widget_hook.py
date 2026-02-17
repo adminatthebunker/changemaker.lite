@@ -99,7 +99,7 @@ def generate_repo_data(repo_config: Dict[str, Any], output_dir: Path) -> None:
     if repo_config.get('github'):
         api_url = f"https://api.github.com/repos/{repo}"
         headers = {'Accept': 'application/vnd.github.v3+json'}
-        github_token = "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" # Replace with your GitHub token
+        github_token = os.getenv('GITHUB_TOKEN', '')
         if github_token:
             headers['Authorization'] = f'token {github_token}'
     else:

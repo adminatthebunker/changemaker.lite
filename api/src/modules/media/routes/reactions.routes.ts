@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import { FastifyInstance } from 'fastify';
 import { prisma } from '../../../config/database';
 import { authenticate } from '../middleware/auth';
 import { broadcastReactionToVideo } from './chat-stream.routes.js';
@@ -43,12 +43,12 @@ interface GetReactionsQuery {
 
 export async function reactionsRoutes(fastify: FastifyInstance) {
   // Add reaction (authenticated users only)
-  fastify.post(
+  fastify.post<{ Body: AddReactionBody }>(
     '/',
     {
       preHandler: authenticate,
     },
-    async (request: FastifyRequest<{ Body: AddReactionBody }>, reply) => {
+    async (request, reply) => {
       const { mediaId, reactionType, videoTimestamp } = request.body;
       const userId = request.user!.id;
 
@@ -130,9 +130,9 @@ export async function reactionsRoutes(fastify: FastifyInstance) {
   );
 
   // Get reactions
-  fastify.get(
+  fastify.get<{ Querystring: GetReactionsQuery }>(
     '/',
-    async (request: FastifyRequest<{ Querystring: GetReactionsQuery }>, reply) => {
+    async (request, reply) => {
       const { mediaId, userId, limit = '50' } = request.query;
 
       const where: any = {};
@@ -169,7 +169,7 @@ export async function reactionsRoutes(fastify: FastifyInstance) {
   );
 
   // Get reaction config (returns available reactions)
-  fastify.get('/config', async (request: FastifyRequest, reply) => {
+  fastify.get('/config', async (request, reply) => {
     return {
       reactions: Object.entries(REACTION_EMOJIS).map(([type, emoji]) => ({
         type,
@@ -180,15 +180,12 @@ export async function reactionsRoutes(fastify: FastifyInstance) {
   });
 
   // Get reactions for chat timeline (non-aggregated, for display in chat)
-  fastify.get(
+  fastify.get<{
+    Params: { mediaId: string };
+    Querystring: { limit?: string };
+  }>(
     '/:mediaId/chat',
-    async (
-      request: FastifyRequest<{
-        Params: { mediaId: string };
-        Querystring: { limit?: string };
-      }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const mediaId = parseInt(request.params.mediaId, 10);
       const limit = parseInt(request.query.limit || '500', 10);
 

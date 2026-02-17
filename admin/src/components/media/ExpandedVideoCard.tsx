@@ -47,8 +47,8 @@ export default function ExpandedVideoCard({ video }: ExpandedVideoCardProps) {
   // Parent padding to break out of (matches MediaPublicLayout)
   const pad = isMobile ? 8 : 12;
 
-  // Extract title from filename
-  const title = video.filename.replace(/\.[^/.]+$/, '');
+  // Use video title if available, fall back to filename without extension
+  const title = video.title || video.filename.replace(/\.[^/.]+$/, '');
 
   // Keyboard shortcuts
   useKeyboardShortcuts({

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 export interface VideoData {
   id: number;
   filename: string;
+  title: string | null;
   category: string | null;
   durationSeconds: number | null;
   quality: string | null;

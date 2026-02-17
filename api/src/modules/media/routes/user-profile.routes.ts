@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyRequest } from 'fastify';
+import { FastifyInstance } from 'fastify';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../../../config/database';
 import { authenticate } from '../middleware/auth';
@@ -40,7 +40,7 @@ export async function userProfileRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/me/stats',
     { preHandler: [authenticate] },
-    async (request: FastifyRequest, reply) => {
+    async (request, reply) => {
       const userId = request.user!.id;
 
       // Upsert UserStats (create with defaults if missing)
@@ -80,13 +80,10 @@ export async function userProfileRoutes(fastify: FastifyInstance) {
    * GET /me/watch-history
    * Paginated recent VideoView records with video info
    */
-  fastify.get(
+  fastify.get<{ Querystring: WatchHistoryQuery }>(
     '/me/watch-history',
     { preHandler: [authenticate] },
-    async (
-      request: FastifyRequest<{ Querystring: WatchHistoryQuery }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const userId = request.user!.id;
       const limit = Math.min(parseInt(request.query.limit || '20', 10), 50);
       const offset = parseInt(request.query.offset || '0', 10);
@@ -127,7 +124,7 @@ export async function userProfileRoutes(fastify: FastifyInstance) {
   fastify.post(
     '/me/stats/recalculate',
     { preHandler: [authenticate] },
-    async (request: FastifyRequest, reply) => {
+    async (request, reply) => {
       const userId = request.user!.id;
 
       // Aggregate from raw tables
@@ -258,7 +255,7 @@ export async function userProfileRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/me/settings',
     { preHandler: [authenticate] },
-    async (request: FastifyRequest, reply) => {
+    async (request, reply) => {
       const userId = request.user!.id;
 
       const [privacy, user] = await Promise.all([
@@ -281,13 +278,10 @@ export async function userProfileRoutes(fastify: FastifyInstance) {
    * PUT /me/settings
    * Update PrivacySettings boolean toggles
    */
-  fastify.put(
+  fastify.put<{ Body: UpdateSettingsBody }>(
     '/me/settings',
     { preHandler: [authenticate] },
-    async (
-      request: FastifyRequest<{ Body: UpdateSettingsBody }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const userId = request.user!.id;
       const body = request.body;
 
@@ -324,13 +318,10 @@ export async function userProfileRoutes(fastify: FastifyInstance) {
    * PUT /me/profile
    * Update user name (email is read-only)
    */
-  fastify.put(
+  fastify.put<{ Body: UpdateProfileBody }>(
     '/me/profile',
     { preHandler: [authenticate] },
-    async (
-      request: FastifyRequest<{ Body: UpdateProfileBody }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const userId = request.user!.id;
       const { name } = request.body;
 
@@ -352,13 +343,10 @@ export async function userProfileRoutes(fastify: FastifyInstance) {
    * PUT /me/password
    * Change password (requires current password verification)
    */
-  fastify.put(
+  fastify.put<{ Body: ChangePasswordBody }>(
     '/me/password',
     { preHandler: [authenticate] },
-    async (
-      request: FastifyRequest<{ Body: ChangePasswordBody }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const userId = request.user!.id;
       const { currentPassword, newPassword } = request.body;
 

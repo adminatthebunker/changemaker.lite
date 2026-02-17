@@ -27,7 +27,7 @@ export default function ViewersTable({ viewers, loading }: ViewersTableProps) {
       title: 'User',
       dataIndex: 'userName',
       key: 'userName',
-      render: (name: string | null, record: any) => name || <i style={{ color: '#999' }}>No name</i>,
+      render: (name: string | null) => name || <i style={{ color: '#999' }}>No name</i>,
     },
     {
       title: 'Email',

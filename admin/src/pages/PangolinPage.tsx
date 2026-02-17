@@ -1,11 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
-  Card, Button, Form, Input, Space, Table, Tag, Typography, Spin, Alert, Descriptions, Popconfirm, App,
+  Card, Button, Form, Input, Space, Table, Tag, Typography, Spin, Alert, Descriptions, App,
   Modal, Checkbox, Select,
 } from 'antd';
 import {
-  CloudServerOutlined, SyncOutlined, DeleteOutlined, CheckCircleOutlined, CloseCircleOutlined,
+  CloudServerOutlined, SyncOutlined, CheckCircleOutlined, CloseCircleOutlined,
   RocketOutlined, CopyOutlined, EyeOutlined, EyeInvisibleOutlined,
 } from '@ant-design/icons';
 import { api } from '@/lib/api';
@@ -72,7 +72,6 @@ export default function PangolinPage() {
 
   const [status, setStatus] = useState<PangolinStatus | null>(null);
   const [config, setConfig] = useState<PangolinConfig | null>(null);
-  const [resources, setResources] = useState<PangolinResource[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [setupResult, setSetupResult] = useState<Record<string, unknown> | null>(null);
@@ -115,8 +114,7 @@ export default function PangolinPage() {
 
       if (statusRes.data.configured) {
         try {
-          const resourcesRes = await api.get<{ resources: PangolinResource[] }>('/pangolin/resources');
-          setResources(resourcesRes.data.resources);
+          await api.get<{ resources: PangolinResource[] }>('/pangolin/resources');
         } catch {
           // Resources may not load if site isn't set up
         }
@@ -211,103 +209,6 @@ export default function PangolinPage() {
     }
   };
 
-
-  const handleSync = async () => {
-    setActionLoading(true);
-    try {
-      const res = await api.post<{
-        created: number;
-        updated: number;
-        skipped: number;
-        warnings: number;
-        errors: number;
-        details?: {
-          created: string[];
-          updated: string[];
-          skipped: string[];
-          warnings: string[];
-          errors: string[];
-        };
-      }>('/pangolin/sync');
-
-      // Enhanced success message with all details
-      const parts: string[] = [];
-      if (res.data.created > 0) parts.push(`${res.data.created} created`);
-      if (res.data.updated > 0) parts.push(`${res.data.updated} updated`);
-      if (res.data.skipped > 0) parts.push(`${res.data.skipped} skipped`);
-      if (res.data.warnings > 0) parts.push(`${res.data.warnings} warnings`);
-      if (res.data.errors > 0) parts.push(`${res.data.errors} errors`);
-
-      const summary = parts.join(', ') || 'No changes';
-      message.success(`Sync complete: ${summary}`);
-
-      // Show detailed warnings if any
-      if (res.data.details?.warnings && res.data.details.warnings.length > 0) {
-        Modal.info({
-          title: 'Sync Warnings',
-          content: (
-            <div>
-              <p>Some resources were skipped:</p>
-              <ul>
-                {res.data.details.warnings.map((w, i) => (
-                  <li key={i}>{w}</li>
-                ))}
-              </ul>
-            </div>
-          ),
-          width: 600,
-        });
-      }
-
-      // Show detailed errors if any
-      if (res.data.details?.errors && res.data.details.errors.length > 0) {
-        Modal.error({
-          title: 'Sync Errors',
-          content: (
-            <div>
-              <p>Some resources failed to sync:</p>
-              <ul>
-                {res.data.details.errors.map((e, i) => (
-                  <li key={i}>{e}</li>
-                ))}
-              </ul>
-            </div>
-          ),
-          width: 600,
-        });
-      }
-
-      fetchData();
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || 'Sync failed';
-      message.error(msg);
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleDeleteResource = async (resourceId: string) => {
-    try {
-      await api.delete(`/pangolin/resource/${resourceId}`);
-      message.success('Resource deleted');
-      fetchData();
-    } catch {
-      message.error('Failed to delete resource');
-    }
-  };
-
-  const handleEditResource = (resource: PangolinResource) => {
-    setEditingResource(resource);
-    editForm.setFieldsValue({
-      name: resource.name,
-      ssl: resource.ssl ?? true,
-      active: resource.active ?? true,
-      blockAccess: resource.blockAccess ?? false,
-      proxyPort: resource.proxyPort ?? 80,
-      protocol: resource.protocol ?? 'http',
-    });
-    setEditModalVisible(true);
-  };
 
   const handleUpdateResource = async (values: Record<string, unknown>) => {
     if (!editingResource) return;

@@ -13,6 +13,7 @@ import exportPlugin from 'grapesjs-plugin-export';
 import styleGradientPlugin from 'grapesjs-style-gradient';
 import touchPlugin from 'grapesjs-touch';
 import type { PageBlock } from '@/types/api';
+import { generateVideoCardHtml } from '@/utils/videoCardHtml';
 
 interface GrapesJSEditorProps {
   initialData?: Record<string, unknown>;
@@ -246,6 +247,44 @@ function generateBlockHtml(type: string, defaults: Record<string, unknown>): str
             </div>
           </div>
         </section>`;
+    }
+    case 'video-card': {
+      const videoId = defaults.videoId;
+      const title = (defaults.title as string) || 'Video Title';
+      const durationSeconds = (defaults.durationSeconds as number) || 0;
+      const quality = (defaults.quality as string) || '';
+      const viewCount = (defaults.viewCount as number) || 0;
+      const mediaApiUrl = 'http://localhost:4100';
+
+      if (!videoId || videoId === 'PLACEHOLDER') {
+        return `
+        <section style="padding: 40px 20px;">
+          <div class="video-card-block" style="max-width: 480px; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #1b2838; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
+            <div style="padding-bottom: 56.25%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); position: relative;">
+              <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; color: #fff;">
+                <svg style="width: 48px; height: 48px; margin-bottom: 8px; opacity: 0.9;" fill="currentColor" viewBox="0 0 20 20"><path d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z"/></svg>
+                <p style="margin: 0; font-size: 14px; font-weight: 600;">Video Card</p>
+                <p style="margin: 4px 0 0; font-size: 12px; opacity: 0.7;">Select a video to display</p>
+              </div>
+            </div>
+            <div style="padding: 12px 16px;">
+              <div style="color: #fff; font-size: 15px; font-weight: 600;">Video Title</div>
+              <div style="color: #8899aa; font-size: 13px; margin-top: 6px;">Card will render on published page</div>
+            </div>
+          </div>
+        </section>`;
+      }
+
+      const cardHtml = generateVideoCardHtml({
+        id: videoId as number,
+        title,
+        durationSeconds,
+        quality,
+        viewCount,
+        thumbnailUrl: `${mediaApiUrl}/api/videos/${videoId}/thumbnail`,
+      });
+
+      return `<section style="padding: 40px 20px;">${cardHtml}</section>`;
     }
     default:
       return `<section style="padding: 40px; text-align: center;"><p>Custom block: ${type}</p></section>`;

@@ -22,7 +22,7 @@ interface VideoViewerModalProps {
 export default function VideoViewerModal({ video, open, onClose }: VideoViewerModalProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [viewId, setViewId] = useState<number | null>(null);
-  const heartbeatInterval = useRef<NodeJS.Timeout | null>(null);
+  const heartbeatInterval = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastWatchTime = useRef<number>(0);
 
   useEffect(() => {

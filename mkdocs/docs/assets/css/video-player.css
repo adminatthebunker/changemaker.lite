@@ -102,13 +102,19 @@
 /* Responsive video containers */
 @media (max-width: 768px) {
   .video-block,
-  .advanced-video-container {
+  .advanced-video-container,
+  .video-card-block {
     margin: 1.5rem auto;
   }
 
   .video-block video,
-  .advanced-video-container video {
+  .advanced-video-container video,
+  .video-card-player video {
     border-radius: 4px;
+  }
+
+  .video-card-block {
+    max-width: 100%;
   }
 }
 
@@ -138,9 +144,45 @@
   margin: 0;
 }
 
+/* Video card block (YouTube-style preview card) */
+.video-card-block {
+  margin: 2rem auto;
+  max-width: 480px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.video-card-block:hover {
+  transform: translateY(-2px);
+}
+
+.video-card-block a {
+  text-decoration: none !important;
+  color: inherit !important;
+}
+
+/* Video card gallery button */
+.video-card-gallery-btn:active {
+  transform: scale(0.96);
+}
+
+/* Video card inline player (after clicking thumbnail) */
+.video-card-player video {
+  width: 100%;
+  display: block;
+  background: #000;
+}
+
+.video-card-player video:focus {
+  outline: 2px solid var(--md-primary-fg-color);
+  outline-offset: 2px;
+}
+
+
 /* Ensure videos respect content width in Material theme */
 .md-content .video-block,
-.md-content .advanced-video-container {
+.md-content .advanced-video-container,
+.md-content .video-card-block {
   max-width: 100%;
 }
 

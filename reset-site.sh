@@ -1,6 +1,7 @@
 #!/bin/bash
 
 # Reset MkDocs site to baseline while preserving custom code
+# Creates a timestamped backup of the entire docs/ folder before any changes
 # Usage: ./reset-site.sh
 
 set -e  # Exit on error
@@ -8,18 +9,84 @@ set -e  # Exit on error
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MKDOCS_DIR="$SCRIPT_DIR/mkdocs"
 DOCS_DIR="$MKDOCS_DIR/docs"
+TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
+BACKUP_DIR="$MKDOCS_DIR/backups/docs_backup_$TIMESTAMP"
 TEMP_DIR="/tmp/mkdocs-reset-$$"
 
+# --- Pre-flight checks ---
+if [ ! -d "$DOCS_DIR" ]; then
+    echo "ERROR: docs directory not found at $DOCS_DIR"
+    exit 1
+fi
+
+if [ ! -f "$MKDOCS_DIR/mkdocs.yml" ]; then
+    echo "ERROR: mkdocs.yml not found at $MKDOCS_DIR/mkdocs.yml"
+    exit 1
+fi
+
+# --- Full backup before any destructive operations ---
+echo "📦 Creating full backup of docs/ and mkdocs.yml..."
+mkdir -p "$BACKUP_DIR"
+cp -r "$DOCS_DIR" "$BACKUP_DIR/docs"
+cp "$MKDOCS_DIR/mkdocs.yml" "$BACKUP_DIR/mkdocs.yml"
+echo "   Backup saved to: $BACKUP_DIR"
+
+# Show backup size
+BACKUP_SIZE=$(du -sh "$BACKUP_DIR" | cut -f1)
+echo "   Backup size: $BACKUP_SIZE"
+
+# --- Confirmation prompt ---
+echo ""
+echo "WARNING: This will reset the docs/ directory to a baseline MkDocs template."
+echo "The following content directories will be DELETED (not in preserve list):"
+
+# Show what will be lost
+LOST_DIRS=()
+for item in "$DOCS_DIR"/*/; do
+    [ ! -d "$item" ] && continue
+    dirname="$(basename "$item")"
+    case "$dirname" in
+        hooks|assets|javascripts|overrides|stylesheets|blog) ;;
+        *) LOST_DIRS+=("$dirname") ;;
+    esac
+done
+
+LOST_FILES=()
+for item in "$DOCS_DIR"/*; do
+    [ -d "$item" ] && continue
+    [ ! -f "$item" ] && continue
+    LOST_FILES+=("$(basename "$item")")
+done
+
+if [ ${#LOST_DIRS[@]} -gt 0 ]; then
+    for d in "${LOST_DIRS[@]}"; do
+        echo "   - $d/"
+    done
+fi
+if [ ${#LOST_FILES[@]} -gt 0 ]; then
+    for f in "${LOST_FILES[@]}"; do
+        echo "   - $f"
+    done
+fi
+
+echo ""
+read -p "Continue with reset? (y/N): " CONFIRM
+if [[ ! "$CONFIRM" =~ ^[Yy]$ ]]; then
+    echo "Aborted. Backup remains at: $BACKUP_DIR"
+    exit 0
+fi
+
+echo ""
 echo "🔄 Resetting MkDocs site to baseline..."
 
-# Create temp directory for backups
+# Create temp directory for selective restores
 mkdir -p "$TEMP_DIR"
 
 # Backup custom directories if they exist
-echo "📦 Backing up custom directories..."
+echo "📦 Preserving custom directories..."
 for dir in hooks assets javascripts overrides stylesheets blog; do
     if [ -d "$DOCS_DIR/$dir" ]; then
-        echo "  - Backing up $dir/"
+        echo "  - Preserving $dir/"
         cp -r "$DOCS_DIR/$dir" "$TEMP_DIR/"
     fi
 done
@@ -154,13 +221,13 @@ cat > "$DOCS_DIR/overrides/home.html" << 'EOF'
         {% if config.theme.logo %}
         <img src="{{ config.theme.logo | url }}" alt="Logo" class="home-logo">
         {% endif %}
-        
+
         <h1 class="home-title">Let's get started!</h1>
-        
+
         <p class="home-subtitle">
             Your MkDocs Material site is ready for customization.
         </p>
-        
+
         <div class="home-actions">
             <a href="{{ 'getting-started/' | url }}" class="home-button home-button-primary">
                 Get Started
@@ -170,20 +237,20 @@ cat > "$DOCS_DIR/overrides/home.html" << 'EOF'
             </a>
         </div>
     </div>
-    
+
     <div class="home-features">
         <div class="feature-card">
             <div class="feature-icon">📝</div>
             <h3>Write Content</h3>
             <p>Create pages with Markdown</p>
         </div>
-        
+
         <div class="feature-card">
             <div class="feature-icon">🎨</div>
             <h3>Customize Theme</h3>
             <p>Make it your own</p>
         </div>
-        
+
         <div class="feature-card">
             <div class="feature-icon">🚀</div>
             <h3>Deploy</h3>
@@ -308,16 +375,16 @@ cat > "$DOCS_DIR/stylesheets/home.css" << 'EOF'
     .home-title {
         font-size: 2rem;
     }
-    
+
     .home-subtitle {
         font-size: 1rem;
     }
-    
+
     .home-actions {
         flex-direction: column;
         align-items: center;
     }
-    
+
     .home-button {
         width: 100%;
         max-width: 300px;
@@ -341,7 +408,11 @@ fi
 # Clean up temp directory
 rm -rf "$TEMP_DIR"
 
+echo ""
 echo "✅ Reset complete!"
+echo ""
+echo "Backup location: $BACKUP_DIR"
+echo "  To restore: rm -rf $DOCS_DIR && cp -r $BACKUP_DIR/docs $DOCS_DIR && cp $BACKUP_DIR/mkdocs.yml $MKDOCS_DIR/mkdocs.yml"
 echo ""
 echo "Next steps:"
 echo "1. Add your content to $DOCS_DIR"

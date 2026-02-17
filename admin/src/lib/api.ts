@@ -68,7 +68,7 @@ api.interceptors.response.use(
         }
 
         const data = await refreshPromise;
-        onTokenRefresh(data.accessToken, data.refreshToken);
+        onTokenRefresh(data.accessToken!, data.refreshToken!);
 
         originalRequest.headers.Authorization = `Bearer ${data.accessToken}`;
         return api(originalRequest);

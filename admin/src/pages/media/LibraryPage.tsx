@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Row, Col, Input, Select, Button, Space, Pagination, message, Empty, Spin } from 'antd';
+import { Row, Col, Input, Select, Button, Pagination, message, Empty, Spin, Tooltip } from 'antd';
 import {
   SearchOutlined,
   GlobalOutlined,
@@ -22,7 +22,7 @@ import VideoCard from '@/components/media/VideoCard';
 import BulkActionsBar from '@/components/media/BulkActionsBar';
 import PublishModal from '@/components/media/PublishModal';
 import DeleteConfirmModal from '@/components/media/DeleteConfirmModal';
-import UploadVideoModal from '@/components/media/UploadVideoModal';
+import UploadVideoDrawer from '@/components/media/UploadVideoDrawer';
 import VideoViewerModal from '@/components/media/VideoViewerModal';
 import QuickAnalyticsModal from '@/components/media/QuickAnalyticsModal';
 import SchedulePublishModal from '@/components/media/SchedulePublishModal';
@@ -219,98 +219,79 @@ export default function LibraryPage() {
 
   return (
     <div>
-      {/* Filters */}
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        <Col xs={24} sm={12} md={8}>
-          <Input
-            placeholder="Search videos..."
-            prefix={<SearchOutlined />}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            allowClear
+      {/* Toolbar */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }}>
+        <Input
+          placeholder="Search videos..."
+          prefix={<SearchOutlined />}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          allowClear
+          style={{ width: 200 }}
+        />
+        <Select
+          placeholder="Orientation"
+          options={[
+            { value: 'H', label: 'Horizontal' },
+            { value: 'V', label: 'Vertical' },
+          ]}
+          value={orientation}
+          onChange={setOrientation}
+          allowClear
+          style={{ width: 120 }}
+        />
+        <Select
+          mode="multiple"
+          placeholder="Producer"
+          options={producers.map((p) => ({ value: p, label: p }))}
+          value={selectedProducers}
+          onChange={setSelectedProducers}
+          style={{ width: 140 }}
+          maxTagCount={1}
+        />
+        <Select
+          placeholder="Shorts"
+          options={[
+            { value: 'true', label: 'Shorts' },
+            { value: 'false', label: 'Non-Shorts' },
+          ]}
+          value={shortsFilter === undefined ? undefined : String(shortsFilter)}
+          onChange={(v) => setShortsFilter(v === undefined ? undefined : v === 'true')}
+          allowClear
+          style={{ width: 110 }}
+        />
+        <div style={{ flex: 1 }} />
+        <Button
+          type="primary"
+          icon={<UploadOutlined />}
+          onClick={() => setUploadModalOpen(true)}
+        >
+          Upload
+        </Button>
+        <Tooltip title="Fetch from URL">
+          <Button icon={<CloudDownloadOutlined />} onClick={() => setFetchDrawerOpen(true)} />
+        </Tooltip>
+        <Tooltip title="Scan Shorts">
+          <Button icon={<ThunderboltOutlined />} onClick={handleScanShorts} loading={scanningShorts} />
+        </Tooltip>
+        <Tooltip title="Schedule Calendar">
+          <Button icon={<CalendarOutlined />} onClick={() => setCalendarModalOpen(true)} />
+        </Tooltip>
+        <Tooltip title={viewMode === 'grid' ? 'Switch to Compact' : 'Switch to Grid'}>
+          <Button
+            icon={viewMode === 'grid' ? <AppstoreOutlined /> : <BarsOutlined />}
+            onClick={() => setViewMode(viewMode === 'grid' ? 'compact' : 'grid')}
           />
-        </Col>
-        <Col xs={12} sm={6} md={4}>
-          <Select
-            placeholder="Orientation"
-            options={[
-              { value: 'H', label: 'Horizontal' },
-              { value: 'V', label: 'Vertical' },
-            ]}
-            value={orientation}
-            onChange={setOrientation}
-            allowClear
-            style={{ width: '100%' }}
-          />
-        </Col>
-        <Col xs={12} sm={6} md={4}>
-          <Select
-            mode="multiple"
-            placeholder="Producer"
-            options={producers.map((p) => ({ value: p, label: p }))}
-            value={selectedProducers}
-            onChange={setSelectedProducers}
-            style={{ width: '100%' }}
-          />
-        </Col>
-        <Col xs={12} sm={6} md={3}>
-          <Select
-            placeholder="Shorts"
-            options={[
-              { value: 'true', label: 'Shorts Only' },
-              { value: 'false', label: 'Non-Shorts' },
-            ]}
-            value={shortsFilter === undefined ? undefined : String(shortsFilter)}
-            onChange={(v) => setShortsFilter(v === undefined ? undefined : v === 'true')}
-            allowClear
-            style={{ width: '100%' }}
-          />
-        </Col>
-        <Col xs={24} sm={12} md={9}>
-          <Space wrap>
-            <Button
-              type="primary"
-              icon={<UploadOutlined />}
-              onClick={() => setUploadModalOpen(true)}
-            >
-              Upload Videos
-            </Button>
-            <Button
-              icon={<CloudDownloadOutlined />}
-              onClick={() => setFetchDrawerOpen(true)}
-            >
-              Fetch
-            </Button>
-            <Button
-              icon={<ThunderboltOutlined />}
-              onClick={handleScanShorts}
-              loading={scanningShorts}
-            >
-              Scan Shorts
-            </Button>
-            <Button
-              icon={<CalendarOutlined />}
-              onClick={() => setCalendarModalOpen(true)}
-            >
-              Schedule Calendar
-            </Button>
-            <Button
-              icon={viewMode === 'grid' ? <AppstoreOutlined /> : <BarsOutlined />}
-              onClick={() => setViewMode(viewMode === 'grid' ? 'compact' : 'grid')}
-            >
-              {viewMode === 'grid' ? 'Grid' : 'Compact'}
-            </Button>
-            <Button onClick={handleSelectAll}>
-              {selectedVideoIds.length === videos.length ? 'Deselect All' : 'Select All'}
-            </Button>
-          </Space>
-        </Col>
-      </Row>
+        </Tooltip>
+        <Button size="small" type="text" onClick={handleSelectAll}>
+          {selectedVideoIds.length === videos.length && videos.length > 0 ? 'Deselect' : 'Select All'}
+        </Button>
+      </div>
 
       {/* Stats */}
-      <div style={{ marginBottom: 16, color: '#999' }}>
-        Showing {videos.length} of {pagination.total} videos
-        {selectedVideoIds.length > 0 && ` • ${selectedVideoIds.length} selected`}
+      <div style={{ marginBottom: 8, color: '#999', fontSize: 13 }}>
+        {pagination.total} video{pagination.total !== 1 ? 's' : ''}
+        {selectedVideoIds.length > 0 && ` · ${selectedVideoIds.length} selected`}
       </div>
 
       {/* Video Grid */}
@@ -386,7 +367,7 @@ export default function LibraryPage() {
       />
 
       {/* Modals */}
-      <UploadVideoModal
+      <UploadVideoDrawer
         open={uploadModalOpen}
         onClose={() => setUploadModalOpen(false)}
         onSuccess={handleUploadSuccess}

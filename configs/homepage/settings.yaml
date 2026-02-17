@@ -18,28 +18,34 @@ cardBlur: xl # xs, md,
 headerStyle: boxed
 
 layout:
-  # Production Tab Groups - displayed as vertical columns
-  Production - Essential Tools:
+  # Production Tab Groups
+  Production - Application:
     tab: Production
     style: column
   Production - Content & Docs:
     tab: Production
     style: column
-  Production - Automation:
+  Production - Automation & Services:
+    tab: Production
+    style: column
+  Production - Infrastructure:
     tab: Production
     style: column
   Production - Monitoring:
     tab: Production
     style: column
 
-  # Local Development Tab Groups - displayed as vertical columns
-  Local - Essential Tools:
+  # Local Development Tab Groups
+  Local - Application:
     tab: Local
     style: column
   Local - Content & Docs:
     tab: Local
     style: column
-  Local - Automation:
+  Local - Automation & Services:
+    tab: Local
+    style: column
+  Local - Infrastructure:
     tab: Local
     style: column
   Local - Monitoring:

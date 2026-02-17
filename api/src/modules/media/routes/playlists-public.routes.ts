@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyRequest } from 'fastify';
+import { FastifyInstance } from 'fastify';
 import { prisma } from '../../../config/database';
 import { optionalAuth } from '../middleware/auth';
 import { logger } from '../../../utils/logger';
@@ -89,10 +89,10 @@ function formatPlaylistSummary(playlist: any, requestUserId?: string) {
 
 export async function playlistsPublicRoutes(fastify: FastifyInstance) {
   // GET /api/playlists/featured - Get featured playlists
-  fastify.get(
+  fastify.get<{ Querystring: PaginationQuery }>(
     '/featured',
     { preHandler: optionalAuth },
-    async (request: FastifyRequest<{ Querystring: PaginationQuery }>, reply) => {
+    async (request, reply) => {
       const limit = Math.min(parseInt(request.query.limit || '12'), 50);
       const offset = parseInt(request.query.offset || '0');
 
@@ -121,10 +121,10 @@ export async function playlistsPublicRoutes(fastify: FastifyInstance) {
   );
 
   // GET /api/playlists/popular - Get popular public playlists
-  fastify.get(
+  fastify.get<{ Querystring: PaginationQuery }>(
     '/popular',
     { preHandler: optionalAuth },
-    async (request: FastifyRequest<{ Querystring: PaginationQuery }>, reply) => {
+    async (request, reply) => {
       const limit = Math.min(parseInt(request.query.limit || '12'), 100);
       const offset = parseInt(request.query.offset || '0');
       const search = request.query.search;
@@ -157,10 +157,10 @@ export async function playlistsPublicRoutes(fastify: FastifyInstance) {
   );
 
   // GET /api/playlists/share/:token - Get playlist by share token
-  fastify.get(
+  fastify.get<{ Params: ShareParams }>(
     '/share/:token',
     { preHandler: optionalAuth },
-    async (request: FastifyRequest<{ Params: ShareParams }>, reply) => {
+    async (request, reply) => {
       const { token } = request.params;
 
       const playlist = await prisma.playlist.findUnique({
@@ -228,13 +228,10 @@ export async function playlistsPublicRoutes(fastify: FastifyInstance) {
   );
 
   // GET /api/playlists/:id - Get playlist detail
-  fastify.get(
+  fastify.get<{ Params: PlaylistParams; Querystring: PlaylistIdQuery }>(
     '/:id',
     { preHandler: optionalAuth },
-    async (
-      request: FastifyRequest<{ Params: PlaylistParams; Querystring: PlaylistIdQuery }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const playlistId = parseInt(request.params.id);
       if (isNaN(playlistId)) {
         return reply.code(400).send({ message: 'Invalid playlist ID' });
@@ -315,10 +312,10 @@ export async function playlistsPublicRoutes(fastify: FastifyInstance) {
   );
 
   // POST /api/playlists/:id/view - Record playlist view
-  fastify.post(
+  fastify.post<{ Params: PlaylistParams }>(
     '/:id/view',
     { preHandler: optionalAuth },
-    async (request: FastifyRequest<{ Params: PlaylistParams }>, reply) => {
+    async (request, reply) => {
       const playlistId = parseInt(request.params.id);
       if (isNaN(playlistId)) {
         return reply.code(400).send({ message: 'Invalid playlist ID' });

@@ -32,6 +32,7 @@ const { Title, Text } = Typography;
 interface Video {
   id: number;
   filename: string;
+  title: string | null;
   category: string;
   durationSeconds: number | null;
   quality: string | null;

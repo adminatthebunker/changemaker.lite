@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import { FastifyInstance } from 'fastify';
 import { prisma } from '../../../config/database';
 import { requireAdminRole } from '../middleware/auth';
 import { videoScheduleQueueService } from '../../../services/video-schedule-queue.service';
@@ -21,18 +21,15 @@ export async function videoScheduleRoutes(fastify: FastifyInstance) {
    * POST /videos/:id/schedule-publish
    * Schedule a video to be published at a specific time
    */
-  fastify.post(
+  fastify.post<{
+    Params: { id: string };
+    Body: { publishAt: string; timezone?: string };
+  }>(
     '/:id/schedule-publish',
     {
       preHandler: requireAdminRole,
     },
-    async (
-      request: FastifyRequest<{
-        Params: { id: string };
-        Body: { publishAt: string; timezone?: string };
-      }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const videoId = parseInt(request.params.id);
       const { publishAt, timezone } = request.body;
 
@@ -95,18 +92,15 @@ export async function videoScheduleRoutes(fastify: FastifyInstance) {
    * POST /videos/:id/schedule-unpublish
    * Schedule a video to be unpublished at a specific time
    */
-  fastify.post(
+  fastify.post<{
+    Params: { id: string };
+    Body: { unpublishAt: string; timezone?: string };
+  }>(
     '/:id/schedule-unpublish',
     {
       preHandler: requireAdminRole,
     },
-    async (
-      request: FastifyRequest<{
-        Params: { id: string };
-        Body: { unpublishAt: string; timezone?: string };
-      }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const videoId = parseInt(request.params.id);
       const { unpublishAt, timezone } = request.body;
 
@@ -169,17 +163,14 @@ export async function videoScheduleRoutes(fastify: FastifyInstance) {
    * DELETE /videos/:id/schedule/:action
    * Cancel a scheduled publish or unpublish
    */
-  fastify.delete(
+  fastify.delete<{
+    Params: { id: string; action: string };
+  }>(
     '/:id/schedule/:action',
     {
       preHandler: requireAdminRole,
     },
-    async (
-      request: FastifyRequest<{
-        Params: { id: string; action: string };
-      }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const videoId = parseInt(request.params.id);
       const action = request.params.action as 'publish' | 'unpublish';
 
@@ -209,17 +200,14 @@ export async function videoScheduleRoutes(fastify: FastifyInstance) {
    * GET /videos/schedules/upcoming
    * Get all upcoming scheduled publish/unpublish operations
    */
-  fastify.get(
+  fastify.get<{
+    Querystring: { limit?: string };
+  }>(
     '/schedules/upcoming',
     {
       preHandler: requireAdminRole,
     },
-    async (
-      request: FastifyRequest<{
-        Querystring: { limit?: string };
-      }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const limit = parseInt(request.query.limit || '50');
 
       try {
@@ -240,18 +228,15 @@ export async function videoScheduleRoutes(fastify: FastifyInstance) {
    * GET /videos/:id/schedule-history
    * Get schedule history for a specific video
    */
-  fastify.get(
+  fastify.get<{
+    Params: { id: string };
+    Querystring: { limit?: string };
+  }>(
     '/:id/schedule-history',
     {
       preHandler: requireAdminRole,
     },
-    async (
-      request: FastifyRequest<{
-        Params: { id: string };
-        Querystring: { limit?: string };
-      }>,
-      reply
-    ) => {
+    async (request, reply) => {
       const videoId = parseInt(request.params.id);
       const limit = parseInt(request.query.limit || '10');
 
@@ -278,7 +263,7 @@ export async function videoScheduleRoutes(fastify: FastifyInstance) {
     {
       preHandler: requireAdminRole,
     },
-    async (request: FastifyRequest, reply) => {
+    async (request, reply) => {
       try {
         const stats = await videoScheduleQueueService.getStats();
 
@@ -299,7 +284,7 @@ export async function videoScheduleRoutes(fastify: FastifyInstance) {
     {
       preHandler: requireAdminRole,
     },
-    async (request: FastifyRequest, reply) => {
+    async (request, reply) => {
       try {
         await videoScheduleQueueService.pause();
 
@@ -323,7 +308,7 @@ export async function videoScheduleRoutes(fastify: FastifyInstance) {
     {
       preHandler: requireAdminRole,
     },
-    async (request: FastifyRequest, reply) => {
+    async (request, reply) => {
       try {
         await videoScheduleQueueService.resume();
 
@@ -347,7 +332,7 @@ export async function videoScheduleRoutes(fastify: FastifyInstance) {
     {
       preHandler: requireAdminRole,
     },
-    async (request: FastifyRequest, reply) => {
+    async (request, reply) => {
       try {
         const cleaned = await videoScheduleQueueService.cleanup();
 

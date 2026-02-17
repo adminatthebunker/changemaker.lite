@@ -17,13 +17,14 @@ router.get(
   '/status',
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
-      const [nocodbOnline, n8nOnline, giteaOnline, mailhogOnline, miniqrOnline, excalidrawOnline] = await Promise.all([
+      const [nocodbOnline, n8nOnline, giteaOnline, mailhogOnline, miniqrOnline, excalidrawOnline, homepageOnline] = await Promise.all([
         isServiceOnline(env.NOCODB_URL),
         isServiceOnline(env.N8N_URL),
         isServiceOnline(env.GITEA_URL),
         isServiceOnline(env.MAILHOG_URL),
         isServiceOnline(env.MINI_QR_URL),
         isServiceOnline(env.EXCALIDRAW_URL),
+        isServiceOnline(env.HOMEPAGE_URL),
       ]);
 
       // Update Prometheus gauges
@@ -33,6 +34,7 @@ router.get(
       setServiceUp('mailhog', mailhogOnline);
       setServiceUp('miniqr', miniqrOnline);
       setServiceUp('excalidraw', excalidrawOnline);
+      setServiceUp('homepage', homepageOnline);
 
       res.json({
         nocodb: { online: nocodbOnline, url: env.NOCODB_URL },
@@ -41,6 +43,7 @@ router.get(
         mailhog: { online: mailhogOnline, url: env.MAILHOG_URL },
         miniqr: { online: miniqrOnline, url: env.MINI_QR_URL },
         excalidraw: { online: excalidrawOnline, url: env.EXCALIDRAW_URL },
+        homepage: { online: homepageOnline, url: env.HOMEPAGE_URL },
       });
     } catch (err) {
       logger.error('Failed to check services status', err);
@@ -82,6 +85,9 @@ router.get(
       // Alertmanager (alert routing)
       alertmanagerPort: 9093,
       alertmanagerSubdomain: 'alertmanager',
+      // Homepage (service dashboard)
+      homepagePort: env.HOMEPAGE_EMBED_PORT,
+      homepageSubdomain: 'home',
     });
   },
 );

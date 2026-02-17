@@ -5,7 +5,6 @@ import {
   PlayCircleOutlined,
   BarChartOutlined,
   CopyOutlined,
-  SwapOutlined,
   DownloadOutlined,
   PictureOutlined,
   ReloadOutlined,

@@ -9,6 +9,7 @@ interface PublicVideoCardProps {
   video: {
     id: number;
     filename: string;
+    title: string | null;
     category: string | null;
     durationSeconds: number | null;
     quality: string | null;
@@ -51,8 +52,8 @@ export default function PublicVideoCard({ video }: PublicVideoCardProps) {
     return count.toString();
   };
 
-  // Extract title from filename (remove extension)
-  const title = video.filename.replace(/\.[^/.]+$/, '');
+  // Use video title if available, fall back to filename without extension
+  const title = video.title || video.filename.replace(/\.[^/.]+$/, '');
 
   // Cleanup hover timeout on unmount
   useEffect(() => {

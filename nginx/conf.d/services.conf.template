@@ -368,15 +368,31 @@ server {
     }
 }
 
-# Homepage dashboard
+# Homepage dashboard — allows iframe embedding from admin
 server {
     listen 80;
     server_name home.${DOMAIN};
-    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Content-Security-Policy "frame-ancestors 'self' app.${DOMAIN}" always;
 
     location / {
         set $upstream_homepage http://homepage-changemaker:3000;
         proxy_pass $upstream_homepage;
+        proxy_hide_header X-Frame-Options;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+# Homepage embed proxy (port 8887)
+server {
+    listen 8887;
+    location / {
+        set $upstream_homepage http://homepage-changemaker:3000;
+        proxy_pass $upstream_homepage;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Content-Security-Policy;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

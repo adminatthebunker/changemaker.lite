@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyRequest } from 'fastify';
+import { FastifyInstance } from 'fastify';
 import { prisma } from '../../../config/database';
 import { requireAdminRole } from '../middleware/auth';
 
@@ -26,10 +26,10 @@ interface ReorderBody {
 
 export async function playlistsAdminRoutes(fastify: FastifyInstance) {
   // GET /api/media/playlists - All playlists (admin)
-  fastify.get(
+  fastify.get<{ Querystring: PaginationQuery }>(
     '/playlists',
     { preHandler: requireAdminRole },
-    async (request: FastifyRequest<{ Querystring: PaginationQuery }>, reply) => {
+    async (request, reply) => {
       const limit = Math.min(parseInt(request.query.limit || '25'), 100);
       const offset = parseInt(request.query.offset || '0');
       const search = request.query.search;
@@ -101,7 +101,7 @@ export async function playlistsAdminRoutes(fastify: FastifyInstance) {
   fastify.get(
     '/playlists/featured',
     { preHandler: requireAdminRole },
-    async (request: FastifyRequest, reply) => {
+    async (request, reply) => {
       const featured = await prisma.featuredPlaylist.findMany({
         orderBy: { position: 'asc' },
         include: {
@@ -154,10 +154,10 @@ export async function playlistsAdminRoutes(fastify: FastifyInstance) {
   );
 
   // POST /api/media/playlists/:id/feature - Feature a playlist
-  fastify.post(
+  fastify.post<{ Params: PlaylistParams }>(
     '/playlists/:id/feature',
     { preHandler: requireAdminRole },
-    async (request: FastifyRequest<{ Params: PlaylistParams }>, reply) => {
+    async (request, reply) => {
       const playlistId = parseInt(request.params.id);
       if (isNaN(playlistId)) {
         return reply.code(400).send({ message: 'Invalid playlist ID' });
@@ -202,10 +202,10 @@ export async function playlistsAdminRoutes(fastify: FastifyInstance) {
   );
 
   // DELETE /api/media/playlists/:id/feature - Unfeature a playlist
-  fastify.delete(
+  fastify.delete<{ Params: PlaylistParams }>(
     '/playlists/:id/feature',
     { preHandler: requireAdminRole },
-    async (request: FastifyRequest<{ Params: PlaylistParams }>, reply) => {
+    async (request, reply) => {
       const playlistId = parseInt(request.params.id);
       if (isNaN(playlistId)) {
         return reply.code(400).send({ message: 'Invalid playlist ID' });
@@ -225,10 +225,10 @@ export async function playlistsAdminRoutes(fastify: FastifyInstance) {
   );
 
   // PUT /api/media/playlists/featured/reorder - Reorder featured playlists
-  fastify.put(
+  fastify.put<{ Body: ReorderBody }>(
     '/playlists/featured/reorder',
     { preHandler: requireAdminRole },
-    async (request: FastifyRequest<{ Body: ReorderBody }>, reply) => {
+    async (request, reply) => {
       const { items } = request.body;
       if (!items || !Array.isArray(items)) {
         return reply.code(400).send({ message: 'items array is required' });
@@ -248,10 +248,10 @@ export async function playlistsAdminRoutes(fastify: FastifyInstance) {
   );
 
   // PUT /api/media/playlists/:id - Admin update playlist metadata
-  fastify.put(
+  fastify.put<{ Params: PlaylistParams; Body: UpdatePlaylistBody }>(
     '/playlists/:id',
     { preHandler: requireAdminRole },
-    async (request: FastifyRequest<{ Params: PlaylistParams; Body: UpdatePlaylistBody }>, reply) => {
+    async (request, reply) => {
       const playlistId = parseInt(request.params.id);
       if (isNaN(playlistId)) {
         return reply.code(400).send({ message: 'Invalid playlist ID' });
@@ -303,10 +303,10 @@ export async function playlistsAdminRoutes(fastify: FastifyInstance) {
   );
 
   // POST /api/media/playlists/:id/duplicate - Duplicate a playlist
-  fastify.post(
+  fastify.post<{ Params: PlaylistParams }>(
     '/playlists/:id/duplicate',
     { preHandler: requireAdminRole },
-    async (request: FastifyRequest<{ Params: PlaylistParams }>, reply) => {
+    async (request, reply) => {
       const playlistId = parseInt(request.params.id);
       if (isNaN(playlistId)) {
         return reply.code(400).send({ message: 'Invalid playlist ID' });
@@ -361,10 +361,10 @@ export async function playlistsAdminRoutes(fastify: FastifyInstance) {
   );
 
   // DELETE /api/media/playlists/:id - Admin delete any playlist
-  fastify.delete(
+  fastify.delete<{ Params: PlaylistParams }>(
     '/playlists/:id',
     { preHandler: requireAdminRole },
-    async (request: FastifyRequest<{ Params: PlaylistParams }>, reply) => {
+    async (request, reply) => {
       const playlistId = parseInt(request.params.id);
       if (isNaN(playlistId)) {
         return reply.code(400).send({ message: 'Invalid playlist ID' });

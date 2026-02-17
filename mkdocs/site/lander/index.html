@@ -1,1046 +1,1162 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Changemaker Lite - Campaign Power Tools</title>
+    <title>Changemaker Lite - Grow Power. Don't Rent It.</title>
+    <meta name="description" content="Self-hosted campaign power tools. Own every byte of data. Free and open source software for community organizers.">
     <style>
-    * {
+    /* ============================================
+       RESET & BASE
+       ============================================ */
+    *, *::before, *::after {
         margin: 0;
         padding: 0;
         box-sizing: border-box;
     }
 
+    /* ============================================
+       CSS VARIABLES — DARK THEME DEFAULT
+       ============================================ */
     :root {
+        /* Brand */
         --primary: #6f42c1;
+        --primary-light: #8B5CF6;
         --primary-dark: #5a32a3;
-        --accent: #F5A9B8;
-        --text-dark: #1a1a1a;
-        --text-light: #666;
-        --bg-light: #f8f9fa;
-        --bg-white: #ffffff;
-        --border: #e0e0e0;
-        --success: #28a745;
-        --warning: #ffc107;
-        --shadow: 0 2px 4px rgba(0,0,0,0.1);
+
+        /* Mycelium organic palette */
+        --myc-tendril: rgba(139, 92, 246, 0.35);
+        --myc-tendril-solid: #8B5CF6;
+        --myc-glow: rgba(111, 66, 193, 0.3);
+        --myc-pink: rgba(245, 169, 184, 0.6);
+        --myc-node-bg: rgba(139, 92, 246, 0.08);
+        --myc-node-border: rgba(139, 92, 246, 0.25);
+
+        /* Branch accent colors */
+        --branch-comm: #C084FC;
+        --branch-map: #34D399;
+        --branch-content: #FB923C;
+        --branch-data: #22D3EE;
+        --branch-devops: #FBBF24;
+        --branch-sovereignty: #F87171;
+
+        /* Surfaces — dark */
+        --bg-deep: #0F172A;
+        --bg-surface: #1E293B;
+        --bg-elevated: #334155;
+        --bg-card: rgba(30, 41, 59, 0.93);
+        --border-color: rgba(148, 163, 184, 0.15);
+
+        /* Text — dark */
+        --text-primary: #F1F5F9;
+        --text-secondary: #94A3B8;
+        --text-muted: #64748B;
+
+        /* Misc */
+        --success: #4ADE80;
+        --warning: #FBBF24;
+        --danger: #F87171;
+        --shadow-sm: 0 1px 3px rgba(0,0,0,0.3);
+        --shadow-md: 0 4px 14px rgba(0,0,0,0.3);
+        --shadow-lg: 0 10px 30px rgba(0,0,0,0.4);
+        --radius: 12px;
+        --radius-lg: 20px;
+        --transition: 0.3s ease;
+        --max-width: 1200px;
+        --header-height: 64px;
+    }
+
+    /* ============================================
+       LIGHT THEME OVERRIDES
+       ============================================ */
+    [data-theme="light"] {
+        --bg-deep: #F8FAFC;
+        --bg-surface: #FFFFFF;
+        --bg-elevated: #F1F5F9;
+        --bg-card: rgba(255, 255, 255, 0.96);
+        --border-color: rgba(100, 116, 139, 0.2);
+        --text-primary: #0F172A;
+        --text-secondary: #475569;
+        --text-muted: #94A3B8;
+        --myc-tendril: rgba(111, 66, 193, 0.25);
+        --myc-glow: rgba(111, 66, 193, 0.15);
+        --myc-node-bg: rgba(111, 66, 193, 0.05);
+        --myc-node-border: rgba(111, 66, 193, 0.2);
+        --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
+        --shadow-md: 0 4px 14px rgba(0,0,0,0.08);
         --shadow-lg: 0 10px 30px rgba(0,0,0,0.1);
     }
 
-    body.dark {
-        --primary: #8B5CF6; /* A slightly brighter purple for dark mode */
-        --primary-dark: #7C3AED;
-        --accent: #EC4899; /* A brighter pink */
-        --text-dark: #E2E8F0; /* slate-200 */
-        --text-light: #94A3B8; /* slate-400 */
-        --bg-light: #1E293B; /* slate-800 */
-        --bg-white: #0F172A; /* slate-900 */
-        --border: #334155; /* slate-700 */
-        --success: #4ADE80; /* green-400 */
-        --warning: #FBBF24; /* amber-400 */
-        --shadow: 0 2px 4px rgba(0,0,0,0.2);
-        --shadow-lg: 0 10px 30px rgba(0,0,0,0.2);
-    }
-
+    /* ============================================
+       TYPOGRAPHY
+       ============================================ */
     body {
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        color: var(--text-dark);
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        color: var(--text-primary);
         line-height: 1.6;
         overflow-x: hidden;
-        background-color: var(--bg-white);
-        transition: background-color 0.3s ease;
+        background-color: var(--bg-deep);
+        transition: background-color var(--transition), color var(--transition);
+        -webkit-font-smoothing: antialiased;
     }
 
-    /* Header */
+    h1, h2, h3, h4 { line-height: 1.2; font-weight: 700; }
+    h1 { font-size: clamp(2.25rem, 5vw, 3.5rem); }
+    h2 { font-size: clamp(1.75rem, 3.5vw, 2.5rem); }
+    h3 { font-size: clamp(1.125rem, 2vw, 1.5rem); }
+    a { color: var(--primary-light); text-decoration: none; transition: color var(--transition); }
+    a:hover { color: var(--primary); }
+    mark { background: rgba(139, 92, 246, 0.3); color: inherit; padding: 0 2px; border-radius: 2px; }
+
+    /* ============================================
+       LAYOUT UTILITIES
+       ============================================ */
+    .container {
+        max-width: var(--max-width);
+        margin: 0 auto;
+        padding: 0 2rem;
+    }
+
+    .section {
+        position: relative;
+        padding: 6rem 0;
+        overflow: hidden;
+    }
+
+    .section-header {
+        text-align: center;
+        margin-bottom: 4rem;
+        background: rgba(30, 41, 59, 0.45);
+        border: 1px solid rgba(148, 163, 184, 0.08);
+        border-radius: var(--radius-lg);
+        padding: 2rem 2.5rem;
+        max-width: 640px;
+        margin-left: auto;
+        margin-right: auto;
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+    }
+
+    [data-theme="light"] .section-header {
+        background: rgba(255, 255, 255, 0.5);
+        border-color: rgba(100, 116, 139, 0.1);
+    }
+
+    .section-header h2 {
+        margin-bottom: 1rem;
+    }
+
+    .section-header p {
+        color: var(--text-secondary);
+        font-size: 1.125rem;
+        max-width: 640px;
+        margin: 0 auto;
+    }
+
+    /* ============================================
+       MYCELIUM SVG LAYER
+       ============================================ */
+    .myc-svg {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 0;
+        pointer-events: none;
+        overflow: visible;
+    }
+
+    .myc-tendril {
+        fill: none;
+        stroke: var(--myc-tendril);
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        opacity: 0;
+        transition: opacity 0.4s ease;
+    }
+
+    .myc-tendril.revealed {
+        opacity: 1;
+    }
+
+    .myc-tendril.thick {
+        stroke-width: 2.5;
+    }
+
+    .myc-tendril.thin {
+        stroke-width: 1;
+        opacity: 0;
+    }
+    .myc-tendril.thin.revealed { opacity: 0.6; }
+
+    /* Cross-section connector strips — removed, RootNetwork handles connections */
+
+    /* Node glow effect */
+    .myc-node {
+        position: relative;
+        z-index: 1;
+    }
+
+    .myc-node::before {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 120%;
+        height: 120%;
+        background: radial-gradient(circle, var(--myc-glow) 0%, transparent 70%);
+        border-radius: 50%;
+        animation: nodeGlow 4s ease-in-out infinite;
+        z-index: -1;
+        pointer-events: none;
+    }
+
+    @keyframes nodeGlow {
+        0%, 100% { opacity: 0.4; transform: translate(-50%, -50%) scale(1); }
+        50% { opacity: 0.8; transform: translate(-50%, -50%) scale(1.1); }
+    }
+
+    @keyframes tendrilGrow {
+        to { stroke-dashoffset: 0; }
+    }
+
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(24px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulseRing {
+        0% { transform: translate(-50%, -50%) scale(0.8); opacity: 0.6; }
+        100% { transform: translate(-50%, -50%) scale(1.4); opacity: 0; }
+    }
+
+    /* ============================================
+       HEADER
+       ============================================ */
     .header {
         position: fixed;
         top: 0;
         width: 100%;
-        background: var(--bg-white);
-        box-shadow: var(--shadow);
+        height: var(--header-height);
+        background: rgba(15, 23, 42, 0.6);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border-color);
         z-index: 1000;
-        transition: all 0.3s ease;
+        transition: background var(--transition), box-shadow var(--transition);
+    }
+
+    [data-theme="light"] .header {
+        background: rgba(248, 250, 252, 0.8);
     }
 
     .header.scrolled {
-        background: rgba(255, 255, 255, 0.95);
-        backdrop-filter: blur(10px);
-    }
-
-    body.dark .header.scrolled {
-        background: rgba(15, 23, 42, 0.85); /* slate-900 with transparency */
+        box-shadow: var(--shadow-md);
     }
 
     .nav-container {
-        max-width: 1200px;
+        max-width: var(--max-width);
         margin: 0 auto;
-        padding: 1rem 2rem;
+        padding: 0 2rem;
+        height: 100%;
         display: flex;
         justify-content: space-between;
         align-items: center;
     }
 
     .logo {
-        font-size: 1.5rem;
-        font-weight: 700;
-        color: var(--primary);
-    }
-
-    .nav-items {
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: var(--primary-light);
         display: flex;
         align-items: center;
-        gap: 2rem;
+        gap: 0.5rem;
+    }
+
+    .logo-icon {
+        width: 28px;
+        height: 28px;
+        fill: var(--primary-light);
+    }
+
+    .logo-tagline {
+        font-size: 0.7rem;
+        font-weight: 400;
+        color: var(--text-muted);
+        display: block;
+        letter-spacing: 0.02em;
+        margin-top: -2px;
+    }
+
+    .nav-right {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
     }
 
     .nav-links {
         display: flex;
-        gap: 2rem;
+        gap: 1.75rem;
         list-style: none;
     }
 
     .nav-links a {
-        text-decoration: none;
-        color: var(--text-dark);
+        color: var(--text-secondary);
+        font-size: 0.9rem;
         font-weight: 500;
-        transition: color 0.3s ease;
+        transition: color var(--transition);
+        position: relative;
     }
 
     .nav-links a:hover {
-        color: var(--primary);
+        color: var(--text-primary);
     }
 
-    .cta-button {
-        background: var(--primary);
-        color: white;
-        padding: 0.75rem 1.5rem;
+    .nav-links a::after {
+        content: '';
+        position: absolute;
+        bottom: -4px;
+        left: 0;
+        width: 0;
+        height: 2px;
+        background: var(--primary-light);
+        transition: width var(--transition);
+        border-radius: 1px;
+    }
+
+    .nav-links a:hover::after {
+        width: 100%;
+    }
+
+    /* Theme toggle */
+    .theme-toggle {
+        background: none;
+        border: 1px solid var(--border-color);
         border-radius: 8px;
-        text-decoration: none;
-        font-weight: 600;
-        transition: all 0.3s ease;
-    }
-
-    .cta-button:hover {
-        background: var(--primary-dark);
-        transform: translateY(-2px);
-        box-shadow: var(--shadow-lg);
-    }
-
-    /* Theme Toggle */
-    .theme-switch-wrapper {
+        width: 38px;
+        height: 38px;
         display: flex;
         align-items: center;
-    }
-
-    .theme-switch {
-        display: inline-block;
-        height: 24px;
-        position: relative;
-        width: 48px;
-    }
-
-    .theme-switch input {
-        display:none;
-    }
-
-    .slider {
-        background-color: #ccc;
-        bottom: 0;
+        justify-content: center;
         cursor: pointer;
+        color: var(--text-secondary);
+        transition: all var(--transition);
+    }
+
+    .theme-toggle:hover {
+        border-color: var(--primary-light);
+        color: var(--primary-light);
+    }
+
+    .theme-toggle svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    .theme-toggle .icon-sun { display: none; }
+    .theme-toggle .icon-moon { display: block; }
+    [data-theme="light"] .theme-toggle .icon-sun { display: block; }
+    [data-theme="light"] .theme-toggle .icon-moon { display: none; }
+
+    /* CTA button */
+    .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.625rem 1.5rem;
+        background: var(--primary);
+        color: #fff;
+        font-weight: 600;
+        font-size: 0.9rem;
+        border-radius: 8px;
+        border: none;
+        cursor: pointer;
+        transition: all var(--transition);
+        text-decoration: none;
+    }
+
+    .btn-primary:hover {
+        background: var(--primary-dark);
+        color: #fff;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 16px rgba(111, 66, 193, 0.4);
+    }
+
+    .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.625rem 1.5rem;
+        background: transparent;
+        color: var(--text-primary);
+        font-weight: 600;
+        font-size: 0.9rem;
+        border-radius: 8px;
+        border: 1px solid var(--border-color);
+        cursor: pointer;
+        transition: all var(--transition);
+        text-decoration: none;
+    }
+
+    .btn-secondary:hover {
+        border-color: var(--primary-light);
+        color: var(--primary-light);
+        transform: translateY(-1px);
+    }
+
+    /* Hamburger */
+    .hamburger {
+        display: none;
+        background: none;
+        border: none;
+        cursor: pointer;
+        padding: 4px;
+        color: var(--text-primary);
+    }
+
+    .hamburger svg { width: 24px; height: 24px; }
+    .hamburger .icon-close { display: none; }
+
+    /* Mobile menu */
+    .mobile-menu {
+        display: none;
+        position: fixed;
+        top: var(--header-height);
         left: 0;
-        position: absolute;
-        right: 0;
-        top: 0;
-        transition: .4s;
-        border-radius: 24px;
+        width: 100%;
+        height: calc(100vh - var(--header-height));
+        background: var(--bg-deep);
+        z-index: 999;
+        padding: 2rem;
+        flex-direction: column;
+        gap: 1rem;
+        overflow-y: auto;
     }
 
-    .slider:before {
-        background-color: #fff;
-        bottom: 4px;
-        content: "";
-        height: 16px;
-        left: 4px;
-        position: absolute;
-        transition: .4s;
-        width: 16px;
-        border-radius: 50%;
+    .mobile-menu.open {
+        display: flex;
     }
 
-    input:checked + .slider {
-        background-color: var(--primary);
+    .mobile-menu a {
+        color: var(--text-primary);
+        font-size: 1.125rem;
+        font-weight: 500;
+        padding: 1rem 0;
+        border-bottom: 1px solid var(--border-color);
     }
 
-    input:checked + .slider:before {
-        transform: translateX(24px);
-    }
-
-    /* Hero Section */
+    /* ============================================
+       HERO
+       ============================================ */
     .hero {
-        padding: 8rem 2rem 4rem;
-        background: linear-gradient(135deg, var(--bg-light) 0%, var(--bg-white) 100%);
-        text-align: center;
+        position: relative;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        padding: calc(var(--header-height) + 3rem) 2rem 0;
+        overflow: hidden;
+    }
+
+    .hero-bg {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+    }
+
+    /* Root ball glow — positioned in lower third */
+    .hero-root-glow {
+        position: absolute;
+        top: 65%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 600px;
+        height: 600px;
+        background: radial-gradient(circle, rgba(111, 66, 193, 0.15) 0%, rgba(139, 92, 246, 0.05) 40%, transparent 70%);
+        border-radius: 50%;
+        animation: nodeGlow 6s ease-in-out infinite;
+        pointer-events: none;
+    }
+
+    [data-theme="light"] .hero-root-glow {
+        background: radial-gradient(circle, rgba(111, 66, 193, 0.08) 0%, rgba(139, 92, 246, 0.03) 40%, transparent 70%);
+    }
+
+    .hero-root-svg {
+        position: absolute;
+        top: 65%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 500px;
+        height: 500px;
+        pointer-events: none;
+        opacity: 0;
+        animation: fadeIn 2s ease 0.5s forwards;
+    }
+
+    @keyframes fadeIn {
+        to { opacity: 1; }
     }
 
     .hero-content {
+        position: relative;
+        z-index: 1;
+        text-align: center;
         max-width: 800px;
-        margin: 0 auto;
     }
 
     .hero-badge {
         display: inline-block;
-        background: var(--accent);
-        color: var(--text-dark);
-        padding: 0.5rem 1rem;
-        border-radius: 20px;
-        font-size: 0.875rem;
+        padding: 0.375rem 1rem;
+        background: var(--myc-node-bg);
+        border: 1px solid var(--myc-node-border);
+        border-radius: 100px;
+        color: var(--primary-light);
+        font-size: 0.8rem;
         font-weight: 600;
-        margin-bottom: 1rem;
-    }
-
-    .canadian-badge {
-        display: inline-block;
-        background: #ff0000;
-        color: white;
-        padding: 0.5rem 1rem;
-        border-radius: 20px;
-        font-size: 0.875rem;
-        font-weight: 600;
-        margin-bottom: 1rem;
-        margin-left: 1rem;
+        letter-spacing: 0.02em;
+        margin-bottom: 1.5rem;
     }
 
     .hero h1 {
-        font-size: 3rem;
-        font-weight: 800;
-        margin-bottom: 1.5rem;
-        line-height: 1.2;
-        background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+        background: linear-gradient(135deg, var(--primary-light) 0%, #C084FC 50%, #F5A9B8 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         background-clip: text;
+        margin-bottom: 1.25rem;
     }
 
     .hero-subtitle {
-        font-size: 1.25rem;
-        color: var(--text-light);
-        margin-bottom: 2rem;
-        max-width: 600px;
-        margin-left: auto;
-        margin-right: auto;
+        color: var(--text-secondary);
+        font-size: clamp(1rem, 2vw, 1.2rem);
+        max-width: 640px;
+        margin: 0 auto 2rem;
+        line-height: 1.7;
     }
 
     .hero-cta {
         display: flex;
         gap: 1rem;
         justify-content: center;
-        margin-bottom: 3rem;
+        flex-wrap: wrap;
+        margin-bottom: 2.5rem;
     }
 
-    .btn-primary {
-        background: var(--primary);
-        color: white;
-        padding: 1rem 2rem;
-        border-radius: 8px;
-        text-decoration: none;
-        font-weight: 600;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        transition: all 0.3s ease;
-    }
-
-    .btn-primary:hover {
-        background: var(--primary-dark);
-        transform: translateY(-2px);
-        box-shadow: var(--shadow-lg);
-    }
-
-    .btn-secondary {
-        background: transparent;
-        color: var(--primary);
-        padding: 1rem 2rem;
-        border: 2px solid var(--primary);
-        border-radius: 8px;
-        text-decoration: none;
-        font-weight: 600;
-        transition: all 0.3s ease;
-    }
-
-    .btn-secondary:hover {
-        background: var(--primary);
-        color: white;
-    }
-
-    /* Search Styles */
+    /* Search */
     .hero-search {
-        margin: 2rem 0;
-        width: 100%;
-        max-width: 600px;
-        margin-left: auto;
-        margin-right: auto;
+        position: relative;
+        max-width: 520px;
+        margin: 0 auto 3rem;
     }
 
-    .search-container {
+    .search-input-wrap {
         position: relative;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin-bottom: 1rem;
+    }
+
+    .search-input-wrap svg {
+        position: absolute;
+        left: 1rem;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 18px;
+        height: 18px;
+        color: var(--text-muted);
+        pointer-events: none;
     }
 
     .search-box {
         width: 100%;
-        max-width: 500px;
-        padding: 1rem 1.5rem;
-        font-size: 1rem;
-        border: 2px solid var(--border);
-        border-radius: 50px;
+        padding: 0.875rem 1rem 0.875rem 2.75rem;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        border-radius: 10px;
+        color: var(--text-primary);
+        font-size: 0.95rem;
         outline: none;
-        transition: all 0.3s ease;
-        background: var(--bg-white);
-        color: var(--text-dark);
-        box-shadow: var(--shadow);
+        transition: all var(--transition);
     }
+
+    .search-box::placeholder { color: var(--text-muted); }
 
     .search-box:focus {
-        border-color: var(--primary);
-        box-shadow: 0 4px 20px rgba(111, 66, 193, 0.2);
-        transform: translateY(-2px);
+        border-color: var(--primary-light);
+        box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
     }
 
-    .search-box::placeholder {
-        color: var(--text-light);
+    .search-kbd {
+        position: absolute;
+        right: 0.75rem;
+        top: 50%;
+        transform: translateY(-50%);
+        padding: 0.125rem 0.5rem;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        color: var(--text-muted);
+        font-size: 0.75rem;
+        font-family: inherit;
+        pointer-events: none;
     }
 
     .search-results {
-        max-width: 500px;
-        margin: 0 auto;
-        background: var(--bg-white);
-        border-radius: 12px;
+        display: none;
+        position: absolute;
+        top: calc(100% + 8px);
+        left: 0;
+        right: 0;
+        background: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius);
         box-shadow: var(--shadow-lg);
         max-height: 400px;
-        overflow: hidden;
-        display: none;
-        position: relative;
+        overflow-y: auto;
         z-index: 100;
-        border: 1px solid var(--border);
     }
 
     .search-results-header {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 1rem;
-        border-bottom: 1px solid var(--border);
-        background-color: var(--bg-light);
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid var(--border-color);
     }
 
-    .results-count {
-        color: var(--text-light);
-        font-size: 0.9rem;
-        font-weight: 600;
-    }
+    .results-count { color: var(--text-muted); font-size: 0.8rem; }
 
     .close-results {
         background: none;
         border: none;
-        font-size: 1.5rem;
-        color: var(--text-light);
+        color: var(--text-muted);
+        font-size: 1.25rem;
         cursor: pointer;
-        padding: 0;
-        width: 30px;
-        height: 30px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 50%;
-        transition: all 0.2s ease;
+        padding: 0 4px;
+        line-height: 1;
     }
 
-    .close-results:hover {
-        background-color: var(--border);
-        color: var(--text-dark);
-    }
-
-    .docs-search-results-list {
-        max-height: 300px;
-        overflow-y: auto;
-    }
+    .close-results:hover { color: var(--text-primary); }
 
     .search-result-item {
-        padding: 1rem;
-        border-bottom: 1px solid var(--border);
-        cursor: pointer;
-        transition: background-color 0.2s ease;
-        color: var(--text-dark);
-        text-decoration: none;
         display: block;
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid var(--border-color);
+        text-decoration: none;
+        transition: background var(--transition);
     }
 
     .search-result-item:hover {
-        background-color: var(--bg-light);
-    }
-
-    .search-result-item:last-child {
-        border-bottom: none;
+        background: var(--bg-elevated);
     }
 
     .search-result-title {
+        color: var(--text-primary);
         font-weight: 600;
-        color: var(--primary);
-        margin-bottom: 0.5rem;
-        font-size: 1rem;
-    }
-
-    .search-result-content {
-        color: var(--text-light);
         font-size: 0.9rem;
-        line-height: 1.4;
-    }
-
-    .search-result-content mark {
-        background-color: var(--accent);
-        color: var(--text-dark);
-        padding: 0.1em 0.2em;
-        border-radius: 2px;
-    }
-
-    .no-results {
-        padding: 2rem;
-        text-align: center;
-        color: var(--text-light);
-    }
-
-    /* Mobile responsive for search */
-    @media (max-width: 768px) {
-        .hero-search {
-            margin: 1.5rem 0;
-        }
-
-        .search-box {
-            font-size: 0.9rem;
-            padding: 0.875rem 1.25rem;
-        }
-
-        .search-results {
-            margin: 0 1rem;
-            max-width: calc(100% - 2rem);
-        }
-    }
-
-    @media (max-width: 480px) {
-        .search-box {
-            font-size: 0.85rem;
-            padding: 0.75rem 1rem;
-        }
-    }
-
-    /* Quick Stats */
-    .quick-stats {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 2rem;
-        max-width: 800px;
-        margin: 0 auto;
-    }
-
-    /* Desktop: 4 columns for stats */
-    @media (min-width: 768px) {
-        .quick-stats {
-            grid-template-columns: repeat(4, 1fr);
-            gap: 1.5rem;
-        }
-    }
-
-    .stat {
-        text-align: center;
-    }
-
-    .stat-number {
-        font-size: 2.5rem;
-        font-weight: 700;
-        color: var(--primary);
-        margin-bottom: 0.5rem;
-    }
-
-    .stat-label {
-        color: var(--text-dark);
-        font-size: 0.875rem;
-    }
-
-    /* Problem Section */
-    .problem-section {
-        padding: 4rem 2rem;
-        background: var(--bg-white);
-    }
-
-    .section-content {
-        max-width: 1200px;
-        margin: 0 auto;
-    }
-
-    .section-header {
-        text-align: center;
-        margin-bottom: 3rem;
-    }
-
-    .section-header h2 {
-        font-size: 2.5rem;
-        font-weight: 700;
-        margin-bottom: 1rem;
-        color: var(--text-dark);
-    }
-
-    .section-header p {
-        font-size: 1.125rem;
-        color: var(--text-light);
-        max-width: 600px;
-        margin: 0 auto;
-    }
-
-    .problem-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-        gap: 2rem;
-        margin-bottom: 3rem;
-    }
-
-    .problem-card {
-        background: var(--bg-light);
-        padding: 2rem;
-        border-radius: 12px;
-        transition: all 0.3s ease;
-    }
-
-    .problem-card:hover {
-        transform: translateY(-5px);
-        box-shadow: var(--shadow-lg);
-    }
-
-    .problem-icon {
-        font-size: 2.5rem;
-        margin-bottom: 1rem;
-    }
-
-    .problem-card h3 {
-        font-size: 1.25rem;
-        margin-bottom: 0.75rem;
-        color: var(--text-dark);
-    }
-
-    .problem-card p {
-        color: var(--text-light);
-        font-size: 0.875rem;
-    }
-
-    /* Solution Section */
-    .solution-section {
-        padding: 4rem 2rem;
-        background: var(--bg-light);
-    }
-
-    .solution-showcase {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 4rem;
-        align-items: center;
-        margin-bottom: 4rem;
-    }
-
-    .solution-showcase:nth-child(even) {
-        direction: rtl;
-    }
-
-    .solution-showcase:nth-child(even) .showcase-content {
-        direction: ltr;
-    }
-
-    .showcase-content h3 {
-        font-size: 2rem;
-        margin-bottom: 1rem;
-        color: var(--text-dark);
-    }
-
-    .showcase-content p {
-        color: var(--text-light);
-        margin-bottom: 1.5rem;
-    }
-
-    .feature-list {
-        list-style: none;
-    }
-
-    .feature-list li {
-        padding: 0.75rem 0;
-        color: var(--text-dark);
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-    }
-
-    .feature-list li::before {
-        content: "✓";
-        display: inline-block;
-        width: 24px;
-        height: 24px;
-        background: var(--success);
-        color: white;
-        border-radius: 50%;
-        text-align: center;
-        line-height: 24px;
-        flex-shrink: 0;
-    }
-
-    .screenshot-placeholder {
-        background: var(--bg-white);
-        border: 2px dashed var(--border);
-        border-radius: 12px;
-        padding: 4rem 2rem;
-        text-align: center;
-        color: var(--text-light);
-        font-style: italic;
-        min-height: 400px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .mobile-screenshot {
-        max-width: 500px;
-        max-height: 500px;
-        width: auto;
-        height: auto;
-        border-radius: 12px;
-        box-shadow: var(--shadow-lg);
-    }
-
-    /* Power Tools Grid */
-    .tools-section {
-        padding: 4rem 2rem;
-        background: var(--bg-white);
-    }
-
-    .tools-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-        gap: 2rem;
-        margin-top: 3rem;
-    }
-
-    .tool-card {
-        background: var(--bg-white);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 2rem;
-        transition: all 0.3s ease;
-        position: relative;
-        overflow: hidden;
-    }
-
-    .tool-card::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 4px;
-        background: linear-gradient(90deg, var(--primary) 0%, var(--accent) 100%);
-        transform: translateX(-100%);
-        transition: transform 0.3s ease;
-    }
-
-    .tool-card:hover::before {
-        transform: translateX(0);
-    }
-
-    .tool-card:hover {
-        box-shadow: var(--shadow-lg);
-        transform: translateY(-5px);
-    }
-
-    .tool-header {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        margin-bottom: 1rem;
-    }
-
-    .tool-icon {
-        font-size: 2rem;
-        width: 48px;
-        height: 48px;
-        background: var(--bg-light);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 12px;
-    }
-
-    .tool-card h3 {
-        font-size: 1.25rem;
-        color: var(--text-dark);
-        margin-bottom: 0.5rem;
-    }
-
-    .tool-description {
-        color: var(--text-light);
-        margin-bottom: 1rem;
-        font-size: 0.875rem;
-    }
-
-    .tool-features {
-        list-style: none;
-        font-size: 0.875rem;
-    }
-
-    .tool-features li {
-        padding: 0.5rem 0;
-        color: var(--text-dark);
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-    }
-
-    .tool-features li::before {
-        content: "→";
-        color: var(--primary);
-        font-weight: bold;
-    }
-
-    .tool-cta {
-        margin-top: 1.5rem;
-        display: flex;
-        gap: 0.75rem;
-        flex-wrap: wrap;
-    }
-
-    .tool-cta .btn-secondary {
-        padding: 0.5rem 1rem;
-        font-size: 0.875rem;
-        border-width: 1px;
-    }
-
-    /* Integration Section */
-    .integration-section {
-        padding: 4rem 2rem;
-        background: var(--bg-light);
-    }
-
-    .integration-visual {
-        max-width: 800px;
-        margin: 3rem auto;
-        text-align: center;
-    }
-
-    .integration-diagram {
-        background: var(--bg-white);
-        border-radius: 12px;
-        padding: 3rem;
-        box-shadow: var(--shadow-lg);
-    }
-
-    /* Testimonial Section */
-    .testimonial-section {
-        padding: 4rem 2rem;
-        background: var(--primary);
-        color: white;
-        text-align: center;
-    }
-
-    .testimonial-content {
-        max-width: 800px;
-        margin: 0 auto;
-    }
-
-    .testimonial-section h2 {
-        color: white;
-        margin-bottom: 2rem;
-    }
-
-    .testimonial-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-        gap: 2rem;
-        margin-top: 3rem;
-    }
-
-    .testimonial-card {
-        background: rgba(255, 255, 255, 0.1);
-        padding: 2rem;
-        border-radius: 12px;
-        backdrop-filter: blur(10px);
-    }
-
-    .testimonial-text {
-        font-style: italic;
-        margin-bottom: 1rem;
-        opacity: 0.9;
-    }
-
-    .testimonial-author {
-        font-weight: 600;
-    }
-
-    .testimonial-role {
-        font-size: 0.875rem;
-        opacity: 0.8;
-    }
-
-    /* Live Sites Grid */
-    .live-sites-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-        gap: 1.5rem;
-        margin-top: 2rem;
-    }
-
-    .site-card {
-        background: rgba(255, 255, 255, 0.1);
-        padding: 1.5rem;
-        border-radius: 12px;
-        backdrop-filter: blur(10px);
-        text-decoration: none;
-        color: white;
-        transition: all 0.3s ease;
-        display: flex;
-        align-items: flex-start;
-        gap: 1rem;
-        position: relative;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-    }
-
-    .site-card:hover {
-        transform: translateY(-4px);
-        background: rgba(255, 255, 255, 0.15);
-        border-color: rgba(255, 255, 255, 0.2);
-    }
-
-    .site-card.featured-site {
-        border: 2px solid rgba(255, 255, 255, 0.3);
-        background: rgba(255, 255, 255, 0.15);
-    }
-
-    .site-badge {
-        position: absolute;
-        top: -8px;
-        right: 1rem;
-        background: var(--accent);
-        color: white;
-        padding: 0.25rem 0.75rem;
-        border-radius: 20px;
-        font-size: 0.75rem;
-        font-weight: 600;
-    }
-
-    .site-icon {
-        font-size: 2rem;
-        flex-shrink: 0;
-    }
-
-    .site-content {
-        flex: 1;
-    }
-
-    .site-name {
-        font-weight: 600;
-        font-size: 1.125rem;
-        margin-bottom: 0.5rem;
-    }
-
-    .site-desc {
-        font-size: 0.875rem;
-        opacity: 0.9;
-        margin-bottom: 0.75rem;
-        line-height: 1.4;
-        color: #dfbfe6;
-    }
-
-    .site-status {
-        font-size: 0.75rem;
-        color: #4ade80;
-        font-weight: 600;
-    }
-
-    .proof-stats h3 {
-        color: white;
-        margin-bottom: 1.5rem;
-        text-align: center;
-    }
-
-    .stats-mini-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-        gap: 1rem;
-        max-width: 600px;
-        margin: 0 auto;
-    }
-
-    .mini-stat {
-        text-align: center;
-        background: rgba(255, 255, 255, 0.1);
-        padding: 1rem;
-        border-radius: 8px;
-        backdrop-filter: blur(10px);
-    }
-
-    .mini-stat .stat-number {
-        font-size: 1.5rem;
-        font-weight: 700;
-        color: white;
         margin-bottom: 0.25rem;
     }
 
-    .mini-stat .stat-label {
-        font-size: 0.875rem;
-        opacity: 0.8;
+    .search-result-content {
+        color: var(--text-muted);
+        font-size: 0.8rem;
+        line-height: 1.5;
     }
 
-    /* CTA Section */
-    .cta-section {
-        padding: 4rem 2rem;
-        background: var(--bg-white);
+    .no-results {
+        padding: 1.5rem;
         text-align: center;
+        color: var(--text-muted);
     }
 
-    .cta-content {
-        max-width: 600px;
+    /* Stats row */
+    .hero-stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 1.5rem;
+        max-width: 640px;
         margin: 0 auto;
     }
 
-    .cta-section h2 {
-        font-size: 2.5rem;
-        margin-bottom: 1rem;
-        color: var(--text-dark);
-    }
-
-    .cta-section p {
-        font-size: 1.125rem;
-        color: var(--text-light);
-        margin-bottom: 2rem;
-    }
-
-    .cta-buttons {
-        display: flex;
-        gap: 1rem;
-        justify-content: center;
-    }
-
-    /* Data Ownership Section */
-    .sovereignty-section {
-        padding: 4rem 2rem;
-        background: var(--bg-white);
-    }
-
-    .sovereignty-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-        gap: 2rem;
-        margin: 3rem 0;
-    }
-
-    .sovereignty-card {
+    .hero-stat {
         text-align: center;
-        padding: 2rem;
-        background: var(--bg-light);
-        border-radius: 12px;
-        transition: all 0.3s ease;
     }
 
-    .sovereignty-card:hover {
-        transform: translateY(-5px);
-        box-shadow: var(--shadow-lg);
-    }
-
-    .sovereignty-icon {
-        font-size: 3rem;
-        margin-bottom: 1rem;
-    }
-
-    .sovereignty-card h3 {
+    .hero-stat-value {
         font-size: 1.5rem;
-        margin-bottom: 1rem;
-        color: var(--text-dark);
+        font-weight: 800;
+        color: var(--primary-light);
     }
 
-    .comparison-visual {
-        max-width: 800px;
-        margin: 3rem auto;
-        text-align: center;
+    .hero-stat-label {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        margin-top: 0.25rem;
     }
 
-    .comparison-visual h3 {
-        font-size: 1.75rem;
-        margin-bottom: 2rem;
+    /* ============================================
+       PROBLEMS SECTION
+       ============================================ */
+    .problems {
+        background: var(--bg-surface);
     }
 
-    .comparison-grid {
+    .problems-grid {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 2rem;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.5rem;
+        position: relative;
+        z-index: 1;
     }
 
-    .comparison-item {
-        background: var(--bg-light);
-        padding: 2rem;
-        border-radius: 12px;
+    .problem-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-top: 2px solid var(--danger);
+        border-radius: var(--radius);
+        padding: 1.75rem;
+        position: relative;
+        opacity: 0;
+        transform: translateY(20px);
+        transition: opacity 0.6s ease, transform 0.6s ease, border-color var(--transition);
     }
 
-    .comparison-item h4 {
+    .problem-card.visible {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    .problem-card:hover {
+        border-color: var(--danger);
+    }
+
+    .problem-icon {
+        width: 44px;
+        height: 44px;
+        background: rgba(248, 113, 113, 0.1);
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         font-size: 1.25rem;
         margin-bottom: 1rem;
+        color: var(--danger);
+        border: 1px solid rgba(248, 113, 113, 0.2);
     }
 
-    .comparison-list {
-        list-style: none;
-        text-align: left;
+    /* Broken tendril decoration */
+    .problem-card::after {
+        content: '';
+        position: absolute;
+        bottom: -2px;
+        left: 20%;
+        right: 20%;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, rgba(248, 113, 113, 0.3), transparent);
+        border-radius: 1px;
     }
 
-    .comparison-list li {
-        padding: 0.5rem 0;
-        font-size: 0.95rem;
+    .problem-card h3 {
+        font-size: 1.05rem;
+        margin-bottom: 0.5rem;
     }
 
-    .comparison-list.bad li {
-        color: #dc3545;
+    .problem-card p {
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+        line-height: 1.6;
     }
 
-    .comparison-list.good li {
+    /* ============================================
+       FEATURE NETWORK — THE CORE VISUAL
+       ============================================ */
+    .feature-network {
+        padding: 6rem 0 4rem;
+    }
+
+    .branch {
+        position: relative;
+        margin-bottom: 5rem;
+    }
+
+    /* Root network — page-spanning SVG, scroll-driven animation */
+    .root-network-svg {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        pointer-events: none;
+        z-index: 1;
+    }
+
+    /* Ensure all text content renders above root network tendrils */
+    .section .container,
+    .hero-content,
+    .cta-content,
+    .branch-header,
+    .section-header,
+    .problem-card *,
+    .feature-node *,
+    .site-card *,
+    .pricing-card *,
+    .cost-compare *,
+    .node-header,
+    .node-desc,
+    .node-icon,
+    .problem-icon,
+    .problem-card h4,
+    .problem-card p {
+        position: relative;
+        z-index: 2;
+    }
+
+    .root-network-svg .root-line {
+        fill: none;
+        stroke-linecap: round;
+        /* opacity + dashoffset driven by JS scroll handler */
+    }
+
+    .root-network-svg .root-node {
+        /* opacity driven by JS scroll handler */
+    }
+
+    /* Floating background elements */
+    .floating-elements {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        pointer-events: none;
+        z-index: 0;
+        overflow: hidden;
+    }
+
+    .floating-emoji {
+        position: absolute;
+        pointer-events: none;
+        user-select: none;
+        animation: floatDrift var(--float-duration, 75s) ease-in-out infinite;
+    }
+
+    @keyframes floatDrift {
+        0%, 100% { transform: translate(0, 0) rotate(0deg); }
+        25% { transform: translate(15px, -20px) rotate(5deg); }
+        50% { transform: translate(-10px, 10px) rotate(-3deg); }
+        75% { transform: translate(20px, 15px) rotate(4deg); }
+    }
+
+
+    .branch:last-child {
+        margin-bottom: 0;
+    }
+
+    .branch-header {
+        display: inline-flex;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 2.5rem;
+        position: relative;
+        z-index: 2;
+        background: rgba(30, 41, 59, 0.4);
+        border: 1px solid rgba(148, 163, 184, 0.08);
+        border-radius: var(--radius);
+        padding: 1rem 1.5rem;
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+    }
+
+    [data-theme="light"] .branch-header {
+        background: rgba(255, 255, 255, 0.45);
+        border-color: rgba(100, 116, 139, 0.1);
+    }
+
+    .branch-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        flex-shrink: 0;
+    }
+
+    .branch-icon.comm { background: rgba(192, 132, 252, 0.15); border: 1px solid rgba(192, 132, 252, 0.3); }
+    .branch-icon.map { background: rgba(52, 211, 153, 0.15); border: 1px solid rgba(52, 211, 153, 0.3); }
+    .branch-icon.content { background: rgba(251, 146, 60, 0.15); border: 1px solid rgba(251, 146, 60, 0.3); }
+    .branch-icon.data { background: rgba(34, 211, 238, 0.15); border: 1px solid rgba(34, 211, 238, 0.3); }
+    .branch-icon.devops { background: rgba(251, 191, 36, 0.15); border: 1px solid rgba(251, 191, 36, 0.3); }
+    .branch-icon.sovereignty { background: rgba(248, 113, 113, 0.15); border: 1px solid rgba(248, 113, 113, 0.3); }
+
+    .branch-title h3 {
+        font-size: 1.35rem;
+    }
+
+    .branch-title p {
+        color: var(--text-muted);
+        font-size: 0.875rem;
+        margin-top: 0.25rem;
+    }
+
+    /* Feature nodes grid */
+    .nodes-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 1.25rem;
+        position: relative;
+        z-index: 1;
+    }
+
+    .feature-node {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius);
+        padding: 1.5rem;
+        position: relative;
+        opacity: 0;
+        transform: translateY(16px);
+        transition: opacity 0.5s ease, transform 0.5s ease, border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .feature-node.visible {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    .feature-node:hover {
+        border-color: var(--myc-node-border);
+        box-shadow: 0 0 20px var(--myc-glow);
+    }
+
+    /* Branch-specific card accents */
+    .branch-comm .feature-node { border-top: 2px solid var(--branch-comm); }
+    .branch-map .feature-node { border-top: 2px solid var(--branch-map); }
+    .branch-content .feature-node { border-top: 2px solid var(--branch-content); }
+    .branch-data .feature-node { border-top: 2px solid var(--branch-data); }
+    .branch-devops .feature-node { border-top: 2px solid var(--branch-devops); }
+    .branch-sovereignty .feature-node { border-top: 2px solid var(--branch-sovereignty); }
+
+    .branch-comm .feature-node:hover { border-color: var(--branch-comm); box-shadow: 0 0 20px rgba(192,132,252,0.2); }
+    .branch-map .feature-node:hover { border-color: var(--branch-map); box-shadow: 0 0 20px rgba(52,211,153,0.2); }
+    .branch-content .feature-node:hover { border-color: var(--branch-content); box-shadow: 0 0 20px rgba(251,146,60,0.2); }
+    .branch-data .feature-node:hover { border-color: var(--branch-data); box-shadow: 0 0 20px rgba(34,211,238,0.2); }
+    .branch-devops .feature-node:hover { border-color: var(--branch-devops); box-shadow: 0 0 20px rgba(251,191,36,0.2); }
+    .branch-sovereignty .feature-node:hover { border-color: var(--branch-sovereignty); box-shadow: 0 0 20px rgba(248,113,113,0.2); }
+
+    /* Branch-specific node icon tinting */
+    .branch-comm .node-icon { background: rgba(192,132,252,0.12); }
+    .branch-map .node-icon { background: rgba(52,211,153,0.12); }
+    .branch-content .node-icon { background: rgba(251,146,60,0.12); }
+    .branch-data .node-icon { background: rgba(34,211,238,0.12); }
+    .branch-devops .node-icon { background: rgba(251,191,36,0.12); }
+    .branch-sovereignty .node-icon { background: rgba(248,113,113,0.12); }
+
+    .node-header {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .node-icon {
+        font-size: 1.25rem;
+        width: 36px;
+        height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        background: var(--myc-node-bg);
+        flex-shrink: 0;
+    }
+
+    .node-header h4 {
+        font-size: 1rem;
+        font-weight: 600;
+    }
+
+    .feature-node p {
+        color: var(--text-secondary);
+        font-size: 0.85rem;
+        line-height: 1.6;
+    }
+
+    .node-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+        margin-top: 0.75rem;
+    }
+
+    .node-tag {
+        font-size: 0.7rem;
+        padding: 0.125rem 0.5rem;
+        background: var(--myc-node-bg);
+        border: 1px solid var(--myc-node-border);
+        border-radius: 100px;
+        color: var(--text-muted);
+    }
+
+    /* ============================================
+       LIVE SITES
+       ============================================ */
+    .live-sites {
+        background: var(--bg-surface);
+    }
+
+    .sites-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.5rem;
+        position: relative;
+        z-index: 1;
+        margin-bottom: 3rem;
+    }
+
+    .site-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 0.75rem;
+        padding: 2rem 1.5rem;
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
+        text-decoration: none;
+        transition: all var(--transition);
+        position: relative;
+        overflow: hidden;
+        border-top: 3px solid var(--primary-light);
+    }
+
+    .site-card:hover {
+        border-color: var(--primary-light);
+        transform: translateY(-4px);
+        box-shadow: 0 8px 30px rgba(139, 92, 246, 0.15);
+    }
+
+    .site-card.featured {
+        border-top-color: var(--warning);
+    }
+
+    .site-card .site-badge {
+        position: absolute;
+        top: 0;
+        right: 0;
+        padding: 0.3rem 0.9rem;
+        background: linear-gradient(135deg, var(--primary), var(--primary-light));
+        color: white;
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0.03em;
+        border-radius: 0 var(--radius-lg) 0 10px;
+    }
+
+    .site-icon {
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        background: rgba(139, 92, 246, 0.1);
+        border: 1px solid rgba(139, 92, 246, 0.2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.75rem;
+        flex-shrink: 0;
+        transition: all var(--transition);
+    }
+
+    .site-card:hover .site-icon {
+        background: rgba(139, 92, 246, 0.18);
+        border-color: rgba(139, 92, 246, 0.35);
+        transform: scale(1.05);
+    }
+
+    .site-name {
+        font-weight: 700;
+        color: var(--text-primary);
+        font-size: 1.05rem;
+    }
+
+    .site-desc {
+        color: var(--text-secondary);
+        font-size: 0.85rem;
+        line-height: 1.5;
+        margin-top: 0.1rem;
+    }
+
+    .site-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
         color: var(--success);
+        font-size: 0.75rem;
+        font-weight: 600;
+        margin-top: 0.35rem;
+        padding: 0.2rem 0.6rem;
+        background: rgba(74, 222, 128, 0.08);
+        border-radius: 100px;
     }
 
-    /* Pricing Section */
-    .pricing-section {
-        padding: 4rem 2rem;
-        background: var(--bg-light);
+    .live-stats {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 1.5rem;
+        position: relative;
+        z-index: 1;
     }
 
+    .live-stat {
+        text-align: center;
+        padding: 1.25rem;
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius);
+    }
+
+    .live-stat-value {
+        font-size: 1.75rem;
+        font-weight: 800;
+        color: var(--primary-light);
+    }
+
+    .live-stat-label {
+        color: var(--text-muted);
+        font-size: 0.8rem;
+        margin-top: 0.25rem;
+    }
+
+    /* ============================================
+       PRICING
+       ============================================ */
     .pricing-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-        gap: 2rem;
-        margin: 3rem 0;
-        max-width: 1000px;
-        margin-left: auto;
-        margin-right: auto;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.5rem;
+        position: relative;
+        z-index: 1;
+        margin-bottom: 3rem;
     }
 
     .pricing-card {
-        background: var(--bg-white);
-        border: 2px solid var(--border);
-        border-radius: 12px;
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
         padding: 2rem;
         text-align: center;
         position: relative;
-        transition: all 0.3s ease;
+        transition: all var(--transition);
     }
 
     .pricing-card:hover {
-        transform: translateY(-5px);
+        transform: translateY(-4px);
         box-shadow: var(--shadow-lg);
     }
 
     .pricing-card.featured {
         border-color: var(--primary);
-        transform: scale(1.05);
+        background: linear-gradient(180deg, rgba(111, 66, 193, 0.08) 0%, var(--bg-card) 50%);
     }
 
     .pricing-badge {
@@ -1048,120 +1164,176 @@
         top: -12px;
         left: 50%;
         transform: translateX(-50%);
-        background: var(--primary);
-        color: white;
         padding: 0.25rem 1rem;
-        border-radius: 20px;
-        font-size: 0.875rem;
-        font-weight: 600;
+        background: var(--primary);
+        color: #fff;
+        font-size: 0.75rem;
+        font-weight: 700;
+        border-radius: 100px;
+        white-space: nowrap;
     }
 
-    .pricing-header h3 {
-        font-size: 1.5rem;
-        margin-bottom: 1rem;
-        color: var(--text-dark);
+    .pricing-card h3 {
+        font-size: 1.25rem;
+        margin-bottom: 0.75rem;
     }
 
     .price {
-        font-size: 3rem;
-        font-weight: 700;
-        color: var(--primary);
-        margin-bottom: 0.5rem;
+        font-size: 2.75rem;
+        font-weight: 800;
+        color: var(--primary-light);
+        line-height: 1;
+        margin-bottom: 0.25rem;
     }
 
     .price-period {
-        font-size: 1rem;
-        color: var(--text-light);
-        margin-bottom: 2rem;
+        color: var(--text-muted);
+        font-size: 0.875rem;
+        margin-bottom: 1.5rem;
     }
 
     .pricing-features {
         list-style: none;
         text-align: left;
-        margin-bottom: 2rem;
+        margin-bottom: 1.5rem;
     }
 
     .pricing-features li {
-        padding: 0.75rem 0;
-        border-bottom: 1px solid var(--border);
-        color: var(--text-dark);
+        padding: 0.5rem 0;
+        border-bottom: 1px solid var(--border-color);
+        color: var(--text-secondary);
+        font-size: 0.875rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .pricing-features li::before {
+        content: '\2713';
+        color: var(--success);
+        font-weight: 700;
+        font-size: 0.85rem;
+        flex-shrink: 0;
     }
 
     .pricing-note {
-        font-size: 0.875rem;
-        color: var(--text-light);
-        margin-top: 1rem;
+        color: var(--text-muted);
+        font-size: 0.8rem;
+        margin-top: 0.75rem;
     }
 
-    .cost-comparison {
+    .cost-compare {
         text-align: center;
-        max-width: 600px;
-        margin: 3rem auto 0;
-        padding: 2rem;
-        background: var(--bg-white);
-        border-radius: 12px;
-        box-shadow: var(--shadow);
-    }
-
-    .cost-comparison h3 {
-        font-size: 1.5rem;
-        margin-bottom: 1rem;
-    }
-
-    .cost-comparison p {
-        font-size: 1.125rem;
-        margin-bottom: 1rem;
-    }
-
-    .cost-comparison strong {
-        color: var(--primary);
-    }
-
-    .comparison-link {
-        color: var(--primary);
-        text-decoration: none;
-        font-weight: 600;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        transition: gap 0.3s ease;
-    }
-
-    .comparison-link:hover {
-        gap: 1rem;
-    }
-
-    /* Mobile Features Badge */
-    .mobile-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        background: var(--success);
-        color: white;
-        padding: 0.5rem 1rem;
-        border-radius: 20px;
-        font-size: 0.875rem;
-        font-weight: 600;
-        margin: 0.5rem;
-    }
-    .footer {
-        background: var(--text-dark);
-        color: white;
-        padding: 3rem 2rem 1rem;
-    }
-
-    .footer-content {
-        max-width: 1200px;
+        max-width: 560px;
         margin: 0 auto;
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        gap: 3rem;
+        padding: 2rem;
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-lg);
+        position: relative;
+        z-index: 1;
+    }
+
+    .cost-compare h3 {
+        margin-bottom: 0.75rem;
+    }
+
+    .cost-compare p {
+        color: var(--text-secondary);
+        font-size: 1rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .cost-compare strong {
+        color: var(--primary-light);
+    }
+
+    .cost-compare a {
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin-top: 0.5rem;
+    }
+
+    /* ============================================
+       CTA
+       ============================================ */
+    .cta-section {
+        position: relative;
+        padding: 6rem 0;
+        text-align: center;
+        overflow: hidden;
+    }
+
+    .cta-glow {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 500px;
+        height: 500px;
+        background: radial-gradient(circle, rgba(111, 66, 193, 0.12) 0%, transparent 70%);
+        border-radius: 50%;
+        pointer-events: none;
+    }
+
+    .cta-content {
+        position: relative;
+        z-index: 1;
+    }
+
+    .cta-content h2 {
+        margin-bottom: 1rem;
+    }
+
+    .cta-content > p {
+        color: var(--text-secondary);
+        font-size: 1.1rem;
+        margin-bottom: 2rem;
+        max-width: 500px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .cta-buttons {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        flex-wrap: wrap;
         margin-bottom: 2rem;
     }
 
+    .cta-meta {
+        color: var(--text-muted);
+        font-size: 0.8rem;
+        display: flex;
+        gap: 1.5rem;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    /* ============================================
+       FOOTER
+       ============================================ */
+    .footer {
+        background: var(--bg-surface);
+        border-top: 1px solid var(--border-color);
+        padding: 3rem 0 1.5rem;
+    }
+
+    .footer-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 2rem;
+        margin-bottom: 2.5rem;
+    }
+
     .footer-section h4 {
+        font-size: 0.9rem;
+        font-weight: 700;
         margin-bottom: 1rem;
-        color: white;
+        color: var(--text-primary);
     }
 
     .footer-links {
@@ -1169,49 +1341,131 @@
     }
 
     .footer-links li {
-        padding: 0.5rem 0;
+        margin-bottom: 0.5rem;
     }
 
     .footer-links a {
-        color: rgba(255, 255, 255, 0.8);
-        text-decoration: none;
-        transition: color 0.3s ease;
+        color: var(--text-secondary);
+        font-size: 0.85rem;
     }
 
     .footer-links a:hover {
-        color: white;
+        color: var(--primary-light);
     }
 
     .footer-bottom {
         text-align: center;
-        padding-top: 2rem;
-        border-top: 1px solid rgba(255, 255, 255, 0.1);
-        color: rgba(255, 255, 255, 0.6);
-        font-size: 0.875rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid var(--border-color);
+        color: var(--text-muted);
+        font-size: 0.8rem;
     }
 
-    /* Mobile Responsive */
+    /* ============================================
+       ANIMATIONS / SCROLL REVEAL
+       ============================================ */
+    .reveal {
+        opacity: 0;
+        transform: translateY(20px);
+        transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .reveal.visible {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    /* Stagger children */
+    .stagger > * {
+        opacity: 0;
+        transform: translateY(16px);
+        transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+
+    .stagger.visible > * {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    .stagger.visible > *:nth-child(1) { transition-delay: 0ms; }
+    .stagger.visible > *:nth-child(2) { transition-delay: 80ms; }
+    .stagger.visible > *:nth-child(3) { transition-delay: 160ms; }
+    .stagger.visible > *:nth-child(4) { transition-delay: 240ms; }
+    .stagger.visible > *:nth-child(5) { transition-delay: 320ms; }
+    .stagger.visible > *:nth-child(6) { transition-delay: 400ms; }
+
+    /* ============================================
+       RESPONSIVE — 1024px
+       ============================================ */
     @media (max-width: 1024px) {
-        .solution-showcase {
-            gap: 3rem;
+        .problems-grid {
+            grid-template-columns: repeat(2, 1fr);
         }
-
-        .showcase-content h3 {
-            font-size: 1.75rem;
+        .pricing-grid {
+            grid-template-columns: repeat(2, 1fr);
+        }
+        .pricing-card.featured {
+            grid-column: 1 / -1;
+        }
+        .live-stats {
+            grid-template-columns: repeat(2, 1fr);
         }
     }
 
+    /* ============================================
+       RESPONSIVE — 768px
+       ============================================ */
     @media (max-width: 768px) {
-        .nav-links {
-            display: none;
+        .nav-links { display: none; }
+        .nav-right .btn-primary { display: none; }
+        .hamburger { display: block; }
+        .logo-tagline { display: none; }
+
+        .section { padding: 4rem 0; }
+
+        .hero { min-height: auto; padding-top: calc(var(--header-height) + 2rem); padding-bottom: 3rem; }
+        .hero h1 { font-size: 2rem; }
+        .hero-root-glow { width: 300px; height: 300px; top: auto; bottom: 0; }
+        .hero-root-svg { top: auto; bottom: 0; transform: translate(-50%, 20%); }
+
+        .hero-stats {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
         }
 
-        .hero h1 {
-            font-size: 2rem;
+        .problems-grid {
+            grid-template-columns: 1fr;
         }
 
-        .hero-subtitle {
-            font-size: 1rem;
+        .nodes-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .branch { padding-left: 0; }
+        .root-network-svg { display: none; }
+        .floating-elements { display: none; }
+        .hero-root-svg { width: 300px; height: 300px; }
+
+        .sites-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .site-card.featured {
+            grid-column: auto;
+        }
+
+        .live-stats {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.75rem;
+        }
+
+        .pricing-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .footer-grid {
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
         }
 
         .hero-cta {
@@ -1219,40 +1473,98 @@
             align-items: center;
         }
 
-        .solution-showcase {
-            grid-template-columns: 1fr;
-            gap: 2rem;
-            text-align: center;
-        }
-
-        .solution-showcase:nth-child(even) {
-            direction: ltr;
-        }
-
-        .showcase-content {
-            order: 1;
-        }
-
-        .screenshot-placeholder {
-            order: 2;
-            padding: 2rem 1rem;
-        }
-
-        .mobile-screenshot {
-            max-width: 100%;
-            height: auto;
-        }
-
-        .tools-grid {
-            grid-template-columns: 1fr;
-        }
-
         .cta-buttons {
             flex-direction: column;
             align-items: center;
         }
+
+        /* Simplify tendril SVGs on mobile */
+        .myc-svg .mobile-hide {
+            display: none;
+        }
     }
-</style>
+
+    /* ============================================
+       RESPONSIVE — 480px
+       ============================================ */
+    @media (max-width: 480px) {
+        .container { padding: 0 1rem; }
+        .hero { padding-left: 1rem; padding-right: 1rem; }
+        .section { padding: 3rem 0; }
+        .section-header { margin-bottom: 2.5rem; }
+        .hero-stats { grid-template-columns: repeat(2, 1fr); }
+        .live-stats { grid-template-columns: 1fr; }
+    }
+
+    /* ============================================
+       REDUCED MOTION
+       ============================================ */
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+        }
+
+        .myc-tendril {
+            opacity: 1 !important;
+            stroke-dashoffset: 0 !important;
+        }
+
+        .myc-tendril.thin {
+            opacity: 0.6 !important;
+        }
+
+        .feature-node, .problem-card, .reveal, .branch {
+            opacity: 1 !important;
+            transform: none !important;
+        }
+
+        /* Show root network immediately (scroll animation disabled in JS) */
+        .root-network-svg .root-line {
+            opacity: 0.5 !important;
+            stroke-dashoffset: 0 !important;
+        }
+
+        .root-network-svg .root-node {
+            opacity: 0.8 !important;
+        }
+
+        .floating-emoji {
+            animation: none !important;
+        }
+
+        .stagger > * {
+            opacity: 1 !important;
+            transform: none !important;
+        }
+    }
+
+    /* ============================================
+       FOCUS STYLES (accessibility)
+       ============================================ */
+    :focus-visible {
+        outline: 2px solid var(--primary-light);
+        outline-offset: 2px;
+    }
+
+    .btn-primary:focus-visible, .btn-secondary:focus-visible {
+        box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.4);
+    }
+    </style>
+
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Changemaker Lite" />
+<meta property="og:description" content="Build Power. Not Rent It. Own your digital infrastructure." />
+<meta property="og:image" content="https://bnkserve.org/assets/images/social/index.png" />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:url" content="https://bnkserve.org/" />
+<meta property="twitter:card" content="summary_large_image" />
+<meta property="twitter:title" content="Changemaker Lite" />
+<meta property="twitter:description" content="Build Power. Not Rent It. Own your digital infrastructure." />
+<meta property="twitter:image" content="https://bnkserve.org/assets/images/social/index.png" />
 
 <meta property="og:type" content="website" />
 <meta property="og:title" content="lander - Changemaker Lite" />
@@ -1269,123 +1581,184 @@
 </head>
 <body>
 
-<!-- Custom header for landing page -->
-<header class="header">
-    <nav class="nav-container">
-        <div class="logo">Changemaker Lite</div>
-        <div class="nav-items">
+<!-- Global SVG defs — shared glow filter + gradients -->
+<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+    <defs>
+        <linearGradient id="g-hero-1" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="transparent"/>
+            <stop offset="30%" stop-color="rgba(139,92,246,0.3)"/>
+            <stop offset="70%" stop-color="rgba(192,132,252,0.2)"/>
+            <stop offset="100%" stop-color="transparent"/>
+        </linearGradient>
+        <linearGradient id="g-hero-2" x1="100%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="transparent"/>
+            <stop offset="40%" stop-color="rgba(245,169,184,0.25)"/>
+            <stop offset="60%" stop-color="rgba(139,92,246,0.2)"/>
+            <stop offset="100%" stop-color="transparent"/>
+        </linearGradient>
+        <filter id="glow">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+        </filter>
+    </defs>
+</svg>
+
+<!-- ============================================
+     HEADER
+     ============================================ -->
+<header class="header" role="banner">
+    <nav class="nav-container" aria-label="Main navigation">
+        <a href="/" class="logo" aria-label="Changemaker Lite home">
+            <svg class="logo-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 2C12 2 8 6 8 10c0 2.2 1.8 4 4 4s4-1.8 4-4c0-4-4-8-4-8zM12 16c-3 0-5 2-7 4h14c-2-2-4-4-7-4zM6 10c0-1.5-.5-3-1.5-4.5C3 7.5 2 9 2 10.5c0 1.9 1.6 3.5 3.5 3.5.2 0 .3 0 .5-.1M18 10c0-1.5.5-3 1.5-4.5C21 7.5 22 9 22 10.5c0 1.9-1.6 3.5-3.5 3.5-.2 0-.3 0-.5-.1"/>
+            </svg>
+            Changemaker Lite
+            <span class="logo-tagline">An alternative network for political action</span>
+        </a>
+        <div class="nav-right">
             <ul class="nav-links">
                 <li><a href="#features">Features</a></li>
-                <li><a href="#tools">Power Tools</a></li>
-                <li><a href="#sovereignty">Data Ownership</a></li>
+                <li><a href="#live-sites">Live Sites</a></li>
                 <li><a href="#pricing">Pricing</a></li>
+                <li><a href="/v2/">Docs</a></li>
             </ul>
-            <div class="theme-switch-wrapper">
-                <label class="theme-switch" for="theme-toggle">
-                    <input type="checkbox" id="theme-toggle" />
-                    <span class="slider"></span>
-                </label>
-            </div>
-            <a href="#get-started" class="cta-button">Get Started</a>
+            <button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark/light theme" type="button">
+                <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                </svg>
+                <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                </svg>
+            </button>
+            <a href="#get-started" class="btn-primary">Get Started</a>
+            <button class="hamburger" id="hamburger" aria-label="Open menu" type="button">
+                <svg class="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+                </svg>
+                <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+            </button>
         </div>
     </nav>
 </header>
 
-<!-- Hero Section -->
-<section class="hero">
+<!-- Mobile menu -->
+<div class="mobile-menu" id="mobile-menu" role="dialog" aria-label="Mobile navigation">
+    <a href="#features">Features</a>
+    <a href="#live-sites">Live Sites</a>
+    <a href="#pricing">Pricing</a>
+    <a href="/v2/">Documentation</a>
+    <a href="https://gitea.bnkops.com/admin/changemaker.lite" target="_blank" rel="noopener">Source Code</a>
+    <a href="#get-started" class="btn-primary" style="text-align:center; margin-top:1rem;">Get Started</a>
+</div>
+
+<!-- ============================================
+     HERO
+     ============================================ -->
+<section class="hero" id="hero">
+    <!-- Background SVG tendrils -->
+    <div class="hero-bg">
+        <div class="hero-root-glow"></div>
+        <svg class="hero-root-svg" viewBox="0 0 400 400" aria-hidden="true">
+            <!-- Central root ball — prominent node, JS draws all connections -->
+            <circle cx="200" cy="200" r="40" fill="rgba(139,92,246,0.06)"/>
+            <circle cx="200" cy="200" r="12" fill="rgba(139,92,246,0.8)"/>
+            <circle cx="200" cy="200" r="22" fill="none" stroke="rgba(139,92,246,0.45)" stroke-width="2"/>
+            <circle cx="200" cy="200" r="35" fill="none" stroke="rgba(139,92,246,0.2)" stroke-width="1.5"/>
+        </svg>
+        <!-- Background SVG tendrils removed — RootNetwork JS handles all connections -->
+    </div>
+
     <div class="hero-content">
-        <div class="hero-badge">🚀 Hardware Up This Site Served by Changemaker - Lite</div>
-        <h1>Power Tools for Modern Campaigns</h1>
-        
+        <div class="hero-badge">Self-Hosted Campaign Infrastructure</div>
+        <h1>Grow Power.<br>Don't Rent It.</h1>
         <p class="hero-subtitle">
-            Complete political independence on your own infrastructure. Own every byte of data, control every system, scale at your own pace. No corporate surveillance, no foreign interference, no monthly ransoms. Deploy unlimited sites, send unlimited messages, organize unlimited supporters. Free and open source software for community organizers wanting to make change.
+            Complete political independence on your own infrastructure. Own every byte of data, control every system.
+            No corporate surveillance. No foreign interference. No monthly ransoms. Free and open source.
         </p>
         <div class="hero-cta">
-            <a href="/phil" class="btn-primary">
-            Philosophy 
-            <span>→</span>
-            </a>
-            <a href="#tools" class="btn-secondary">Explore Tools</a>
-            <a href="https://gitea.bnkops.com/admin/changemaker.lite" class="btn-secondary" target="_blank">Git Code</a>
+            <a href="mailto:cmlite@bnkops.ca?subject=Request%20to%20Chat%20-%20CMLITE&body=Hi%20CMlite%20Team%2C%20I%20would%20like%20to%20chat!%20Please%20send%20me%20a%20email%20back.%20Cheers%2C%20" class="btn-primary">Schedule a Chat <span aria-hidden="true">&rarr;</span></a>
+            <a href="/v2/" class="btn-secondary">Read the Docs</a>
+            <a href="https://gitea.bnkops.com/admin/changemaker.lite" class="btn-secondary" target="_blank" rel="noopener">Source Code</a>
         </div>
-        <div class="hero-cta" style="margin-top: 2rem;"></div>
-        
-        <!-- Search Section -->
+
+        <!-- Search -->
         <div class="hero-search">
-            <div class="search-container">
-                <input type="text" 
-                       class="search-box" 
-                       id="docs-search-input"
-                       placeholder="Search campaign tools & docs... (Ctrl+K)"
-                       autocomplete="off">
+            <div class="search-input-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <input type="text" class="search-box" id="docs-search-input" placeholder="Search docs..." autocomplete="off" aria-label="Search documentation">
+                <span class="search-kbd" aria-hidden="true">Ctrl+K</span>
             </div>
-            
-            <div class="search-results" id="docs-search-results">
+            <div class="search-results" id="docs-search-results" role="listbox">
                 <div class="search-results-header">
                     <span class="results-count"></span>
-                    <button class="close-results" type="button">&times;</button>
+                    <button class="close-results" type="button" aria-label="Close search results">&times;</button>
                 </div>
                 <div class="docs-search-results-list"></div>
             </div>
         </div>
-        
-        <div class="quick-stats">
-            <div class="stat">
-                <div class="stat-number">100%</div>
-                <div class="stat-label">Local Data Ownership</div>
+
+        <div class="hero-stats">
+            <div class="hero-stat">
+                <div class="hero-stat-value">100%</div>
+                <div class="hero-stat-label">Data Ownership</div>
             </div>
-            <div class="stat">
-                <div class="stat-number">$0</div>
-                <div class="stat-label">Free to Self-Host</div>
+            <div class="hero-stat">
+                <div class="hero-stat-value">$0</div>
+                <div class="hero-stat-label">Self-Hosted</div>
             </div>
-            <div class="stat">
-                <div class="stat-number">Canadian</div>
-                <div class="stat-label">Built by Locals</div>
+            <div class="hero-stat">
+                <div class="hero-stat-value">26+</div>
+                <div class="hero-stat-label">Integrated Tools</div>
             </div>
-            <div class="stat">
-                <div class="stat-number">Open-Source</div>
-                <div class="stat-label">Built for Campaigns</div>
+            <div class="hero-stat">
+                <div class="hero-stat-value">FOSS</div>
+                <div class="hero-stat-label">Open Source</div>
             </div>
-        </div>
         </div>
     </div>
 </section>
 
-<!-- Problem Section -->
-<section class="problem-section">
-    <div class="section-content">
-        <div class="section-header">
-            <h2>Your Supporters Are Struggling</h2>
-            <p>Traditional campaign tools weren't built for the reality of political action</p>
+<!-- ============================================
+     PROBLEMS
+     ============================================ -->
+<section class="section problems" id="problems">
+    <div class="container">
+        <div class="section-header reveal">
+            <h2>Disconnected Roots</h2>
+            <p>Traditional campaign tools weren't built for the reality of political organizing</p>
         </div>
-        <div class="problem-grid">
+        <div class="problems-grid stagger">
             <div class="problem-card">
-                <div class="problem-icon">📱</div>
+                <div class="problem-icon">&#x1F4F1;</div>
                 <h3>Can't Find Answers Fast</h3>
                 <p>Voters ask tough questions. Your team fumbles through PDFs, emails, and scattered Google Docs while the voter loses interest.</p>
             </div>
             <div class="problem-card">
-                <div class="problem-icon">🗺️</div>
+                <div class="problem-icon">&#x1F5FA;</div>
                 <h3>Disconnected Data</h3>
                 <p>Walk lists in one app, voter info in another, campaign policies somewhere else. Nothing talks to each other.</p>
             </div>
             <div class="problem-card">
-                <div class="problem-icon">💸</div>
+                <div class="problem-icon">&#x1F4B8;</div>
                 <h3>Death by Subscription</h3>
-                <p>$100 here, $500 there. Before you know it, you're spending thousands monthly on tools that don't even work together.</p>
+                <p>$100 here, $500 there. Thousands monthly on tools that don't work together and hold your data hostage.</p>
             </div>
             <div class="problem-card">
-                <div class="problem-icon">🔒</div>
+                <div class="problem-icon">&#x1F512;</div>
                 <h3>No Data Control</h3>
-                <p>Your data is locked behind expensive subscriptions. Your strategies in corporate clouds. Your movement's future in someone else's hands.</p>
+                <p>Your strategies in corporate clouds. Your movement's future in someone else's hands. Export? Good luck.</p>
             </div>
             <div class="problem-card">
-                <div class="problem-icon">📵</div>
+                <div class="problem-icon">&#x1F4F5;</div>
                 <h3>Not Mobile-Ready</h3>
-                <p>Desktop-first tools that barely work on phones. Canvassers struggling with tiny text and broken interfaces.</p>
+                <p>Desktop-first tools that barely work on phones. Canvassers struggling with tiny text and broken interfaces in the field.</p>
             </div>
             <div class="problem-card">
-                <div class="problem-icon">🏢</div>
+                <div class="problem-icon">&#x1F3E2;</div>
                 <h3>Foreign Dependencies</h3>
                 <p>US companies with US regulations. Your Canadian campaign data subject to foreign laws and surveillance.</p>
             </div>
@@ -1393,565 +1766,703 @@
     </div>
 </section>
 
-<!-- Solution Section -->
-<section class="solution-section" id="features">
-    <div class="section-content">
-        <div class="section-header">
-            <h2>Political Documentation That Works</h2>
-            <p>Everything your team needs, instantly searchable, always accessible, and easy to communicate</p>
+<!-- ============================================
+     FEATURE NETWORK
+     ============================================ -->
+<section class="section feature-network" id="features">
+    <div class="container">
+        <div class="section-header reveal">
+            <h2>The Network</h2>
+            <p>26 tools connected &mdash; each node strengthens the whole</p>
         </div>
 
-        <div class="solution-showcase">
-            <div class="showcase-content">
-                <h3>Communicate on Scale</h3>
-                <p>Full email and messenger campaign systems with unlimited users</p>
-                <ul class="feature-list">
-                    <li>Drop in replacement for mailchimp, sendgrid, etc.</li>
-                    <li>Track emails, clicks, and user actions</li>
-                    <li>Unlimited contact, asset, and file storage</li>
-                    <li>Compatible with all major email providers</li>
-                    <li>Fully extensible with API's & webhooks</li>
-                </ul>
+        <!-- ====== BRANCH 1: Communication ====== -->
+        <div class="branch branch-comm" data-branch="comm">
+            <div class="branch-header reveal">
+                <div class="branch-icon comm">&#x1F4E8;</div>
+                <div class="branch-title">
+                    <h3>Communication</h3>
+                    <p>Email campaigns, newsletters, advocacy, and public engagement</p>
+                </div>
             </div>
-            <div class="screenshot-placeholder">
-                <img src="assets/listmonk.png" alt="Phone showing mobile-optimized interface with large touch targets, clear typography, and instant search results" class="mobile-screenshot">
-            </div>
-        </div>
-        
-        <div class="solution-showcase">
-            <div class="showcase-content">
-                <h3>Mobile-First Everything</h3>
-                <p>Built for phones first, because that's what your supporters carry. Every feature, every interface, optimized for one-handed use in the field.</p>
-                <ul class="feature-list">
-                    <li>Touch-optimized interfaces</li>
-                    <li>Offline-capable after first load</li>
-                    <li>Simple, easy to read, and clear buttons</li>
-                    <li>One-thumb navigation</li>
-                    <li>Instant load times</li>
-                </ul>
-            </div>
-            <div class="screenshot-placeholder">
-                <img src="assets/mobile_generic_view.png" alt="Phone showing mobile-optimized interface with large touch targets, clear typography, and instant search results" class="mobile-screenshot">
-            </div>
-        </div>
-
-        <div class="solution-showcase">
-            <div class="showcase-content">
-                <h3>Your Data, Your Servers, Your Rules</h3>
-                <p>Complete Data Ownership. Run it on Canadian soil, in your office, or anywhere you trust. No foreign surveillance, no corporate access, no compromises.</p>
-                <ul class="feature-list">
-                    <li>100% self-hosted infrastructure</li>
-                    <li>Canadian data residency</li>
-                    <li>Complete export capabilities</li>
-                    <li>No vendor lock-in ever</li>
-                    <li>Privacy-first architecture</li>
-                </ul>
-            </div>
-            <div class="screenshot-placeholder">
-                <img src="assets/homepage_square.png" alt="Server dashboard showing Canadian hosting location, data ownership controls, and privacy settings" class="mobile-screenshot">
+            <div class="nodes-grid stagger">
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4EC;</div>
+                        <h4>Listmonk Newsletters</h4>
+                    </div>
+                    <p>Full newsletter platform with subscriber management, templates, and analytics. Drop-in replacement for Mailchimp.</p>
+                    <div class="node-tags"><span class="node-tag">Unlimited subscribers</span><span class="node-tag">Templates</span><span class="node-tag">Analytics</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F3AF;</div>
+                        <h4>Influence Campaigns</h4>
+                    </div>
+                    <p>Postal code to representative lookup. Automated advocacy emails to elected officials with tracking and response collection.</p>
+                    <div class="node-tags"><span class="node-tag">Rep lookup</span><span class="node-tag">BullMQ queue</span><span class="node-tag">Tracking</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x2709;</div>
+                        <h4>Email Templates</h4>
+                    </div>
+                    <p>GrapesJS visual email editor with variable substitution, versioning, and instant preview. Build once, send everywhere.</p>
+                    <div class="node-tags"><span class="node-tag">Visual editor</span><span class="node-tag">Variables</span><span class="node-tag">Versioning</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4AC;</div>
+                        <h4>Response Wall</h4>
+                    </div>
+                    <p>Public response collection with moderation, upvoting, and verification. Showcase supporter voices on your campaigns.</p>
+                    <div class="node-tags"><span class="node-tag">Moderation</span><span class="node-tag">Upvoting</span><span class="node-tag">Verification</span></div>
+                </div>
             </div>
         </div>
 
-        <div class="solution-showcase">
-            <div class="showcase-content">
-                <h3>Instant Search Everything</h3>
-                <p>Your entire campaign knowledge base at your fingertips. Policy positions, talking points, FAQs - all searchable in milliseconds.</p>
-                <ul class="feature-list">
-                    <li>Full-text search across all documentation</li>
-                    <li>Smart categorization and tagging</li>
-                    <li>Works offline after first load</li>
-                    <li>Mobile-optimized interface</li>
-                </ul>
+        <!-- ====== BRANCH 2: Mapping & Canvassing ====== -->
+        <div class="branch branch-map" data-branch="map">
+            <div class="branch-header reveal">
+                <div class="branch-icon map">&#x1F5FA;</div>
+                <div class="branch-title">
+                    <h3>Mapping &amp; Canvassing</h3>
+                    <p>GPS tracking, door-to-door canvassing, geographic organization</p>
+                </div>
             </div>
-            <div class="screenshot-placeholder">
-                <img src="assets/search_square.png" alt="Mobile view showing instant search results for healthcare policy with highlighted snippets and quick access buttons" class="mobile-screenshot">
-            </div>
-        </div>
-
-        <div class="solution-showcase">
-            <div class="showcase-content">
-                <h3>Interactive Canvassing Maps</h3>
-                <p>See everything about a neighborhood before you knock. Previous interactions, support levels, local issues - all on one map.</p>
-                <ul class="feature-list">
-                    <li>Real-time location tracking</li>
-                    <li>Color-coded support levels</li>
-                    <li>Add notes directly from the field</li>
-                    <li>Track door knocks & interactions</li>
-                </ul>
-            </div>
-            <div class="screenshot-placeholder">
-                <img src="assets/map_square.gif" alt="Map interface showing color-coded houses, with popup showing voter details and previous interaction history" class="mobile-screenshot">
-            </div>
-        </div>
-
-        <div class="solution-showcase">
-            <div class="showcase-content">
-                <h3>Living Documentation</h3>
-                <p>Your campaign evolves daily. Your documentation should too. Update once, everyone gets it instantly.</p>
-                <ul class="feature-list">
-                    <li>Real-time collaborative editing</li>
-                    <li>Version control and history</li>
-                    <li>Automatic mobile optimization</li>
-                    <li>Beautiful, branded output</li>
-                    <li>Thousands of plugins available</li>
-                    <li>Local AI</li>
-                </ul>
-            </div>
-            <div class="screenshot-placeholder">
-                <img src="assets/coder_square.png" alt="Split view showing markdown editor on left, live preview on right with campaign branding" class="mobile-screenshot">
-            </div>
-        </div>
-
-        <div class="solution-showcase">
-            <div class="showcase-content">
-                <h3>Beautiul Websites</h3>
-                <p>Build and deploy beautiful websites & documentation using the tools already used by the worlds largest organizations.</p>
-                <ul class="feature-list">
-                    <li>Social media cards</li>
-                    <li>Fully customizable</li>
-                    <li>Custom pages and landers</li>
-                    <li>Integrated blogging</li>
-                    <li>Supports 60+ languages</li>
-                </ul>
-            </div>
-            <div class="screenshot-placeholder">
-                <img src="assets/built.png" alt="Map interface showing color-coded houses, with popup showing voter details and previous interaction history" class="mobile-screenshot">
+            <div class="nodes-grid stagger">
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F30D;</div>
+                        <h4>Interactive Map</h4>
+                    </div>
+                    <p>Leaflet-powered map with multi-provider geocoding, color-coded markers, cuts overlay, and fullscreen mode.</p>
+                    <div class="node-tags"><span class="node-tag">6 geocode providers</span><span class="node-tag">Leaflet</span><span class="node-tag">Clustering</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F6B6;</div>
+                        <h4>GPS Canvassing</h4>
+                    </div>
+                    <p>Full-screen mobile canvass map with real-time GPS, walking route algorithm, visit recording, and outcome tracking.</p>
+                    <div class="node-tags"><span class="node-tag">GPS tracking</span><span class="node-tag">Walking routes</span><span class="node-tag">Mobile-first</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x2702;</div>
+                        <h4>Polygon Cuts</h4>
+                    </div>
+                    <p>Draw geographic boundaries on the map. Assign locations to cuts for organized canvassing territories.</p>
+                    <div class="node-tags"><span class="node-tag">Drawing mode</span><span class="node-tag">Point-in-polygon</span><span class="node-tag">Spatial queries</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4C5;</div>
+                        <h4>Volunteer Shifts</h4>
+                    </div>
+                    <p>Shift scheduling with public signup, confirmation emails, cut assignment, and capacity management.</p>
+                    <div class="node-tags"><span class="node-tag">Public signup</span><span class="node-tag">Email confirm</span><span class="node-tag">Cut assignment</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4CB;</div>
+                        <h4>Walk Sheets</h4>
+                    </div>
+                    <p>Printable walk sheet forms with QR codes for each cut. Take the field data offline with printed reports.</p>
+                    <div class="node-tags"><span class="node-tag">QR codes</span><span class="node-tag">Printable</span><span class="node-tag">Cut reports</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F1E8;&#x1F1E6;</div>
+                        <h4>NAR Import</h4>
+                    </div>
+                    <p>Import Canadian National Address Register data with province/city/postal filtering, coordinate projection, and streaming.</p>
+                    <div class="node-tags"><span class="node-tag">2025 format</span><span class="node-tag">Proj4</span><span class="node-tag">Streaming</span></div>
+                </div>
             </div>
         </div>
 
-        <div class="solution-showcase">
-            <div class="showcase-content">
-                <h3>Connect Albertans to Their Representatives</h3>
-                <p>Help Alberta residents take action by connecting them directly with their elected officials at all government levels. Perfect for advocacy campaigns and issue-based organizing.</p>
-                <ul class="feature-list">
-                    <li>Postal code lookup for federal, provincial & municipal representatives</li>
-                    <li>Create unlimited advocacy campaigns with custom email templates</li>
-                    <li>Track engagement metrics and email delivery</li>
-                    <li>Smart caching for fast performance</li>
-                    <li>Mobile-first design for on-the-go advocacy</li>
-                    <li>Safe email testing mode for development</li>
-                </ul>
+        <!-- ====== BRANCH 3: Content & Media ====== -->
+        <div class="branch branch-content" data-branch="content">
+            <div class="branch-header reveal">
+                <div class="branch-icon content">&#x1F3AC;</div>
+                <div class="branch-title">
+                    <h3>Content &amp; Media</h3>
+                    <p>Video library, page builder, documentation, and web IDE</p>
+                </div>
             </div>
-            <div class="screenshot-placeholder">
-                [Insert photo: Screenshot of Influence app showing representative lookup results with contact cards for MP, MLA, and City Councillor, with "Send Email" buttons]
+            <div class="nodes-grid stagger">
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4F9;</div>
+                        <h4>Video Library</h4>
+                    </div>
+                    <p>Upload, manage, and share videos with FFprobe metadata extraction, scheduled publishing, analytics, and a public gallery.</p>
+                    <div class="node-tags"><span class="node-tag">Analytics</span><span class="node-tag">Scheduling</span><span class="node-tag">10GB uploads</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F3A8;</div>
+                        <h4>Landing Page Builder</h4>
+                    </div>
+                    <p>GrapesJS drag-and-drop page editor with block library, custom components, and instant public publishing at /p/slug.</p>
+                    <div class="node-tags"><span class="node-tag">Drag &amp; drop</span><span class="node-tag">Block library</span><span class="node-tag">Instant publish</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4D6;</div>
+                        <h4>MkDocs Documentation</h4>
+                    </div>
+                    <p>Material-themed documentation site with full-text search, blog, social cards, and Jinja2 template overrides.</p>
+                    <div class="node-tags"><span class="node-tag">Material theme</span><span class="node-tag">Lunr search</span><span class="node-tag">Blog</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4BB;</div>
+                        <h4>Code Server</h4>
+                    </div>
+                    <p>Full VS Code in the browser. Edit configuration, templates, and code from anywhere without SSH.</p>
+                    <div class="node-tags"><span class="node-tag">VS Code</span><span class="node-tag">Browser IDE</span><span class="node-tag">Extensions</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ====== BRANCH 4: Data & Automation ====== -->
+        <div class="branch branch-data" data-branch="data">
+            <div class="branch-header reveal">
+                <div class="branch-icon data">&#x1F4CA;</div>
+                <div class="branch-title">
+                    <h3>Data &amp; Automation</h3>
+                    <p>Database browsing, workflow automation, version control, and utilities</p>
+                </div>
+            </div>
+            <div class="nodes-grid stagger">
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F5C4;</div>
+                        <h4>NocoDB</h4>
+                    </div>
+                    <p>Airtable-alternative database browser. Browse, filter, and export your campaign data through a spreadsheet-like interface.</p>
+                    <div class="node-tags"><span class="node-tag">Read-only</span><span class="node-tag">Filters</span><span class="node-tag">Export</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x26A1;</div>
+                        <h4>n8n Workflows</h4>
+                    </div>
+                    <p>Visual workflow automation. Connect APIs, trigger actions, and build custom integrations without code.</p>
+                    <div class="node-tags"><span class="node-tag">Visual builder</span><span class="node-tag">400+ integrations</span><span class="node-tag">Webhooks</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4E6;</div>
+                        <h4>Gitea</h4>
+                    </div>
+                    <p>Self-hosted Git repository. Version control for your campaign code, configs, and documentation.</p>
+                    <div class="node-tags"><span class="node-tag">Git hosting</span><span class="node-tag">Issues</span><span class="node-tag">CI/CD</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4F1;</div>
+                        <h4>Mini QR</h4>
+                    </div>
+                    <p>QR code generator for walk sheets, campaign materials, and event signage. Instant PNG generation.</p>
+                    <div class="node-tags"><span class="node-tag">PNG output</span><span class="node-tag">Embeddable</span><span class="node-tag">Public API</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ====== BRANCH 5: DevOps & Security ====== -->
+        <div class="branch branch-devops" data-branch="devops">
+            <div class="branch-header reveal">
+                <div class="branch-icon devops">&#x1F6E1;</div>
+                <div class="branch-title">
+                    <h3>DevOps &amp; Security</h3>
+                    <p>Tunnel management, monitoring, security hardening, and backups</p>
+                </div>
+            </div>
+            <div class="nodes-grid stagger">
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F310;</div>
+                        <h4>Pangolin Tunnel</h4>
+                    </div>
+                    <p>Expose your self-hosted services to the internet without port forwarding. Newt container integration with automatic SSL.</p>
+                    <div class="node-tags"><span class="node-tag">No port-forward</span><span class="node-tag">Auto SSL</span><span class="node-tag">Newt</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4C8;</div>
+                        <h4>Prometheus + Grafana</h4>
+                    </div>
+                    <p>12 custom metrics, 3 dashboards, alert rules, and service health monitoring. Full observability stack.</p>
+                    <div class="node-tags"><span class="node-tag">12 metrics</span><span class="node-tag">3 dashboards</span><span class="node-tag">Alerts</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F50F;</div>
+                        <h4>Security Hardened</h4>
+                    </div>
+                    <p>13-finding security audit addressed. JWT rotation, rate limiting, XSS prevention, encrypted secrets, HSTS headers.</p>
+                    <div class="node-tags"><span class="node-tag">Audit complete</span><span class="node-tag">RBAC</span><span class="node-tag">Encryption</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4BE;</div>
+                        <h4>Automated Backups</h4>
+                    </div>
+                    <p>PostgreSQL dumps, Listmonk data, uploads archive, and optional S3 upload. One-command backup script.</p>
+                    <div class="node-tags"><span class="node-tag">PostgreSQL</span><span class="node-tag">S3 optional</span><span class="node-tag">Scripted</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ====== BRANCH 6: Data Sovereignty ====== -->
+        <div class="branch branch-sovereignty" data-branch="sovereignty">
+            <div class="branch-header reveal">
+                <div class="branch-icon sovereignty">&#x1F1E8;&#x1F1E6;</div>
+                <div class="branch-title">
+                    <h3>Data Sovereignty</h3>
+                    <p>Canadian-built, privacy-first, no foreign surveillance, no lock-in</p>
+                </div>
+            </div>
+            <div class="nodes-grid stagger">
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F3E0;</div>
+                        <h4>Canadian Residency</h4>
+                    </div>
+                    <p>Built in Edmonton, Alberta. Hosted on Canadian soil. Subject only to Canadian law. No Patriot Act exposure.</p>
+                    <div class="node-tags"><span class="node-tag">Alberta-built</span><span class="node-tag">Canadian law</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F513;</div>
+                        <h4>No Lock-in</h4>
+                    </div>
+                    <p>Export everything anytime. Standard PostgreSQL database, standard file formats. Switch away whenever you want.</p>
+                    <div class="node-tags"><span class="node-tag">Full export</span><span class="node-tag">Standard formats</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F6E1;</div>
+                        <h4>Privacy First</h4>
+                    </div>
+                    <p>No analytics tracking your users. No corporate data mining. Your supporters' data protected by architecture, not policy.</p>
+                    <div class="node-tags"><span class="node-tag">No tracking</span><span class="node-tag">By design</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F441;</div>
+                        <h4>No Surveillance</h4>
+                    </div>
+                    <p>No NSA. No FISA courts. No corporate oversight. Complete operational security for your political organizing.</p>
+                    <div class="node-tags"><span class="node-tag">Zero surveillance</span><span class="node-tag">OpSec</span></div>
+                </div>
             </div>
         </div>
 
     </div>
 </section>
 
-<!-- Power Tools Section -->
-<section class="tools-section" id="tools">
-    <div class="section-content">
-        <div class="section-header">
-            <h2>Your Complete Campaign Power Tool Suite</h2>
-            <p>Everything works together. No integrations needed. No monthly fees.</p>
+<!-- ============================================
+     LIVE SITES
+     ============================================ -->
+<section class="section live-sites" id="live-sites">
+    <div class="container">
+        <div class="section-header reveal">
+            <h2>Living Network</h2>
+            <p>Real sites powered by Changemaker Lite in production today</p>
         </div>
-        
-        <div style="position: relative; padding-top: 56.25%; margin: 2rem 0;">
-            <iframe
-    src="https://customer-1ebw5tv06sxrrq32.cloudflarestream.com/33e0b6033cbc3c22d91df18ba867fe95/iframe?muted=true&preload=true&loop=true&autoplay=true&poster=https%3A%2F%2Fcustomer-1ebw5tv06sxrrq32.cloudflarestream.com%2F33e0b6033cbc3c22d91df18ba867fe95%2Fthumbnails%2Fthumbnail.jpg%3Ftime%3D%26height%3D600"
-    loading="lazy"
-    style="border: none; position: absolute; top: 0; left: 0; height: 100%; width: 100%;"
-    allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture;"
-    allowfullscreen="true"
-  ></iframe>
-</div>
-        
-        <div class="tools-grid">
-            <div class="tool-card">
-                <div class="tool-header">
-                    <div class="tool-icon">📝</div>
-                    <div>
-                        <h3>Smart Documentation Hub</h3>
-                        <div class="tool-description">MkDocs + Code Server</div>
-                 mkdocs/docs/blog   </div>
+        <div class="sites-grid stagger">
+            <a href="https://pridecorner.ca/" target="_blank" rel="noopener" class="site-card">
+                <div class="site-icon">&#x1F3F3;&#xFE0F;&#x200D;&#x1F308;</div>
+                <div>
+                    <div class="site-name">Pride Corner</div>
+                    <div class="site-desc">Community hub for LGBTQ+ advocacy and resources</div>
+                    <div class="site-status">&#x2713; Live</div>
                 </div>
-                <p>Create beautiful, searchable documentation that your team will actually use.</p>
-                <ul class="tool-features">
-                    <li>Instant search across everything</li>
-                    <li>Mobile-first responsive design</li>
-                    <li>Automatic table of contents</li>
-                    <li>Deep linking to any section</li>
-                </ul>
-                <div class="tool-cta">
-                    <a href="/services/mkdocs/" class="btn-secondary">Learn More</a>
-                    <a href="/services/code-server/" class="btn-secondary">Code Server</a>
+            </a>
+            <a href="https://publicinterestalberta.org/" target="_blank" rel="noopener" class="site-card">
+                <div class="site-icon">&#x1F3DB;</div>
+                <div>
+                    <div class="site-name">Public Interest Alberta</div>
+                    <div class="site-desc">Policy advocacy and democratic engagement</div>
+                    <div class="site-status">&#x2713; Live</div>
                 </div>
-            </div>
+            </a>
+            <a href="https://freealberta.org/" target="_blank" rel="noopener" class="site-card">
+                <div class="site-icon">&#x270A;</div>
+                <div>
+                    <div class="site-name">Free Alberta</div>
+                    <div class="site-desc">Fighting for equitable access to food and systemic policy change for all Albertans</div>
+                    <div class="site-status">&#x2713; Live</div>
+                </div>
+            </a>
+            <a href="https://lindalindsay.org/" target="_blank" rel="noopener" class="site-card">
+                <div class="site-icon">&#x1F5F3;</div>
+                <div>
+                    <div class="site-name">Linda Lindsay</div>
+                    <div class="site-desc">Progressive political campaign platform</div>
+                    <div class="site-status">&#x2713; Live</div>
+                </div>
+            </a>
+            <a href="https://albertademocracytaskforce.org/" target="_blank" rel="noopener" class="site-card">
+                <div class="site-icon">&#x1F91D;</div>
+                <div>
+                    <div class="site-name">Alberta Democracy Taskforce</div>
+                    <div class="site-desc">Defending democratic rights and freedoms</div>
+                    <div class="site-status">&#x2713; Live</div>
+                </div>
+            </a>
+            <a href="https://bnkops.com/" target="_blank" rel="noopener" class="site-card featured">
+                <div class="site-icon">&#x26A1;</div>
+                <div>
+                    <div class="site-name">BNKops</div>
+                    <div class="site-desc">Liberation technology and hosting services</div>
+                    <div class="site-status">&#x2713; Live</div>
+                </div>
+            </a>
+        </div>
 
-            <div class="tool-card">
-                <div class="tool-header">
-                    <div class="tool-icon">🗺️</div>
-                    <div>
-                        <h3>BNKops Map</h3>
-                        <div class="tool-description">Interactive Canvassing System</div>
-                    </div>
-                </div>
-                <p>Turn voter data into visual intelligence your canvassers can use.</p>
-                <ul class="tool-features">
-                    <li>Real-time GPS tracking</li>
-                    <li>Support level heat maps</li>
-                    <li>Instant data entry</li>
-                    <li>Offline-capable</li>
-                </ul>
-                <div class="tool-cta">
-                    <a href="/services/map/" class="btn-secondary">Learn More</a>
-                </div>
+        <div class="live-stats stagger">
+            <div class="live-stat">
+                <div class="live-stat-value">6+</div>
+                <div class="live-stat-label">Live Sites</div>
             </div>
-
-            <div class="tool-card">
-                <div class="tool-header">
-                    <div class="tool-icon">📊</div>
-                    <div>
-                        <h3>Voter Database</h3>
-                        <div class="tool-description">NocoDB Spreadsheet Interface</div>
-                    </div>
-                </div>
-                <p>Manage voter data like a spreadsheet, access it like a database.</p>
-                <ul class="tool-features">
-                    <li>Familiar Excel-like interface</li>
-                    <li>Custom forms for data entry</li>
-                    <li>Advanced filtering & search</li>
-                    <li>API access for automation</li>
-                </ul>
-                <div class="tool-cta">
-                    <a href="/services/nocodb/" class="btn-secondary">Learn More</a>
-                </div>
+            <div class="live-stat">
+                <div class="live-stat-value">24/7</div>
+                <div class="live-stat-label">Uptime</div>
             </div>
-
-            <div class="tool-card">
-                <div class="tool-header">
-                    <div class="tool-icon">📧</div>
-                    <div>
-                        <h3>Email Command Center</h3>
-                        <div class="tool-description">Listmonk Email Platform</div>
-                    </div>
-                </div>
-                <p>Professional email & messenger campaigns without the professional price tag.</p>
-                <ul class="tool-features">
-                    <li>Unlimited subscribers</li>
-                    <li>Beautiful templates</li>
-                    <li>Open & click tracking</li>
-                    <li>Automated sequences</li>
-                </ul>
-                <div class="tool-cta">
-                    <a href="/services/listmonk/" class="btn-secondary">Learn More</a>
-                </div>
+            <div class="live-stat">
+                <div class="live-stat-value">$0</div>
+                <div class="live-stat-label">Monthly Fees</div>
             </div>
-
-            <div class="tool-card">
-                <div class="tool-header">
-                    <div class="tool-icon">🤖</div>
-                    <div>
-                        <h3>Campaign Automation</h3>
-                        <div class="tool-description">n8n Workflow Engine</div>
-                    </div>
-                </div>
-                <p>Automate repetitive tasks so your team can focus on voters.</p>
-                <ul class="tool-features">
-                    <li>Visual workflow builder</li>
-                    <li>Connect any service</li>
-                    <li>Trigger-based automation</li>
-                    <li>No coding required</li>
-                </ul>
-                <div class="tool-cta">
-                    <a href="/services/n8n/" class="btn-secondary">Learn More</a>
-                </div>
-            </div>
-
-            <div class="tool-card">
-                <div class="tool-header">
-                    <div class="tool-icon">🗃️</div>
-                    <div>
-                        <h3>Version Control</h3>
-                        <div class="tool-description">Gitea Repository</div>
-                    </div>
-                </div>
-                <p>Track changes, collaborate safely, and never lose work again.</p>
-                <ul class="tool-features">
-                    <li>Full version history</li>
-                    <li>Collaborative editing</li>
-                    <li>Backup everything</li>
-                    <li>Roll back changes</li>
-                </ul>
-                <div class="tool-cta">
-                    <a href="/services/gitea/" class="btn-secondary">Learn More</a>
-                </div>
-            </div>
-
-            <div class="tool-card">
-                <div class="tool-header">
-                    <div class="tool-icon">🏛️</div>
-                    <div>
-                        <h3>Influence Campaign Tool</h3>
-                        <div class="tool-description">Representative Advocacy Platform</div>
-                    </div>
-                </div>
-                <p>Connect Alberta residents with their elected officials for effective advocacy campaigns.</p>
-                <ul class="tool-features">
-                    <li>Multi-level representative lookup</li>
-                    <li>Campaign management dashboard</li>
-                    <li>Email tracking & analytics</li>
-                    <li>Custom campaign templates</li>
-                </ul>
-                <div class="tool-cta">
-                    <a href="/build/influence/" class="btn-secondary">Learn More</a>
-                </div>
+            <div class="live-stat">
+                <div class="live-stat-value">100%</div>
+                <div class="live-stat-label">Data Ownership</div>
             </div>
         </div>
     </div>
 </section>
 
-<!-- Data Ownership Section -->
-<section class="sovereignty-section" id="sovereignty">
-    <div class="section-content">
-        <div class="section-header">
-            <h2>Canadian Tech for Canadian Campaigns</h2>
-            <p>Why trust your movement's future to foreign corporations?</p>
+<!-- ============================================
+     PRICING
+     ============================================ -->
+<section class="section" id="pricing">
+    <div class="container">
+        <div class="section-header reveal">
+            <h2>Pricing</h2>
+            <p>No hidden fees. No usage limits. No surprises. Self-host Free Forever</p>
         </div>
-        
-        <div class="sovereignty-grid">
-            <div class="sovereignty-card">
-                <div class="sovereignty-icon">🇨🇦</div>
-                <h3>100% Canadian</h3>
-                <p>Built in Edmonton, Alberta. Supported by Canadian developers. Hosted on Canadian soil. Subject only to Canadian law.</p>
-            </div>
-            <div class="sovereignty-card">
-                <div class="sovereignty-icon">🔐</div>
-                <h3>True Ownership</h3>
-                <p>Your data never leaves your control. Export everything anytime. No algorithms, no surveillance, no corporate oversight.</p>
-            </div>
-            <div class="sovereignty-card">
-                <div class="sovereignty-icon">🛡️</div>
-                <h3>Privacy First</h3>
-                <p>Built to respect privacy from day one. Your supporters' data protected by design, not by policy.</p>
-            </div>
-        </div>
-        
-        <div class="comparison-visual">
-            <h3>The Sovereignty Difference</h3>
-            <div class="comparison-grid">
-                <div class="comparison-item">
-                    <h4>US Corporate Platforms</h4>
-                    <ul class="comparison-list bad">
-                        <li>❌ Subject to Patriot Act</li>
-                        <li>❌ NSA surveillance</li>
-                        <li>❌ Corporate data mining</li>
-                        <li>❌ Foreign jurisdiction</li>
-                    </ul>
-                </div>
-                <div class="comparison-item">
-                    <h4>Changemaker Lite</h4>
-                    <ul class="comparison-list good">
-                        <li>✅ Canadian sovereignty</li>
-                        <li>✅ Zero surveillance</li>
-                        <li>✅ Complete privacy</li>
-                        <li>✅ Your servers, your rules</li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
 
-<!-- Pricing Section -->
-<section class="pricing-section" id="pricing">
-    <div class="section-content">
-        <div class="section-header">
-            <h2>Simple, Transparent Pricing</h2>
-            <p>No hidden fees. No usage limits. No surprises.</p>
-        </div>
-        
-        <div class="pricing-grid">
+        <div class="pricing-grid stagger">
             <div class="pricing-card">
-                <div class="pricing-header">
-                    <h3>Self-Hosted</h3>
-                    <div class="price">$0</div>
-                    <div class="price-period">forever</div>
-                </div>
+                <h3>Self-Hosted</h3>
+                <div class="price">$0</div>
+                <div class="price-period">forever</div>
                 <ul class="pricing-features">
-                    <li>✓ All 11 campaign tools</li>
-                    <li>✓ Unlimited users</li>
-                    <li>✓ Unlimited data</li>
-                    <li>✓ Complete documentation</li>
-                    <li>✓ Community support</li>
-                    <li>✓ Your infrastructure</li>
-                    <li>✓ 100% open source</li>
+                    <li>All 26 campaign tools</li>
+                    <li>Unlimited users &amp; data</li>
+                    <li>Complete documentation</li>
+                    <li>Community support</li>
+                    <li>Your infrastructure</li>
+                    <li>100% open source</li>
                 </ul>
-                <a href="/build" class="btn-secondary">Installation Guide</a>
-                <p class="pricing-note">Perfect for tech-savvy campaigns</p>
+                <a href="/v2/getting-started/quick-start/" class="btn-secondary" style="width:100%;justify-content:center;">Installation Guide</a>
+                <p class="pricing-note">For tech-savvy campaigns</p>
             </div>
-            
             <div class="pricing-card featured">
                 <div class="pricing-badge">Most Popular</div>
-                <div class="pricing-header">
-                    <h3>Pre-Configured Server</h3>
-                    <div class="price">Contact</div>
-                    <div class="price-period">for pricing</div>
-                </div>
+                <h3>Pre-Configured</h3>
+                <div class="price">Contact</div>
+                <div class="price-period">for pricing</div>
                 <ul class="pricing-features">
-                    <li>✓ Everything in Self-Hosted</li>
-                    <li>✓ Pre-installed & configured</li>
-                    <li>✓ Hardware included</li>
-                    <li>✓ 30-minute setup</li>
-                    <li>✓ Training included</li>
-                    <li>✓ Canadian support</li>
-                    <li>✓ Ongoing updates</li>
+                    <li>Everything in Self-Hosted</li>
+                    <li>Hardware included</li>
+                    <li>Pre-installed &amp; configured</li>
+                    <li>30-minute setup</li>
+                    <li>Training included</li>
+                    <li>Canadian support</li>
                 </ul>
-                <a href="https://bnkops.com/hardware" class="btn-primary">Get a Quote</a>
-                <p class="pricing-note">Ready to use out of the box</p>
+                <a href="https://bnkops.com/hardware" class="btn-primary" style="width:100%;justify-content:center;">Get a Quote</a>
+                <p class="pricing-note">Ready out of the box</p>
             </div>
-            
             <div class="pricing-card">
-                <div class="pricing-header">
-                    <h3>Managed Hosting</h3>
-                    <div class="price">Custom</div>
-                    <div class="price-period">monthly</div>
-                </div>
+                <h3>Managed Hosting</h3>
+                <div class="price">Custom</div>
+                <div class="price-period">monthly</div>
                 <ul class="pricing-features">
-                    <li>✓ We handle everything</li>
-                    <li>✓ Canadian data centers</li>
-                    <li>✓ Daily backups</li>
-                    <li>✓ 24/7 monitoring</li>
-                    <li>✓ Security updates</li>
-                    <li>✓ Priority support</li>
-                    <li>✓ Still your data</li>
+                    <li>We handle everything</li>
+                    <li>Canadian data centres</li>
+                    <li>Daily backups</li>
+                    <li>24/7 monitoring</li>
+                    <li>Security updates</li>
+                    <li>Priority support</li>
                 </ul>
-                <a href="https://bnkops.com/contact" class="btn-secondary">Contact Sales</a>
+                <a href="https://bnkops.com/contact" class="btn-secondary" style="width:100%;justify-content:center;">Contact Sales</a>
                 <p class="pricing-note">For larger campaigns</p>
             </div>
         </div>
-        
-        <div class="cost-comparison">
+
+        <div class="cost-compare reveal">
             <h3>Compare Your Savings</h3>
-            <p>Average campaign using corporate tools: <strong>$1,200-$4,000/month</strong></p>
+            <p>Average campaign using corporate tools: <strong>$1,200&ndash;$4,000/month</strong></p>
             <p>Same capabilities with Changemaker Lite: <strong>$0 (self-hosted)</strong></p>
-            <a href="/cost-comparison" class="comparison-link">See detailed cost breakdown →</a>
+            <a href="/phil/cost-comparison/">See detailed cost breakdown &rarr;</a>
         </div>
     </div>
 </section>
 
-<!-- Integration Section -->
-<section class="integration-section" id="integration">
-    <div class="section-content">
-        <div class="section-header">
-            <h2>Everything Works Together</h2>
-            <p>One login. One system. Infinite possibilities.</p>
-        </div>
-        
-        <div class="integration-visual">
-            <div class="integration-diagram">
-            <div class="screenshot-placeholder">
-                <img src="assets/loop.png" alt="All systems communicate and build on one another" class="mobile-screenshot">
-            </div>
-            </div>
-            <p style="margin-top: 2rem; color: var(--text-light); font-size: 0.875rem;">
-                🎯 30-minute setup • 🔒 Your data stays yours • 🚀 No monthly fees
-            </p>
-        </div>
-    </div>
-</section>
-
-<!-- Live Examples Section -->
-<section class="testimonial-section">
-    <div class="testimonial-content">
-        <h2>Real Sites, Real Results</h2>
-        <p style="text-align: center; margin-bottom: 3rem; color: var(--text-dark);">
-            Live sites powered by Changemaker Lite in production today
-        </p>
-        
-        <div class="live-sites-grid">
-            <a href="https://pridecorner.ca/" target="_blank" class="site-card">
-                <div class="site-icon">🏳️‍🌈</div>
-                <div class="site-content">
-                    <div class="site-name">Pride Corner</div>
-                    <div class="site-desc">Community hub for LGBTQ+ advocacy and resources</div>
-                    <div class="site-status">✓ Live</div>
-                </div>
-            </a>
-            
-            <a href="https://publicinterestalberta.org/" target="_blank" class="site-card">
-                <div class="site-icon">🏛️</div>
-                <div class="site-content">
-                    <div class="site-name">Public Interest Alberta</div>
-                    <div class="site-desc">Policy advocacy and democratic engagement</div>
-                    <div class="site-status">✓ Live</div>
-                </div>
-            </a>
-            
-            <a href="https://lindalindsay.org/" target="_blank" class="site-card">
-                <div class="site-icon">🗳️</div>
-                <div class="site-content">
-                    <div class="site-name">Linda Lindsay</div>
-                    <div class="site-desc">Progressive political campaign platform</div>
-                    <div class="site-status">✓ Live</div>
-                </div>
-            </a>
-            
-            <a href="https://albertademocracytaskforce.org/" target="_blank" class="site-card">
-                <div class="site-icon">🤝</div>
-                <div class="site-content">
-                    <div class="site-name">Alberta Democracy Taskforce</div>
-                    <div class="site-desc">Defending democratic rights and freedoms</div>
-                    <div class="site-status">✓ Live</div>
-                </div>
-            </a>
-            
-            <a href="https://bnkops.com/" target="_blank" class="site-card featured-site">
-                <div class="site-badge">Platform Provider</div>
-                <div class="site-icon">⚡</div>
-                <div class="site-content">
-                    <div class="site-name">BNKops</div>
-                    <div class="site-desc">Liberation technology and hosting services</div>
-                    <div class="site-status">✓ Live</div>
-                </div>
-            </a>
-        </div>
-        
-        <div class="proof-stats" style="margin-top: 3rem;">
-            <h3>Live Performance Metrics</h3>
-            <div class="stats-mini-grid">
-                <div class="mini-stat">
-                    <div class="stat-number">5+</div>
-                    <div class="stat-label">Live sites</div>
-                </div>
-                <div class="mini-stat">
-                    <div class="stat-number">24/7</div>
-                    <div class="stat-label">Uptime</div>
-                </div>
-                <div class="mini-stat">
-                    <div class="stat-number">$0</div>
-                    <div class="stat-label">Monthly fees</div>
-                </div>
-                <div class="mini-stat">
-                    <div class="stat-number">100%</div>
-                    <div class="stat-label">Data ownership</div>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-<!-- CTA Section -->
+<!-- ============================================
+     CTA
+     ============================================ -->
 <section class="cta-section" id="get-started">
-    <div class="cta-content">
-        <h2>Ready to Power Up Your Campaign?</h2>
-        <p>Join hundreds of campaigns using open-source tools to win elections and save money.</p>
+    <div class="cta-glow" aria-hidden="true"></div>
+    <!-- Background SVG removed — RootNetwork JS handles all connections -->
+    <div class="cta-content container reveal">
+        <h2>Ready to Grow Your Network?</h2>
+        <p>Join campaigns using open-source tools to build real political power.</p>
         <div class="cta-buttons">
-            <a href="mailto:cmlite@bnkops.ca?subject=Request%20to%20Chat%20-%20CMLITE&body=Hi%20CMlite%20Team%2C%20I%20would%20like%20to%20chat!%20Please%20send%20me%20a%20email%20back.%20Cheers%2C%20" class="btn-primary">Schedule a Chat</a>
-            <a href="/build" class="btn-secondary">Read Documentation</a>
+            <a href="mailto:cmlite@bnkops.ca?subject=Request%20to%20Chat%20-%20CMLITE&body=Hi%20CMlite%20Team%2C%20I%20would%20like%20to%20chat!%20Please%20send%20me%20a%20email%20back.%20Cheers%2C%20" class="btn-primary">Schedule a Chat <span aria-hidden="true">&rarr;</span></a>
+            <a href="/v2/" class="btn-secondary">Read Documentation</a>
         </div>
-        <p style="margin-top: 2rem; color: var(--text-light); font-size: 0.875rem;">
-            🎯 30-minute setup • 🔒 Your data stays yours • 🚀 No monthly fees
-        </p>
+        <div class="cta-meta">
+            <span>30-minute setup</span>
+            <span>Your data stays yours</span>
+            <span>No monthly fees</span>
+        </div>
     </div>
 </section>
 
+<!-- ============================================
+     FOOTER
+     ============================================ -->
+<footer class="footer" role="contentinfo">
+    <div class="container">
+        <div class="footer-grid">
+            <div class="footer-section">
+                <h4>Platform</h4>
+                <ul class="footer-links">
+                    <li><a href="#features">Features</a></li>
+                    <li><a href="#pricing">Pricing</a></li>
+                    <li><a href="#live-sites">Live Sites</a></li>
+                    <li><a href="/phil/cost-comparison/">Cost Comparison</a></li>
+                </ul>
+            </div>
+            <div class="footer-section">
+                <h4>Documentation</h4>
+                <ul class="footer-links">
+                    <li><a href="/v2/">V2 Docs</a></li>
+                    <li><a href="/v2/getting-started/quick-start/">Quick Start</a></li>
+                    <li><a href="/v2/architecture/">Architecture</a></li>
+                    <li><a href="/blog/">Blog</a></li>
+                </ul>
+            </div>
+            <div class="footer-section">
+                <h4>Community</h4>
+                <ul class="footer-links">
+                    <li><a href="https://gitea.bnkops.com/admin/changemaker.lite" target="_blank" rel="noopener">Source Code</a></li>
+                    <li><a href="/phil/">Philosophy</a></li>
+                    <li><a href="https://bnkops.com/" target="_blank" rel="noopener">BNKops</a></li>
+                    <li><a href="mailto:cmlite@bnkops.ca">Contact</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            &copy; 2024&ndash;2026 Bunker Operations. Built in Edmonton, Alberta. 100% open source.
+        </div>
+    </div>
+</footer>
+
+<!-- ============================================
+     SCRIPTS
+     ============================================ -->
 <script src="https://unpkg.com/lunr@2.3.9/lunr.min.js"></script>
-    
 <script>
-    // Inline MkDocs search implementation
+(function() {
+    'use strict';
+
+    /* ===========================================
+       THEME MANAGER
+       =========================================== */
+    const ThemeManager = {
+        init() {
+            const saved = localStorage.getItem('cmlite-theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            const theme = saved || (prefersDark ? 'dark' : 'light');
+            this.apply(theme);
+
+            const btn = document.getElementById('theme-toggle');
+            if (btn) {
+                btn.addEventListener('click', () => {
+                    const current = document.documentElement.getAttribute('data-theme');
+                    const next = current === 'dark' ? 'light' : 'dark';
+                    this.apply(next);
+                    localStorage.setItem('cmlite-theme', next);
+                });
+            }
+        },
+        apply(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+        }
+    };
+
+    /* ===========================================
+       MOBILE MENU
+       =========================================== */
+    const MobileMenu = {
+        init() {
+            const btn = document.getElementById('hamburger');
+            const menu = document.getElementById('mobile-menu');
+            if (!btn || !menu) return;
+
+            btn.addEventListener('click', () => {
+                const isOpen = menu.classList.toggle('open');
+                btn.querySelector('.icon-menu').style.display = isOpen ? 'none' : 'block';
+                btn.querySelector('.icon-close').style.display = isOpen ? 'block' : 'none';
+                document.body.style.overflow = isOpen ? 'hidden' : '';
+                btn.setAttribute('aria-label', isOpen ? 'Close menu' : 'Open menu');
+            });
+
+            // Close on link click
+            menu.querySelectorAll('a').forEach(a => {
+                a.addEventListener('click', () => {
+                    menu.classList.remove('open');
+                    btn.querySelector('.icon-menu').style.display = 'block';
+                    btn.querySelector('.icon-close').style.display = 'none';
+                    document.body.style.overflow = '';
+                });
+            });
+        }
+    };
+
+    /* ===========================================
+       HEADER SCROLL EFFECT
+       =========================================== */
+    const HeaderScroll = {
+        init() {
+            const header = document.querySelector('.header');
+            if (!header) return;
+            let ticking = false;
+            window.addEventListener('scroll', () => {
+                if (!ticking) {
+                    requestAnimationFrame(() => {
+                        header.classList.toggle('scrolled', window.scrollY > 30);
+                        ticking = false;
+                    });
+                    ticking = true;
+                }
+            }, { passive: true });
+        }
+    };
+
+    /* ===========================================
+       MYCELIUM ANIMATOR
+       =========================================== */
+    const MyceliumAnimator = {
+        init() {
+            const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            // Setup tendril lengths
+            document.querySelectorAll('.myc-tendril').forEach(path => {
+                try {
+                    const len = path.getTotalLength();
+                    if (prefersReduced) {
+                        path.style.strokeDasharray = 'none';
+                        path.style.strokeDashoffset = '0';
+                        path.classList.add('revealed');
+                    } else {
+                        path.style.strokeDasharray = len;
+                        path.style.strokeDashoffset = len;
+                    }
+                } catch(e) { /* non-path elements */ }
+            });
+
+            if (prefersReduced) return;
+
+            // Observe sections
+            const obs = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (!entry.isIntersecting) return;
+                    const section = entry.target;
+                    const sectionId = section.getAttribute('data-branch') ||
+                                      section.id ||
+                                      section.closest('[data-branch]')?.getAttribute('data-branch') ||
+                                      '';
+
+                    // Reveal tendrils
+                    const tendrils = section.querySelectorAll('.myc-tendril');
+                    tendrils.forEach((t, i) => {
+                        setTimeout(() => {
+                            t.classList.add('revealed');
+                            const len = parseFloat(t.style.strokeDasharray);
+                            if (len) {
+                                t.style.transition = `stroke-dashoffset ${1.2 + i * 0.3}s ease-out, opacity 0.4s ease`;
+                                t.style.strokeDashoffset = '0';
+                            }
+                        }, i * 200);
+                    });
+                });
+            }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+
+            // Observe branches and sections with SVGs
+            document.querySelectorAll('.branch, .hero, .problems, .live-sites, .cta-section, [id="pricing"]').forEach(el => {
+                obs.observe(el);
+            });
+        }
+    };
+
+    /* ===========================================
+       SCROLL REVEAL
+       =========================================== */
+    const ScrollReveal = {
+        init() {
+            const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (prefersReduced) {
+                document.querySelectorAll('.reveal, .stagger').forEach(el => el.classList.add('visible'));
+                document.querySelectorAll('.feature-node, .problem-card, .branch').forEach(el => el.classList.add('visible'));
+                return;
+            }
+
+            const obs = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                    }
+                });
+            }, { threshold: 0.1, rootMargin: '0px 0px -30px 0px' });
+
+            document.querySelectorAll('.reveal, .stagger, .feature-node, .problem-card, .branch').forEach(el => {
+                obs.observe(el);
+            });
+        }
+    };
+
+    /* ===========================================
+       SMOOTH SCROLL
+       =========================================== */
+    const SmoothScroll = {
+        init() {
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function(e) {
+                    const href = this.getAttribute('href');
+                    if (href === '#') return;
+                    const target = document.querySelector(href);
+                    if (target) {
+                        e.preventDefault();
+                        const offset = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--header-height')) || 64;
+                        const y = target.getBoundingClientRect().top + window.scrollY - offset - 16;
+                        window.scrollTo({ top: y, behavior: 'smooth' });
+                    }
+                });
+            });
+        }
+    };
+
+    /* ===========================================
+       MKDOCS SEARCH (Lunr.js)
+       =========================================== */
     class MkDocsSearch {
         constructor() {
             this.searchIndex = null;
@@ -1962,41 +2473,31 @@
 
         async initialize() {
             try {
-                // Try to load search index
                 const response = await fetch('search/search_index.json');
                 if (!response.ok) throw new Error('Failed to load search index');
-                
                 const searchData = await response.json();
-                
-                // Build Lunr index
+
                 this.searchIndex = lunr(function() {
                     this.ref('location');
                     this.field('title', { boost: 10 });
                     this.field('text');
-                    
-                    searchData.docs.forEach(doc => {
-                        this.add(doc);
-                    });
+                    searchData.docs.forEach(doc => { this.add(doc); });
                 });
-                
+
                 this.searchDocs = searchData.docs;
                 this.initialized = true;
-                return true;
             } catch (error) {
-                console.error('Failed to initialize search:', error);
-                return false;
+                console.error('Search init failed:', error);
             }
         }
 
         search(query) {
             if (!this.initialized || !query || query.length < 2) return [];
-            
             try {
                 const results = this.searchIndex.search(query);
                 return results.slice(0, 10).map(result => {
                     const doc = this.searchDocs.find(d => d.location === result.ref);
                     if (!doc) return null;
-                    
                     return {
                         ...doc,
                         score: result.score,
@@ -2004,8 +2505,7 @@
                         snippet: this.extractSnippet(doc.text, query)
                     };
                 }).filter(Boolean);
-            } catch (error) {
-                console.error('Search error:', error);
+            } catch (e) {
                 return [];
             }
         }
@@ -2014,181 +2514,390 @@
             const lowerText = text.toLowerCase();
             const lowerQuery = query.toLowerCase();
             const index = lowerText.indexOf(lowerQuery);
-            
-            if (index === -1) {
-                return text.substring(0, maxLength) + '...';
-            }
-
+            if (index === -1) return text.substring(0, maxLength) + '...';
             const start = Math.max(0, index - 50);
             const end = Math.min(text.length, index + query.length + 100);
             let snippet = text.substring(start, end);
-            
             if (start > 0) snippet = '...' + snippet;
             if (end < text.length) snippet = snippet + '...';
-            
-            // Highlight the search term
             const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
             snippet = snippet.replace(regex, '<mark>$1</mark>');
-            
             return snippet;
         }
     }
 
-    // Initialize search when page loads
-    document.addEventListener('DOMContentLoaded', async () => {
+    /* ===========================================
+       SEARCH WIRING
+       =========================================== */
+    async function initSearch() {
         const search = new MkDocsSearch();
         const searchInput = document.getElementById('docs-search-input');
         const searchResults = document.getElementById('docs-search-results');
+        if (!searchInput || !searchResults) return;
+
         const resultsContainer = searchResults.querySelector('.docs-search-results-list');
         const resultsCount = searchResults.querySelector('.results-count');
         const closeBtn = searchResults.querySelector('.close-results');
-        
-        // Initialize search index
+
         await search.initialize();
-        
-        // Handle search input
+
         searchInput.addEventListener('input', (e) => {
             clearTimeout(search.debounceTimeout);
             search.debounceTimeout = setTimeout(() => {
                 const query = e.target.value.trim();
-                
                 if (!query || query.length < 2) {
                     searchResults.style.display = 'none';
                     return;
                 }
-                
                 const results = search.search(query);
-                
                 if (results.length === 0) {
                     resultsContainer.innerHTML = '<div class="no-results">No results found</div>';
                     resultsCount.textContent = 'No results';
                 } else {
-                    resultsCount.textContent = `${results.length} result${results.length > 1 ? 's' : ''}`;
-                    resultsContainer.innerHTML = results.map(result => `
-                            <a href="${result.url}" class="search-result-item" style="text-decoration: none; display: block;">
-                                <div class="search-result-title">${result.title}</div>
-                                <div class="search-result-content">${result.snippet}</div>
-                            </a>
-                        `).join('');
-                    }
+                    resultsCount.textContent = results.length + ' result' + (results.length > 1 ? 's' : '');
+                    resultsContainer.innerHTML = results.map(r =>
+                        '<a href="' + r.url + '" class="search-result-item">' +
+                        '<div class="search-result-title">' + r.title + '</div>' +
+                        '<div class="search-result-content">' + r.snippet + '</div></a>'
+                    ).join('');
+                }
+                searchResults.style.display = 'block';
+            }, 300);
+        });
 
-                    searchResults.style.display = 'block';
-                }, 300);
-            });
-            
-            // Keyboard shortcuts
-            document.addEventListener('keydown', (e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-                    e.preventDefault();
-                    searchInput.focus();
-                    searchInput.select();
-                }
-                
-                if (e.key === 'Escape' && searchResults.style.display !== 'none') {
-                    searchResults.style.display = 'none';
-                    searchInput.value = '';
-                    searchInput.blur();
-                }
-            });
-            
-            // Close button
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+                e.preventDefault();
+                searchInput.focus();
+                searchInput.select();
+            }
+            if (e.key === 'Escape' && searchResults.style.display !== 'none') {
+                searchResults.style.display = 'none';
+                searchInput.value = '';
+                searchInput.blur();
+            }
+        });
+
+        if (closeBtn) {
             closeBtn.addEventListener('click', () => {
                 searchResults.style.display = 'none';
                 searchInput.value = '';
             });
-            
-            // Click outside to close
-            document.addEventListener('click', (e) => {
-                if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
-                    searchResults.style.display = 'none';
-                }
-            });
-        });
-</script>
-<script>
-    // Theme switcher logic
-    const themeToggle = document.getElementById('theme-toggle');
-    const body = document.body;
-
-    const applyTheme = (theme) => {
-        if (theme === 'dark') {
-            body.classList.add('dark');
-            themeToggle.checked = true;
-        } else {
-            body.classList.remove('dark');
-            themeToggle.checked = false;
         }
-    };
 
-    // Check for saved theme in localStorage
-    const savedTheme = localStorage.getItem('theme');
-    // Check for system preference
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-
-    if (savedTheme) {
-        applyTheme(savedTheme);
-    } else if (prefersDark) {
-        applyTheme('dark');
-    } else {
-        applyTheme('dark');
+        document.addEventListener('click', (e) => {
+            if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+                searchResults.style.display = 'none';
+            }
+        });
     }
 
-    themeToggle.addEventListener('change', () => {
-        if (themeToggle.checked) {
-            applyTheme('dark');
-            localStorage.setItem('theme', 'dark');
-        } else {
-            applyTheme('light');
-            localStorage.setItem('theme', 'light');
-        }
-    });
+    /* ===========================================
+       ROOT NETWORK — Branching tree from hero root to every card
+       =========================================== */
+    const RootNetwork = {
+        // Each section: selector, header, card selector, color, angle hint for root ball departure
+        sections: [
+            { sel: '.problems',                    headerSel: '.problems .section-header',              cardSel: '.problem-card',              color: '#F87171',  angle: -0.3 },
+            { sel: '.branch[data-branch="comm"]',   headerSel: '.branch[data-branch="comm"] .branch-header',   cardSel: '.feature-node',   color: '#C084FC',  angle: -0.15 },
+            { sel: '.branch[data-branch="map"]',    headerSel: '.branch[data-branch="map"] .branch-header',    cardSel: '.feature-node',   color: '#34D399',  angle: 0.15 },
+            { sel: '.branch[data-branch="content"]',headerSel: '.branch[data-branch="content"] .branch-header',cardSel: '.feature-node',   color: '#FB923C',  angle: -0.22 },
+            { sel: '.branch[data-branch="data"]',   headerSel: '.branch[data-branch="data"] .branch-header',   cardSel: '.feature-node',   color: '#22D3EE',  angle: 0.22 },
+            { sel: '.branch[data-branch="devops"]',  headerSel: '.branch[data-branch="devops"] .branch-header',  cardSel: '.feature-node', color: '#FBBF24',  angle: -0.08 },
+            { sel: '.branch[data-branch="sovereignty"]', headerSel: '.branch[data-branch="sovereignty"] .branch-header', cardSel: '.feature-node', color: '#F87171', angle: 0.08 },
+            { sel: '.live-sites',                   headerSel: '.live-sites .section-header',            cardSel: '.site-card',              color: '#8B5CF6',  angle: -0.12 },
+            { sel: '#pricing',                      headerSel: '#pricing .section-header',               cardSel: '.pricing-card, .cost-compare', color: '#C084FC', angle: 0.12 },
+            { sel: '.cta-section',                  headerSel: '.cta-section .cta-content',              cardSel: null,                      color: '#8B5CF6',  angle: 0 }
+        ],
 
-    // Add scroll effect to header
-    window.addEventListener('scroll', function() {
-        const header = document.querySelector('.header');
-        if (window.scrollY > 50) {
-            header.classList.add('scrolled');
-        } else {
-            header.classList.remove('scrolled');
-        }
-    });
+        tendrils: [],
+        _raf: null,
 
-    // Smooth scrolling for anchor links
-    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-        anchor.addEventListener('click', function (e) {
-            e.preventDefault();
-            const target = document.querySelector(this.getAttribute('href'));
-            if (target) {
-                target.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start'
-                });
+        // Total page height for tapering calculation
+        _pageH: 1,
+        _rootY: 0,
+
+        init() {
+            if (window.innerWidth <= 768) return;
+            this.drawAll();
+            this.startScroll();
+            let resizeTimer;
+            window.addEventListener('resize', () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(() => { this.drawAll(); this.updateScroll(); }, 300);
+            });
+        },
+
+        rand(seed) {
+            const x = Math.sin(seed * 9301 + 49297) * 49297;
+            return x - Math.floor(x);
+        },
+
+        // Compute stroke width based on distance from root — thicker near top, thinner toward bottom
+        taperSW(y, base) {
+            const progress = Math.max(0, Math.min(1, (y - this._rootY) / (this._pageH - this._rootY)));
+            // Taper: base at root, shrinks to 35% at page bottom
+            return base * (1 - progress * 0.65);
+        },
+
+        // Wavy multi-segment bezier
+        wavyPath(x0, y0, x1, y1, seed, ampScale) {
+            const dx = x1 - x0, dy = y1 - y0;
+            const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+            const perpX = -dy / dist, perpY = dx / dist;
+            const segs = Math.max(3, Math.min(6, Math.round(dist / 300)));
+            const amp = Math.min(dist * (ampScale || 0.08), 120);
+
+            let d = `M${x0.toFixed(1)},${y0.toFixed(1)}`;
+            let px = x0, py = y0;
+
+            for (let s = 1; s <= segs; s++) {
+                const t = s / segs;
+                let ex = x0 + dx * t, ey = y0 + dy * t;
+                if (s < segs) {
+                    const drift = (this.rand(seed + s * 7) - 0.5) * 2 * amp;
+                    ex += perpX * drift;
+                    ey += perpY * drift;
+                }
+                const w1 = (this.rand(seed + s * 13 + 1) - 0.5) * 2 * amp * 0.7;
+                const w2 = (this.rand(seed + s * 17 + 2) - 0.5) * 2 * amp * 0.7;
+                d += ` C${(px + (ex-px)*0.33 + perpX*w1).toFixed(1)},${(py + (ey-py)*0.33 + perpY*w1).toFixed(1)} ${(px + (ex-px)*0.67 + perpX*w2).toFixed(1)},${(py + (ey-py)*0.67 + perpY*w2).toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+                px = ex; py = ey;
             }
-        });
-    });
+            return d;
+        },
 
-    // Add intersection observer for fade-in animations
-    const observerOptions = {
-        threshold: 0.1,
-        rootMargin: '0px 0px -50px 0px'
+        makeLine(svg, pathD, color, sw) {
+            const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            p.setAttribute('d', pathD);
+            p.setAttribute('stroke', color);
+            p.setAttribute('stroke-width', sw.toFixed(1));
+            p.setAttribute('class', 'root-line');
+            svg.appendChild(p);
+            return p;
+        },
+
+        makeDot(svg, cx, cy, r, color) {
+            const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            c.setAttribute('cx', cx.toFixed(1));
+            c.setAttribute('cy', cy.toFixed(1));
+            c.setAttribute('r', r.toString());
+            c.setAttribute('fill', color);
+            c.setAttribute('class', 'root-node');
+            svg.appendChild(c);
+            return c;
+        },
+
+        drawAll() {
+            const old = document.getElementById('root-network');
+            if (old) old.remove();
+            this.tendrils = [];
+            if (window.innerWidth <= 768) return;
+
+            const rootSvgEl = document.querySelector('.hero-root-svg');
+            if (!rootSvgEl) return;
+
+            const rootRect = rootSvgEl.getBoundingClientRect();
+            const rootX = rootRect.left + rootRect.width / 2;
+            const rootY = rootRect.top + window.scrollY + rootRect.height / 2;
+            const rootRadius = 40; // spread departure points around root ball
+
+            this._rootY = rootY;
+            this._pageH = document.documentElement.scrollHeight;
+            const pageW = document.documentElement.scrollWidth;
+
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('id', 'root-network');
+            svg.setAttribute('class', 'root-network-svg');
+            svg.setAttribute('aria-hidden', 'true');
+            svg.style.height = this._pageH + 'px';
+            svg.style.width = pageW + 'px';
+
+            let seedBase = 0;
+
+            this.sections.forEach((sec, si) => {
+                const sectionEl = document.querySelector(sec.sel);
+                const headerEl = document.querySelector(sec.headerSel);
+                if (!sectionEl || !headerEl) return;
+
+                // Header center = junction point
+                const hRect = headerEl.getBoundingClientRect();
+                const jx = hRect.left + hRect.width / 2;
+                const jy = hRect.top + window.scrollY + hRect.height / 2;
+
+                // Departure point: spread around root ball perimeter using angle hint
+                const depAngle = Math.PI / 2 + sec.angle; // PI/2 = straight down, angle offsets left/right
+                const depX = rootX + Math.cos(depAngle) * rootRadius * (0.8 + this.rand(si * 73) * 0.4);
+                const depY = rootY + Math.sin(depAngle) * rootRadius * (0.6 + this.rand(si * 59) * 0.4);
+
+                // --- TRUNK: root ball → section header ---
+                // Stroke width tapers: thick near root, thinner further down
+                const trunkSW = this.taperSW(jy, 5.0 + this.rand(si * 41) * 1.5); // base 5-6.5px, tapers
+                const trunkD = this.wavyPath(depX, depY, jx, jy, seedBase + si * 100, 0.07);
+                const trunkPath = this.makeLine(svg, trunkD, sec.color, Math.max(trunkSW, 2.0));
+                const trunkDot = this.makeDot(svg, jx, jy, 6, sec.color);
+
+                this.tendrils.push({ path: trunkPath, dot: trunkDot, targetY: jy, len: 0, opacity: 0.85, isTrunk: true, sectionIdx: si });
+
+                // --- BRANCHES: section header → each card ---
+                if (!sec.cardSel) { seedBase += 200; return; }
+                const cards = sectionEl.querySelectorAll(sec.cardSel);
+
+                cards.forEach((card, ci) => {
+                    const cRect = card.getBoundingClientRect();
+                    const cx = cRect.left + cRect.width / 2;
+                    const cy = cRect.top + window.scrollY + cRect.height * 0.3;
+
+                    // Branch from junction (header) to card — NOT from root ball
+                    const branchSW = this.taperSW(cy, 3.0 + this.rand(seedBase + ci * 31) * 1.0); // base 3-4px, tapers
+                    const branchD = this.wavyPath(jx, jy, cx, cy, seedBase + ci * 37 + 11, 0.10);
+                    const branchPath = this.makeLine(svg, branchD, sec.color, Math.max(branchSW, 1.2));
+                    const branchDot = this.makeDot(svg, cx, cy, 4, sec.color);
+
+                    this.tendrils.push({ path: branchPath, dot: branchDot, targetY: cy, len: 0, opacity: 0.7, parentY: jy });
+                });
+
+                seedBase += 200;
+            });
+
+            document.body.appendChild(svg);
+
+            // Measure path lengths + set up dash animation
+            requestAnimationFrame(() => {
+                this.tendrils.forEach(t => {
+                    try {
+                        t.len = t.path.getTotalLength();
+                        t.path.style.strokeDasharray = t.len;
+                        t.path.style.strokeDashoffset = t.len;
+                        t.path.style.opacity = '0';
+                        if (t.dot) t.dot.style.opacity = '0';
+                    } catch(e) {}
+                });
+                this.updateScroll();
+            });
+        },
+
+        startScroll() {
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                requestAnimationFrame(() => {
+                    this.tendrils.forEach(t => {
+                        t.path.style.opacity = t.opacity;
+                        t.path.style.strokeDashoffset = '0';
+                        if (t.dot) t.dot.style.opacity = '0.8';
+                    });
+                });
+                return;
+            }
+            window.addEventListener('scroll', () => {
+                if (!this._raf) {
+                    this._raf = requestAnimationFrame(() => {
+                        this._raf = null;
+                        this.updateScroll();
+                    });
+                }
+            }, { passive: true });
+        },
+
+        updateScroll() {
+            const viewH = window.innerHeight;
+            const viewBottom = window.scrollY + viewH;
+            const sectionCount = this.sections.length;
+
+            // Trunks start growing as soon as you scroll at all (rootY = start).
+            // They grow over 1 viewport of scrolling each, staggered so later sections finish later.
+            const trunkGrowStart = this._rootY;
+
+            this.tendrils.forEach(t => {
+                if (!t.len) return;
+
+                let progress;
+                if (t.isTrunk) {
+                    // Stagger: section 0 completes over 1vh, section 9 over ~2.5vh from start
+                    const stagger = (t.sectionIdx / sectionCount) * viewH * 1.5;
+                    const growEnd = trunkGrowStart + viewH * 1.0 + stagger;
+                    progress = Math.max(0, Math.min(1, (viewBottom - trunkGrowStart) / (growEnd - trunkGrowStart)));
+                } else {
+                    // Branches: start when parent section enters viewport, grow over 0.6vh
+                    const parentY = t.parentY || t.targetY;
+                    const growStart = parentY - viewH * 0.7;
+                    const growEnd   = growStart + viewH * 0.6;
+                    progress = Math.max(0, Math.min(1, (viewBottom - growStart) / (growEnd - growStart)));
+                }
+
+                t.path.style.strokeDashoffset = (t.len * (1 - progress)).toFixed(0);
+                t.path.style.opacity = (progress * t.opacity).toFixed(2);
+
+                if (t.dot) {
+                    t.dot.style.opacity = progress > 0.8 ? (0.8).toFixed(2) : '0';
+                }
+            });
+        }
     };
 
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.style.opacity = '1';
-                entry.target.style.transform = 'translateY(0)';
-            }
-        });
-    }, observerOptions);
+    /* ===========================================
+       FLOATING BACKGROUND ELEMENTS
+       =========================================== */
+    const FloatingElements = {
+        emojis: ['\u{1F344}','\u{1F33F}','\u{1F343}','\u{1F331}','\u{1F342}','\u{1F4BB}','\u{1F527}','\u26A1','\u{1F517}','\u{1F4E1}'],
 
-    // Observe all cards and sections
-    document.querySelectorAll('.problem-card, .tool-card, .solution-showcase, .testimonial-card').forEach(el => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(20px)';
-        el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
-        observer.observe(el);
+        init() {
+            if (window.innerWidth <= 768) return;
+            const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const count = 18;
+            const pageHeight = document.documentElement.scrollHeight;
+
+            const container = document.createElement('div');
+            container.className = 'floating-elements';
+            container.setAttribute('aria-hidden', 'true');
+            container.style.height = pageHeight + 'px';
+
+            for (let i = 0; i < count; i++) {
+                const el = document.createElement('span');
+                el.className = 'floating-emoji';
+                el.textContent = this.emojis[i % this.emojis.length];
+
+                const size = 12 + Math.random() * 12;
+                const opacity = 0.05 + Math.random() * 0.10;
+                const x = Math.random() * 100;
+                const y = (i / count) * 100;
+                const duration = 60 + Math.random() * 30;
+                const delay = -(Math.random() * duration);
+
+                el.style.fontSize = size + 'px';
+                el.style.opacity = opacity;
+                el.style.left = x + '%';
+                el.style.top = y + '%';
+                el.style.setProperty('--float-duration', duration + 's');
+                el.style.animationDelay = delay + 's';
+
+                if (prefersReduced) {
+                    el.style.animation = 'none';
+                }
+
+                container.appendChild(el);
+            }
+
+            document.body.appendChild(container);
+        }
+    };
+
+    /* ===========================================
+       BOOT
+       =========================================== */
+    document.addEventListener('DOMContentLoaded', () => {
+        ThemeManager.init();
+        MobileMenu.init();
+        HeaderScroll.init();
+        MyceliumAnimator.init();
+        ScrollReveal.init();
+        RootNetwork.init();
+        FloatingElements.init();
+        SmoothScroll.init();
+        initSearch();
     });
+
+})();
 </script>
 </body>
 </html>

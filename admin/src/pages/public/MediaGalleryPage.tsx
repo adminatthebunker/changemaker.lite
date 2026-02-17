@@ -17,6 +17,7 @@ const { useBreakpoint } = Grid;
 interface Video {
   id: number;
   filename: string;
+  title: string | null;
   category: string | null;
   durationSeconds: number | null;
   quality: string | null;

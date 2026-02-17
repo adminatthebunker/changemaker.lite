@@ -66,8 +66,24 @@ process.on('uncaughtException', (error) => {
 // Start server
 const start = async () => {
   try {
-    // CORS configuration
+    // CORS configuration — allow admin app + MkDocs docs site
     const allowedOrigins = env.CORS_ORIGINS.split(',').map(o => o.trim());
+
+    // Auto-add MkDocs origins so video cards/players work in docs
+    const mkdocsOrigin = `http://localhost:${env.MKDOCS_PORT || 4003}`;
+    if (!allowedOrigins.includes(mkdocsOrigin)) {
+      allowedOrigins.push(mkdocsOrigin);
+    }
+    // Also allow the docs subdomain in production (docs.domain.org)
+    for (const origin of [...allowedOrigins]) {
+      const match = origin.match(/^(https?:\/\/)app\./);
+      if (match) {
+        const docsOrigin = origin.replace(/^(https?:\/\/)app\./, '$1docs.');
+        if (!allowedOrigins.includes(docsOrigin)) {
+          allowedOrigins.push(docsOrigin);
+        }
+      }
+    }
 
     await fastify.register(cors, {
       origin: (origin, cb) => {
