@@ -22,6 +22,7 @@ export type SourceStatus = 'pending' | 'running' | 'complete' | 'failed' | 'skip
 export interface AreaImportSourceProgress {
   status: SourceStatus;
   candidatesFound: number;
+  failedQuadrants?: number;
   message?: string;
   error?: string;
 }
@@ -333,24 +334,28 @@ export const areaImportService = {
           progress.sources.osm.status = 'running';
           await updateProgress();
           try {
-            const osmCandidates = await overpassService.queryArea(bounds, (msg) => {
+            const osmResult = await overpassService.queryArea(bounds, (msg) => {
               progress.sources.osm.message = msg;
               writeProgress(importId, progress).catch(() => {});
             });
 
             // Filter by cut polygon if applicable
-            let filtered = osmCandidates;
+            let filtered = osmResult.candidates;
             if (cutPolygons && cutPolygons.length > 0) {
-              filtered = osmCandidates.filter((c) =>
+              filtered = osmResult.candidates.filter((c) =>
                 cutPolygons.some((ring) => isPointInPolygon(c.latitude, c.longitude, ring)),
               );
             }
 
-            allCandidates.push(...filtered);
+            for (const c of filtered) allCandidates.push(c);
             progress.sources.osm.status = 'complete';
             progress.sources.osm.candidatesFound = filtered.length;
+            if (osmResult.failedQuadrants > 0) {
+              progress.sources.osm.failedQuadrants = osmResult.failedQuadrants;
+              progress.sources.osm.message = `${filtered.length} found, ${osmResult.failedQuadrants} quadrant(s) failed`;
+            }
             await updateProgress();
-            logger.info(`OSM source: ${filtered.length} candidates (${osmCandidates.length} pre-filter)`);
+            logger.info(`OSM source: ${filtered.length} candidates (${osmResult.candidates.length} pre-filter, ${osmResult.failedQuadrants} failed quadrants)`);
           } catch (err) {
             const msg = err instanceof Error ? err.message : 'Unknown error';
             progress.sources.osm.status = 'failed';
@@ -469,7 +474,7 @@ export const areaImportService = {
               }
             }
 
-            allCandidates.push(...narCandidates);
+            for (const c of narCandidates) allCandidates.push(c);
             progress.sources.nar.status = 'complete';
             progress.sources.nar.candidatesFound = narCandidates.length;
             await updateProgress();
@@ -564,7 +569,7 @@ export const areaImportService = {
             await new Promise((resolve) => setTimeout(resolve, 1100));
           }
 
-          allCandidates.push(...rgCandidates);
+          for (const c of rgCandidates) allCandidates.push(c);
           progress.sources.reverseGeocode.status = 'complete';
           progress.sources.reverseGeocode.candidatesFound = rgCandidates.length;
           await updateProgress();

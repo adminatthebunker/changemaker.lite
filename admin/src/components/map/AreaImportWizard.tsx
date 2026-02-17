@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   Steps,
   Button,
@@ -26,7 +26,11 @@ import {
   CloseCircleOutlined,
   LoadingOutlined,
   MinusCircleOutlined,
+  WarningOutlined,
 } from '@ant-design/icons';
+import { MapContainer, TileLayer, Rectangle, Polygon, useMap } from 'react-leaflet';
+import type { LatLngBoundsExpression } from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { api } from '@/lib/api';
 import type {
   Cut,
@@ -51,6 +55,56 @@ const SOURCE_STATUS_ICONS: Record<AreaImportSourceStatus, React.ReactNode> = {
   skipped: <MinusCircleOutlined style={{ color: '#d9d9d9' }} />,
 };
 
+const ZOOM_PRESETS = [
+  { value: 15, label: 'Neighborhood (zoom 15)' },
+  { value: 13, label: 'District (zoom 13)' },
+  { value: 10, label: 'City-wide (zoom 10)' },
+  { value: 8, label: 'Region (zoom 8)' },
+];
+
+/**
+ * Client-side bounding box calculation from center + zoom + viewport.
+ * Mirrors the server-side boundsFromCenterZoom() in spatial.ts.
+ */
+function boundsFromCenterZoom(
+  lat: number,
+  lng: number,
+  zoom: number,
+  viewportWidth = 1024,
+  viewportHeight = 768,
+): { minLat: number; maxLat: number; minLng: number; maxLng: number } {
+  const metersPerPixel = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom);
+  const halfWidthMeters = (viewportWidth / 2) * metersPerPixel;
+  const halfHeightMeters = (viewportHeight / 2) * metersPerPixel;
+  const latDelta = halfHeightMeters / 111320;
+  const lngDelta = halfWidthMeters / (111320 * Math.cos((lat * Math.PI) / 180));
+  return {
+    minLat: lat - latDelta,
+    maxLat: lat + latDelta,
+    minLng: lng - lngDelta,
+    maxLng: lng + lngDelta,
+  };
+}
+
+/**
+ * Approximate area in sq km from a bounding box.
+ */
+function areaSqKm(bounds: { minLat: number; maxLat: number; minLng: number; maxLng: number }): number {
+  const latMeters = (bounds.maxLat - bounds.minLat) * 111320;
+  const avgLat = (bounds.minLat + bounds.maxLat) / 2;
+  const lngMeters = (bounds.maxLng - bounds.minLng) * 111320 * Math.cos((avgLat * Math.PI) / 180);
+  return (latMeters * lngMeters) / 1_000_000;
+}
+
+/** Fit the map to given bounds whenever they change. */
+function FitBoundsUpdater({ bounds }: { bounds: LatLngBoundsExpression }) {
+  const map = useMap();
+  useEffect(() => {
+    map.fitBounds(bounds, { padding: [20, 20] });
+  }, [map, bounds]);
+  return null;
+}
+
 export default function AreaImportWizard({ cuts, onComplete }: AreaImportWizardProps) {
   const [currentStep, setCurrentStep] = useState(0);
 
@@ -59,6 +113,7 @@ export default function AreaImportWizard({ cuts, onComplete }: AreaImportWizardP
   const [selectedCutId, setSelectedCutId] = useState<string | undefined>();
   const [mapSettings, setMapSettings] = useState<MapSettings | null>(null);
   const [mapSettingsLoading, setMapSettingsLoading] = useState(false);
+  const [zoomOverride, setZoomOverride] = useState<number | null>(null);
 
   // Step 1: Sources
   const [osmEnabled, setOsmEnabled] = useState(true);
@@ -78,6 +133,9 @@ export default function AreaImportWizard({ cuts, onComplete }: AreaImportWizardP
   const [importing, setImporting] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval>>(undefined);
 
+  // Effective zoom for viewport mode (override or map settings default)
+  const effectiveZoom = zoomOverride ?? mapSettings?.zoom ?? 13;
+
   // Load map settings for viewport mode
   useEffect(() => {
     if (areaType === 'viewport' && !mapSettings) {
@@ -95,6 +153,54 @@ export default function AreaImportWizard({ cuts, onComplete }: AreaImportWizardP
       if (pollRef.current) clearInterval(pollRef.current);
     };
   }, []);
+
+  // Compute viewport bounds for preview map
+  const viewportBounds = useMemo(() => {
+    if (areaType !== 'viewport' || !mapSettings?.latitude || !mapSettings?.longitude) return null;
+    return boundsFromCenterZoom(
+      Number(mapSettings.latitude),
+      Number(mapSettings.longitude),
+      effectiveZoom,
+    );
+  }, [areaType, mapSettings?.latitude, mapSettings?.longitude, effectiveZoom]);
+
+  const viewportAreaSqKm = viewportBounds ? areaSqKm(viewportBounds) : null;
+
+  // Parse cut polygon for preview map
+  const selectedCutGeoJson = useMemo(() => {
+    if (areaType !== 'cut' || !selectedCutId) return null;
+    const cut = cuts.find((c) => c.id === selectedCutId);
+    if (!cut?.geojson) return null;
+    try {
+      const parsed = JSON.parse(cut.geojson);
+      // GeoJSON coordinates are [lng, lat] — Leaflet Polygon needs [lat, lng]
+      if (parsed.type === 'Polygon' && parsed.coordinates) {
+        return parsed.coordinates[0].map((c: number[]) => [c[1], c[0]] as [number, number]);
+      }
+      if (parsed.type === 'MultiPolygon' && parsed.coordinates) {
+        // Just use the first polygon ring for preview
+        return parsed.coordinates[0][0].map((c: number[]) => [c[1], c[0]] as [number, number]);
+      }
+      // If it's just an array of coordinate rings (legacy format)
+      if (Array.isArray(parsed) && Array.isArray(parsed[0])) {
+        return parsed[0].map((c: number[]) => [c[1], c[0]] as [number, number]);
+      }
+    } catch { /* ignore parse errors */ }
+    return null;
+  }, [areaType, selectedCutId, cuts]);
+
+  // Cut bounds for fitBounds
+  const cutPreviewBounds = useMemo((): LatLngBoundsExpression | null => {
+    if (!selectedCutGeoJson || selectedCutGeoJson.length === 0) return null;
+    let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+    for (const [lat, lng] of selectedCutGeoJson) {
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
+    }
+    return [[minLat, minLng], [maxLat, maxLng]];
+  }, [selectedCutGeoJson]);
 
   const buildRequestBody = useCallback(() => {
     const sources: Record<string, unknown> = {
@@ -114,11 +220,11 @@ export default function AreaImportWizard({ cuts, onComplete }: AreaImportWizardP
         lat: mapSettings?.latitude ? Number(mapSettings.latitude) : 53.5,
         lng: mapSettings?.longitude ? Number(mapSettings.longitude) : -113.5,
       };
-      body.zoom = mapSettings?.zoom ?? 13;
+      body.zoom = effectiveZoom;
     }
 
     return body;
-  }, [areaType, selectedCutId, mapSettings, osmEnabled, narEnabled, narResidentialOnly, rgEnabled, rgSpacing, rgMaxPoints]);
+  }, [areaType, selectedCutId, mapSettings, effectiveZoom, osmEnabled, narEnabled, narResidentialOnly, rgEnabled, rgSpacing, rgMaxPoints]);
 
   const fetchPreview = async () => {
     setPreviewLoading(true);
@@ -162,6 +268,94 @@ export default function AreaImportWizard({ cuts, onComplete }: AreaImportWizardP
   const canProceedStep0 = areaType === 'cut' ? !!selectedCutId : (!!mapSettings?.latitude && !!mapSettings?.longitude);
   const canProceedStep1 = osmEnabled || narEnabled || rgEnabled;
 
+  // ─── Mini Map Preview ─────────────────────────────────────────────
+
+  const renderPreviewMap = () => {
+    // Viewport mode: show rectangle
+    if (areaType === 'viewport' && viewportBounds) {
+      const mapBounds: LatLngBoundsExpression = [
+        [viewportBounds.minLat, viewportBounds.minLng],
+        [viewportBounds.maxLat, viewportBounds.maxLng],
+      ];
+      return (
+        <Card size="small" title="Import Area Preview" style={{ marginTop: 12 }}>
+          <div style={{ height: 250 }}>
+            <MapContainer
+              bounds={mapBounds}
+              style={{ width: '100%', height: '100%' }}
+              zoomControl={false}
+              dragging={false}
+              scrollWheelZoom={false}
+              doubleClickZoom={false}
+              touchZoom={false}
+              boxZoom={false}
+              keyboard={false}
+              attributionControl={false}
+            >
+              <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              <FitBoundsUpdater bounds={mapBounds} />
+              <Rectangle
+                bounds={mapBounds}
+                pathOptions={{
+                  color: '#1890ff',
+                  weight: 2,
+                  dashArray: '6 4',
+                  fillColor: '#1890ff',
+                  fillOpacity: 0.1,
+                }}
+              />
+            </MapContainer>
+          </div>
+        </Card>
+      );
+    }
+
+    // Cut mode: show polygon
+    if (areaType === 'cut' && selectedCutGeoJson && cutPreviewBounds) {
+      return (
+        <Card size="small" title="Import Area Preview" style={{ marginTop: 12 }}>
+          <div style={{ height: 250 }}>
+            <MapContainer
+              bounds={cutPreviewBounds}
+              style={{ width: '100%', height: '100%' }}
+              zoomControl={false}
+              dragging={false}
+              scrollWheelZoom={false}
+              doubleClickZoom={false}
+              touchZoom={false}
+              boxZoom={false}
+              keyboard={false}
+              attributionControl={false}
+            >
+              <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              <FitBoundsUpdater bounds={cutPreviewBounds} />
+              <Polygon
+                positions={selectedCutGeoJson}
+                pathOptions={{
+                  color: '#1890ff',
+                  weight: 2,
+                  fillColor: '#1890ff',
+                  fillOpacity: 0.15,
+                }}
+              />
+            </MapContainer>
+          </div>
+        </Card>
+      );
+    }
+
+    // No area configured yet
+    return (
+      <Card size="small" style={{ marginTop: 12 }}>
+        <Text type="secondary" style={{ display: 'block', textAlign: 'center', padding: 16 }}>
+          Select an area type above to see preview
+        </Text>
+      </Card>
+    );
+  };
+
+  // ─── Steps ─────────────────────────────────────────────────────────
+
   const steps = [
     {
       title: 'Define Area',
@@ -202,22 +396,56 @@ export default function AreaImportWizard({ cuts, onComplete }: AreaImportWizardP
               {mapSettingsLoading ? (
                 <Spin size="small" />
               ) : mapSettings?.latitude && mapSettings?.longitude ? (
-                <Card size="small">
-                  <Row gutter={16}>
-                    <Col span={8}>
-                      <Statistic title="Center Lat" value={Number(mapSettings.latitude).toFixed(4)} valueStyle={{ fontSize: 16 }} />
-                    </Col>
-                    <Col span={8}>
-                      <Statistic title="Center Lng" value={Number(mapSettings.longitude).toFixed(4)} valueStyle={{ fontSize: 16 }} />
-                    </Col>
-                    <Col span={8}>
-                      <Statistic title="Zoom" value={mapSettings.zoom ?? 13} valueStyle={{ fontSize: 16 }} />
-                    </Col>
-                  </Row>
-                  <Text type="secondary" style={{ fontSize: 12, marginTop: 8, display: 'block' }}>
-                    A bounding box will be derived from the map center and zoom level.
-                  </Text>
-                </Card>
+                <>
+                  <Card size="small">
+                    <Row gutter={16}>
+                      <Col span={6}>
+                        <Statistic title="Center Lat" value={Number(mapSettings.latitude).toFixed(4)} valueStyle={{ fontSize: 16 }} />
+                      </Col>
+                      <Col span={6}>
+                        <Statistic title="Center Lng" value={Number(mapSettings.longitude).toFixed(4)} valueStyle={{ fontSize: 16 }} />
+                      </Col>
+                      <Col span={6}>
+                        <Statistic title="Zoom" value={effectiveZoom} valueStyle={{ fontSize: 16 }} />
+                      </Col>
+                      <Col span={6}>
+                        <Statistic
+                          title="Area"
+                          value={viewportAreaSqKm ? viewportAreaSqKm.toFixed(0) : '—'}
+                          suffix="km2"
+                          valueStyle={{ fontSize: 16 }}
+                        />
+                      </Col>
+                    </Row>
+                  </Card>
+
+                  <div style={{ marginTop: 12 }}>
+                    <Text strong style={{ display: 'block', marginBottom: 4 }}>Zoom Level Override:</Text>
+                    <Select
+                      value={effectiveZoom}
+                      onChange={(val) => setZoomOverride(val)}
+                      style={{ width: '100%' }}
+                      options={[
+                        { value: mapSettings.zoom ?? 13, label: `Map Settings Default (zoom ${mapSettings.zoom ?? 13})` },
+                        ...ZOOM_PRESETS.filter((p) => p.value !== (mapSettings.zoom ?? 13)),
+                      ]}
+                    />
+                    <Text type="secondary" style={{ fontSize: 12, marginTop: 4, display: 'block' }}>
+                      Lower zoom = larger area. Use "City-wide" for full city imports.
+                    </Text>
+                  </div>
+
+                  {viewportAreaSqKm !== null && viewportAreaSqKm < 50 && (
+                    <Alert
+                      message="Small Coverage Area"
+                      description={`This covers only ${viewportAreaSqKm.toFixed(0)} km2. Consider using a lower zoom level for city-wide imports.`}
+                      type="warning"
+                      showIcon
+                      icon={<WarningOutlined />}
+                      style={{ marginTop: 12 }}
+                    />
+                  )}
+                </>
               ) : (
                 <Alert
                   message="Map settings not configured"
@@ -228,6 +456,8 @@ export default function AreaImportWizard({ cuts, onComplete }: AreaImportWizardP
               )}
             </div>
           )}
+
+          {renderPreviewMap()}
         </div>
       ),
     },
@@ -478,6 +708,9 @@ export default function AreaImportWizard({ cuts, onComplete }: AreaImportWizardP
                             <Tag>{sp.status}</Tag>
                             {sp.candidatesFound > 0 && (
                               <Text type="secondary">{sp.candidatesFound} found</Text>
+                            )}
+                            {sp.failedQuadrants && sp.failedQuadrants > 0 && (
+                              <Tag color="warning">{sp.failedQuadrants} quadrant(s) failed</Tag>
                             )}
                           </Space>
                           {sp.message && (

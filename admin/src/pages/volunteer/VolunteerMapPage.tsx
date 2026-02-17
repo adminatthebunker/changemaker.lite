@@ -198,7 +198,7 @@ export default function VolunteerMapPage() {
     };
 
     // Zoom-based limits (from v1 optimization)
-    const limit = zoom >= 15 ? 2000 : zoom >= 12 ? 1000 : 500;
+    const limit = zoom >= 15 ? 5000 : zoom >= 12 ? 3000 : 1500;
 
     clearTimeout(fetchTimerRef.current);
     fetchTimerRef.current = setTimeout(() => {

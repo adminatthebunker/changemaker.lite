@@ -172,11 +172,12 @@ export const overpassService = {
   /**
    * Query all address data within a bounding box.
    * Automatically splits large areas into sub-quadrants.
+   * Returns candidates and the number of quadrants that failed.
    */
   async queryArea(
     bounds: { minLat: number; maxLat: number; minLng: number; maxLng: number },
     onProgress?: (msg: string) => void,
-  ): Promise<CandidateLocation[]> {
+  ): Promise<{ candidates: CandidateLocation[]; failedQuadrants: number }> {
     const area = areaSqDeg(bounds);
 
     // If area is too large, split into quadrants and query each
@@ -184,20 +185,23 @@ export const overpassService = {
       const quadrants = splitBounds(bounds);
       const allCandidates: CandidateLocation[] = [];
       const totalQuadrants = quadrants.length;
+      let failedQuadrants = 0;
 
       for (let i = 0; i < totalQuadrants; i++) {
         onProgress?.(`Querying OSM quadrant ${i + 1}/${totalQuadrants}`);
         try {
-          const subCandidates = await this.queryArea(quadrants[i]!, onProgress);
-          allCandidates.push(...subCandidates);
+          const result = await this.queryArea(quadrants[i]!, onProgress);
+          for (const c of result.candidates) allCandidates.push(c);
+          failedQuadrants += result.failedQuadrants;
         } catch (err) {
           const msg = err instanceof Error ? err.message : 'Unknown error';
           logger.warn(`Overpass quadrant ${i + 1} failed: ${msg}`);
+          failedQuadrants++;
           // Continue with other quadrants
         }
       }
 
-      return allCandidates;
+      return { candidates: allCandidates, failedQuadrants };
     }
 
     const bbox = `${bounds.minLat},${bounds.minLng},${bounds.maxLat},${bounds.maxLng}`;
@@ -206,6 +210,6 @@ export const overpassService = {
     onProgress?.('Querying OSM addresses...');
     const data = await queryOverpass<OverpassResponse>(query);
 
-    return parseElements(data.elements);
+    return { candidates: parseElements(data.elements), failedQuadrants: 0 };
   },
 };

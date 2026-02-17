@@ -1286,6 +1286,7 @@ export type AreaImportSourceStatus = 'pending' | 'running' | 'complete' | 'faile
 export interface AreaImportSourceProgress {
   status: AreaImportSourceStatus;
   candidatesFound: number;
+  failedQuadrants?: number;
   message?: string;
   error?: string;
 }

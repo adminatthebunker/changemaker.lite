@@ -21,6 +21,7 @@ node_modules/
 
 .env
 .env*
+!.env.example
 
 /configs/cloudflare/*.json
 /configs/cloudflare/*.yaml
@@ -34,3 +35,12 @@ node_modules/
 
 # NAR data directory (large voter registry files)
 /data/
+
+# Media files (managed by Docker volumes, not git)
+/media/
+
+# Build output
+/admin/dist/
+
+# MkDocs core binary
+/mkdocs/core
