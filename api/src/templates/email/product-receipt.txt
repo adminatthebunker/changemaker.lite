@@ -1,0 +1,19 @@
+{{ORGANIZATION_NAME}} — Purchase Receipt
+
+Hi {{RECIPIENT_NAME}},
+
+Thank you for your purchase!
+
+Purchase Details:
+- Product: {{PRODUCT_TITLE}}
+- Type: {{PRODUCT_TYPE}}
+- Amount: {{AMOUNT}} CAD
+- Order ID: {{ORDER_ID}}
+- Date: {{PURCHASE_DATE}}
+
+If you have any questions about your purchase, please don't hesitate to reach out.
+
+---
+
+This receipt was sent by {{ORGANIZATION_NAME}}.
+Please keep this email for your records.

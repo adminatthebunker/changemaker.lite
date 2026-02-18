@@ -38,6 +38,8 @@ import {
   CheckCircleOutlined,
   InfoCircleOutlined,
   ClockCircleOutlined,
+  ScissorOutlined,
+  EyeOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import type { UploadFile } from 'antd/es/upload';
@@ -977,6 +979,12 @@ export default function LocationsPage() {
 
   const headerActions = useMemo(() => (
     <Space wrap>
+      <Button icon={<ScissorOutlined />} onClick={() => navigate('/app/map/cuts')}>
+        Cuts
+      </Button>
+      <Button icon={<EyeOutlined />} onClick={() => navigate('/map')}>
+        Public Map
+      </Button>
       <Button icon={<SettingOutlined />} onClick={() => navigate('/app/map/settings')}>
         Settings
       </Button>
@@ -1203,6 +1211,13 @@ export default function LocationsPage() {
                     showTotal: (total) => `${total} locations`,
                   }}
                   onChange={handleTableChange}
+                  locale={{ emptyText: (debouncedSearch || confidenceFilter)
+                    ? 'No locations match your filters.'
+                    : <div style={{ padding: 16 }}>
+                        <div style={{ marginBottom: 8, color: 'rgba(255,255,255,0.45)' }}>No locations yet.</div>
+                        <Button type="primary" icon={<UploadOutlined />} onClick={() => setImportModalOpen(true)}>Import CSV</Button>
+                      </div>
+                  }}
                 />
               </>
             ),

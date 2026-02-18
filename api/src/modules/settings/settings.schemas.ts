@@ -46,6 +46,9 @@ export const updateSiteSettingsSchema = z.object({
   enableMap: z.boolean().optional(),
   enableNewsletter: z.boolean().optional(),
   enableLandingPages: z.boolean().optional(),
+  enableMediaFeatures: z.boolean().optional(),
+  enablePayments: z.boolean().optional(),
+  enableGalleryAds: z.boolean().optional(),
 });
 
 export type UpdateSiteSettingsInput = z.infer<typeof updateSiteSettingsSchema>;

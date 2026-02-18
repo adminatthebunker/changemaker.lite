@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import {
   Table,
   Button,
@@ -11,7 +12,6 @@ import {
   InputNumber,
   Popconfirm,
   message,
-  Typography,
   Row,
   Col,
   DatePicker,
@@ -38,9 +38,9 @@ import type {
   UsersListParams,
   CreateUserPayload,
   UpdateUserPayload,
+  AppOutletContext,
 } from '@/types/api';
 
-const { Title } = Typography;
 
 const roleColors: Record<UserRole, string> = {
   SUPER_ADMIN: 'red',
@@ -77,6 +77,7 @@ const statusOptions: { value: UserStatus; label: string }[] = [
 ];
 
 export default function UsersPage() {
+  const { setPageHeader } = useOutletContext<AppOutletContext>();
   const [users, setUsers] = useState<User[]>([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
@@ -93,6 +94,11 @@ export default function UsersPage() {
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectingUser, setRejectingUser] = useState<User | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+
+  useEffect(() => {
+    setPageHeader({ title: 'Users' });
+    return () => setPageHeader(null);
+  }, [setPageHeader]);
 
   const getActiveDrawerWidth = () => {
     if (createDrawerOpen) return 520;
@@ -349,14 +355,9 @@ export default function UsersPage() {
       >
         <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
           <Col>
-            <Space>
-              <Title level={4} style={{ margin: 0 }}>
-                Users
-              </Title>
-              {pendingCount > 0 && (
-                <Badge count={pendingCount} style={{ backgroundColor: '#faad14' }} />
-              )}
-            </Space>
+            {pendingCount > 0 && (
+              <Badge count={pendingCount} style={{ backgroundColor: '#faad14' }} />
+            )}
           </Col>
           <Col>
             <Button
@@ -414,6 +415,7 @@ export default function UsersPage() {
             showTotal: (total) => `${total} users`,
           }}
           onChange={handleTableChange}
+          locale={{ emptyText: 'No users found' }}
         />
       </div>
 
@@ -453,7 +455,7 @@ export default function UsersPage() {
               { type: 'email', message: 'Invalid email' },
             ]}
           >
-            <Input />
+            <Input placeholder="jane@example.com" />
           </Form.Item>
           <Form.Item
             name="password"
@@ -466,10 +468,10 @@ export default function UsersPage() {
             <Input.Password />
           </Form.Item>
           <Form.Item name="name" label="Name">
-            <Input />
+            <Input placeholder="Full Name" />
           </Form.Item>
           <Form.Item name="phone" label="Phone">
-            <Input />
+            <Input placeholder="+1 555 000 0000" />
           </Form.Item>
           <Form.Item name="roles" label="Roles" initialValue={['USER']}>
             <Select
@@ -545,7 +547,7 @@ export default function UsersPage() {
               { type: 'email', message: 'Invalid email' },
             ]}
           >
-            <Input />
+            <Input placeholder="jane@example.com" />
           </Form.Item>
           <Form.Item
             name="password"
@@ -555,10 +557,10 @@ export default function UsersPage() {
             <Input.Password />
           </Form.Item>
           <Form.Item name="name" label="Name">
-            <Input />
+            <Input placeholder="Full Name" />
           </Form.Item>
           <Form.Item name="phone" label="Phone">
-            <Input />
+            <Input placeholder="+1 555 000 0000" />
           </Form.Item>
           <Form.Item name="roles" label="Roles">
             <Select

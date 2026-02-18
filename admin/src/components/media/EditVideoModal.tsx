@@ -19,6 +19,12 @@ const CATEGORY_OPTIONS = [
   { value: 'highlights', label: 'Highlights' },
 ];
 
+const ACCESS_LEVEL_OPTIONS = [
+  { value: 'free', label: 'Free — Anyone can view' },
+  { value: 'member', label: 'Member — Any active subscriber' },
+  { value: 'premium', label: 'Premium — Premium subscribers only' },
+];
+
 export default function EditVideoModal({ video, open, onClose, onSuccess }: EditVideoDrawerProps) {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
@@ -40,6 +46,7 @@ export default function EditVideoModal({ video, open, onClose, onSuccess }: Edit
             tags: Array.isArray(v.tags) ? v.tags : [],
             quality: v.quality || '',
             isShort: v.isShort ?? false,
+            accessLevel: v.accessLevel || 'free',
           });
         })
         .catch(() => {
@@ -52,6 +59,7 @@ export default function EditVideoModal({ video, open, onClose, onSuccess }: Edit
             tags: Array.isArray(video.tags) ? video.tags : [],
             quality: video.quality || '',
             isShort: video.isShort ?? false,
+            accessLevel: video.accessLevel || 'free',
           });
         })
         .finally(() => setFetching(false));
@@ -73,6 +81,7 @@ export default function EditVideoModal({ video, open, onClose, onSuccess }: Edit
       payload.category = values.category || null;
       payload.tags = values.tags && values.tags.length > 0 ? values.tags : null;
       if (values.isShort !== undefined) payload.isShort = values.isShort;
+      if (values.accessLevel) payload.accessLevel = values.accessLevel;
 
       await mediaApi.patch(`/videos/${video.id}`, payload);
       message.success('Video updated successfully');
@@ -137,6 +146,10 @@ export default function EditVideoModal({ video, open, onClose, onSuccess }: Edit
               options={CATEGORY_OPTIONS}
               allowClear
             />
+          </Form.Item>
+
+          <Form.Item name="accessLevel" label="Access Level">
+            <Select options={ACCESS_LEVEL_OPTIONS} />
           </Form.Item>
 
           <Form.Item name="isShort" label="Short Video" valuePropName="checked">

@@ -130,6 +130,7 @@ model User {
   invoices                 Invoice[]              @relation("UserInvoices")
   payments                 Payment[]              @relation("UserPayments")
   paymentAudits            PaymentAuditLog[]      @relation("PaymentAuditUser")
+  orders                   Order[]                @relation("UserOrders")
   notifications            Notification[]         @relation("UserNotifications")
   notificationPreferences  NotificationPreferences? @relation("NotificationPreferences")
 
@@ -293,6 +294,8 @@ model CampaignEmail {
 
   @@index([campaignId])
   @@index([campaignSlug])
+  @@index([userPostalCode])
+  @@index([sentAt])
   @@map("campaign_emails")
 }
 
@@ -357,6 +360,7 @@ model RepresentativeResponse {
 
   @@index([campaignId])
   @@index([campaignSlug])
+  @@index([representativeName])
   @@map("representative_responses")
 }
 
@@ -779,6 +783,7 @@ model MapSettings {
   qrCode2Label     String?
   qrCode3Url       String?
   qrCode3Label     String?
+  publicMapEnabled Boolean  @default(true)
   createdBy        String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -836,6 +841,9 @@ model SiteSettings {
   enableMap              Boolean  @default(true)
   enableNewsletter       Boolean  @default(true)
   enableLandingPages     Boolean  @default(true)
+  enableMediaFeatures    Boolean  @default(true) @map("enable_media_features")
+  enablePayments         Boolean  @default(false)
+  enableGalleryAds       Boolean  @default(false) @map("enable_gallery_ads")
 
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
@@ -851,6 +859,7 @@ enum EmailTemplateCategory {
   INFLUENCE
   MAP
   SYSTEM
+  PAYMENT
 }
 
 enum EmailTemplateVariableType {
@@ -1305,6 +1314,7 @@ enum SubscriptionStatus {
   grace_period
   delinquent
   lifetime
+  cancelled
 }
 
 enum InvoiceStatus {
@@ -1318,12 +1328,27 @@ enum PaymentStatus {
   pending
   succeeded
   failed
+  refunded
 }
 
 enum PaymentMethod {
   card
   bank_transfer
   crypto
+  stripe
+}
+
+enum ProductType {
+  DIGITAL
+  EVENT
+  DONATION
+}
+
+enum OrderStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
 }
 
 enum NotificationType {
@@ -1401,6 +1426,9 @@ model Video {
   totalWatchTimeSeconds  Int       @default(0) @map("total_watch_time_seconds")
   averageWatchTimeSeconds Decimal  @default(0) @map("average_watch_time_seconds") @db.Decimal(10, 2)
   completionRate         Decimal   @default(0) @map("completion_rate") @db.Decimal(5, 2)
+
+  // Content gating
+  accessLevel            String    @default("free") @map("access_level") // free|member|premium
 
   // Ordering
   position               Int?      @default(0)
@@ -2018,17 +2046,28 @@ model Ad {
   imagePath        String?        @map("image_path")
   linkUrl          String?        @map("link_url")
   title            String?
+  subtitle         String?        @db.Text
+  ctaText          String?        @map("cta_text")
+  ctaStyle         String?        @default("primary") @map("cta_style")
+  bgColor          String?        @map("bg_color")
+  iconEmoji        String?        @map("icon_emoji")
+  isSystemAd       Boolean        @default(false) @map("is_system_ad")
+  frequency        Int            @default(6)
   visibility       String         @default("everyone")
   isActive         Boolean?       @default(true) @map("is_active")
   position         Int?           @default(0)
   impressionCount  Int?           @default(0) @map("impression_count")
   clickCount       Int?           @default(0) @map("click_count")
+  startDate        DateTime?      @map("start_date")
+  endDate          DateTime?      @map("end_date")
+  productId        String?        @unique @map("product_id")
   createdAt        DateTime       @default(now()) @map("created_at")
   updatedAt        DateTime?      @map("updated_at")
 
   // Relations
   impressions      AdImpression[]
   clicks           AdClick[]
+  product          Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
 
   @@index([type], map: "idx_ads_type")
   @@index([isActive], map: "idx_ads_is_active")
@@ -3039,13 +3078,22 @@ model PipelineTemplate {
 // ============================================================================
 
 model SubscriptionPlan {
-  id            Int      @id @default(autoincrement())
-  name          String
-  priceCAD      Int      @map("price_cad")
-  durationDays  Int      @map("duration_days")
-  features      Json?
-  isActive      Boolean  @default(true) @map("is_active")
-  createdAt     DateTime @default(now()) @map("created_at")
+  id                  Int      @id @default(autoincrement())
+  name                String
+  priceCAD            Int      @map("price_cad")
+  durationDays        Int      @map("duration_days")
+  features            Json?
+  isActive            Boolean  @default(true) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  // Stripe integration
+  stripeProductId     String?  @map("stripe_product_id")
+  stripePriceId       String?  @map("stripe_price_id")
+  stripeYearlyPriceId String?  @map("stripe_yearly_price_id")
+  yearlyPriceCAD      Int?     @map("yearly_price_cad")
+  description         String?  @db.Text
+  tier                Int      @default(0)
+  displayOrder        Int      @default(0) @map("display_order")
 
   // Relations
   subscriptions UserSubscription[]
@@ -3054,14 +3102,20 @@ model SubscriptionPlan {
 }
 
 model UserSubscription {
-  id             Int                @id @default(autoincrement())
-  userId         String             @map("user_id")
-  planId         Int                @map("plan_id")
-  status         SubscriptionStatus @default(active)
-  startDate      DateTime           @map("start_date")
-  endDate        DateTime           @map("end_date")
-  cancelledAt    DateTime?          @map("cancelled_at")
-  createdAt      DateTime           @default(now()) @map("created_at")
+  id                    Int                @id @default(autoincrement())
+  userId                String             @map("user_id")
+  planId                Int                @map("plan_id")
+  status                SubscriptionStatus @default(active)
+  startDate             DateTime           @map("start_date")
+  endDate               DateTime           @map("end_date")
+  cancelledAt           DateTime?          @map("cancelled_at")
+  createdAt             DateTime           @default(now()) @map("created_at")
+
+  // Stripe integration
+  stripeSubscriptionId  String?  @unique @map("stripe_subscription_id")
+  stripeCustomerId      String?  @map("stripe_customer_id")
+  currentPeriodEnd      DateTime? @map("current_period_end")
+  cancelAtPeriodEnd     Boolean  @default(false) @map("cancel_at_period_end")
 
   // Relations
   user           User               @relation("UserSubscriptions", fields: [userId], references: [id])
@@ -3085,6 +3139,10 @@ model Invoice {
   description       String?
   metadata          Json?
 
+  // Stripe integration
+  stripeInvoiceId   String?       @unique @map("stripe_invoice_id")
+  type              String        @default("subscription") @map("invoice_type") // subscription|product|donation
+
   // Relations
   user              User          @relation("UserInvoices", fields: [userId], references: [id])
   payments          Payment[]
@@ -3096,16 +3154,20 @@ model Invoice {
 }
 
 model Payment {
-  id                Int           @id @default(autoincrement())
-  invoiceId         Int           @map("invoice_id")
-  userId            String        @map("user_id")
-  amountCAD         Int           @map("amount_cad")
-  method            PaymentMethod
-  status            PaymentStatus @default(pending)
-  externalId        String?       @map("external_id")
-  metadata          Json?
-  processedAt       DateTime?     @map("processed_at")
-  createdAt         DateTime      @default(now()) @map("created_at")
+  id                        Int           @id @default(autoincrement())
+  invoiceId                 Int           @map("invoice_id")
+  userId                    String        @map("user_id")
+  amountCAD                 Int           @map("amount_cad")
+  method                    PaymentMethod
+  status                    PaymentStatus @default(pending)
+  externalId                String?       @map("external_id")
+  metadata                  Json?
+  processedAt               DateTime?     @map("processed_at")
+  createdAt                 DateTime      @default(now()) @map("created_at")
+
+  // Stripe integration
+  stripePaymentIntentId     String?       @unique @map("stripe_payment_intent_id")
+  stripeCheckoutSessionId   String?       @map("stripe_checkout_session_id")
 
   // Relations
   invoice           Invoice       @relation(fields: [invoiceId], references: [id])
@@ -3136,6 +3198,87 @@ model PaymentAuditLog {
   @@index([action], map: "idx_payment_audit_log_action")
   @@index([createdAt], map: "idx_payment_audit_log_created")
   @@map("payment_audit_log")
+}
+
+model Product {
+  id               String      @id @default(cuid())
+  slug             String      @unique
+  title            String
+  description      String?     @db.Text
+  priceCAD         Int         @map("price_cad")
+  type             ProductType
+  stripeProductId  String?     @map("stripe_product_id")
+  stripePriceId    String?     @map("stripe_price_id")
+  isActive         Boolean     @default(true) @map("is_active")
+  imageUrl         String?     @map("image_url")
+  downloadUrl      String?     @map("download_url")
+  metadata         Json?
+  maxPurchases     Int?        @map("max_purchases")
+  purchaseCount    Int         @default(0) @map("purchase_count")
+  createdByUserId  String?     @map("created_by_user_id")
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+
+  orders           Order[]
+  galleryAd        Ad?
+
+  @@index([type], map: "idx_products_type")
+  @@index([isActive], map: "idx_products_active")
+  @@map("products")
+}
+
+model Order {
+  id                        String      @id @default(cuid())
+  userId                    String?     @map("user_id")
+  productId                 String?     @map("product_id")
+  amountCAD                 Int         @map("amount_cad")
+  status                    OrderStatus @default(PENDING)
+  stripeCheckoutSessionId   String?     @unique @map("stripe_checkout_session_id")
+  stripePaymentIntentId     String?     @map("stripe_payment_intent_id")
+  type                      String      @default("product") @map("order_type") // product|donation
+
+  // Buyer info (for guests)
+  buyerEmail                String      @map("buyer_email")
+  buyerName                 String?     @map("buyer_name")
+
+  // Donation-specific
+  donorMessage              String?     @db.Text @map("donor_message")
+  isAnonymous               Boolean     @default(false) @map("is_anonymous")
+
+  completedAt               DateTime?   @map("completed_at")
+  createdAt                 DateTime    @default(now()) @map("created_at")
+  updatedAt                 DateTime    @updatedAt @map("updated_at")
+
+  // Relations
+  user                      User?       @relation("UserOrders", fields: [userId], references: [id])
+  product                   Product?    @relation(fields: [productId], references: [id])
+
+  @@index([userId], map: "idx_orders_user")
+  @@index([productId], map: "idx_orders_product")
+  @@index([status], map: "idx_orders_status")
+  @@index([type], map: "idx_orders_type")
+  @@map("orders")
+}
+
+model PaymentSettings {
+  id                       String   @id @default(cuid())
+  stripeSecretKey          String   @default("") @map("stripe_secret_key")
+  stripePublishableKey     String   @default("") @map("stripe_publishable_key")
+  stripeWebhookSecret      String   @default("") @map("stripe_webhook_secret")
+  defaultCurrency          String   @default("cad") @map("default_currency")
+
+  // Donation settings
+  enableDonations          Boolean  @default(true) @map("enable_donations")
+  donationSuggestedAmounts Json     @default("[1000, 2500, 5000, 10000]") @map("donation_suggested_amounts")
+  donationMinimum          Int      @default(500) @map("donation_minimum")
+  donationPageTitle        String   @default("Support Our Work") @map("donation_page_title")
+  donationPageDescription  String?  @db.Text @map("donation_page_description")
+  thankYouMessage          String   @default("Thank you for your support!") @db.Text @map("thank_you_message")
+
+  createdAt                DateTime @default(now()) @map("created_at")
+  updatedAt                DateTime @updatedAt @map("updated_at")
+
+  @@map("payment_settings")
 }
 
 // ============================================================================
@@ -3298,4 +3441,21 @@ model VideoScheduleHistory {
   @@index([status], map: "idx_video_schedule_history_status")
   @@index([scheduledByUserId], map: "idx_video_schedule_history_user")
   @@map("video_schedule_history")
+}
+
+// ============================================================================
+// DOCS ANALYTICS
+// ============================================================================
+
+model DocsPageView {
+  id          String   @id @default(cuid())
+  path        String                          // e.g. "/docs/getting-started/"
+  referrer    String?  @db.Text              // document.referrer
+  sessionHash String?                        // anonymous session UUID (sessionStorage)
+  userAgent   String?                        // for device type breakdown
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([path, createdAt])
+  @@map("docs_page_views")
 }

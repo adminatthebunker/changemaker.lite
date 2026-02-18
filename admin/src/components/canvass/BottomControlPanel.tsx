@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Button, Badge, Drawer } from 'antd';
+import { useState, useRef } from 'react';
+import { Button, Badge, Drawer, Tooltip } from 'antd';
 import {
   ArrowRightOutlined,
   NodeIndexOutlined,
@@ -77,6 +77,7 @@ export default function BottomControlPanel({
   const [showLegend, setShowLegend] = useState(false);
   const [showTiles, setShowTiles] = useState(false);
   const [showDocs, setShowDocs] = useState(false);
+  const globeBtnRef = useRef<HTMLDivElement>(null);
 
   // Compact icon button with scale feedback
   const IconButton = ({
@@ -97,30 +98,32 @@ export default function BottomControlPanel({
     const [pressed, setPressed] = useState(false);
 
     const button = (
-      <Button
-        type={type}
-        icon={icon}
-        onClick={onClick}
-        size="middle"
-        ghost={ghost}
-        aria-label={label}
-        onTouchStart={() => setPressed(true)}
-        onTouchEnd={() => setPressed(false)}
-        onMouseDown={() => setPressed(true)}
-        onMouseUp={() => setPressed(false)}
-        onMouseLeave={() => setPressed(false)}
-        style={{
-          transform: pressed ? 'scale(0.92)' : 'scale(1)',
-          transition: 'transform 0.08s ease',
-          minWidth: 36,
-          width: 36,
-          height: 36,
-          padding: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      />
+      <Tooltip title={label} mouseEnterDelay={0.5}>
+        <Button
+          type={type}
+          icon={icon}
+          onClick={onClick}
+          size="middle"
+          ghost={ghost}
+          aria-label={label}
+          onTouchStart={() => setPressed(true)}
+          onTouchEnd={() => setPressed(false)}
+          onMouseDown={() => setPressed(true)}
+          onMouseUp={() => setPressed(false)}
+          onMouseLeave={() => setPressed(false)}
+          style={{
+            transform: pressed ? 'scale(0.92)' : 'scale(1)',
+            transition: 'transform 0.08s ease',
+            minWidth: 36,
+            width: 36,
+            height: 36,
+            padding: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        />
+      </Tooltip>
     );
 
     return badge ? (
@@ -218,12 +221,14 @@ export default function BottomControlPanel({
 
           {/* Center group: Utility buttons */}
           <div style={{ display: 'flex', gap: 4, flex: sessionActive ? 0 : 1, justifyContent: sessionActive ? 'flex-start' : 'center' }}>
-            <IconButton
-              icon={<GlobalOutlined />}
-              onClick={() => { setShowTiles(!showTiles); setShowSearch(false); setShowCuts(false); setShowLegend(false); setShowDocs(false); }}
-              label="Map tiles"
-              type={showTiles ? 'primary' : 'default'}
-            />
+            <div ref={globeBtnRef} style={{ display: 'inline-flex' }}>
+              <IconButton
+                icon={<GlobalOutlined />}
+                onClick={() => { setShowTiles(!showTiles); setShowSearch(false); setShowCuts(false); setShowLegend(false); setShowDocs(false); }}
+                label="Map tiles"
+                type={showTiles ? 'primary' : 'default'}
+              />
+            </div>
             <IconButton
               icon={<SearchOutlined />}
               onClick={() => { setShowSearch(!showSearch); setShowTiles(false); setShowCuts(false); setShowLegend(false); setShowDocs(false); }}
@@ -316,8 +321,7 @@ export default function BottomControlPanel({
             style={{
               position: 'absolute',
               bottom: bottomOffset + 44 + 8, // Just above control bar (44px bar height + 8px gap)
-              left: '50%',
-              transform: 'translateX(-50%)',
+              left: globeBtnRef.current ? globeBtnRef.current.getBoundingClientRect().left : 8,
               zIndex: 1090,
               display: 'flex',
               flexDirection: 'column',
@@ -331,7 +335,8 @@ export default function BottomControlPanel({
                   onTileChange(layer.key);
                   setShowTiles(false);
                 }}
-                title={layer.label}
+                aria-label={layer.label}
+                aria-pressed={activeTileKey === layer.key}
                 style={{
                   width: 36,
                   height: 36,

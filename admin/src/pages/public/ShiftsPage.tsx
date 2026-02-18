@@ -24,6 +24,8 @@ import {
 } from '@ant-design/icons';
 import axios from 'axios';
 import dayjs from 'dayjs';
+import { Link } from 'react-router-dom';
+import { useSettingsStore } from '@/stores/settings.store';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -46,6 +48,7 @@ export default function PublicShiftsPage() {
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const { token } = theme.useToken();
+  const { settings: siteSettings } = useSettingsStore();
 
   const [shifts, setShifts] = useState<PublicShift[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,6 +57,10 @@ export default function PublicShiftsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [successShift, setSuccessShift] = useState<PublicShift | null>(null);
   const [form] = Form.useForm();
+
+  useEffect(() => {
+    document.title = `Volunteer Shifts | ${siteSettings?.organizationName || 'Changemaker'}`;
+  }, [siteSettings?.organizationName]);
 
   useEffect(() => {
     fetchShifts();
@@ -131,8 +138,9 @@ export default function PublicShiftsPage() {
       ) : (
         <Row gutter={[16, 16]}>
           {shifts.map((shift) => {
+            const isCancelled = shift.status === 'CANCELLED';
             const spotsLeft = shift.maxVolunteers - shift.currentVolunteers;
-            const isFull = shift.status === 'FULL' || spotsLeft <= 0;
+            const isFull = !isCancelled && (shift.status === 'FULL' || spotsLeft <= 0);
             const pct = shift.maxVolunteers > 0
               ? Math.round((shift.currentVolunteers / shift.maxVolunteers) * 100)
               : 0;
@@ -140,10 +148,10 @@ export default function PublicShiftsPage() {
             return (
               <Col key={shift.id} xs={24} sm={12} lg={8}>
                 <Card
-                  hoverable={!isFull}
+                  hoverable={!isFull && !isCancelled}
                   style={{
                     height: '100%',
-                    opacity: isFull ? 0.7 : 1,
+                    opacity: isFull || isCancelled ? 0.7 : 1,
                   }}
                   styles={{
                     body: {
@@ -209,10 +217,10 @@ export default function PublicShiftsPage() {
                     type="primary"
                     block
                     size="large"
-                    disabled={isFull}
+                    disabled={isFull || isCancelled}
                     onClick={() => openSignup(shift)}
                   >
-                    {isFull ? 'Shift Full' : 'Sign Up'}
+                    {isCancelled ? 'Cancelled' : isFull ? 'Shift Full' : 'Sign Up'}
                   </Button>
                 </Card>
               </Col>
@@ -333,6 +341,11 @@ export default function PublicShiftsPage() {
                     <Text>{successShift.location}</Text>
                   </div>
                 )}
+                <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    <Link to="/login" style={{ color: 'inherit', textDecoration: 'underline' }}>Create an account</Link> to access GPS-guided canvassing and track your volunteer activity.
+                  </Text>
+                </div>
               </div>
             }
           />

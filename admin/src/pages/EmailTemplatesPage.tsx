@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Table,
   Button,
@@ -250,38 +250,10 @@ export default function EmailTemplatesPage() {
     },
   ];
 
-  const headerActions = useMemo(() => (
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-      <Input
-        placeholder="Search by name or key..."
-        prefix={<SearchOutlined />}
-        value={search}
-        onChange={(e) => handleSearchChange(e.target.value)}
-        style={{ width: 200 }}
-        allowClear
-        size="small"
-      />
-      <Select
-        value={categoryFilter}
-        onChange={setCategoryFilter}
-        options={categoryOptions}
-        style={{ width: 150 }}
-        size="small"
-      />
-      <Select
-        value={activeFilter}
-        onChange={setActiveFilter}
-        options={activeOptions}
-        style={{ width: 120 }}
-        size="small"
-      />
-    </div>
-  ), [search, categoryFilter, activeFilter]); // eslint-disable-line react-hooks/exhaustive-deps
-
   useEffect(() => {
-    setPageHeader({ title: 'Email Templates', actions: headerActions });
+    setPageHeader({ title: 'Email Templates' });
     return () => setPageHeader(null);
-  }, [setPageHeader, headerActions]);
+  }, [setPageHeader]);
 
   // If editing a template, show the editor instead of the list
   if (editingTemplateId) {
@@ -295,6 +267,31 @@ export default function EmailTemplatesPage() {
 
   return (
     <div style={{ padding: '24px' }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16 }}>
+        <Input
+          placeholder="Search by name or key..."
+          prefix={<SearchOutlined />}
+          value={search}
+          onChange={(e) => handleSearchChange(e.target.value)}
+          style={{ width: 200 }}
+          allowClear
+          size="small"
+        />
+        <Select
+          value={categoryFilter}
+          onChange={setCategoryFilter}
+          options={categoryOptions}
+          style={{ width: 150 }}
+          size="small"
+        />
+        <Select
+          value={activeFilter}
+          onChange={setActiveFilter}
+          options={activeOptions}
+          style={{ width: 120 }}
+          size="small"
+        />
+      </div>
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
         <Table
           columns={columns}

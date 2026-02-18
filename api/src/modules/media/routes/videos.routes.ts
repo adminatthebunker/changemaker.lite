@@ -77,6 +77,7 @@ export async function videosRoutes(fastify: FastifyInstance) {
           scheduledUnpublishAt: true,
           category: true,
           isShort: true,
+          accessLevel: true,
         },
         orderBy: {
           createdAt: 'desc',

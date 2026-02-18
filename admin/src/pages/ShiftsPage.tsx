@@ -24,6 +24,7 @@ import {
   Segmented,
   Checkbox,
   Alert,
+  Tooltip,
 } from 'antd';
 import {
   PlusOutlined,
@@ -39,7 +40,7 @@ import {
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
 import type { AppOutletContext } from '@/components/AppLayout';
 import type {
@@ -508,26 +509,28 @@ export default function ShiftsPage() {
       width: 120,
       render: (_: unknown, record: Shift) => (
         <Space>
-          <Button
-            type="link"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={(e) => { e.stopPropagation(); handleEditShift(record); }}
-            title="Edit"
-          />
+          <Tooltip title="Edit">
+            <Button
+              type="link"
+              size="small"
+              icon={<EditOutlined />}
+              onClick={(e) => { e.stopPropagation(); handleEditShift(record); }}
+            />
+          </Tooltip>
           <Popconfirm
             title="Delete this shift?"
             onConfirm={(e) => { e?.stopPropagation(); handleDelete(record.id); }}
             onCancel={(e) => e?.stopPropagation()}
           >
-            <Button
-              type="link"
-              size="small"
-              danger
-              icon={<DeleteOutlined />}
-              onClick={(e) => e.stopPropagation()}
-              title="Delete"
-            />
+            <Tooltip title="Delete">
+              <Button
+                type="link"
+                size="small"
+                danger
+                icon={<DeleteOutlined />}
+                onClick={(e) => e.stopPropagation()}
+              />
+            </Tooltip>
           </Popconfirm>
         </Space>
       ),
@@ -578,7 +581,9 @@ export default function ShiftsPage() {
       render: (_: unknown, record: ShiftSignup) =>
         record.status === 'CONFIRMED' ? (
           <Popconfirm title="Remove this volunteer?" onConfirm={() => handleRemoveSignup(record.id)}>
-            <Button type="link" size="small" danger icon={<DeleteOutlined />} title="Remove" />
+            <Tooltip title="Remove">
+              <Button type="link" size="small" danger icon={<DeleteOutlined />} />
+            </Tooltip>
           </Popconfirm>
         ) : (
           <Tag color="red">Cancelled</Tag>
@@ -763,19 +768,28 @@ export default function ShiftsPage() {
   );
 
   const { setPageHeader } = useOutletContext<AppOutletContext>();
+  const navigate = useNavigate();
 
   const headerActions = useMemo(() => (
-    <Button
-      type="primary"
-      icon={<PlusOutlined />}
-      onClick={() => {
-        createForm.resetFields();
-        setCreateDrawerOpen(true);
-      }}
-    >
-      Create Shift
-    </Button>
-  ), [createForm]);
+    <Space>
+      <Button
+        icon={<TeamOutlined />}
+        onClick={() => navigate('/app/map/canvass')}
+      >
+        Canvass Dashboard
+      </Button>
+      <Button
+        type="primary"
+        icon={<PlusOutlined />}
+        onClick={() => {
+          createForm.resetFields();
+          setCreateDrawerOpen(true);
+        }}
+      >
+        Create Shift
+      </Button>
+    </Space>
+  ), [createForm, navigate]);
 
   useEffect(() => {
     setPageHeader({ title: 'Shifts', actions: headerActions });
@@ -888,6 +902,13 @@ export default function ShiftsPage() {
                     onClick: () => openSignups(record),
                     style: { cursor: 'pointer' },
                   })}
+                  locale={{ emptyText: (debouncedSearch || statusFilter)
+                    ? 'No shifts match your filters.'
+                    : <div style={{ padding: 16 }}>
+                        <div style={{ marginBottom: 8, color: 'rgba(255,255,255,0.45)' }}>No shifts yet.</div>
+                        <Button type="primary" icon={<PlusOutlined />} onClick={() => { createForm.resetFields(); setCreateDrawerOpen(true); }}>Create Shift</Button>
+                      </div>
+                  }}
                 />
               </>
             ),
@@ -1010,13 +1031,18 @@ export default function ShiftsPage() {
           setAddName('');
         }}
         extra={
-          <Button
-            icon={<MailOutlined />}
-            onClick={handleEmailAll}
+          <Popconfirm
+            title={`Email all ${signups.filter((s) => s.status === 'CONFIRMED').length} volunteer(s)?`}
+            onConfirm={handleEmailAll}
             disabled={signups.filter((s) => s.status === 'CONFIRMED').length === 0}
           >
-            Email All
-          </Button>
+            <Button
+              icon={<MailOutlined />}
+              disabled={signups.filter((s) => s.status === 'CONFIRMED').length === 0}
+            >
+              Email All
+            </Button>
+          </Popconfirm>
         }
       >
         {signupsShift && (
@@ -1050,6 +1076,7 @@ export default function ShiftsPage() {
           loading={signupsLoading}
           pagination={false}
           size="small"
+          locale={{ emptyText: 'No volunteers signed up yet.' }}
         />
 
         <div style={{ marginTop: 16, display: 'flex', gap: 8 }}>

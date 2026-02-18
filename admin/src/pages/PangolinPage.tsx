@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
   Card, Button, Form, Input, Space, Table, Tag, Typography, Spin, Alert, Descriptions, App,
-  Modal, Checkbox, Select,
+  Modal, Checkbox, Select, Popconfirm,
 } from 'antd';
 import {
   CloudServerOutlined, SyncOutlined, CheckCircleOutlined, CloseCircleOutlined,
@@ -557,14 +557,19 @@ export default function PangolinPage() {
                   <Paragraph style={{ marginTop: 16 }}>
                     <strong>Step 2:</strong> After updating .env, restart the Newt container:
                   </Paragraph>
-                  <Button
-                    type="primary"
-                    icon={<SyncOutlined />}
-                    loading={restartLoading}
-                    onClick={handleRestartNewt}
+                  <Popconfirm
+                    title="Restart Newt container?"
+                    description="This will briefly drop all tunnel connections."
+                    onConfirm={handleRestartNewt}
                   >
-                    Restart Newt Container
-                  </Button>
+                    <Button
+                      type="primary"
+                      icon={<SyncOutlined />}
+                      loading={restartLoading}
+                    >
+                      Restart Newt Container
+                    </Button>
+                  </Popconfirm>
                   {newtStatus?.ready && (
                     <Alert
                       type="success"
@@ -587,14 +592,18 @@ export default function PangolinPage() {
         <Card
           title="Tunnel Management"
           extra={
-            <Button
-              icon={<SyncOutlined />}
-              loading={restartLoading}
-              onClick={handleRestartNewt}
-              title="Restart Newt Container"
+            <Popconfirm
+              title="Restart Newt container?"
+              description="This will briefly drop all tunnel connections."
+              onConfirm={handleRestartNewt}
             >
-              Restart Newt Container
-            </Button>
+              <Button
+                icon={<SyncOutlined />}
+                loading={restartLoading}
+              >
+                Restart Newt Container
+              </Button>
+            </Popconfirm>
           }
         >
           <Alert

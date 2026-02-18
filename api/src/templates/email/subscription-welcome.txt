@@ -1,0 +1,19 @@
+{{ORGANIZATION_NAME}} — Subscription Confirmed
+
+Hi {{RECIPIENT_NAME}},
+
+Welcome! Your subscription has been activated.
+
+Subscription Details:
+- Plan: {{PLAN_NAME}}
+- Amount: {{AMOUNT}} ({{FREQUENCY}})
+- Subscription ID: {{SUBSCRIPTION_ID}}
+- Next Renewal: {{RENEWAL_DATE}}
+
+Go to your dashboard: {{LOGIN_URL}}
+
+You can manage or cancel your subscription from your account settings at any time.
+
+---
+
+This confirmation was sent by {{ORGANIZATION_NAME}}.

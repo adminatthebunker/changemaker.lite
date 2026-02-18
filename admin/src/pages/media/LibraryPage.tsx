@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Row, Col, Input, Select, Button, Pagination, message, Empty, Spin, Tooltip } from 'antd';
+import { Row, Col, Input, Select, Button, Pagination, message, Empty, Spin, Tooltip, Modal } from 'antd';
 import {
   SearchOutlined,
   GlobalOutlined,
@@ -11,6 +11,7 @@ import {
   CloudDownloadOutlined,
   ThunderboltOutlined,
   OrderedListOutlined,
+  LockOutlined,
 } from '@ant-design/icons';
 import { useOutletContext } from 'react-router-dom';
 import { mediaApi } from '@/lib/media-api';
@@ -31,6 +32,7 @@ import EditVideoModal from '@/components/media/EditVideoModal';
 import FetchVideosDrawer from '@/components/media/FetchVideosDrawer';
 import AddToPlaylistModal from '@/components/media/AddToPlaylistModal';
 import BulkAddToPlaylistModal from '@/components/media/BulkAddToPlaylistModal';
+import BulkAccessLevelModal from '@/components/media/BulkAccessLevelModal';
 
 export default function LibraryPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
@@ -59,6 +61,7 @@ export default function LibraryPage() {
   const [scanningShorts, setScanningShorts] = useState(false);
   const [playlistVideoId, setPlaylistVideoId] = useState<number | null>(null);
   const [bulkPlaylistOpen, setBulkPlaylistOpen] = useState(false);
+  const [bulkAccessLevelOpen, setBulkAccessLevelOpen] = useState(false);
 
   useEffect(() => {
     setPageHeader({
@@ -161,14 +164,22 @@ export default function LibraryPage() {
     }
   };
 
-  const handleDeleteSingle = async (video: Video) => {
-    try {
-      await mediaApi.delete(`/videos/${video.id}`);
-      message.success('Video deleted successfully');
-      fetchVideos();
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to delete video');
-    }
+  const handleDeleteSingle = (video: Video) => {
+    Modal.confirm({
+      title: 'Delete this video?',
+      content: video.title || video.filename,
+      okText: 'Delete',
+      okType: 'danger',
+      onOk: async () => {
+        try {
+          await mediaApi.delete(`/videos/${video.id}`);
+          message.success('Video deleted successfully');
+          fetchVideos();
+        } catch (error: any) {
+          message.error(error.response?.data?.message || 'Failed to delete video');
+        }
+      },
+    });
   };
 
   const handleEdit = (video: Video) => {
@@ -351,6 +362,12 @@ export default function LibraryPage() {
             type: 'primary',
           },
           {
+            key: 'access-level',
+            label: 'Access Level',
+            icon: <LockOutlined />,
+            onClick: () => setBulkAccessLevelOpen(true),
+          },
+          {
             key: 'add-to-playlist',
             label: 'Add to Playlist',
             icon: <OrderedListOutlined />,
@@ -436,6 +453,17 @@ export default function LibraryPage() {
           onClose={() => setPlaylistVideoId(null)}
         />
       )}
+
+      <BulkAccessLevelModal
+        open={bulkAccessLevelOpen}
+        videoIds={selectedVideoIds}
+        onClose={() => setBulkAccessLevelOpen(false)}
+        onSuccess={() => {
+          setBulkAccessLevelOpen(false);
+          setSelectedVideoIds([]);
+          fetchVideos();
+        }}
+      />
 
       <BulkAddToPlaylistModal
         videoIds={selectedVideoIds}

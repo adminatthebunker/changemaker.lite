@@ -1,5 +1,5 @@
 import { Card, Checkbox, Tag, Spin } from 'antd';
-import { ClockCircleOutlined, CheckCircleOutlined, ThunderboltFilled } from '@ant-design/icons';
+import { ClockCircleOutlined, CheckCircleOutlined, ThunderboltFilled, LockOutlined, CrownOutlined } from '@ant-design/icons';
 import { useState } from 'react';
 import type { Video } from '@/types/media';
 import { getAuthCallbacks } from '@/lib/api';
@@ -284,6 +284,15 @@ export default function VideoCard({
           <div style={{ fontSize: 12 }}>
             <div>{video.width} × {video.height}</div>
             <div>{formatFileSize(video.fileSize)}</div>
+            {video.accessLevel && video.accessLevel !== 'free' && (
+              <Tag
+                style={{ marginTop: 4 }}
+                color={video.accessLevel === 'premium' ? 'gold' : 'purple'}
+                icon={video.accessLevel === 'premium' ? <CrownOutlined /> : <LockOutlined />}
+              >
+                {video.accessLevel === 'premium' ? 'Premium' : 'Member'}
+              </Tag>
+            )}
             {video.producer && (
               <Tag style={{ marginTop: 4 }} color="blue">
                 {video.producer}

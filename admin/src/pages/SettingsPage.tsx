@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useLocation } from 'react-router-dom';
 import {
   Typography,
   Tabs,
@@ -14,6 +14,9 @@ import {
   Space,
   Segmented,
   Tag,
+  Descriptions,
+  Card,
+  Collapse,
   message,
   Spin,
 } from 'antd';
@@ -24,6 +27,7 @@ import {
   SendOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
+  InfoCircleOutlined,
 } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
 import { api } from '@/lib/api';
@@ -34,6 +38,7 @@ const { Text } = Typography;
 
 export default function SettingsPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
+  const locationState = useLocation().state as { activeTab?: string } | null;
   const { settings, loading, fetchAdminSettings, updateSettings } = useSettingsStore();
   const [form] = Form.useForm();
 
@@ -224,141 +229,207 @@ export default function SettingsPage() {
     {
       key: 'email',
       label: 'Email',
-      children: (
-        <div style={{ maxWidth: 600 }}>
-          {/* Sender */}
-          <Text strong style={{ fontSize: 15 }}>Sender</Text>
-          <Divider style={{ margin: '12px 0' }} />
-          <Form.Item label="From Name" name="emailFromName" extra="The sender name used in outgoing emails">
-            <Input placeholder="Changemaker Lite" />
-          </Form.Item>
-          <Form.Item label="From Address" name="smtpFromAddress" extra="The sender email address (leave empty to use env default)">
-            <Input placeholder="noreply@cmlite.org" />
-          </Form.Item>
+      children: (() => {
+        const eff = settings?._effective;
+        const isMailhog = (settings?.smtpActiveProvider || 'mailhog') === 'mailhog';
 
-          {/* Active SMTP Provider */}
-          <div style={{ marginTop: 24 }}>
-            <Text strong style={{ fontSize: 15 }}>Active SMTP Provider</Text>
-            <Divider style={{ margin: '12px 0' }} />
-            <div style={{ marginBottom: 16 }}>
-              <Segmented
-                value={settings?.smtpActiveProvider || 'mailhog'}
-                options={[
-                  { label: 'MailHog', value: 'mailhog' },
-                  { label: 'Production', value: 'production' },
-                ]}
-                onChange={handleProviderToggle}
-                size="large"
-              />
-              <Tag
-                color="green"
-                style={{ marginLeft: 12, verticalAlign: 'middle' }}
-              >
-                {(settings?.smtpActiveProvider || 'mailhog') === 'mailhog' ? 'MailHog Active' : 'Production Active'}
-              </Tag>
-            </div>
-          </div>
-
-          {/* MailHog Info */}
-          <div style={{ marginTop: 24 }}>
-            <Text strong style={{ fontSize: 15 }}>MailHog (Testing)</Text>
-            <Divider style={{ margin: '12px 0' }} />
-            <div style={{ padding: '12px 16px', background: 'rgba(255,255,255,0.04)', borderRadius: 8, border: '1px solid rgba(255,255,255,0.08)' }}>
-              <div><Text type="secondary">Host:</Text> <Text code>mailhog-changemaker</Text></div>
-              <div style={{ marginTop: 4 }}><Text type="secondary">Port:</Text> <Text code>1025</Text></div>
-              <div style={{ marginTop: 4 }}><Text type="secondary">Auth:</Text> <Text type="secondary">None required</Text></div>
-              <div style={{ marginTop: 4 }}><Text type="secondary">Web UI:</Text> <Text code>http://localhost:8025</Text></div>
-            </div>
-          </div>
-
-          {/* Production SMTP */}
-          <div style={{ marginTop: 24 }}>
-            <Text strong style={{ fontSize: 15 }}>Production SMTP</Text>
-            <Divider style={{ margin: '12px 0' }} />
-            <Form.Item label="SMTP Host" name="smtpHost" extra="Production mail server hostname">
-              <Input placeholder="smtp.protonmail.ch" />
-            </Form.Item>
-            <Form.Item label="SMTP Port" name="smtpPort" extra="Common ports: 587 (STARTTLS), 465 (SSL)">
-              <InputNumber min={0} max={65535} style={{ width: '100%' }} placeholder="587" />
-            </Form.Item>
-            <Form.Item label="SMTP User" name="smtpUser">
-              <Input placeholder="user@example.com" />
-            </Form.Item>
-            <Form.Item label="SMTP Password" name="smtpPass">
-              <Input.Password placeholder="SMTP password or app-specific password" />
-            </Form.Item>
-          </div>
-
-          {/* Test Mode */}
-          <div style={{ marginTop: 24 }}>
-            <Text strong style={{ fontSize: 15 }}>Test Mode</Text>
-            <Divider style={{ margin: '12px 0' }} />
-            <Form.Item
-              label="Enable Test Mode"
-              name="emailTestMode"
-              valuePropName="checked"
-              extra="When enabled, all emails are redirected to the test recipient"
-            >
-              <Switch />
-            </Form.Item>
-            <Form.Item label="Test Recipient" name="testEmailRecipient" extra="All emails will be sent to this address when test mode is on">
-              <Input placeholder="admin@cmlite.org" />
-            </Form.Item>
-          </div>
-
-          {/* Test Actions */}
-          <div style={{ marginTop: 24 }}>
-            <Text strong style={{ fontSize: 15 }}>Test Actions</Text>
-            <Divider style={{ margin: '12px 0' }} />
-            <Alert
-              type="info"
-              message="Tests run against the active provider. Save production credentials before switching."
-              showIcon
-              style={{ marginBottom: 16 }}
-            />
-            <Space>
-              <Button
-                icon={<ThunderboltOutlined />}
-                loading={testingConnection}
-                onClick={handleTestConnection}
-              >
-                Test Connection
-              </Button>
-              <Button
-                icon={<SendOutlined />}
-                loading={sendingTest}
-                onClick={handleSendTest}
-              >
-                Send Test Email
-              </Button>
-            </Space>
-
-            {connectionResult && (
-              <Alert
-                type={connectionResult.success ? 'success' : 'error'}
-                message={connectionResult.message}
-                icon={connectionResult.success ? <CheckCircleOutlined /> : <CloseCircleOutlined />}
-                showIcon
-                style={{ marginTop: 12 }}
-              />
+        return (
+          <div style={{ maxWidth: 600 }}>
+            {/* Current Configuration Summary */}
+            {eff && (
+              <Card size="small" style={{ marginBottom: 24 }}>
+                <Descriptions
+                  title={
+                    <Space>
+                      <InfoCircleOutlined />
+                      <span>Current Email Configuration</span>
+                    </Space>
+                  }
+                  column={1}
+                  size="small"
+                >
+                  <Descriptions.Item label="Provider">
+                    <Tag color={eff.provider === 'mailhog' ? 'orange' : 'green'}>
+                      {eff.provider === 'mailhog' ? 'MailHog' : 'Production'}
+                    </Tag>
+                  </Descriptions.Item>
+                  <Descriptions.Item label="Server">
+                    <Text code>{eff.host}:{eff.port}</Text>
+                  </Descriptions.Item>
+                  <Descriptions.Item label="From">
+                    <Text>{`"${eff.fromName}" <${eff.fromAddress}>`}</Text>
+                  </Descriptions.Item>
+                  <Descriptions.Item label="Authentication">
+                    {eff.user ? (
+                      <Text><CheckCircleOutlined style={{ color: '#52c41a', marginRight: 4 }} />{eff.user}</Text>
+                    ) : (
+                      <Text type="secondary">None</Text>
+                    )}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="Test Mode">
+                    {eff.testMode ? (
+                      <Text><Tag color="orange">ON</Tag> redirecting to {eff.testRecipient}</Text>
+                    ) : (
+                      <Tag color="green">OFF</Tag>
+                    )}
+                  </Descriptions.Item>
+                </Descriptions>
+              </Card>
             )}
 
-            {sendResult && (
+            {/* Sender */}
+            <Text strong style={{ fontSize: 15 }}>Sender</Text>
+            <Divider style={{ margin: '12px 0' }} />
+            <Form.Item label="From Name" name="emailFromName" extra="The sender name used in outgoing emails">
+              <Input placeholder="Changemaker Lite" />
+            </Form.Item>
+            <Form.Item label="From Address" name="smtpFromAddress" extra="The sender email address">
+              <Input placeholder="noreply@cmlite.org" />
+            </Form.Item>
+
+            {/* Active SMTP Provider */}
+            <div style={{ marginTop: 24 }}>
+              <Text strong style={{ fontSize: 15 }}>Active SMTP Provider</Text>
+              <Divider style={{ margin: '12px 0' }} />
+              <div style={{ marginBottom: 16 }}>
+                <Segmented
+                  value={settings?.smtpActiveProvider || 'mailhog'}
+                  options={[
+                    { label: 'MailHog', value: 'mailhog' },
+                    { label: 'Production', value: 'production' },
+                  ]}
+                  onChange={handleProviderToggle}
+                  size="large"
+                />
+                <Tag
+                  color="green"
+                  style={{ marginLeft: 12, verticalAlign: 'middle' }}
+                >
+                  {isMailhog ? 'MailHog Active' : 'Production Active'}
+                </Tag>
+              </div>
+            </div>
+
+            {/* MailHog Info */}
+            {isMailhog && (
+              <div style={{ marginTop: 24 }}>
+                <Text strong style={{ fontSize: 15 }}>MailHog (Testing)</Text>
+                <Divider style={{ margin: '12px 0' }} />
+                <div style={{ padding: '12px 16px', background: 'rgba(255,255,255,0.04)', borderRadius: 8, border: '1px solid rgba(255,255,255,0.08)' }}>
+                  <div><Text type="secondary">Host:</Text> <Text code>mailhog-changemaker</Text></div>
+                  <div style={{ marginTop: 4 }}><Text type="secondary">Port:</Text> <Text code>1025</Text></div>
+                  <div style={{ marginTop: 4 }}><Text type="secondary">Auth:</Text> <Text type="secondary">None required</Text></div>
+                  <div style={{ marginTop: 4 }}><Text type="secondary">Web UI:</Text> <Text code>http://localhost:8025</Text></div>
+                </div>
+              </div>
+            )}
+
+            {/* Production SMTP */}
+            <div style={{ marginTop: 24, opacity: isMailhog ? 0.45 : 1, pointerEvents: isMailhog ? 'none' : 'auto' }}>
+              <Collapse
+                defaultActiveKey={!isMailhog ? ['smtp'] : []}
+                items={[{
+                  key: 'smtp',
+                  label: (
+                    <Space>
+                      <Text strong>Production SMTP Credentials</Text>
+                      {isMailhog && <Tag>Not active</Tag>}
+                    </Space>
+                  ),
+                  children: (
+                    <div>
+                      <Form.Item label="SMTP Host" name="smtpHost" extra="Production mail server hostname">
+                        <Input placeholder="smtp.protonmail.ch" />
+                      </Form.Item>
+                      <Form.Item label="SMTP Port" name="smtpPort" extra="Common ports: 587 (STARTTLS), 465 (SSL)">
+                        <InputNumber min={0} max={65535} style={{ width: '100%' }} placeholder="587" />
+                      </Form.Item>
+                      <Form.Item label="SMTP User" name="smtpUser">
+                        <Input placeholder="user@example.com" />
+                      </Form.Item>
+                      <Form.Item label="SMTP Password" name="smtpPass">
+                        <Input.Password placeholder="SMTP password or app-specific password" />
+                      </Form.Item>
+                    </div>
+                  ),
+                }]}
+              />
+            </div>
+
+            {/* Test Mode */}
+            <div style={{ marginTop: 24 }}>
+              <Text strong style={{ fontSize: 15 }}>Test Mode</Text>
+              <Divider style={{ margin: '12px 0' }} />
+              <Form.Item
+                label="Enable Test Mode"
+                name="emailTestMode"
+                valuePropName="checked"
+                extra="When enabled, all emails are redirected to the test recipient"
+              >
+                <Switch />
+              </Form.Item>
+              <Form.Item label="Test Recipient" name="testEmailRecipient" extra="All emails will be sent to this address when test mode is on">
+                <Input placeholder="admin@cmlite.org" />
+              </Form.Item>
+            </div>
+
+            {/* Test Actions */}
+            <div style={{ marginTop: 24 }}>
+              <Text strong style={{ fontSize: 15 }}>Test Actions</Text>
+              <Divider style={{ margin: '12px 0' }} />
               <Alert
-                type={sendResult.success ? 'success' : 'error'}
-                message={
-                  sendResult.success
-                    ? `Test email sent to ${sendResult.recipient}${sendResult.testMode ? ' (test mode)' : ''}`
-                    : 'Failed to send test email'
+                type="info"
+                message={eff
+                  ? `Testing against ${eff.provider === 'mailhog' ? 'MailHog' : 'Production'} (${eff.host}:${eff.port})`
+                  : 'Tests run against the active provider. Save production credentials before switching.'
                 }
-                description={sendResult.messageId ? `Message ID: ${sendResult.messageId}` : undefined}
                 showIcon
-                style={{ marginTop: 12 }}
+                style={{ marginBottom: 16 }}
               />
-            )}
+              <Space>
+                <Button
+                  icon={<ThunderboltOutlined />}
+                  loading={testingConnection}
+                  onClick={handleTestConnection}
+                >
+                  Test Connection
+                </Button>
+                <Button
+                  icon={<SendOutlined />}
+                  loading={sendingTest}
+                  onClick={handleSendTest}
+                >
+                  Send Test Email
+                </Button>
+              </Space>
+
+              {connectionResult && (
+                <Alert
+                  type={connectionResult.success ? 'success' : 'error'}
+                  message={connectionResult.message}
+                  icon={connectionResult.success ? <CheckCircleOutlined /> : <CloseCircleOutlined />}
+                  showIcon
+                  style={{ marginTop: 12 }}
+                />
+              )}
+
+              {sendResult && (
+                <Alert
+                  type={sendResult.success ? 'success' : 'error'}
+                  message={
+                    sendResult.success
+                      ? `Test email sent to ${sendResult.recipient}${sendResult.testMode ? ' (test mode)' : ''}`
+                      : 'Failed to send test email'
+                  }
+                  description={sendResult.messageId ? `Message ID: ${sendResult.messageId}` : undefined}
+                  showIcon
+                  style={{ marginTop: 12 }}
+                />
+              )}
+            </div>
           </div>
-        </div>
-      ),
+        );
+      })(),
     },
     {
       key: 'registration',
@@ -421,6 +492,15 @@ export default function SettingsPage() {
           <Form.Item label="Enable Landing Pages" name="enableLandingPages" valuePropName="checked">
             <Switch />
           </Form.Item>
+          <Form.Item label="Enable Media Library" name="enableMediaFeatures" valuePropName="checked" extra="Video library, public gallery, analytics, and scheduled publishing">
+            <Switch />
+          </Form.Item>
+          <Form.Item label="Enable Payments" name="enablePayments" valuePropName="checked" extra="Stripe-powered subscriptions, products, and donations">
+            <Switch />
+          </Form.Item>
+          <Form.Item label="Enable Gallery Ads" name="enableGalleryAds" valuePropName="checked" extra="Promotional cards inserted into the public video gallery">
+            <Switch />
+          </Form.Item>
         </div>
       ),
     },
@@ -428,7 +508,7 @@ export default function SettingsPage() {
 
   return (
     <Form form={form} layout="vertical">
-      <Tabs items={items} />
+      <Tabs items={items} defaultActiveKey={locationState?.activeTab || 'organization'} />
       <div style={{ marginTop: 24 }}>
         <Button type="primary" icon={<SaveOutlined />} size="large" onClick={handleSave}>
           Save Settings

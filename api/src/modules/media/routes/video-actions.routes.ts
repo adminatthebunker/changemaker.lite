@@ -18,6 +18,7 @@ const UpdateVideoSchema = z.object({
   quality: z.string().max(50).nullable().optional(),
   position: z.number().int().min(0).nullable().optional(),
   isShort: z.boolean().optional(),
+  accessLevel: z.enum(['free', 'member', 'premium']).optional(),
 });
 
 export async function videoActionsRoutes(fastify: FastifyInstance) {
@@ -55,6 +56,7 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
         if (updates.quality !== undefined) data.quality = updates.quality;
         if (updates.position !== undefined) data.position = updates.position;
         if (updates.isShort !== undefined) data.isShort = updates.isShort;
+        if (updates.accessLevel !== undefined) data.accessLevel = updates.accessLevel;
 
         const updatedVideo = await prisma.video.update({
           where: { id: videoId },
@@ -385,6 +387,49 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
       } catch (error) {
         logger.error('Failed to get analytics overview', { error });
         return reply.code(500).send({ message: 'Failed to fetch analytics overview' });
+      }
+    }
+  );
+
+  /**
+   * POST /videos/bulk-access-level
+   * Set access level on multiple videos at once
+   */
+  fastify.post<{
+    Body: { videoIds: number[]; accessLevel: string };
+  }>(
+    '/bulk-access-level',
+    {
+      preHandler: requireAdminRole,
+    },
+    async (request, reply) => {
+      const schema = z.object({
+        videoIds: z.array(z.number().int()).min(1).max(500),
+        accessLevel: z.enum(['free', 'member', 'premium']),
+      });
+
+      const parseResult = schema.safeParse(request.body);
+      if (!parseResult.success) {
+        return reply.code(400).send({ message: 'Invalid input', errors: parseResult.error.errors });
+      }
+
+      const { videoIds, accessLevel } = parseResult.data;
+
+      try {
+        const result = await prisma.video.updateMany({
+          where: { id: { in: videoIds } },
+          data: { accessLevel },
+        });
+
+        logger.info(`Bulk updated access level to "${accessLevel}" for ${result.count} videos`, { videoIds });
+
+        return {
+          success: true,
+          updatedCount: result.count,
+        };
+      } catch (error) {
+        logger.error('Failed to bulk update access level', { error, videoIds });
+        return reply.code(500).send({ message: 'Failed to update access levels' });
       }
     }
   );

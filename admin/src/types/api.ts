@@ -600,6 +600,7 @@ export interface MapSettings {
   qrCode2Label: string | null;
   qrCode3Url: string | null;
   qrCode3Label: string | null;
+  publicMapEnabled: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -1066,6 +1067,17 @@ export interface SiteSettings {
   smtpActiveProvider?: 'mailhog' | 'production';
   emailTestMode?: boolean;
   testEmailRecipient?: string;
+  _effective?: {
+    provider: 'mailhog' | 'production';
+    host: string;
+    port: number;
+    user: string;
+    hasPassword: boolean;
+    fromAddress: string;
+    fromName: string;
+    testMode: boolean;
+    testRecipient: string;
+  };
   enablePublicRegistration: boolean;
   enableEmailVerification: boolean;
   autoApproveVerifiedUsers: boolean;
@@ -1074,8 +1086,36 @@ export interface SiteSettings {
   enableNewsletter: boolean;
   enableLandingPages: boolean;
   enableMediaFeatures: boolean;
+  enablePayments: boolean;
+  enableGalleryAds: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+// --- MkDocs Header Builder ---
+
+export interface HeaderNavItem {
+  id: string;
+  label: string;
+  path: string;
+  icon?: string;
+  enabled: boolean;
+  order: number;
+  type: 'builtin' | 'custom';
+  openInNewTab?: boolean;
+}
+
+export interface HeaderStyle {
+  backgroundColor: string;
+  textColor: string;
+  hoverColor: string;
+  height: string;
+}
+
+export interface HeaderConfig {
+  enabled: boolean;
+  items: HeaderNavItem[];
+  style: HeaderStyle;
 }
 
 // --- MkDocs Config ---
@@ -1682,4 +1722,181 @@ export interface ContainerResource {
 
 export interface ContainerResourcesResponse {
   containers: ContainerResource[];
+}
+
+// --- Payments ---
+
+export interface SubscriptionPlan {
+  id: number;
+  name: string;
+  priceCAD: number;
+  durationDays: number;
+  yearlyPriceCAD: number | null;
+  features: string[] | null;
+  description: string | null;
+  tier: number;
+  displayOrder: number;
+  isActive: boolean;
+  stripeProductId: string | null;
+  stripePriceId: string | null;
+  stripeYearlyPriceId: string | null;
+  createdAt: string;
+}
+
+export interface UserSubscription {
+  id: number;
+  userId: string;
+  planId: number;
+  status: string;
+  startDate: string;
+  endDate: string;
+  cancelledAt: string | null;
+  stripeSubscriptionId: string | null;
+  stripeCustomerId: string | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  createdAt: string;
+  plan?: SubscriptionPlan;
+  user?: { id: string; email: string; name: string | null };
+}
+
+export type ProductType = 'DIGITAL' | 'EVENT' | 'DONATION';
+export type OrderStatus = 'PENDING' | 'COMPLETED' | 'FAILED' | 'REFUNDED';
+
+export interface Product {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  priceCAD: number;
+  type: ProductType;
+  stripeProductId: string | null;
+  stripePriceId: string | null;
+  isActive: boolean;
+  imageUrl: string | null;
+  downloadUrl: string | null;
+  metadata: Record<string, unknown> | null;
+  maxPurchases: number | null;
+  purchaseCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Order {
+  id: string;
+  userId: string | null;
+  productId: string | null;
+  amountCAD: number;
+  status: OrderStatus;
+  stripeCheckoutSessionId: string | null;
+  stripePaymentIntentId: string | null;
+  type: string;
+  buyerEmail: string;
+  buyerName: string | null;
+  donorMessage: string | null;
+  isAnonymous: boolean;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  product?: { id: string; title: string; slug: string; type: ProductType } | null;
+  user?: { id: string; email: string; name: string | null } | null;
+}
+
+export interface PaymentSettings {
+  id: string;
+  stripeSecretKey: string;
+  stripePublishableKey: string;
+  stripeWebhookSecret: string;
+  defaultCurrency: string;
+  enableDonations: boolean;
+  donationSuggestedAmounts: number[];
+  donationMinimum: number;
+  donationPageTitle: string;
+  donationPageDescription: string | null;
+  thankYouMessage: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymentDashboardStats {
+  activeSubscribers: number;
+  totalRevenue: number;
+  mrr: number;
+  planCount: number;
+  donations: {
+    totalDonations: number;
+    totalAmount: number;
+    recentDonations: Order[];
+  };
+}
+
+// --- Campaign Effectiveness ---
+
+export interface CampaignOverviewStats {
+  summary: {
+    totalEmails: number;
+    totalResponses: number;
+    totalCalls: number;
+    activeCampaigns: number;
+    totalCampaigns: number;
+    avgResponseRate: number;
+  };
+  campaigns: CampaignEffectivenessRow[];
+}
+
+export interface CampaignEffectivenessRow {
+  campaignId: string;
+  title: string;
+  slug: string;
+  status: CampaignStatus;
+  createdAt: string;
+  emailTotal: number;
+  emailBreakdown: Record<string, number>;
+  responseTotal: number;
+  approvedResponses: number;
+  responseBreakdown: Record<string, number>;
+  responseRate: number;
+  callCount: number;
+}
+
+export interface RepEffectivenessData {
+  representatives: RepEffectivenessRow[];
+  totalRepresentatives: number;
+  levelDistribution: Array<{ level: string; count: number }>;
+}
+
+export interface RepEffectivenessRow {
+  name: string;
+  email: string;
+  level: string | null;
+  emailsReceived: number;
+  responsesGiven: number;
+  verifiedCount: number;
+  responseRate: number;
+}
+
+export interface GeoBreakdownData {
+  groupBy: 'province' | 'city' | 'postalCode';
+  data: GeoBreakdownRow[];
+}
+
+export interface GeoBreakdownRow {
+  key: string;
+  emailCount: number;
+  city: string | null;
+  province: string | null;
+}
+
+export interface FunnelStage {
+  name: string;
+  count: number;
+  percentOfFirst: number;
+  dropoff: number;
+}
+
+export interface ActivityTrendsData {
+  granularity: 'day' | 'week';
+  dateFrom: string;
+  dateTo: string;
+  series: Array<{ date: string; emails: number; responses: number }>;
 }

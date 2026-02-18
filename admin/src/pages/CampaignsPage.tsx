@@ -14,6 +14,7 @@ import {
   Row,
   Col,
   Divider,
+  Tooltip,
 } from 'antd';
 import {
   PlusOutlined,
@@ -24,10 +25,11 @@ import {
   MailOutlined,
   LinkOutlined,
   EyeOutlined,
+  QuestionCircleOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
 import type { AppOutletContext } from '@/components/AppLayout';
 import type {
@@ -253,48 +255,54 @@ export default function CampaignsPage() {
       render: (_: unknown, record: Campaign) => (
         <Space>
           {record.status === 'ACTIVE' && (
+            <Tooltip title="View public page">
+              <Button
+                type="link"
+                size="small"
+                icon={<EyeOutlined />}
+                onClick={() => window.open(`/campaign/${record.slug}`, '_blank')}
+              />
+            </Tooltip>
+          )}
+          <Tooltip title="Copy public link">
             <Button
               type="link"
               size="small"
-              icon={<EyeOutlined />}
-              onClick={() => window.open(`/campaign/${record.slug}`, '_blank')}
-              title="View public page"
+              icon={<LinkOutlined />}
+              onClick={() => {
+                const url = `${window.location.origin}/campaign/${record.slug}`;
+                navigator.clipboard.writeText(url);
+                message.success('Campaign link copied');
+              }}
             />
-          )}
-          <Button
-            type="link"
-            size="small"
-            icon={<LinkOutlined />}
-            onClick={() => {
-              const url = `${window.location.origin}/campaign/${record.slug}`;
-              navigator.clipboard.writeText(url);
-              message.success('Campaign link copied');
-            }}
-            title="Copy public link"
-          />
-          <Button
-            type="link"
-            size="small"
-            icon={<MailOutlined />}
-            onClick={() => {
-              setEmailsCampaign(record);
-              setEmailsDrawerOpen(true);
-            }}
-            title="View emails"
-          />
-          <Button
-            type="link"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => openEdit(record)}
-            title="Edit campaign"
-          />
+          </Tooltip>
+          <Tooltip title="View emails">
+            <Button
+              type="link"
+              size="small"
+              icon={<MailOutlined />}
+              onClick={() => {
+                setEmailsCampaign(record);
+                setEmailsDrawerOpen(true);
+              }}
+            />
+          </Tooltip>
+          <Tooltip title="Edit campaign">
+            <Button
+              type="link"
+              size="small"
+              icon={<EditOutlined />}
+              onClick={() => openEdit(record)}
+            />
+          </Tooltip>
           <Popconfirm
             title="Delete this campaign?"
             description="All associated emails and responses will also be deleted."
             onConfirm={() => handleDelete(record.id)}
           >
-            <Button type="link" size="small" danger icon={<DeleteOutlined />} title="Delete" />
+            <Tooltip title="Delete">
+              <Button type="link" size="small" danger icon={<DeleteOutlined />} />
+            </Tooltip>
           </Popconfirm>
         </Space>
       ),
@@ -308,7 +316,7 @@ export default function CampaignsPage() {
         label="Title"
         rules={[{ required: true, message: 'Title is required' }]}
       >
-        <Input />
+        <Input placeholder="e.g. Save Our Local Library" />
       </Form.Item>
       <Form.Item name="description" label="Description">
         <TextArea rows={2} />
@@ -318,7 +326,7 @@ export default function CampaignsPage() {
         label="Email Subject"
         rules={[{ required: true, message: 'Email subject is required' }]}
       >
-        <Input />
+        <Input placeholder="e.g. Demand Action on Climate" />
       </Form.Item>
       <Form.Item
         name="emailBody"
@@ -347,16 +355,16 @@ export default function CampaignsPage() {
       </Form.Item>
 
       <Divider orientation="left" plain>
-        Feature Flags
+        Campaign Options
       </Divider>
       <Row gutter={[16, 8]}>
         <Col xs={24} sm={12}>
-          <Form.Item name="allowSmtpEmail" label="Allow SMTP Email" valuePropName="checked" initialValue={true}>
+          <Form.Item name="allowSmtpEmail" label={<span>Send Now (via server) <Tooltip title="Emails are sent directly through the platform's mail server on behalf of the user"><QuestionCircleOutlined style={{ color: 'rgba(255,255,255,0.35)' }} /></Tooltip></span>} valuePropName="checked" initialValue={true}>
             <Switch />
           </Form.Item>
         </Col>
         <Col xs={24} sm={12}>
-          <Form.Item name="allowMailtoLink" label="Allow Mailto Link" valuePropName="checked" initialValue={true}>
+          <Form.Item name="allowMailtoLink" label={<span>Open in Email App <Tooltip title="Opens the user's default email app (Gmail, Outlook, etc.) with the message pre-filled"><QuestionCircleOutlined style={{ color: 'rgba(255,255,255,0.35)' }} /></Tooltip></span>} valuePropName="checked" initialValue={true}>
             <Switch />
           </Form.Item>
         </Col>
@@ -400,16 +408,25 @@ export default function CampaignsPage() {
   );
 
   const { setPageHeader } = useOutletContext<AppOutletContext>();
+  const navigate = useNavigate();
 
   const headerActions = useMemo(() => (
-    <Button
-      type="primary"
-      icon={<PlusOutlined />}
-      onClick={() => setCreateModalOpen(true)}
-    >
-      Create Campaign
-    </Button>
-  ), []);
+    <Space>
+      <Button
+        icon={<MailOutlined />}
+        onClick={() => navigate('/app/email-queue')}
+      >
+        Email Queue
+      </Button>
+      <Button
+        type="primary"
+        icon={<PlusOutlined />}
+        onClick={() => setCreateModalOpen(true)}
+      >
+        Create Campaign
+      </Button>
+    </Space>
+  ), [navigate]);
 
   useEffect(() => {
     setPageHeader({ title: 'Campaigns', actions: headerActions });
@@ -453,6 +470,7 @@ export default function CampaignsPage() {
           showTotal: (total) => `${total} campaigns`,
         }}
         onChange={handleTableChange}
+        locale={{ emptyText: 'No campaigns yet. Create your first campaign to get started.' }}
       />
 
       {/* Create Modal */}

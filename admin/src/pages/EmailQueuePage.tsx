@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Card, Statistic, Row, Col, Button, Space, Tag, message } from 'antd';
+import { Card, Statistic, Row, Col, Button, Space, Tag, message, Popconfirm } from 'antd';
 import {
   PauseCircleOutlined,
   PlayCircleOutlined,
@@ -74,20 +74,29 @@ export default function EmailQueuePage() {
       <Button icon={<ReloadOutlined />} onClick={fetchStats} loading={loading}>
         Refresh
       </Button>
-      <Button
-        icon={stats?.paused ? <PlayCircleOutlined /> : <PauseCircleOutlined />}
-        onClick={handlePauseResume}
-        loading={actionLoading}
+      <Popconfirm
+        title={stats?.paused ? 'Resume email queue?' : 'Pause email queue?'}
+        onConfirm={handlePauseResume}
       >
-        {stats?.paused ? 'Resume' : 'Pause'}
-      </Button>
-      <Button
-        icon={<DeleteOutlined />}
-        onClick={handleClean}
-        loading={actionLoading}
+        <Button
+          icon={stats?.paused ? <PlayCircleOutlined /> : <PauseCircleOutlined />}
+          loading={actionLoading}
+        >
+          {stats?.paused ? 'Resume' : 'Pause'}
+        </Button>
+      </Popconfirm>
+      <Popconfirm
+        title="Clean completed jobs?"
+        description="This permanently deletes job records."
+        onConfirm={handleClean}
       >
-        Clean Old Jobs
-      </Button>
+        <Button
+          icon={<DeleteOutlined />}
+          loading={actionLoading}
+        >
+          Clean Old Jobs
+        </Button>
+      </Popconfirm>
     </Space>
   ), [stats, loading, actionLoading, fetchStats, handlePauseResume, handleClean]);
 

@@ -19,10 +19,11 @@ import {
   DeleteOutlined,
   EyeOutlined,
   ReloadOutlined,
+  SendOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
 import type { AppOutletContext } from '@/components/AppLayout';
 import type {
@@ -231,9 +232,16 @@ export default function RepresentativesPage() {
   ];
 
   const { setPageHeader } = useOutletContext<AppOutletContext>();
+  const navigate = useNavigate();
 
   const headerActions = useMemo(() => (
     <Space>
+      <Button
+        icon={<SendOutlined />}
+        onClick={() => navigate('/app/campaigns')}
+      >
+        Campaigns
+      </Button>
       <Input
         placeholder="Postal code (e.g. T2P1N3)"
         value={lookupInput}
@@ -250,7 +258,7 @@ export default function RepresentativesPage() {
         Lookup / Refresh
       </Button>
     </Space>
-  ), [lookupInput, lookupLoading, handleLookup]);
+  ), [lookupInput, lookupLoading, handleLookup, navigate]);
 
   useEffect(() => {
     setPageHeader({ title: 'Representatives Cache', actions: headerActions });
@@ -312,6 +320,7 @@ export default function RepresentativesPage() {
           showTotal: (total) => `${total} representatives`,
         }}
         onChange={handleTableChange}
+        locale={{ emptyText: 'No cached representatives. Use the lookup above to fetch and cache results.' }}
       />
 
       {/* Detail Modal */}

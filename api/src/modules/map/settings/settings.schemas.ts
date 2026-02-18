@@ -13,6 +13,7 @@ export const updateMapSettingsSchema = z.object({
   qrCode2Label: z.string().nullable().optional(),
   qrCode3Url: z.string().url().nullable().optional().or(z.literal('')),
   qrCode3Label: z.string().nullable().optional(),
+  publicMapEnabled: z.boolean().optional(),
 });
 
 export type UpdateMapSettingsInput = z.infer<typeof updateMapSettingsSchema>;

@@ -6,6 +6,9 @@ import axios from 'axios';
 import type { LandingPage as LandingPageType } from '@/types/api';
 import { VideoPlayer } from '@/components/media/VideoPlayer';
 import { AdvancedVideoPlayer } from '@/components/media/AdvancedVideoPlayer';
+import { DonationWidget } from '@/components/payments/DonationWidget';
+import { PricingWidget } from '@/components/payments/PricingWidget';
+import { ProductWidget } from '@/components/payments/ProductWidget';
 
 export default function PublicLandingPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -14,6 +17,7 @@ export default function PublicLandingPage() {
   const [notFound, setNotFound] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const videoRootsRef = useRef<Array<ReturnType<typeof createRoot>>>([]);
+  const paymentRootsRef = useRef<Array<ReturnType<typeof createRoot>>>([]);
 
   useEffect(() => {
     const fetchPage = async () => {
@@ -154,20 +158,71 @@ export default function PublicLandingPage() {
       }
     };
 
+    // Hydrate payment blocks (donate, pricing, product)
+    const hydratePaymentBlocks = () => {
+      const paymentBlocks = contentRef.current?.querySelectorAll('.payment-block');
+      if (!paymentBlocks) return;
+
+      // Clean up previous roots
+      paymentRootsRef.current.forEach((root) => {
+        try { root.unmount(); } catch (err) { console.error('Failed to unmount payment root:', err); }
+      });
+      paymentRootsRef.current = [];
+
+      paymentBlocks.forEach((blockEl) => {
+        const paymentType = blockEl.getAttribute('data-payment-type');
+        if (!paymentType) return;
+
+        // Create a container to replace block inner content
+        const container = document.createElement('div');
+        blockEl.innerHTML = '';
+        blockEl.appendChild(container);
+
+        try {
+          const root = createRoot(container);
+          paymentRootsRef.current.push(root);
+
+          switch (paymentType) {
+            case 'donate': {
+              const buttonText = blockEl.getAttribute('data-button-text') || 'Donate Now';
+              const showAmounts = blockEl.getAttribute('data-show-amounts') !== 'false';
+              root.render(<DonationWidget buttonText={buttonText} showAmounts={showAmounts} />);
+              break;
+            }
+            case 'pricing': {
+              const showYearly = blockEl.getAttribute('data-show-yearly') !== 'false';
+              root.render(<PricingWidget showYearlyToggle={showYearly} />);
+              break;
+            }
+            case 'product': {
+              const productSlug = blockEl.getAttribute('data-product-slug') || '';
+              const buttonText = blockEl.getAttribute('data-button-text') || 'Buy Now';
+              root.render(<ProductWidget productSlug={productSlug} buttonText={buttonText} />);
+              break;
+            }
+          }
+        } catch (err) {
+          console.error('Failed to render payment widget:', err);
+        }
+      });
+    };
+
     // Hydrate after DOM is ready
     setTimeout(hydrateVideoBlocks, 100);
     setTimeout(hydrateVideoCards, 200);
+    setTimeout(hydratePaymentBlocks, 150);
 
     // Cleanup on unmount
     return () => {
       videoRootsRef.current.forEach((root) => {
-        try {
-          root.unmount();
-        } catch (err) {
-          console.error('Failed to unmount video root on cleanup:', err);
-        }
+        try { root.unmount(); } catch (err) { console.error('Failed to unmount video root on cleanup:', err); }
       });
       videoRootsRef.current = [];
+
+      paymentRootsRef.current.forEach((root) => {
+        try { root.unmount(); } catch (err) { console.error('Failed to unmount payment root on cleanup:', err); }
+      });
+      paymentRootsRef.current = [];
     };
   }, [page]);
 

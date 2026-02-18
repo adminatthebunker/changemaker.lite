@@ -5,12 +5,16 @@ import {
   Pagination,
   Grid,
 } from 'antd';
+import axios from 'axios';
 import PublicVideoCard from '@/components/media/PublicVideoCard';
 import ExpandedVideoCard from '@/components/media/ExpandedVideoCard';
+import GalleryAdCard from '@/components/media/GalleryAdCard';
 import FeaturedPlaylistCarousel from '@/components/media/FeaturedPlaylistCarousel';
 import { mediaPublicApi } from '@/lib/media-public-api';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { ExpandedVideoProvider, useExpandedVideo } from '@/contexts/ExpandedVideoContext';
+import { mergeAdsIntoGrid, type GridItem } from '@/utils/galleryAdMerge';
+import type { GalleryAd } from '@/types/gallery-ads';
 
 const { useBreakpoint } = Grid;
 
@@ -49,6 +53,7 @@ function MediaGalleryContent() {
   const sort = (searchParams.get('sort') as 'recent' | 'popular' | 'most_viewed') || 'recent';
 
   const [videos, setVideos] = useState<Video[]>([]);
+  const [ads, setAds] = useState<GalleryAd[]>([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState<PaginationInfo>({
     total: 0,
@@ -89,6 +94,18 @@ function MediaGalleryContent() {
     }
   };
 
+  // Fetch ads (from Express API, non-critical)
+  const fetchAds = async () => {
+    try {
+      const { data } = await axios.get<GalleryAd[]>('/api/gallery-ads', {
+        params: { page: currentPage },
+      });
+      setAds(data);
+    } catch {
+      // Silent fail — ads are supplementary
+    }
+  };
+
   // Fetch on filter changes (search/sort come from URL params via MediaBottomNav)
   useEffect(() => {
     setCurrentPage(1);
@@ -96,6 +113,7 @@ function MediaGalleryContent() {
 
   useEffect(() => {
     fetchVideos();
+    fetchAds();
   }, [urlCategory, search, sort, currentPage]);
 
   // Handle URL ?expanded=123 parameter on initial load only
@@ -118,6 +136,9 @@ function MediaGalleryContent() {
     setCurrentPage(page);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Merge ads into video grid
+  const gridItems = mergeAdsIntoGrid(videos, ads);
 
   return (
     <div>
@@ -143,7 +164,7 @@ function MediaGalleryContent() {
         />
       )}
 
-      {/* Video Grid */}
+      {/* Video Grid (with ads interleaved) */}
       {!loading && videos.length > 0 && (
         <>
           <div
@@ -156,16 +177,18 @@ function MediaGalleryContent() {
               gap: 16,
             }}
           >
-            {videos.map((video) =>
-              expandedState.videoId === video.id ? (
-                <ExpandedVideoCard key={`expanded-${video.id}`} video={video} />
+            {gridItems.map((item: GridItem<Video>) =>
+              item.type === 'ad' ? (
+                <GalleryAdCard key={`ad-${item.data.id}`} ad={item.data} />
+              ) : expandedState.videoId === item.data.id ? (
+                <ExpandedVideoCard key={`expanded-${item.data.id}`} video={item.data} />
               ) : (
-                <PublicVideoCard key={video.id} video={video} />
+                <PublicVideoCard key={item.data.id} video={item.data} />
               )
             )}
           </div>
 
-          {/* Pagination */}
+          {/* Pagination — still based on video count only */}
           {pagination.total > pagination.limit && (
             <div style={{ marginTop: 32, textAlign: 'center' }}>
               <Pagination

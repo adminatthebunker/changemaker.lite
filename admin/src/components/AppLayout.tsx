@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
-import { Layout, Menu, Dropdown, Button, Typography, Drawer, Grid, theme } from 'antd';
+import { Layout, Menu, Dropdown, Button, Typography, Drawer, Grid, theme, Tooltip, Modal, Badge } from 'antd';
 import {
   DashboardOutlined,
   SendOutlined,
@@ -15,6 +15,7 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   MenuOutlined,
+  HomeOutlined,
   ScissorOutlined,
   CalendarOutlined,
   FileTextOutlined,
@@ -35,10 +36,17 @@ import {
   SoundOutlined,
   EditOutlined,
   OrderedListOutlined,
+  DollarOutlined,
+  ShoppingOutlined,
+  HeartOutlined,
+  CrownOutlined,
+  PictureOutlined,
 } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
+import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
+import { hasAnyRole } from '@/utils/roles';
 import type { PageHeaderConfig, AppOutletContext } from '@/types/api';
 
 // Re-export for backward compatibility
@@ -48,7 +56,7 @@ const { Header, Sider, Content } = Layout;
 const { Text } = Typography;
 const { useBreakpoint } = Grid;
 
-function buildMenuItems(settings: import('@/types/api').SiteSettings | null): MenuProps['items'] {
+function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isSuperAdmin: boolean, badges?: { pendingResponses?: number }): MenuProps['items'] {
   const items: MenuProps['items'] = [
     {
       key: '/app',
@@ -61,13 +69,14 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null): Me
     items.push({
       key: 'influence-submenu',
       icon: <SendOutlined />,
-      label: 'Influence',
+      label: 'Advocacy',
       children: [
         { key: '/app/campaigns', icon: <SendOutlined />, label: 'Campaigns' },
         { key: '/app/campaign-moderation', icon: <FileTextOutlined />, label: 'Campaign Review' },
         { key: '/app/representatives', icon: <IdcardOutlined />, label: 'Representatives' },
-        { key: '/app/email-queue', icon: <MailOutlined />, label: 'Email Queue' },
-        { key: '/app/responses', icon: <MessageOutlined />, label: 'Responses' },
+        { key: '/app/email-queue', icon: <MailOutlined />, label: 'Outgoing Emails' },
+        { key: '/app/responses', icon: <MessageOutlined />, label: badges?.pendingResponses ? <Badge count={badges.pendingResponses} size="small" offset={[8, 0]}>Responses</Badge> : 'Responses' },
+        { key: '/app/influence/effectiveness', icon: <LineChartOutlined />, label: 'Effectiveness' },
       ],
     });
   }
@@ -78,7 +87,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null): Me
       icon: <NotificationOutlined />,
       label: 'Broadcast',
       children: [
-        { key: '/app/listmonk', icon: <MailOutlined />, label: 'Listmonk' },
+        { key: '/app/listmonk', icon: <MailOutlined />, label: 'Newsletter' },
         { key: '/app/email-templates', icon: <FileTextOutlined />, label: 'Email Templates' },
       ],
     });
@@ -90,6 +99,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null): Me
     webChildren.push({ key: '/app/pages', icon: <FileTextOutlined />, label: 'Landing Pages' });
   }
   webChildren.push({ key: '/app/docs', icon: <BookOutlined />, label: 'Documentation' });
+  webChildren.push({ key: '/app/docs/analytics', icon: <BarChartOutlined />, label: 'Analytics' });
   webChildren.push({ key: '/app/docs/settings', icon: <SettingOutlined />, label: 'Docs Settings' });
   webChildren.push({ key: '/app/code', icon: <CodeOutlined />, label: 'Code Editor' });
   items.push({
@@ -108,7 +118,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null): Me
         { key: '/app/map', icon: <EnvironmentOutlined />, label: 'Locations' },
         { key: '/app/map/data-quality', icon: <BarChartOutlined />, label: 'Data Quality' },
         { key: '/app/map/shifts', icon: <CalendarOutlined />, label: 'Shifts' },
-        { key: '/app/map/cuts', icon: <ScissorOutlined />, label: 'Cuts' },
+        { key: '/app/map/cuts', icon: <ScissorOutlined />, label: 'Areas' },
         { key: '/app/map/canvass', icon: <TeamOutlined />, label: 'Canvassing' },
         { key: '/app/map/settings', icon: <SettingOutlined />, label: 'Settings' },
       ],
@@ -122,28 +132,51 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null): Me
       label: 'Media Library',
       children: [
         { key: '/app/media/library', icon: <FolderOutlined />, label: 'Videos' },
+        { key: '/app/media/analytics', icon: <BarChartOutlined />, label: 'Analytics' },
         { key: '/app/media/curated', icon: <OrderedListOutlined />, label: 'Curated' },
         { key: '/app/media/moderation', icon: <MessageOutlined />, label: 'Moderation' },
+        { key: '/app/media/gallery-ads', icon: <PictureOutlined />, label: 'Gallery Ads' },
         { key: '/app/media/jobs', icon: <HistoryOutlined />, label: 'Processing Jobs' },
       ],
     });
   }
 
-  items.push({
-    key: 'services-submenu',
-    icon: <CloudServerOutlined />,
-    label: 'Services',
-    children: [
-      { key: '/app/services/nocodb', icon: <DatabaseOutlined />, label: 'Database' },
-      { key: '/app/services/n8n', icon: <ApiOutlined />, label: 'Workflows' },
-      { key: '/app/services/gitea', icon: <BranchesOutlined />, label: 'Git' },
-      { key: '/app/services/mailhog', icon: <MailOutlined />, label: 'MailHog' },
-      { key: '/app/services/miniqr', icon: <QrcodeOutlined />, label: 'QR Codes' },
-      { key: '/app/services/excalidraw', icon: <EditOutlined />, label: 'Whiteboard' },
-      { key: '/app/tunnel', icon: <CloudServerOutlined />, label: 'Tunnel' },
-      { key: '/app/observability', icon: <LineChartOutlined />, label: 'Observability' },
-    ],
-  });
+  if (settings?.enablePayments) {
+    items.push({
+      key: 'payments-submenu',
+      icon: <DollarOutlined />,
+      label: 'Payments',
+      children: [
+        { key: '/app/payments', icon: <DashboardOutlined />, label: 'Dashboard' },
+        { key: '/app/payments/subscribers', icon: <CrownOutlined />, label: 'Subscribers' },
+        { key: '/app/payments/products', icon: <ShoppingOutlined />, label: 'Products' },
+        { key: '/app/payments/donations', icon: <HeartOutlined />, label: 'Donations' },
+        { key: '/app/payments/settings', icon: <SettingOutlined />, label: 'Settings' },
+      ],
+    });
+  }
+
+  if (isSuperAdmin) {
+    items.push({
+      key: 'services-submenu',
+      icon: <CloudServerOutlined />,
+      label: 'Services',
+      children: [
+        { type: 'group', label: 'Infrastructure', children: [
+          { key: '/app/tunnel', icon: <CloudServerOutlined />, label: 'Tunnel' },
+          { key: '/app/observability', icon: <LineChartOutlined />, label: 'Monitoring' },
+          { key: '/app/services/nocodb', icon: <DatabaseOutlined />, label: 'Database' },
+          { key: '/app/services/mailhog', icon: <MailOutlined />, label: 'MailHog' },
+        ]},
+        { type: 'group', label: 'Tools', children: [
+          { key: '/app/services/n8n', icon: <ApiOutlined />, label: 'Workflows' },
+          { key: '/app/services/gitea', icon: <BranchesOutlined />, label: 'Git' },
+          { key: '/app/services/excalidraw', icon: <EditOutlined />, label: 'Whiteboard' },
+          { key: '/app/services/miniqr', icon: <QrcodeOutlined />, label: 'QR Codes' },
+        ]},
+      ],
+    });
+  }
 
   items.push(
     {
@@ -172,16 +205,39 @@ export default function AppLayout() {
   const { token } = theme.useToken();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
-  const menuItems = buildMenuItems(settings);
+  const isSuperAdmin = hasAnyRole(user, ['SUPER_ADMIN']);
+  const [pendingResponses, setPendingResponses] = useState(0);
+
+  const fetchBadges = useCallback(() => {
+    api.get('/dashboard/summary').then(({ data }) => {
+      setPendingResponses(data?.responses?.pending ?? 0);
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetchBadges();
+    const interval = setInterval(fetchBadges, 120_000);
+    return () => clearInterval(interval);
+  }, [fetchBadges]);
+
+  const menuItems = buildMenuItems(settings, isSuperAdmin, { pendingResponses });
 
   const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
     navigate(key);
     if (isMobile) setDrawerOpen(false);
   };
 
-  const handleLogout = async () => {
-    await logout();
-    navigate('/login', { replace: true });
+  const handleLogout = () => {
+    Modal.confirm({
+      title: 'Log out?',
+      icon: <LogoutOutlined />,
+      okText: 'Log out',
+      okType: 'danger',
+      onOk: async () => {
+        await logout();
+        navigate('/login', { replace: true });
+      },
+    });
   };
 
   const userMenuItems: MenuProps['items'] = [
@@ -217,6 +273,24 @@ export default function AppLayout() {
       }
     }
     return best || '/app';
+  })();
+
+  // Derive which submenus should be open based on active route
+  const defaultOpenKeys = (() => {
+    const path = location.pathname;
+    const keys: string[] = [];
+    for (const item of menuItems || []) {
+      if (!item || !('children' in item) || !item.children) continue;
+      for (const child of item.children) {
+        if (!child || !('key' in child)) continue;
+        const k = child.key as string;
+        if (path === k || path.startsWith(k + '/')) {
+          keys.push(item.key as string);
+          break;
+        }
+      }
+    }
+    return keys;
   })();
 
   const fullBleed = pageHeader?.fullBleed === true;
@@ -256,6 +330,7 @@ export default function AppLayout() {
         theme="dark"
         mode="inline"
         selectedKeys={[selectedKey]}
+        defaultOpenKeys={defaultOpenKeys}
         items={menuItems}
         onClick={handleMenuClick}
       />
@@ -291,7 +366,7 @@ export default function AppLayout() {
             background: 'transparent',
             display: 'flex',
             alignItems: 'center',
-            gap: 12,
+            gap: 6,
             borderBottom: `1px solid ${token.colorBorderSecondary}`,
           }}
         >
@@ -313,38 +388,99 @@ export default function AppLayout() {
           )}
           <div style={{ flex: 1 }} />
           {pageHeader?.actions}
-          <Button
-            type="text"
-            icon={<GlobalOutlined />}
-            onClick={() => window.open(`//${window.location.hostname}:4004`, '_blank')}
-            title="Open Static Site"
-          >
-            {!isMobile && 'Open Site'}
-          </Button>
-          <Button
-            type="text"
-            icon={<EnvironmentOutlined />}
-            onClick={() => navigate('/volunteer')}
-            title="Switch to Volunteer Portal"
-          >
-            {!isMobile && 'Canvass'}
-          </Button>
-          <Button
-            type="text"
-            icon={<VideoCameraOutlined />}
-            onClick={() => navigate('/gallery')}
-            title="Open Video Gallery"
-          >
-            {!isMobile && 'Video'}
-          </Button>
-          <Button
-            type="text"
-            icon={<SoundOutlined />}
-            onClick={() => navigate('/campaigns')}
-            title="View Public Campaigns"
-          >
-            {!isMobile && 'Campaigns'}
-          </Button>
+          <Tooltip title="Home (Static Site)">
+            <Button
+              type="text"
+              icon={<HomeOutlined />}
+              onClick={() => window.open(`//${window.location.hostname}:4004`, '_blank')}
+            >
+              {!isMobile && 'Home'}
+            </Button>
+          </Tooltip>
+          {settings?.enableInfluence !== false && (
+            <Tooltip title="View Public Campaigns">
+              <Button
+                type="text"
+                icon={<SoundOutlined />}
+                onClick={() => navigate('/campaigns')}
+              >
+                {!isMobile && 'Campaigns'}
+              </Button>
+            </Tooltip>
+          )}
+          {settings?.enableMap !== false && (
+            <>
+              <Tooltip title="View Public Map">
+                <Button
+                  type="text"
+                  icon={<EnvironmentOutlined />}
+                  onClick={() => navigate('/map')}
+                >
+                  {!isMobile && 'Map'}
+                </Button>
+              </Tooltip>
+              <Tooltip title="View Public Shifts">
+                <Button
+                  type="text"
+                  icon={<CalendarOutlined />}
+                  onClick={() => navigate('/shifts')}
+                >
+                  {!isMobile && 'Shifts'}
+                </Button>
+              </Tooltip>
+              <Tooltip title="Switch to Volunteer Portal">
+                <Button
+                  type="text"
+                  icon={<TeamOutlined />}
+                  onClick={() => navigate('/volunteer')}
+                >
+                  {!isMobile && 'Canvass'}
+                </Button>
+              </Tooltip>
+            </>
+          )}
+          {settings?.enableMediaFeatures !== false && (
+            <Tooltip title="Open Video Gallery">
+              <Button
+                type="text"
+                icon={<VideoCameraOutlined />}
+                onClick={() => navigate('/gallery')}
+              >
+                {!isMobile && 'Gallery'}
+              </Button>
+            </Tooltip>
+          )}
+          {settings?.enablePayments && (
+            <>
+              <Tooltip title="View Pricing Page">
+                <Button
+                  type="text"
+                  icon={<DollarOutlined />}
+                  onClick={() => navigate('/pricing')}
+                >
+                  {!isMobile && 'Pricing'}
+                </Button>
+              </Tooltip>
+              <Tooltip title="View Shop">
+                <Button
+                  type="text"
+                  icon={<ShoppingOutlined />}
+                  onClick={() => navigate('/shop')}
+                >
+                  {!isMobile && 'Shop'}
+                </Button>
+              </Tooltip>
+              <Tooltip title="View Donate Page">
+                <Button
+                  type="text"
+                  icon={<HeartOutlined />}
+                  onClick={() => navigate('/donate')}
+                >
+                  {!isMobile && 'Donate'}
+                </Button>
+              </Tooltip>
+            </>
+          )}
           <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
             <Button type="text" icon={<UserOutlined />}>
               {!isMobile && (

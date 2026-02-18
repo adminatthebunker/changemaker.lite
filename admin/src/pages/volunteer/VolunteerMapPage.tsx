@@ -492,7 +492,7 @@ export default function VolunteerMapPage() {
           <MapCrosshair onClick={handleAddAtCenter} />
 
           {/* North compass — bottom-left, just above footer */}
-          <NorthCompass style={{ bottom: FOOTER_HEIGHT + 8, top: 'auto', left: 8 }} />
+          <NorthCompass style={{ bottom: FOOTER_HEIGHT + 44 + 12, top: 'auto', left: 8 }} />
 
           {/* Bottom control panel — all controls consolidated */}
           <BottomControlPanel

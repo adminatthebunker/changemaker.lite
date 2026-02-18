@@ -1,140 +1,85 @@
 # Changemaker Lite
 
-Changemaker Lite is a streamlined documentation and development platform featuring essential self-hosted services for creating, managing, and automating political campaign workflows.
+A self-hosted political campaign platform that consolidates advocacy email campaigns, geographic mapping, volunteer canvassing, media management, and administration into a single TypeScript stack. Built for organizers who want to own their data.
 
-## Features
+## What Is This?
 
-- **Homepage**: Modern dashboard for accessing all services
-- **Code Server**: VS Code in your browser for remote development
-- **MkDocs Material**: Beautiful documentation with live preview
-- **Static Site Server**: High-performance hosting for built sites
-- **Listmonk**: Self-hosted newsletter and email campaign management
-- **PostgreSQL**: Reliable database backend
-- **n8n**: Workflow automation and service integration
-- **NocoDB**: No-code database platform and smart spreadsheet interface
-- **Map**: Interactive map visualization for geographic data with real-time geolocation, walk sheet generation, and QR code integration
-- **Influence**: Campaign tool for connecting Alberta residents with elected representatives at all government levels
+Changemaker Lite gives community organizers the tools they need to:
+
+- **Run advocacy campaigns** — let supporters look up their elected representatives by postal code and send emails in a few clicks
+- **Manage canvassing** — map locations, draw canvassing areas, schedule volunteer shifts, and track door-to-door visits with GPS
+- **Host media** — upload campaign videos, share them publicly, and track engagement analytics
+- **Build landing pages** — drag-and-drop page builder for campaign microsites
+- **Send newsletters** — integrated with Listmonk for opt-in mailing lists
+- **Monitor everything** — Prometheus + Grafana observability stack included
+
+The entire platform runs on Docker Compose with a single `.env` file for configuration.
 
 ## Quick Start
 
-The whole system can be set up in minutes using Docker Compose. It is recommended to run this on a server with at least 8GB of RAM and 4 CPU cores for optimal performance. Instructions to build to production are available in the mkdocs/docs/build directory, at cmlite.org, or in the site preview.
-
 ```bash
-# Clone the repository
-git clone https://gitea.bnkops.com/admin/changemaker.lite
+# Clone and switch to the v2 branch
+git clone <repo-url> changemaker.lite
 cd changemaker.lite
+git checkout v2
 
-# Configure environment (creates .env file)
-./config.sh
+# Create your environment file
+cp .env.example .env
+# Edit .env — at minimum set:
+#   V2_POSTGRES_PASSWORD, REDIS_PASSWORD,
+#   JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, ENCRYPTION_KEY
+#   INITIAL_ADMIN_EMAIL, INITIAL_ADMIN_PASSWORD
 
-# Start all services
-docker compose up -d
+# Start core services
+docker compose up -d v2-postgres redis api admin
+
+# Run database migrations and seed
+docker compose exec api npx prisma migrate deploy
+docker compose exec api npx prisma db seed
 ```
 
-## Map 
+Then open **http://localhost:3000** and log in with the admin credentials from your `.env`.
 
-Instructions on how to build the map are available in the map directory. 
+## Architecture
 
-Instructions on how to build for production are available in the mkdocs/docs/build directory or in the site preview. 
+| Component | Technology | Port |
+|-----------|-----------|------|
+| **API** | Express.js + Prisma + PostgreSQL | 4000 |
+| **Media API** | Fastify + Prisma (shared DB) | 4100 |
+| **Admin GUI** | React + Vite + Ant Design + Zustand | 3000 |
+| **Reverse Proxy** | Nginx (subdomain routing) | 80 |
+| **Database** | PostgreSQL 16 | 5433 |
+| **Cache / Queue** | Redis + BullMQ | 6379 |
+| **Newsletter** | Listmonk | 9001 |
+| **Monitoring** | Prometheus + Grafana + Alertmanager | 9090, 3001 |
 
-### Quick Start for Map
+See `CLAUDE.md` for comprehensive architecture documentation, module reference, and troubleshooting.
 
-Update the .env file in the map directory with your NocoDB URLs, and then run:
+## Feature Flags
+
+Enable optional modules in `.env`:
 
 ```bash
-cd map
-docker compose up -d
+ENABLE_MEDIA_FEATURES=true      # Video library + gallery
+LISTMONK_SYNC_ENABLED=true      # Newsletter subscriber sync
+EMAIL_TEST_MODE=true             # Route emails to MailHog (dev)
 ```
-
-## Influence
-
-The Influence Campaign Tool helps Alberta residents connect with elected representatives at federal, provincial, and municipal levels. Users can look up representatives by postal code and send advocacy emails through customizable campaigns.
-
-Detailed setup and configuration instructions are available in the `influence/README.MD` file.
-
-### Quick Start for Influence
-
-Configure your environment and start the service:
-
-```bash
-cd influence
-cp example.env .env
-# Edit .env with your NocoDB and SMTP settings
-./scripts/build-nocodb.sh  # Set up database tables
-docker compose up -d
-```
-
-## Service Access
-
-After starting, access services at:
-
-- **Homepage Dashboard**: http://localhost:3010
-- **Documentation (Dev)**: http://localhost:4000
-- **Documentation (Built)**: http://localhost:4001  
-- **Code Server**: http://localhost:8888
-- **Listmonk**: http://localhost:9000
-- **n8n**: http://localhost:5678
-- **NocoDB**: http://localhost:8090
-- **Map Viewer**: http://localhost:3000
-- **Influence Campaign Tool**: http://localhost:3333
 
 ## Production Deployment
 
-If you are deploying to production, using Cloudflare, you can use the included 'start-production.sh' script to set up a secure deployment with HTTPS. Ensure your domain and cloudflare settings are correctly configured in the root .env before running. More information on the required API tokens and settings can be found in the mkdocs/docs/build directory or at cmlite.org.
-
-```bash
-./start-production.sh
-```
+Changemaker Lite uses [Pangolin](https://github.com/fosrl/pangolin) tunnels for production access (Cloudflare alternative). See the Tunnel page in the admin panel (`/app/tunnel`) for setup instructions.
 
 ## Documentation
 
-Complete documentation is available in the MkDocs site, including:
-
-- Service configuration guides
-- Integration examples
-- Workflow automation tutorials
-- Map application setup and usage
-- Troubleshooting guides
-
-Visit http://localhost:4000 after starting services to access the full documentation.
+- **`CLAUDE.md`** — Full project reference (architecture, modules, ports, patterns)
+- **`V2_PLAN.md`** — Development roadmap (Phases 1-14 complete)
+- **`SECURITY_AUDIT_2025-02-11.md`** — Security audit findings and remediations
+- **`.env.example`** — All 100+ environment variables with descriptions
 
 ## Licensing
 
-This project is licensed under the Apache License 2.0 - https://opensource.org/license/apache-2-0
+This project is licensed under the [Apache License 2.0](https://opensource.org/license/apache-2-0).
 
 ## AI Disclaimer
 
-This project used AI tools to assist in its creation and large amounts of the boilerplate code was reviewed using AI. AI tools (although not activated or connected) are pre-installed in the Coder docker image. See `docker.code-server` for more details.
-
-While these tools can help generate code and documentation, they may also introduce errors or inaccuracies. Users should review and test all content to ensure it meets their requirements and standards.
-
-## Troubleshooting
-
-### Permission Denied Errors (EACCES)
-
-If you see errors like `EACCES: permission denied` when starting containers, run the included fix script:
-
-```bash
-./fix-permissions.sh
-```
-
-This fixes permissions on directories that containers need to write to, such as:
-- `configs/code-server/.config` and `.local` (Code Server)
-- `mkdocs/.cache` (MkDocs social cards plugin)
-- `mkdocs/site` (MkDocs built output)
-
-If the script can't fix some directories (owned by a different container UID), it will prompt to use `sudo`.
-
-### Manual Permission Fix
-
-If you prefer to fix manually:
-
-```bash
-# Fix all permissions at once
-sudo chown -R $(id -u):$(id -g) .
-chmod -R 755 .
-
-# Or fix specific directories
-chmod -R 777 configs/code-server/.config configs/code-server/.local
-chmod -R 777 mkdocs/.cache mkdocs/site
-```
+AI tools were used to assist in the creation of this project. All generated code has been reviewed. Users should test all functionality to ensure it meets their requirements.

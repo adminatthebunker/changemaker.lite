@@ -18,22 +18,36 @@ def on_config(config: Dict[str, Any]) -> Dict[str, Any]:
     Hook that runs when MkDocs loads the configuration.
     Injects environment variables as extra JavaScript.
     """
+    import re
+
     # Read environment variables (with fallbacks)
     media_api_url = os.environ.get('MEDIA_API_PUBLIC_URL', 'http://localhost:4100')
-    public_url = os.environ.get('ADMIN_URL', 'http://localhost:3000')
-
-    # For production, check for public-facing URLs
-    # Fallback to subdomain-based URLs if available
+    media_api_port = os.environ.get('MEDIA_API_PORT', '4100')
+    admin_port = os.environ.get('ADMIN_PORT', '3000')
+    admin_url = os.environ.get('ADMIN_URL', '')
     base_domain = os.environ.get('BASE_DOMAIN', '')
+
     if base_domain and not base_domain.startswith('http'):
         base_domain = f'https://{base_domain}'
 
-    # Use base_domain to construct URLs if env vars not explicitly set
-    if media_api_url == 'http://localhost:4100' and base_domain:
-        media_api_url = base_domain.replace('cmlite.org', 'media.cmlite.org')
+    # Helper: detect Docker container hostnames (not browser-accessible)
+    def is_docker_hostname(url: str) -> bool:
+        """Check if URL uses a Docker container hostname instead of localhost/domain."""
+        host = re.sub(r'^https?://', '', url).split(':')[0].split('/')[0]
+        # Docker hostnames typically contain hyphens and no dots (not localhost, not a domain)
+        return host != 'localhost' and '.' not in host
 
-    if public_url == 'http://localhost:3000' and base_domain:
-        public_url = base_domain.replace('cmlite.org', 'app.cmlite.org')
+    # Resolve media API URL — must be browser-accessible (not Docker hostname)
+    if is_docker_hostname(media_api_url):
+        media_api_url = f'http://localhost:{media_api_port}'
+
+    # Resolve public URL (admin app)
+    if admin_url and not is_docker_hostname(admin_url) and 'localhost' not in admin_url:
+        # Production domain — use as-is
+        public_url = admin_url
+    else:
+        # Dev: use ADMIN_PORT (most reliable source of truth)
+        public_url = f'http://localhost:{admin_port}'
 
     # Create inline JavaScript with config
     config_script = f"""
@@ -84,6 +98,16 @@ def on_config(config: Dict[str, Any]) -> Dict[str, Any]:
     # Insert at the beginning of extra_javascript list
     if env_config_path not in config['extra_javascript']:
         config['extra_javascript'].insert(0, env_config_path)
+
+    # Inject public_url and admin_port into config.extra so Jinja2 templates
+    # can use {{ config.extra.public_url }} and {{ config.extra.admin_port }}
+    # for cross-site navigation links with client-side URL resolution
+    if 'extra' not in config:
+        config['extra'] = {}
+    config['extra']['public_url'] = public_url
+    config['extra']['admin_port'] = int(admin_port)
+    logger.info(f"  Injected config.extra.public_url: {public_url}")
+    logger.info(f"  Injected config.extra.admin_port: {admin_port}")
 
     return config
 

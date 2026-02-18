@@ -337,6 +337,10 @@ export default function ResponsesPage() {
           showSizeChanger: false,
           onChange: (page) => fetchResponses(page),
         }}
+        locale={{ emptyText: (search || statusFilter || campaignFilter)
+          ? 'No responses match your filters.'
+          : 'No responses yet. Responses appear when participants submit them through campaigns.'
+        }}
       />
 
       <Drawer

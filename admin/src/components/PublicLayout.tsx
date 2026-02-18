@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { ConfigProvider, Layout, Typography, theme, Space } from 'antd';
-import { Outlet, Link, useNavigate } from 'react-router-dom';
-import { PlayCircleOutlined, PlusCircleOutlined, FileTextOutlined, LoginOutlined, LogoutOutlined } from '@ant-design/icons';
+import { ConfigProvider, Layout, Typography, theme, Space, Grid, Drawer, Button } from 'antd';
+import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
+import { PlayCircleOutlined, LoginOutlined, LogoutOutlined, HeartOutlined, EnvironmentOutlined, CalendarOutlined, MenuOutlined, CloseOutlined, SendOutlined, HomeOutlined } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
 import { useAuthStore } from '@/stores/auth.store';
 import AuthModal from '@/components/AuthModal';
@@ -24,17 +24,39 @@ const navItemStyle: React.CSSProperties = {
   font: 'inherit',
 };
 
-function NavLink({ to, icon, label }: { to: string; icon: React.ReactNode; label: string }) {
+function NavLink({ to, icon, label, active }: { to: string; icon: React.ReactNode; label: string; active?: boolean }) {
   return (
     <Link
       to={to}
+      style={{
+        ...navItemStyle,
+        color: active ? '#fff' : 'rgba(255, 255, 255, 0.85)',
+        fontWeight: active ? 600 : undefined,
+        borderBottom: active ? '2px solid #fff' : '2px solid transparent',
+        paddingBottom: 2,
+      }}
+      onMouseEnter={(e) => { e.currentTarget.style.color = '#fff'; }}
+      onMouseLeave={(e) => { if (!active) e.currentTarget.style.color = 'rgba(255, 255, 255, 0.85)'; }}
+    >
+      {icon}
+      <span>{label}</span>
+    </Link>
+  );
+}
+
+function NavExternalLink({ href, icon, label }: { href: string; icon: React.ReactNode; label: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
       style={navItemStyle}
       onMouseEnter={(e) => { e.currentTarget.style.color = '#fff'; }}
       onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255, 255, 255, 0.85)'; }}
     >
       {icon}
       <span>{label}</span>
-    </Link>
+    </a>
   );
 }
 
@@ -44,7 +66,7 @@ function NavButton({ onClick, icon, label }: { onClick: () => void; icon: React.
       role="button"
       tabIndex={0}
       onClick={onClick}
-      onKeyDown={(e) => { if (e.key === 'Enter') onClick(); }}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
       style={navItemStyle}
       onMouseEnter={(e) => { e.currentTarget.style.color = '#fff'; }}
       onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255, 255, 255, 0.85)'; }}
@@ -59,7 +81,25 @@ export default function PublicLayout() {
   const { settings } = useSettingsStore();
   const { isAuthenticated, logout } = useAuthStore();
   const navigate = useNavigate();
+  const location = useLocation();
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
+
+  // Donate/payment pages show minimal nav (Home + Logout only)
+  const isDonateSection = location.pathname.startsWith('/donate') || location.pathname.startsWith('/payment');
+
+  // Active route detection for nav highlight
+  const activeRoute = (() => {
+    const p = location.pathname;
+    if (p.startsWith('/campaign')) return '/campaigns';
+    if (p.startsWith('/map')) return '/map';
+    if (p.startsWith('/shifts') || p.startsWith('/volunteer')) return '/shifts';
+    if (p.startsWith('/gallery')) return '/gallery';
+    if (p.startsWith('/donate') || p.startsWith('/pricing') || p.startsWith('/shop')) return '/donate';
+    return '';
+  })();
 
   const colorPrimary = settings?.publicColorPrimary ?? '#3498db';
   const colorBgBase = settings?.publicColorBgBase ?? '#0d1b2a';
@@ -127,21 +167,45 @@ export default function PublicLayout() {
           </Link>
 
           {/* Right: Navigation */}
-          <Space size={16} wrap>
-            {isAuthenticated ? (
-              <>
-                <NavLink to="/campaigns/create" icon={<PlusCircleOutlined />} label="Create Campaign" />
-                <NavLink to="/campaigns/mine" icon={<FileTextOutlined />} label="My Campaigns" />
+          {isMobile ? (
+            <Button
+              type="text"
+              icon={<MenuOutlined style={{ color: '#fff', fontSize: 20 }} />}
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open navigation menu"
+              style={{ padding: '4px 8px' }}
+            />
+          ) : (
+            <Space size={16}>
+              <NavExternalLink href={`//${window.location.hostname}:4004`} icon={<HomeOutlined />} label="Home" />
+              {isDonateSection ? (
+                <></>
+              ) : (
+                <>
+                  {settings?.enableInfluence !== false && (
+                    <NavLink to="/campaigns" icon={<SendOutlined />} label="Campaigns" active={activeRoute === '/campaigns'} />
+                  )}
+                  {settings?.enableMap !== false && (
+                    <>
+                      <NavLink to="/map" icon={<EnvironmentOutlined />} label="Map" active={activeRoute === '/map'} />
+                      <NavLink to="/shifts" icon={<CalendarOutlined />} label="Shifts" active={activeRoute === '/shifts'} />
+                    </>
+                  )}
+                  {settings?.enableMediaFeatures !== false && (
+                    <NavLink to="/gallery" icon={<PlayCircleOutlined />} label="Gallery" active={activeRoute === '/gallery'} />
+                  )}
+                  {settings?.enablePayments && (
+                    <NavLink to="/donate" icon={<HeartOutlined />} label="Donate" active={activeRoute === '/donate'} />
+                  )}
+                </>
+              )}
+              {isAuthenticated ? (
                 <NavButton onClick={() => logout()} icon={<LogoutOutlined />} label="Logout" />
-              </>
-            ) : (
-              <>
-                <NavButton onClick={() => setAuthModalOpen(true)} icon={<PlusCircleOutlined />} label="Create Campaign" />
+              ) : (
                 <NavButton onClick={() => setAuthModalOpen(true)} icon={<LoginOutlined />} label="Sign In" />
-              </>
-            )}
-            <NavLink to="/gallery" icon={<PlayCircleOutlined />} label="Media Gallery" />
-          </Space>
+              )}
+            </Space>
+          )}
         </Header>
         <Content
           style={{
@@ -164,19 +228,112 @@ export default function PublicLayout() {
         >
           <div>{footerText}</div>
           <div style={{ marginTop: 8 }}>
-            <Link to="/campaigns" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12 }}>
-              Campaigns
-            </Link>
-            {' • '}
-            <Link to="/campaigns/create" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12 }}>
-              Create Campaign
-            </Link>
-            {' • '}
-            <Link to="/gallery" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12 }}>
-              Media Gallery
-            </Link>
+            {settings?.enableInfluence !== false && (
+              <Link to="/campaigns" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12 }}>Campaigns</Link>
+            )}
+            {settings?.enableMap !== false && (
+              <>
+                {' • '}
+                <Link to="/map" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12 }}>Map</Link>
+                {' • '}
+                <Link to="/shifts" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12 }}>Shifts</Link>
+              </>
+            )}
+            {settings?.enableMediaFeatures !== false && (
+              <>
+                {' • '}
+                <Link to="/gallery" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12 }}>Gallery</Link>
+              </>
+            )}
+            {settings?.enablePayments && (
+              <>
+                {' • '}
+                <Link to="/donate" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12 }}>Donate</Link>
+              </>
+            )}
           </div>
         </Footer>
+
+        {/* Mobile Navigation Drawer */}
+        <Drawer
+          title={orgName}
+          placement="right"
+          onClose={() => setDrawerOpen(false)}
+          open={drawerOpen}
+          width={280}
+          closeIcon={<CloseOutlined style={{ color: 'rgba(255,255,255,0.85)' }} />}
+          styles={{
+            header: { background: colorBgContainer, borderBottom: '1px solid rgba(255,255,255,0.1)' },
+            body: { background: colorBgBase, padding: '16px 0' },
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <a
+              href={`//${window.location.hostname}:4004`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setDrawerOpen(false)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 10,
+                padding: '12px 24px',
+                color: 'rgba(255,255,255,0.85)',
+                textDecoration: 'none', fontSize: 15,
+                borderRadius: 4,
+              }}
+            >
+              <HomeOutlined />
+              <span>Home</span>
+            </a>
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', margin: '4px 24px' }} />
+            {[
+              { to: '/campaigns', icon: <SendOutlined />, label: 'Campaigns', show: settings?.enableInfluence !== false },
+              { to: '/map', icon: <EnvironmentOutlined />, label: 'Map', show: settings?.enableMap !== false },
+              { to: '/shifts', icon: <CalendarOutlined />, label: 'Shifts', show: settings?.enableMap !== false },
+              { to: '/gallery', icon: <PlayCircleOutlined />, label: 'Gallery', show: settings?.enableMediaFeatures !== false },
+              { to: '/donate', icon: <HeartOutlined />, label: 'Donate', show: !!settings?.enablePayments },
+            ].filter(item => item.show).map(item => (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => setDrawerOpen(false)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 10,
+                  padding: '12px 24px',
+                  color: activeRoute === item.to ? '#fff' : 'rgba(255,255,255,0.85)',
+                  textDecoration: 'none', fontSize: 15,
+                  fontWeight: activeRoute === item.to ? 600 : 400,
+                  background: activeRoute === item.to ? 'rgba(255,255,255,0.1)' : 'transparent',
+                  borderRadius: 4,
+                }}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </Link>
+            ))}
+            <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', margin: '8px 24px' }} />
+            {isAuthenticated ? (
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={() => { logout(); setDrawerOpen(false); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { logout(); setDrawerOpen(false); } }}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 24px', color: 'rgba(255,255,255,0.85)', cursor: 'pointer', fontSize: 15, background: 'none', border: 'none', font: 'inherit' }}
+              >
+                <LogoutOutlined /> <span>Logout</span>
+              </span>
+            ) : (
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={() => { setAuthModalOpen(true); setDrawerOpen(false); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { setAuthModalOpen(true); setDrawerOpen(false); } }}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 24px', color: 'rgba(255,255,255,0.85)', cursor: 'pointer', fontSize: 15, background: 'none', border: 'none', font: 'inherit' }}
+              >
+                <LoginOutlined /> <span>Sign In</span>
+              </span>
+            )}
+          </div>
+        </Drawer>
 
         <AuthModal
           open={authModalOpen}

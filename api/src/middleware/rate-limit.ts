@@ -139,6 +139,23 @@ export const canvassGeocodeRateLimit = rateLimit({
   },
 });
 
+export const adTrackingRateLimit = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 60, // 60 events/min per IP (generous for scroll-heavy gallery pages)
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:ad-track:',
+  }),
+  message: {
+    error: {
+      message: 'Too many tracking requests',
+      code: 'RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
 export const authRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10, // Reduced from 20 to prevent brute force attacks
@@ -169,6 +186,23 @@ export const observabilityRateLimit = rateLimit({
     error: {
       message: 'Too many observability requests, please try again later',
       code: 'OBSERVABILITY_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
+export const docsAnalyticsRateLimit = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 60, // 60 requests/min per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:docs-analytics:',
+  }),
+  message: {
+    error: {
+      message: 'Too many tracking requests, please slow down',
+      code: 'DOCS_ANALYTICS_RATE_LIMIT_EXCEEDED',
     },
   },
 });

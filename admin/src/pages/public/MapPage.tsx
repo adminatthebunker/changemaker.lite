@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { ConfigProvider, Spin, Typography, theme, Button, Tooltip, message } from 'antd';
-import { Link } from 'react-router-dom';
-import { ArrowLeftOutlined, AimOutlined, FullscreenOutlined, FullscreenExitOutlined } from '@ant-design/icons';
+import { ConfigProvider, Spin, Typography, theme, Button, Tooltip, message, Result } from 'antd';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeftOutlined, AimOutlined, FullscreenOutlined, FullscreenExitOutlined, CalendarOutlined, SendOutlined } from '@ant-design/icons';
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap, useMapEvents } from 'react-leaflet';
 import type { Map as LeafletMap } from 'leaflet';
 import axios from 'axios';
@@ -14,8 +14,7 @@ declare module 'leaflet' {
   }
 }
 import { useSettingsStore } from '@/stores/settings.store';
-import type { MapSettings, Location, SupportLevel, PublicCut } from '@/types/api';
-import { SUPPORT_LEVEL_LABELS } from '@/types/api';
+import type { MapSettings, Location, PublicCut } from '@/types/api';
 import { groupLocations, getMarkerColor } from '@/components/map/mapUtils';
 import MapLegend from '@/components/map/MapLegend';
 import CutOverlays from '@/components/map/CutOverlays';
@@ -95,6 +94,7 @@ export default function MapPage() {
   const [settings, setSettings] = useState<MapSettings | null>(null);
   const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(true);
+  const [mapDisabled, setMapDisabled] = useState(false);
   const [loadingLocations, setLoadingLocations] = useState(false);
   const [cuts, setCuts] = useState<PublicCut[]>([]);
   const [visibleCutIds, setVisibleCutIds] = useState<Set<string>>(new Set());
@@ -105,6 +105,11 @@ export default function MapPage() {
   const fetchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const abortControllerRef = useRef<AbortController | null>(null);
   const { settings: siteSettings } = useSettingsStore();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    document.title = `Map | ${siteSettings?.organizationName || 'Changemaker'}`;
+  }, [siteSettings?.organizationName]);
 
   const fetchLocations = useCallback(async (b: BoundsQuery) => {
     if (abortControllerRef.current) {
@@ -166,6 +171,11 @@ export default function MapPage() {
           axios.get<PublicCut[]>('/api/map/cuts/public'),
         ]);
         setSettings(settingsRes.data);
+        if (settingsRes.data.publicMapEnabled === false) {
+          setMapDisabled(true);
+          setLoading(false);
+          return;
+        }
         setCuts(cutsRes.data);
         setVisibleCutIds(new Set(cutsRes.data.map((c) => c.id)));
       } catch {
@@ -241,6 +251,56 @@ export default function MapPage() {
     });
   }, []);
 
+  if (mapDisabled) {
+    return (
+      <ConfigProvider
+        theme={{
+          algorithm: theme.darkAlgorithm,
+          token: {
+            colorPrimary: siteSettings?.publicColorPrimary ?? '#3498db',
+            colorBgBase: siteSettings?.publicColorBgBase ?? '#0d1b2a',
+            colorBgContainer: siteSettings?.publicColorBgContainer ?? '#1b2838',
+          },
+        }}
+      >
+        <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: siteSettings?.publicColorBgBase ?? '#0d1b2a' }}>
+          <div
+            style={{
+              height: HEADER_HEIGHT,
+              background: siteSettings?.publicHeaderGradient ?? 'linear-gradient(135deg, #005a9c 0%, #007acc 100%)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '0 16px',
+              flexShrink: 0,
+            }}
+          >
+            <Link to="/campaigns" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <ArrowLeftOutlined style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14 }} />
+              <Typography.Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }}>Back</Typography.Text>
+            </Link>
+            <Typography.Text strong style={{ fontSize: 16, color: '#fff' }}>
+              {siteSettings?.organizationName ?? 'Changemaker Lite'}
+            </Typography.Text>
+            <div />
+          </div>
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Result
+              status="info"
+              title="Map Unavailable"
+              subTitle="The public map is currently not available."
+              extra={
+                <Button type="primary" onClick={() => navigate('/campaigns')}>
+                  View Campaigns
+                </Button>
+              }
+            />
+          </div>
+        </div>
+      </ConfigProvider>
+    );
+  }
+
   return (
     <ConfigProvider
       theme={{
@@ -273,13 +333,22 @@ export default function MapPage() {
           <Link to="/campaigns" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>
             <ArrowLeftOutlined style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14 }} />
             <Typography.Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }}>
-              Back to Campaigns
+              Back
             </Typography.Text>
           </Link>
           <Typography.Text strong style={{ fontSize: 16, color: '#fff' }}>
             {siteSettings?.organizationName ?? 'Changemaker Lite'}
           </Typography.Text>
-          <div style={{ width: 140 }} /> {/* Spacer for centering */}
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Link to="/shifts" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
+              <CalendarOutlined style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }} />
+              <Typography.Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }}>Shifts</Typography.Text>
+            </Link>
+            <Link to="/campaigns" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
+              <SendOutlined style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }} />
+              <Typography.Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }}>Campaigns</Typography.Text>
+            </Link>
+          </div>
         </div>
 
         {/* Full-viewport map */}
@@ -380,88 +449,21 @@ export default function MapPage() {
                     <Popup>
                       <div style={{ minWidth: 180, maxWidth: 280 }}>
                         {group.isMultiUnit ? (
-                          // Multi-unit building display
                           <>
-                            <div style={{ marginBottom: 8, paddingBottom: 8, borderBottom: '2px solid #a02c8d' }}>
-                              <div style={{ fontWeight: 600, fontSize: 14, color: '#a02c8d' }}>
-                                🏢 {group.location.address || 'Multi-Unit Building'}
-                              </div>
-                              <div style={{ fontSize: 11, color: '#666', marginTop: 2 }}>
-                                {group.location.addresses.length} units
-                              </div>
+                            <div style={{ fontWeight: 600, fontSize: 14, color: '#a02c8d' }}>
+                              {group.location.address || 'Multi-Unit Building'}
                             </div>
-                            {group.location.addresses
-                              .sort((a, b) => {
-                                // Sort by unit number
-                                const aUnit = a.unitNumber || '';
-                                const bUnit = b.unitNumber || '';
-                                return aUnit.localeCompare(bUnit, undefined, { numeric: true });
-                              })
-                              .map((addr, i) => (
-                                <div
-                                  key={addr.id}
-                                  style={{
-                                    marginBottom: i < group.location.addresses.length - 1 ? 8 : 0,
-                                    paddingBottom: i < group.location.addresses.length - 1 ? 8 : 0,
-                                    borderBottom: i < group.location.addresses.length - 1 ? '1px solid #eee' : 'none',
-                                  }}
-                                >
-                                  {addr.unitNumber && (
-                                    <div style={{ fontSize: 12, fontWeight: 600, color: '#555' }}>
-                                      Unit {addr.unitNumber}
-                                    </div>
-                                  )}
-                                  {addr.supportLevel && (
-                                    <div style={{ fontSize: 12, marginTop: 2 }}>
-                                      <span
-                                        style={{
-                                          display: 'inline-block',
-                                          width: 8,
-                                          height: 8,
-                                          borderRadius: '50%',
-                                          backgroundColor: getMarkerColor(addr.supportLevel as SupportLevel),
-                                          marginRight: 4,
-                                        }}
-                                      />
-                                      {SUPPORT_LEVEL_LABELS[addr.supportLevel as SupportLevel]}
-                                    </div>
-                                  )}
-                                  {addr.sign && (
-                                    <div style={{ fontSize: 11, color: '#888', marginTop: 2 }}>
-                                      Sign{addr.signSize ? ` (${addr.signSize})` : ''}
-                                    </div>
-                                  )}
-                                </div>
-                              ))}
+                            <div style={{ fontSize: 12, color: '#666', marginTop: 2 }}>
+                              {group.location.addresses.length} units at this location
+                            </div>
                           </>
                         ) : (
-                          // Single unit display
                           <div>
                             <div style={{ fontWeight: 600, fontSize: 13 }}>
-                              {group.location.address || 'Unknown address'}
+                              {group.location.address || 'Location'}
                             </div>
                             {group.location.addresses[0]?.unitNumber && (
                               <div style={{ fontSize: 12, color: '#666' }}>Unit {group.location.addresses[0].unitNumber}</div>
-                            )}
-                            {group.location.addresses[0]?.supportLevel && (
-                              <div style={{ fontSize: 12 }}>
-                                <span
-                                  style={{
-                                    display: 'inline-block',
-                                    width: 8,
-                                    height: 8,
-                                    borderRadius: '50%',
-                                    backgroundColor: getMarkerColor(group.location.addresses[0].supportLevel as SupportLevel),
-                                    marginRight: 4,
-                                  }}
-                                />
-                                {SUPPORT_LEVEL_LABELS[group.location.addresses[0].supportLevel as SupportLevel]}
-                              </div>
-                            )}
-                            {group.location.addresses[0]?.sign && (
-                              <div style={{ fontSize: 11, color: '#888' }}>
-                                Sign{group.location.addresses[0].signSize ? ` (${group.location.addresses[0].signSize})` : ''}
-                              </div>
                             )}
                           </div>
                         )}

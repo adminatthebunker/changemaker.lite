@@ -286,6 +286,68 @@ function generateBlockHtml(type: string, defaults: Record<string, unknown>): str
 
       return `<section style="padding: 40px 20px;">${cardHtml}</section>`;
     }
+    case 'donate-button': {
+      const heading = (defaults.heading as string) || 'Support Our Cause';
+      const description = (defaults.description as string) || 'Your contribution helps us create lasting change in our community.';
+      const buttonText = (defaults.buttonText as string) || 'Donate Now';
+      const showAmounts = defaults.showAmounts !== false;
+      return `
+        <section class="payment-block" data-payment-type="donate" data-button-text="${buttonText}" data-show-amounts="${showAmounts}" style="padding: 60px 40px; text-align: center; background: linear-gradient(135deg, #2d1b69 0%, #1a1a2e 100%); color: #fff;">
+          <div style="max-width: 600px; margin: 0 auto;">
+            <div style="font-size: 48px; margin-bottom: 16px;">&#x2764;</div>
+            <h2 style="font-size: 2rem; margin-bottom: 12px;">${heading}</h2>
+            <p style="font-size: 1.1rem; margin-bottom: 24px; opacity: 0.85;">${description}</p>
+            <a href="/donate" style="display: inline-block; padding: 14px 36px; background: #eb2f96; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 1.1rem;">${buttonText}</a>
+          </div>
+        </section>`;
+    }
+    case 'pricing-table': {
+      const heading = (defaults.heading as string) || 'Choose Your Plan';
+      const description = (defaults.description as string) || 'Get access to exclusive content and features.';
+      const showYearly = defaults.showYearly !== false;
+      return `
+        <section class="payment-block" data-payment-type="pricing" data-show-yearly="${showYearly}" style="padding: 60px 40px; text-align: center; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: #fff;">
+          <div style="max-width: 900px; margin: 0 auto;">
+            <div style="font-size: 48px; margin-bottom: 16px;">&#x1F451;</div>
+            <h2 style="font-size: 2rem; margin-bottom: 12px;">${heading}</h2>
+            <p style="font-size: 1.1rem; margin-bottom: 32px; opacity: 0.85;">${description}</p>
+            <div style="display: flex; gap: 24px; justify-content: center; flex-wrap: wrap;">
+              <div style="flex: 1; min-width: 220px; max-width: 280px; padding: 24px; background: rgba(255,255,255,0.08); border-radius: 12px;">
+                <h3 style="font-size: 1.25rem; margin-bottom: 8px;">Free</h3>
+                <p style="font-size: 2rem; font-weight: 700; margin: 8px 0;">$0</p>
+                <p style="opacity: 0.7; font-size: 0.9rem;">Access public content</p>
+              </div>
+              <div style="flex: 1; min-width: 220px; max-width: 280px; padding: 24px; background: rgba(114,46,209,0.2); border: 2px solid #722ed1; border-radius: 12px;">
+                <h3 style="font-size: 1.25rem; margin-bottom: 8px;">Premium</h3>
+                <p style="font-size: 2rem; font-weight: 700; margin: 8px 0;">$XX/mo</p>
+                <p style="opacity: 0.7; font-size: 0.9rem;">Plans load from API</p>
+              </div>
+            </div>
+            <p style="margin-top: 16px; font-size: 0.8rem; opacity: 0.5; font-style: italic;">Plans will load dynamically on published page</p>
+          </div>
+        </section>`;
+    }
+    case 'product-card': {
+      const productSlug = (defaults.productSlug as string) || '';
+      const buttonText = (defaults.buttonText as string) || 'Buy Now';
+      return `
+        <section class="payment-block" data-payment-type="product" data-product-slug="${productSlug}" data-button-text="${buttonText}" style="padding: 40px 20px;">
+          <div style="max-width: 380px; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #1b2838; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
+            <div style="padding-bottom: 56.25%; background: linear-gradient(135deg, #9d4edd 0%, #722ed1 100%); position: relative;">
+              <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; color: #fff;">
+                <div style="font-size: 48px; margin-bottom: 8px;">&#x1F6D2;</div>
+                <p style="margin: 0; font-size: 14px; font-weight: 600;">Product Card</p>
+                <p style="margin: 4px 0 0; font-size: 12px; opacity: 0.7;">${productSlug || 'Set product slug'}</p>
+              </div>
+            </div>
+            <div style="padding: 16px;">
+              <div style="color: #fff; font-size: 15px; font-weight: 600;">${productSlug || 'Product Name'}</div>
+              <div style="color: #8899aa; font-size: 13px; margin-top: 6px;">Product details load on published page</div>
+              <a href="/shop" style="display: inline-block; margin-top: 12px; padding: 8px 20px; background: #9d4edd; color: #fff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 0.9rem;">${buttonText}</a>
+            </div>
+          </div>
+        </section>`;
+    }
     default:
       return `<section style="padding: 40px; text-align: center;"><p>Custom block: ${type}</p></section>`;
   }

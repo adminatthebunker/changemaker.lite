@@ -148,7 +148,7 @@ export default function ObservabilityPage() {
               <AlertOutlined /> Alerts
             </Radio.Button>
           </Radio.Group>
-          <Button icon={<ReloadOutlined />} onClick={fetchAll}>
+          <Button icon={<ReloadOutlined />} onClick={fetchAll} loading={loading}>
             Refresh
           </Button>
           {status?.grafana.online && (

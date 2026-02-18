@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import {
   Typography,
   Table,
@@ -27,10 +28,11 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { mediaApi } from '@/lib/media-api';
+import type { AppOutletContext } from '@/types/api';
 import CreatePlaylistModal from '@/components/media/CreatePlaylistModal';
 import EditPlaylistModal from '@/components/media/EditPlaylistModal';
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 interface PlaylistRow {
   id: number;
@@ -82,6 +84,13 @@ const sorterFieldMap: Record<string, string> = {
 };
 
 export default function PlaylistManagementPage() {
+  const { setPageHeader } = useOutletContext<AppOutletContext>();
+
+  useEffect(() => {
+    setPageHeader({ title: 'Playlist Management' });
+    return () => setPageHeader(null);
+  }, [setPageHeader]);
+
   // All Playlists tab state
   const [playlists, setPlaylists] = useState<PlaylistRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -489,8 +498,7 @@ export default function PlaylistManagementPage() {
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <Title level={3} style={{ margin: 0 }}>Playlist Management</Title>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', marginBottom: 16 }}>
         <Button
           type="primary"
           icon={<PlusOutlined />}

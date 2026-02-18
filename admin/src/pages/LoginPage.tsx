@@ -127,7 +127,7 @@ export default function LoginPage() {
           <Title level={3} style={{ marginBottom: 4 }}>
             {settings?.organizationName ?? 'Changemaker Lite'}
           </Title>
-          <Text type="secondary">{settings?.loginSubtitle ?? 'Admin'}</Text>
+          <Text type="secondary">{settings?.loginSubtitle ?? 'Sign In'}</Text>
         </div>
 
         {showRegister && (
@@ -251,6 +251,7 @@ export default function LoginPage() {
 
             <Form.Item
               name="password"
+              extra="12+ characters with uppercase, lowercase, and a digit"
               rules={[
                 { required: true, message: 'Please enter a password' },
                 { min: 12, message: 'Password must be at least 12 characters' },

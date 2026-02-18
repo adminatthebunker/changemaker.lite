@@ -43,6 +43,7 @@ import {
   RESPONSE_TYPE_LABELS,
 } from '@/types/api';
 import dayjs from 'dayjs';
+import { useSettingsStore } from '@/stores/settings.store';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -53,6 +54,7 @@ export default function ResponseWallPage() {
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const { token } = theme.useToken();
+  const { settings: siteSettings } = useSettingsStore();
 
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [responses, setResponses] = useState<RepresentativeResponse[]>([]);
@@ -66,7 +68,14 @@ export default function ResponseWallPage() {
   const [submitModalOpen, setSubmitModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [upvotedIds, setUpvotedIds] = useState<Set<string>>(new Set());
+  const [upvotingId, setUpvotingId] = useState<string | null>(null);
   const [form] = Form.useForm();
+
+  useEffect(() => {
+    if (campaign) {
+      document.title = `Response Wall - ${campaign.title} | ${siteSettings?.organizationName || 'Changemaker'}`;
+    }
+  }, [campaign, siteSettings?.organizationName]);
 
   useEffect(() => {
     fetchCampaign();
@@ -112,6 +121,7 @@ export default function ResponseWallPage() {
   }, [fetchResponses, slug]);
 
   const handleUpvote = async (responseId: string) => {
+    setUpvotingId(responseId);
     if (upvotedIds.has(responseId)) {
       // Remove upvote
       try {
@@ -128,6 +138,8 @@ export default function ResponseWallPage() {
         );
       } catch {
         // Ignore
+      } finally {
+        setUpvotingId(null);
       }
     } else {
       try {
@@ -145,6 +157,8 @@ export default function ResponseWallPage() {
         }
       } catch {
         // Ignore
+      } finally {
+        setUpvotingId(null);
       }
     }
   };
@@ -207,6 +221,10 @@ export default function ResponseWallPage() {
               {campaign.title}
             </Title>
             <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 15 }}>Community Response Wall</Text>
+            <br />
+            <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 13 }}>
+              See how elected representatives have responded to this campaign — and share responses you've received.
+            </Text>
           </div>
         </Link>
       )}
@@ -243,6 +261,7 @@ export default function ResponseWallPage() {
             value={sort}
             onChange={(v) => { setSort(v); setPage(1); }}
             style={{ width: '100%' }}
+            aria-label="Sort responses"
             options={[
               { value: 'recent', label: 'Most Recent' },
               { value: 'upvotes', label: 'Most Upvotes' },
@@ -257,6 +276,7 @@ export default function ResponseWallPage() {
             value={levelFilter}
             onChange={(v) => { setLevelFilter(v); setPage(1); }}
             style={{ width: '100%' }}
+            aria-label="Filter by government level"
             options={Object.entries(GOVERNMENT_LEVEL_LABELS).map(([value, label]) => ({
               value,
               label,
@@ -328,6 +348,7 @@ export default function ResponseWallPage() {
                       size="small"
                       icon={upvotedIds.has(response.id) ? <LikeFilled /> : <LikeOutlined />}
                       onClick={() => handleUpvote(response.id)}
+                      loading={upvotingId === response.id}
                       aria-label={upvotedIds.has(response.id) ? `Remove upvote (${response.upvoteCount} total)` : `Upvote response (${response.upvoteCount} total)`}
                     >
                       {response.upvoteCount}
@@ -385,7 +406,7 @@ export default function ResponseWallPage() {
         footer={null}
         width={isMobile ? '100%' : 560}
         style={{ maxWidth: '95vw' }}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={form} layout="vertical" onFinish={handleSubmit}>
           <Form.Item

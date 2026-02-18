@@ -38,11 +38,19 @@ import ExcalidrawPage from '@/pages/ExcalidrawPage';
 import SettingsPage from '@/pages/SettingsPage';
 import PangolinPage from '@/pages/PangolinPage';
 import ObservabilityPage from '@/pages/ObservabilityPage';
+import DocsAnalyticsPage from '@/pages/DocsAnalyticsPage';
+import PaymentsDashboardPage from '@/pages/payments/PaymentsDashboardPage';
+import SubscribersPage from '@/pages/payments/SubscribersPage';
+import PaymentProductsPage from '@/pages/payments/ProductsPage';
+import PaymentDonationsPage from '@/pages/payments/DonationsPage';
+import PaymentSettingsPage from '@/pages/payments/PaymentSettingsPage';
 import LibraryPage from '@/pages/media/LibraryPage';
 import AnalyticsDashboardPage from '@/pages/media/AnalyticsDashboardPage';
 import MediaJobsPage from '@/pages/media/MediaJobsPage';
 import CommentModerationPage from '@/pages/media/CommentModerationPage';
+import GalleryAdsPage from '@/pages/media/GalleryAdsPage';
 import CampaignModerationPage from '@/pages/influence/CampaignModerationPage';
+import CampaignEffectivenessPage from '@/pages/influence/CampaignEffectivenessPage';
 import PublicLandingPage from '@/pages/public/LandingPage';
 import CampaignsListPage from '@/pages/public/CampaignsListPage';
 import CampaignPage from '@/pages/public/CampaignPage';
@@ -59,6 +67,10 @@ import PlaylistViewerPage from '@/pages/public/PlaylistViewerPage';
 import PlaylistManagementPage from '@/pages/media/PlaylistManagementPage';
 import MyStatsPage from '@/pages/public/MyStatsPage';
 import MySettingsPage from '@/pages/public/MySettingsPage';
+import PricingPage from '@/pages/public/PricingPage';
+import ShopPage from '@/pages/public/ShopPage';
+import DonatePage from '@/pages/public/DonatePage';
+import PaymentSuccessPage from '@/pages/public/PaymentSuccessPage';
 import MyActivityPage from '@/pages/volunteer/MyActivityPage';
 import VolunteerShiftsPage from '@/pages/volunteer/VolunteerShiftsPage';
 import MyRoutesPage from '@/pages/volunteer/MyRoutesPage';
@@ -70,7 +82,7 @@ import ResetPasswordPage from '@/pages/ResetPasswordPage';
 
 function RoleAwareRedirect() {
   const { user, isAuthenticated } = useAuthStore();
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!isAuthenticated) return <Navigate to="/campaigns" replace />;
   if (user && isAdmin(user)) return <Navigate to="/app" replace />;
   return <Navigate to="/volunteer" replace />;
 }
@@ -166,6 +178,20 @@ export default function App() {
             </Route>
             <Route path="/map" element={<FeatureGate feature="enableMap"><MapPage /></FeatureGate>} />
             <Route path="/p/:slug" element={<FeatureGate feature="enableLandingPages"><PublicLandingPage /></FeatureGate>} />
+
+            {/* Public Payment pages (PublicLayout, dark blue theme) — feature-gated */}
+            <Route path="/pricing" element={<FeatureGate feature="enablePayments"><PublicLayout /></FeatureGate>}>
+              <Route index element={<PricingPage />} />
+            </Route>
+            <Route path="/shop" element={<FeatureGate feature="enablePayments"><PublicLayout /></FeatureGate>}>
+              <Route index element={<ShopPage />} />
+            </Route>
+            <Route path="/donate" element={<FeatureGate feature="enablePayments"><PublicLayout /></FeatureGate>}>
+              <Route index element={<DonatePage />} />
+            </Route>
+            <Route path="/payments/success" element={<FeatureGate feature="enablePayments"><PublicLayout /></FeatureGate>}>
+              <Route index element={<PaymentSuccessPage />} />
+            </Route>
 
             {/* Public Media Gallery (purple theme) — feature-gated */}
             <Route path="/gallery" element={<FeatureGate feature="enableMediaFeatures"><MediaPublicLayout /></FeatureGate>}>
@@ -286,6 +312,14 @@ export default function App() {
                 }
               />
               <Route
+                path="influence/effectiveness"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <CampaignEffectivenessPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="listmonk"
                 element={
                   <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
@@ -314,6 +348,14 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={ADMIN_ROLES}>
                     <MkDocsSettingsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="docs/analytics"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <DocsAnalyticsPage />
                   </ProtectedRoute>
                 }
               />
@@ -490,6 +532,54 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={ADMIN_ROLES}>
                     <CommentModerationPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="media/gallery-ads"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <GalleryAdsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="payments"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <PaymentsDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="payments/subscribers"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <SubscribersPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="payments/products"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <PaymentProductsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="payments/donations"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <PaymentDonationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="payments/settings"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <PaymentSettingsPage />
                   </ProtectedRoute>
                 }
               />

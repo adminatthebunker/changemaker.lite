@@ -4,13 +4,13 @@
   "description": "Git with a cup of tea! Painless self-hosted all-in-one software development service, including Git hosting, code review, team collaboration, package registry and CI/CD",
   "html_url": "https://github.com/go-gitea/gitea",
   "language": "Go",
-  "stars_count": 53755,
-  "forks_count": 6390,
-  "open_issues_count": 2835,
-  "updated_at": "2026-02-17T20:31:54Z",
+  "stars_count": 53756,
+  "forks_count": 6393,
+  "open_issues_count": 2831,
+  "updated_at": "2026-02-18T04:13:31Z",
   "created_at": "2016-11-01T02:13:26Z",
   "clone_url": "https://github.com/go-gitea/gitea.git",
   "ssh_url": "git@github.com:go-gitea/gitea.git",
   "default_branch": "main",
-  "last_build_update": "2026-02-17T20:32:46Z"
+  "last_build_update": "2026-02-18T04:14:21Z"
 }

@@ -37,7 +37,11 @@ export default function GPSTracker({ following, onPositionChange }: GPSTrackerPr
           map.setView(latlng, map.getZoom(), { animate: true });
         }
       },
-      () => {},
+      (error) => {
+        if (error.code === error.PERMISSION_DENIED) {
+          console.warn('GPS permission denied — enable location access in your browser settings');
+        }
+      },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 },
     );
 

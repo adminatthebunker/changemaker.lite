@@ -216,6 +216,12 @@ async function exportToMkDocs(opts: ExportOptions): Promise<string> {
     content = content.replace(/href="\/gallery\?expanded=/g, `href="${adminUrl}/gallery?expanded=`);
     content = content.replace(/src="http:\/\/localhost:4100\//g, `src="${adminUrl.replace(/:\d+$/, ':4100')}/`);
 
+    // Rewrite payment page URLs to absolute for MkDocs context
+    content = content.replace(/href="\/donate"/g, `href="${adminUrl}/donate"`);
+    content = content.replace(/href="\/pricing"/g, `href="${adminUrl}/pricing"`);
+    content = content.replace(/href="\/shop"/g, `href="${adminUrl}/shop"`);
+    content = content.replace(/href="\/payments\/success"/g, `href="${adminUrl}/payments/success"`);
+
     await fs.writeFile(filePath, content, 'utf-8');
     logger.info(`Exported landing page to MkDocs: ${mkdocsPath} (${editorMode}/${exportMode})`);
 

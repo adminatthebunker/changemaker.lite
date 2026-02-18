@@ -10,6 +10,8 @@ import { isServiceOnline } from '../../utils/health-check';
 import { cm_docs_operations } from '../../utils/metrics';
 import { docsFilesService, PathTraversalError, FileNotFoundError } from './docs-files.service';
 import { mkdocsConfigService } from './mkdocs-config.service';
+import { headerBuilderService } from './header-builder.service';
+import { headerConfigSchema } from './header-builder.schemas';
 
 const router = Router();
 router.use(authenticate);
@@ -102,6 +104,46 @@ router.post(
       res.json(result);
     } catch (err) {
       logger.error('MkDocs build failed', err);
+      next(err);
+    }
+  },
+);
+
+// --- Header Builder ---
+
+// GET /api/docs/header-config — read header nav bar config
+router.get(
+  '/header-config',
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const config = await headerBuilderService.readConfig();
+      res.json(config);
+    } catch (err) {
+      logger.error('Failed to read header config', err);
+      next(err);
+    }
+  },
+);
+
+// PUT /api/docs/header-config — save header nav bar config + regenerate template
+router.put(
+  '/header-config',
+  requireRole('SUPER_ADMIN'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = headerConfigSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: { message: 'Invalid header config', code: 'VALIDATION_ERROR', details: parsed.error.flatten().fieldErrors },
+        });
+        return;
+      }
+      await headerBuilderService.writeConfig(parsed.data);
+      // Invalidate docs file tree cache so the new main.html shows up
+      await docsFilesService.invalidateTreeCache();
+      res.json({ success: true });
+    } catch (err) {
+      logger.error('Failed to save header config', err);
       next(err);
     }
   },

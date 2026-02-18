@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import * as fs from 'fs';
 import * as path from 'path';
 import { env } from '../src/config/env';
+import { initEncryption, encrypt } from '../src/utils/crypto';
 
 const prisma = new PrismaClient();
 
@@ -77,12 +78,32 @@ async function main() {
 
   console.log('Created default map settings');
 
-  // Phase 3: v1 data migration will go here
-  // - Export NocoDB data via API
-  // - Import influence_users + login tables → unified users
-  // - Deduplicate by email
-  // - Hash plaintext passwords
-  // - Import campaigns, locations, shifts, cuts, etc.
+  // Seed SiteSettings with .env SMTP values (only if no row exists yet)
+  const existingSettings = await prisma.siteSettings.findFirst();
+  if (!existingSettings) {
+    // Initialize encryption so we can encrypt the SMTP password
+    const encryptionKey = env.ENCRYPTION_KEY || env.JWT_ACCESS_SECRET;
+    initEncryption(encryptionKey);
+
+    const isMailhog = env.EMAIL_TEST_MODE === 'true' || env.SMTP_HOST === 'mailhog-changemaker';
+
+    await prisma.siteSettings.create({
+      data: {
+        smtpHost: env.SMTP_HOST,
+        smtpPort: env.SMTP_PORT,
+        smtpUser: env.SMTP_USER,
+        smtpPass: env.SMTP_PASS ? encrypt(env.SMTP_PASS) : '',
+        smtpFromAddress: env.SMTP_FROM,
+        emailFromName: env.SMTP_FROM_NAME,
+        smtpActiveProvider: isMailhog ? 'mailhog' : 'production',
+        emailTestMode: env.EMAIL_TEST_MODE === 'true',
+        testEmailRecipient: env.TEST_EMAIL_RECIPIENT,
+      },
+    });
+    console.log('Created SiteSettings with SMTP config from .env');
+  } else {
+    console.log('SiteSettings already exists, skipping SMTP seeding');
+  }
 
   // Create default page blocks for landing page builder
   const defaultBlocks = [
@@ -239,6 +260,57 @@ async function main() {
         viewCount: 0,
       },
     },
+    {
+      id: 'default-donate-button',
+      type: 'donate-button',
+      label: 'Donate Button',
+      category: 'Payments',
+      sortOrder: 9,
+      schema: {
+        buttonText: { type: 'string', label: 'Button Text', default: 'Donate Now' },
+        showAmounts: { type: 'boolean', label: 'Show Suggested Amounts', default: true },
+        heading: { type: 'string', label: 'Heading', default: 'Support Our Cause' },
+        description: { type: 'string', label: 'Description' },
+      },
+      defaults: {
+        buttonText: 'Donate Now',
+        showAmounts: true,
+        heading: 'Support Our Cause',
+        description: 'Your contribution helps us create lasting change in our community.',
+      },
+    },
+    {
+      id: 'default-pricing-table',
+      type: 'pricing-table',
+      label: 'Pricing Table',
+      category: 'Payments',
+      sortOrder: 10,
+      schema: {
+        showYearly: { type: 'boolean', label: 'Show Yearly Toggle', default: true },
+        heading: { type: 'string', label: 'Heading', default: 'Choose Your Plan' },
+        description: { type: 'string', label: 'Description' },
+      },
+      defaults: {
+        showYearly: true,
+        heading: 'Choose Your Plan',
+        description: 'Get access to exclusive content and features.',
+      },
+    },
+    {
+      id: 'default-product-card',
+      type: 'product-card',
+      label: 'Product Card',
+      category: 'Payments',
+      sortOrder: 11,
+      schema: {
+        productSlug: { type: 'string', label: 'Product Slug', required: true },
+        buttonText: { type: 'string', label: 'Button Text', default: 'Buy Now' },
+      },
+      defaults: {
+        productSlug: '',
+        buttonText: 'Buy Now',
+      },
+    },
   ];
 
   for (const block of defaultBlocks) {
@@ -257,6 +329,9 @@ async function main() {
   } else {
     console.warn('⚠️  No admin user found - skipping email template seeding');
   }
+
+  // Seed pre-made gallery ads (all inactive by default — admin enables manually)
+  await seedGalleryAds();
 
   console.log('Seed complete.');
 }
@@ -404,6 +479,58 @@ async function seedEmailTemplates(admin: { id: string; email: string }) {
         { key: 'ORGANIZATION_NAME', label: 'Organization Name', description: 'Name of the organization', isRequired: true, isConditional: false, sampleValue: 'Changemaker Lite', sortOrder: 4 },
       ],
     },
+    {
+      key: 'donation-receipt',
+      name: 'Donation Receipt',
+      description: 'Receipt email sent to donors after a successful donation payment',
+      category: EmailTemplateCategory.PAYMENT,
+      subjectLine: 'Donation Receipt — {{ORGANIZATION_NAME}}',
+      isSystem: true,
+      variables: [
+        { key: 'RECIPIENT_NAME', label: 'Donor Name', description: 'Name of the donor', isRequired: true, isConditional: false, sampleValue: 'Jane Doe', sortOrder: 0 },
+        { key: 'AMOUNT', label: 'Amount', description: 'Donation amount formatted with dollar sign', isRequired: true, isConditional: false, sampleValue: '$25.00', sortOrder: 1 },
+        { key: 'ORDER_ID', label: 'Order ID', description: 'Unique reference ID for the donation', isRequired: true, isConditional: false, sampleValue: 'clxyz123abc', sortOrder: 2 },
+        { key: 'DONATION_DATE', label: 'Donation Date', description: 'Date the donation was completed', isRequired: true, isConditional: false, sampleValue: 'February 17, 2026', sortOrder: 3 },
+        { key: 'DONOR_MESSAGE', label: 'Donor Message', description: 'Optional message from the donor', isRequired: false, isConditional: true, sampleValue: 'Keep up the great work!', sortOrder: 4 },
+        { key: 'IS_ANONYMOUS', label: 'Is Anonymous', description: 'Whether the donation is anonymous', isRequired: false, isConditional: true, sampleValue: 'true', sortOrder: 5 },
+        { key: 'ORGANIZATION_NAME', label: 'Organization Name', description: 'Name of the organization', isRequired: true, isConditional: false, sampleValue: 'Changemaker Lite', sortOrder: 6 },
+      ],
+    },
+    {
+      key: 'product-receipt',
+      name: 'Product Purchase Receipt',
+      description: 'Receipt email sent to buyers after a successful product purchase',
+      category: EmailTemplateCategory.PAYMENT,
+      subjectLine: 'Purchase Receipt — {{ORGANIZATION_NAME}}',
+      isSystem: true,
+      variables: [
+        { key: 'RECIPIENT_NAME', label: 'Buyer Name', description: 'Name of the buyer', isRequired: true, isConditional: false, sampleValue: 'John Smith', sortOrder: 0 },
+        { key: 'AMOUNT', label: 'Amount', description: 'Purchase amount formatted with dollar sign', isRequired: true, isConditional: false, sampleValue: '$49.99', sortOrder: 1 },
+        { key: 'ORDER_ID', label: 'Order ID', description: 'Unique order reference ID', isRequired: true, isConditional: false, sampleValue: 'clxyz456def', sortOrder: 2 },
+        { key: 'PRODUCT_TITLE', label: 'Product Title', description: 'Title of the purchased product', isRequired: true, isConditional: false, sampleValue: 'Community Toolkit', sortOrder: 3 },
+        { key: 'PRODUCT_TYPE', label: 'Product Type', description: 'Type of product (DIGITAL, EVENT, DONATION)', isRequired: true, isConditional: false, sampleValue: 'DIGITAL', sortOrder: 4 },
+        { key: 'PURCHASE_DATE', label: 'Purchase Date', description: 'Date of purchase', isRequired: true, isConditional: false, sampleValue: 'February 17, 2026', sortOrder: 5 },
+        { key: 'ORGANIZATION_NAME', label: 'Organization Name', description: 'Name of the organization', isRequired: true, isConditional: false, sampleValue: 'Changemaker Lite', sortOrder: 6 },
+      ],
+    },
+    {
+      key: 'subscription-welcome',
+      name: 'Subscription Welcome',
+      description: 'Welcome email sent when a user subscribes to a plan',
+      category: EmailTemplateCategory.PAYMENT,
+      subjectLine: 'Welcome to {{PLAN_NAME}} — {{ORGANIZATION_NAME}}',
+      isSystem: true,
+      variables: [
+        { key: 'RECIPIENT_NAME', label: 'User Name', description: 'Name of the subscriber', isRequired: true, isConditional: false, sampleValue: 'Jane Doe', sortOrder: 0 },
+        { key: 'PLAN_NAME', label: 'Plan Name', description: 'Name of the subscription plan', isRequired: true, isConditional: false, sampleValue: 'Pro Plan', sortOrder: 1 },
+        { key: 'AMOUNT', label: 'Amount', description: 'Subscription price formatted with dollar sign', isRequired: true, isConditional: false, sampleValue: '$9.99', sortOrder: 2 },
+        { key: 'FREQUENCY', label: 'Billing Frequency', description: 'How often the subscription renews', isRequired: true, isConditional: false, sampleValue: 'per month', sortOrder: 3 },
+        { key: 'RENEWAL_DATE', label: 'Renewal Date', description: 'Next renewal date', isRequired: true, isConditional: false, sampleValue: 'March 17, 2026', sortOrder: 4 },
+        { key: 'SUBSCRIPTION_ID', label: 'Subscription ID', description: 'Stripe subscription ID', isRequired: true, isConditional: false, sampleValue: 'sub_1234567890', sortOrder: 5 },
+        { key: 'LOGIN_URL', label: 'Login URL', description: 'URL to log in to the platform', isRequired: true, isConditional: false, sampleValue: 'https://app.cmlite.org/login', sortOrder: 6 },
+        { key: 'ORGANIZATION_NAME', label: 'Organization Name', description: 'Name of the organization', isRequired: true, isConditional: false, sampleValue: 'Changemaker Lite', sortOrder: 7 },
+      ],
+    },
   ];
 
   let seededCount = 0;
@@ -474,6 +601,131 @@ async function seedEmailTemplates(admin: { id: string; email: string }) {
   }
 
   console.log(`Email templates seeded: ${seededCount} created, ${skippedCount} skipped`);
+}
+
+/**
+ * Seed pre-made gallery ads
+ */
+async function seedGalleryAds() {
+  console.log('Seeding gallery ads...');
+
+  const defaultAds = [
+    {
+      type: 'system',
+      variant: 'standard',
+      title: 'Join the Community',
+      subtitle: 'Create a free account to upvote, comment, and save favorites',
+      ctaText: 'Sign Up Free',
+      ctaStyle: 'primary',
+      linkUrl: '/login',
+      visibility: 'anonymous',
+      frequency: 8,
+      position: 1,
+      iconEmoji: null,
+      bgColor: null,
+      imagePath: null,
+    },
+    {
+      type: 'payment_subscribe',
+      variant: 'highlight',
+      title: 'Unlock Premium Content',
+      subtitle: 'Subscribe for exclusive videos, early access, and more',
+      ctaText: 'View Plans',
+      ctaStyle: 'primary',
+      linkUrl: '/pricing',
+      visibility: 'non_subscriber',
+      frequency: 12,
+      position: 2,
+      iconEmoji: null,
+      bgColor: null,
+      imagePath: null,
+    },
+    {
+      type: 'payment_donate',
+      variant: 'standard',
+      title: 'Support Our Mission',
+      subtitle: 'Your donation helps us create more content',
+      ctaText: 'Donate Now',
+      ctaStyle: 'primary',
+      linkUrl: '/donate',
+      visibility: 'everyone',
+      frequency: 18,
+      position: 3,
+      iconEmoji: null,
+      bgColor: null,
+      imagePath: null,
+    },
+    {
+      type: 'payment_shop',
+      variant: 'standard',
+      title: 'Browse the Shop',
+      subtitle: 'Exclusive merchandise, downloads, and event tickets',
+      ctaText: 'Shop Now',
+      ctaStyle: 'primary',
+      linkUrl: '/shop',
+      visibility: 'everyone',
+      frequency: 24,
+      position: 4,
+      iconEmoji: null,
+      bgColor: null,
+      imagePath: null,
+    },
+    {
+      type: 'system',
+      variant: 'standard',
+      title: 'Take Action',
+      subtitle: 'Join an advocacy campaign and make your voice heard',
+      ctaText: 'View Campaigns',
+      ctaStyle: 'primary',
+      linkUrl: '/campaigns',
+      visibility: 'everyone',
+      frequency: 18,
+      position: 5,
+      iconEmoji: null,
+      bgColor: null,
+      imagePath: null,
+    },
+    {
+      type: 'system',
+      variant: 'standard',
+      title: 'Volunteer With Us',
+      subtitle: 'Sign up for a shift and help make a difference',
+      ctaText: 'See Shifts',
+      ctaStyle: 'primary',
+      linkUrl: '/shifts',
+      visibility: 'everyone',
+      frequency: 24,
+      position: 6,
+      iconEmoji: null,
+      bgColor: null,
+      imagePath: null,
+    },
+  ];
+
+  let seeded = 0;
+  let skipped = 0;
+
+  for (const ad of defaultAds) {
+    const existing = await prisma.ad.findFirst({
+      where: { type: ad.type, title: ad.title },
+    });
+
+    if (existing) {
+      skipped++;
+      continue;
+    }
+
+    await prisma.ad.create({
+      data: {
+        ...ad,
+        isSystemAd: true,
+        isActive: false,
+      },
+    });
+    seeded++;
+  }
+
+  console.log(`Gallery ads seeded: ${seeded} created, ${skipped} skipped`);
 }
 
 main()

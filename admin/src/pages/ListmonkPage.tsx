@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Card,
   Button,
@@ -186,45 +186,10 @@ export default function ListmonkPage() {
     ? buildServiceUrl(config.listmonkSubdomain, config.domain, config.listmonkPort)
     : null;
 
-  const headerActions = useMemo(() => (
-    <Space>
-      <Radio.Group
-        value={activeTab}
-        onChange={(e) => {
-          const tab = e.target.value as 'management' | 'admin';
-          setActiveTab(tab);
-          if (tab === 'admin') loadIframe();
-        }}
-        optionType="button"
-        buttonStyle="solid"
-        size="small"
-      >
-        <Radio.Button value="management"><SettingOutlined /> Management</Radio.Button>
-        <Radio.Button value="admin"><DesktopOutlined /> Listmonk Admin</Radio.Button>
-      </Radio.Group>
-      <Button
-        icon={<ApiOutlined />}
-        loading={syncing.test}
-        onClick={handleTestConnection}
-      >
-        Test Connection
-      </Button>
-      {listmonkAdminUrl && (
-        <Button
-          icon={<LinkOutlined />}
-          href={listmonkAdminUrl}
-          target="_blank"
-        >
-          Open Listmonk
-        </Button>
-      )}
-    </Space>
-  ), [activeTab, syncing.test, handleTestConnection, listmonkAdminUrl, loadIframe]);
-
   useEffect(() => {
-    setPageHeader({ title: 'Newsletter / Listmonk', actions: headerActions, fullBleed: activeTab === 'admin' });
+    setPageHeader({ title: 'Newsletter / Listmonk', fullBleed: activeTab === 'admin' });
     return () => setPageHeader(null);
-  }, [setPageHeader, headerActions, activeTab]);
+  }, [setPageHeader, activeTab]);
 
   if (loading) {
     return (
@@ -236,6 +201,40 @@ export default function ListmonkPage() {
 
   return (
     <div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16 }}>
+        <Radio.Group
+          value={activeTab}
+          onChange={(e) => {
+            const tab = e.target.value as 'management' | 'admin';
+            setActiveTab(tab);
+            if (tab === 'admin') loadIframe();
+          }}
+          optionType="button"
+          buttonStyle="solid"
+          size="small"
+        >
+          <Radio.Button value="management"><SettingOutlined /> Management</Radio.Button>
+          <Radio.Button value="admin"><DesktopOutlined /> Listmonk Admin</Radio.Button>
+        </Radio.Group>
+        <Button
+          size="small"
+          icon={<ApiOutlined />}
+          loading={syncing.test}
+          onClick={handleTestConnection}
+        >
+          Test Connection
+        </Button>
+        {listmonkAdminUrl && (
+          <Button
+            size="small"
+            icon={<LinkOutlined />}
+            href={listmonkAdminUrl}
+            target="_blank"
+          >
+            Open Listmonk
+          </Button>
+        )}
+      </div>
       {activeTab === 'management' && (
         <>
           <Row gutter={[16, 16]}>
@@ -308,16 +307,21 @@ export default function ListmonkPage() {
                       </Button>
                     </Col>
                     <Col xs={24} sm={12}>
-                      <Button
-                        block
-                        type="primary"
-                        icon={<SyncOutlined />}
-                        loading={syncing.all}
-                        onClick={handleSyncAll}
+                      <Popconfirm
+                        title="Sync all contacts to Listmonk?"
+                        onConfirm={handleSyncAll}
                         disabled={!status?.enabled}
                       >
-                        Sync All
-                      </Button>
+                        <Button
+                          block
+                          type="primary"
+                          icon={<SyncOutlined />}
+                          loading={syncing.all}
+                          disabled={!status?.enabled}
+                        >
+                          Sync All
+                        </Button>
+                      </Popconfirm>
                     </Col>
                   </Row>
                 </Space>

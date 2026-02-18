@@ -78,6 +78,7 @@ export async function publicRoutes(fastify: FastifyInstance) {
           publishedAt: true,
           category: true,
           isLocked: true,
+          accessLevel: true,
           viewCount: true,
           upvoteCount: true,
           commentCount: true,
@@ -262,11 +263,46 @@ export async function publicRoutes(fastify: FastifyInstance) {
         select: {
           path: true,
           filename: true,
+          accessLevel: true,
         },
       });
 
       if (!video) {
         return reply.code(404).send({ message: 'Video not found or not published' });
+      }
+
+      // Content gating: check access level against user subscription
+      if (video.accessLevel && video.accessLevel !== 'free') {
+        const userId = (request as any).user?.id;
+        if (!userId) {
+          return reply.code(403).send({
+            message: 'This content requires a subscription',
+            accessLevel: video.accessLevel,
+            requiresAuth: true,
+          });
+        }
+        const subscription = await prisma.userSubscription.findFirst({
+          where: {
+            userId,
+            status: 'active',
+          },
+          include: { plan: true },
+        });
+        if (!subscription) {
+          return reply.code(403).send({
+            message: 'This content requires an active subscription',
+            accessLevel: video.accessLevel,
+            requiresSubscription: true,
+          });
+        }
+        // Premium content requires tier >= 2
+        if (video.accessLevel === 'premium' && (subscription.plan?.tier ?? 0) < 2) {
+          return reply.code(403).send({
+            message: 'This content requires a premium subscription',
+            accessLevel: video.accessLevel,
+            requiresUpgrade: true,
+          });
+        }
       }
 
       // Validate path doesn't contain traversal attempts

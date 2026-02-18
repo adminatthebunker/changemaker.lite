@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import {
   Card,
   Table,
@@ -32,6 +33,7 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { mediaApi } from '@/lib/media-api';
+import type { AppOutletContext } from '@/types/api';
 
 const { Text, Paragraph } = Typography;
 const { RangePicker } = DatePicker;
@@ -76,6 +78,13 @@ interface WordFilter {
 }
 
 export default function CommentModerationPage() {
+  const { setPageHeader } = useOutletContext<AppOutletContext>();
+
+  useEffect(() => {
+    setPageHeader({ title: 'Comment Moderation' });
+    return () => setPageHeader(null);
+  }, [setPageHeader]);
+
   // Comments state
   const [comments, setComments] = useState<CommentRecord[]>([]);
   const [stats, setStats] = useState<CommentStats>({ total: 0, pending: 0, flagged: 0, hidden: 0, safe: 0 });

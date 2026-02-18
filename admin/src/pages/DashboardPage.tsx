@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import {
   Row, Col, Card, Statistic, Typography, Tag, Badge, Button,
   Progress, Space, Tooltip, Spin, Grid, Flex, Segmented,
@@ -56,6 +56,7 @@ import type {
   DashboardSummary, QueueStats, ServicesStatus, ServicesConfig,
   SystemInfo, ContainerInfo, WeatherData, ApiMetrics,
   TimeSeriesResult, ContainerResource, ContainerResourcesResponse,
+  AppOutletContext,
 } from '@/types/api';
 
 const { Text, Title } = Typography;
@@ -149,10 +150,16 @@ const TIME_SERIES_METRICS = 'request_rate_2xx,request_rate_4xx,request_rate_5xx,
 
 export default function DashboardPage() {
   const navigate = useNavigate();
+  const { setPageHeader } = useOutletContext<AppOutletContext>();
   const { user } = useAuthStore();
   const { settings } = useSettingsStore();
   const screens = Grid.useBreakpoint();
   const isSuperAdmin = hasAnyRole(user, ['SUPER_ADMIN']);
+
+  useEffect(() => {
+    setPageHeader({ title: 'Dashboard' });
+    return () => setPageHeader(null);
+  }, [setPageHeader]);
 
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [queue, setQueue] = useState<QueueStats | null>(null);
@@ -168,6 +175,9 @@ export default function DashboardPage() {
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [activeView, setActiveView] = useState<'dashboard' | 'homepage'>('dashboard');
   const [homepageUrl, setHomepageUrl] = useState<string | null>(null);
+  const [onboardingDismissed, setOnboardingDismissed] = useState(() =>
+    localStorage.getItem('cml-onboarding-dismissed') === 'true'
+  );
   const intervalRef = useRef<ReturnType<typeof setInterval>>(undefined);
 
   const fetchData = useCallback(async () => {
@@ -218,7 +228,7 @@ export default function DashboardPage() {
 
   const showInfluence = settings?.enableInfluence !== false;
   const showMap = settings?.enableMap !== false;
-  const showMedia = settings?.enableMediaFeatures === true;
+  const showMedia = settings?.enableMediaFeatures !== false;
 
   const geocodePct = summary && summary.locations.total > 0
     ? Math.round((summary.locations.geocoded / summary.locations.total) * 100) : 0;
@@ -345,6 +355,50 @@ export default function DashboardPage() {
 
       {/* === Dashboard view === */}
       {activeView === 'dashboard' && <>
+
+      {/* === Onboarding Checklist === */}
+      {!onboardingDismissed && summary && (() => {
+        const items = [
+          { label: 'Configure organization settings', path: '/app/settings', done: !!(settings?.organizationName && settings.organizationName !== 'Changemaker Lite'), show: true },
+          { label: 'Create your first campaign', path: '/app/campaigns', done: (summary.campaigns.total ?? 0) > 0, show: showInfluence },
+          { label: 'Import locations', path: '/app/map', done: (summary.locations.total ?? 0) > 0, show: showMap },
+          { label: 'Create a volunteer shift', path: '/app/map/shifts', done: (summary.shifts.upcoming ?? 0) > 0, show: showMap },
+          { label: 'Upload a video', path: '/app/media/library', done: (summary.videos?.total ?? 0) > 0, show: showMedia },
+        ].filter(i => i.show);
+        const doneCount = items.filter(i => i.done).length;
+        if (doneCount >= items.length) return null;
+        return (
+          <Card
+            size="small"
+            style={{ marginBottom: 16 }}
+            title={<><RocketOutlined style={{ marginRight: 6 }} />Getting Started</>}
+            extra={
+              <Space>
+                <Tag color="blue">{doneCount}/{items.length} complete</Tag>
+                <Button size="small" type="text" onClick={() => { setOnboardingDismissed(true); localStorage.setItem('cml-onboarding-dismissed', 'true'); }}>Dismiss</Button>
+              </Space>
+            }
+          >
+            <Space direction="vertical" style={{ width: '100%' }} size={4}>
+              {items.map(item => (
+                <div
+                  key={item.path}
+                  onClick={() => !item.done && navigate(item.path)}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 8,
+                    padding: '6px 8px', borderRadius: 6,
+                    cursor: item.done ? 'default' : 'pointer',
+                    opacity: item.done ? 0.6 : 1,
+                  }}
+                >
+                  <CheckCircleFilled style={{ color: item.done ? '#52c41a' : 'rgba(255,255,255,0.15)', fontSize: 16 }} />
+                  <Text style={{ textDecoration: item.done ? 'line-through' : 'none' }}>{item.label}</Text>
+                </div>
+              ))}
+            </Space>
+          </Card>
+        );
+      })()}
 
       {/* === Weather + Key Metrics Row === */}
       <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>

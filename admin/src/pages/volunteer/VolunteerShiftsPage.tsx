@@ -12,6 +12,7 @@ import {
   Grid,
   App,
   theme,
+  Alert,
 } from 'antd';
 import {
   CalendarOutlined,
@@ -19,9 +20,13 @@ import {
   EnvironmentOutlined,
   TeamOutlined,
   CheckCircleOutlined,
+  SendOutlined,
+  PlayCircleOutlined,
 } from '@ant-design/icons';
+import { Link, useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { api } from '@/lib/api';
+import { useCanvassStore } from '@/stores/canvass.store';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -65,6 +70,8 @@ export default function VolunteerShiftsPage() {
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const { token } = theme.useToken();
+  const navigate = useNavigate();
+  const activeSession = useCanvassStore((s) => s.session);
 
   const [tab, setTab] = useState<Tab>('upcoming');
   const [shifts, setShifts] = useState<VolunteerShift[]>([]);
@@ -281,6 +288,29 @@ export default function VolunteerShiftsPage() {
   return (
     <div>
       <Typography.Title level={3} style={{ marginBottom: 16 }}>Shifts</Typography.Title>
+
+      {/* Active session resume banner */}
+      {activeSession?.cutId && (
+        <Alert
+          type="success"
+          showIcon
+          icon={<PlayCircleOutlined />}
+          message="You have an active canvass session"
+          action={
+            <Button size="small" type="primary" onClick={() => navigate(`/volunteer/canvass/${activeSession.cutId}`)}>
+              Resume
+            </Button>
+          }
+          style={{ marginBottom: 16 }}
+        />
+      )}
+
+      {/* Campaign context link */}
+      <Card size="small" style={{ marginBottom: 16 }}>
+        <SendOutlined style={{ marginRight: 8, color: token.colorPrimary }} />
+        <Text type="secondary">See what you're working toward — </Text>
+        <Link to="/campaigns" style={{ color: token.colorPrimary }}>View Campaigns</Link>
+      </Card>
 
       <Segmented
         value={tab}

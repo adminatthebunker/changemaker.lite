@@ -18,6 +18,7 @@ import {
   MenuUnfoldOutlined,
   DownOutlined,
   RightOutlined,
+  ArrowLeftOutlined,
 } from '@ant-design/icons';
 import { useAuthStore } from '@/stores/auth.store';
 import { hexToRgba } from '@/utils/color';
@@ -225,6 +226,57 @@ export default function MediaSidebar() {
           overflowX: 'hidden',
         }}
       >
+        {/* Home + Back to Site links */}
+        <div style={{ padding: collapsed ? '8px 0' : '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+          <Tooltip title={collapsed ? 'Home' : ''} placement="right">
+            <a
+              href={`//${window.location.hostname}:4004`}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: collapsed ? '8px 0' : '8px 12px',
+                cursor: 'pointer',
+                borderRadius: 8,
+                color: 'rgba(255,255,255,0.65)',
+                transition: 'all 0.2s ease',
+                justifyContent: collapsed ? 'center' : 'flex-start',
+                fontSize: 13,
+                textDecoration: 'none',
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; e.currentTarget.style.color = 'rgba(255,255,255,0.85)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'rgba(255,255,255,0.65)'; }}
+            >
+              <HomeOutlined style={{ fontSize: 14 }} />
+              {!collapsed && <Text style={{ fontSize: 13, color: 'inherit' }}>Home</Text>}
+            </a>
+          </Tooltip>
+          <Tooltip title={collapsed ? 'Back to Site' : ''} placement="right">
+            <div
+              onClick={() => navigate('/campaigns')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: collapsed ? '8px 0' : '8px 12px',
+                cursor: 'pointer',
+                borderRadius: 8,
+                color: 'rgba(255,255,255,0.65)',
+                transition: 'all 0.2s ease',
+                justifyContent: collapsed ? 'center' : 'flex-start',
+                fontSize: 13,
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = hoverBg; e.currentTarget.style.color = 'rgba(255,255,255,0.85)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'rgba(255,255,255,0.65)'; }}
+            >
+              <ArrowLeftOutlined style={{ fontSize: 14 }} />
+              {!collapsed && <Text style={{ fontSize: 13, color: 'inherit' }}>Back to Site</Text>}
+            </div>
+          </Tooltip>
+        </div>
+
         {/* Content Navigation Section */}
         <div style={{ padding: collapsed ? '12px 0' : '12px' }}>
           {/* Section header */}
@@ -641,7 +693,7 @@ export default function MediaSidebar() {
                 // Sign In button
                 <Tooltip title={collapsed ? 'Sign In' : ''} placement="right">
                   <div
-                    onClick={() => navigate('/auth/login')}
+                    onClick={() => navigate('/login')}
                     style={{
                       display: 'flex',
                       alignItems: 'center',

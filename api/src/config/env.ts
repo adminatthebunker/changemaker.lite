@@ -123,6 +123,9 @@ const envSchema = z.object({
   OVERPASS_MIN_DELAY_MS: z.coerce.number().default(30000),
   AREA_IMPORT_MAX_GRID_POINTS: z.coerce.number().default(500),
 
+  // Payments (Stripe)
+  ENABLE_PAYMENTS: z.string().default('false'),
+
   // Media Management
   ENABLE_MEDIA_FEATURES: z.string().default('false'),
   MEDIA_API_PORT: z.coerce.number().default(4100),

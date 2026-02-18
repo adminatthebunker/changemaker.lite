@@ -64,6 +64,12 @@ export default function MediaViewerPage() {
 
   // Fetch video details
   useEffect(() => {
+    if (video) {
+      document.title = `${video.title || video.filename} | Media Gallery`;
+    }
+  }, [video]);
+
+  useEffect(() => {
     const fetchVideo = async () => {
       try {
         setLoading(true);
@@ -216,8 +222,7 @@ export default function MediaViewerPage() {
     return null;
   }
 
-  // Extract title from filename
-  const title = video.filename.replace(/\.[^/.]+$/, '');
+  const title = video.title || video.filename.replace(/\.[^/.]+$/, '');
 
   return (
     <div>
@@ -256,6 +261,7 @@ export default function MediaViewerPage() {
             onClick={handleUpvote}
             loading={upvoting}
             size="large"
+            aria-label={upvoted ? 'Remove upvote' : 'Upvote this video'}
           >
             {formatCount(video.upvoteCount)}
           </Button>

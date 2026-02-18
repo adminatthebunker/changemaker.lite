@@ -52,6 +52,9 @@ import {
   UploadOutlined,
   InboxOutlined,
   PlayCircleOutlined,
+  HeartOutlined,
+  CrownOutlined,
+  ShoppingCartOutlined,
 } from '@ant-design/icons';
 import Editor from '@monaco-editor/react';
 import type { OnMount } from '@monaco-editor/react';
@@ -64,6 +67,10 @@ import type { AppOutletContext } from '@/components/AppLayout';
 import { VideoPickerModal } from '@/components/media/VideoPickerModal';
 import type { Video as PickerVideo } from '@/components/media/VideoPickerModal';
 import { generateVideoCardHtml } from '@/utils/videoCardHtml';
+import { DonateInsertModal } from '@/components/payments/DonateInsertModal';
+import type { DonateInsertResult } from '@/components/payments/DonateInsertModal';
+import { ProductInsertModal } from '@/components/payments/ProductInsertModal';
+import type { ProductInsertResult } from '@/components/payments/ProductInsertModal';
 
 type LayoutMode = 'split' | 'editor' | 'preview';
 
@@ -313,8 +320,142 @@ const SNIPPETS: MkDocsSnippet[] = [
   { id: 'footnote', label: 'Footnote', group: 'insert', type: 'insert', template: '[^1]\n\n[^1]: Text' },
   { id: 'def-list', label: 'Definition List', group: 'insert', type: 'insert', template: 'Term\n:   Definition' },
   { id: 'video-card', label: 'Video Card', group: 'insert', type: 'insert', template: '' },
+  { id: 'donate-button', label: 'Donate Button', group: 'insert', type: 'insert', template: '' },
+  { id: 'pricing-table', label: 'Pricing Table', group: 'insert', type: 'insert', template: '' },
+  { id: 'product-card', label: 'Product Card', group: 'insert', type: 'insert', template: '' },
   { id: 'hr', label: 'Horizontal Rule', group: 'insert', type: 'insert', template: '---' },
 ];
+
+// --- Inline Donate Block Generator ---
+// Produces HTML with data-role attributes for hydration by payment-widgets.js.
+// No inline <script> tags — all interactivity provided by the MkDocs payment-widgets.js script.
+
+interface InlineDonateOpts {
+  uid: string;          // unique suffix to prevent DOM ID conflicts
+  heading: string;
+  description: string;
+  amounts: number[];    // cents
+  preSelectedCents: number | null;
+  showAmountPicker: boolean;
+}
+
+function generateInlineDonateHtml(o: InlineDonateOpts): string {
+  const id = `cm-donate-${o.uid}`;
+
+  const inputStyle = 'width:100%;padding:10px 14px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.25);border-radius:8px;color:#fff;font-size:0.95rem;box-sizing:border-box;margin-bottom:10px;outline:none;';
+  const submitBtnStyle = 'width:100%;padding:14px 24px;background:#eb2f96;color:#fff;border:none;border-radius:8px;font-weight:600;font-size:1.05rem;cursor:pointer;';
+
+  // Amount buttons HTML (for full card)
+  let amountButtonsHtml = '';
+  if (o.showAmountPicker) {
+    const btns = o.amounts.map((cents) => {
+      const dollars = (cents / 100).toFixed(0);
+      return `<button type="button" class="cm-amt-btn" data-cents="${cents}">$${dollars}</button>`;
+    }).join('\n    ');
+    amountButtonsHtml = `
+  <div data-role="amounts" style="margin-bottom: 16px;">
+    ${btns}
+    <button type="button" class="cm-amt-btn" data-cents="custom">Custom</button>
+  </div>
+  <div data-role="custom-wrap" style="display:none;margin-bottom:12px;">
+    <input type="number" data-role="custom-input" min="1" step="1" placeholder="Enter amount ($)" style="${inputStyle}" />
+  </div>`;
+  }
+
+  const formDisplay = o.showAmountPicker ? 'none' : 'block';
+  const amountsAttr = o.amounts.join(',');
+
+  const lines = [
+    `<div id="${id}" data-heading="${o.heading}" data-amounts="${amountsAttr}" data-preselected="${o.preSelectedCents || ''}" data-show-picker="${o.showAmountPicker}" style="text-align:center;padding:40px 20px;background:linear-gradient(135deg,#2d1b69,#1a1a2e);border-radius:12px;margin:16px 0;max-width:560px;margin-left:auto;margin-right:auto;">`,
+    `  <p style="font-size:48px;margin:0;">&#x2764;&#xFE0F;</p>`,
+    `  <h2 style="color:#fff;margin:12px 0;">${o.heading}</h2>`,
+    `  <p style="color:rgba(255,255,255,0.8);margin-bottom:24px;">${o.description}</p>`,
+    amountButtonsHtml,
+    `  <div data-role="form" style="display:${formDisplay};max-width:360px;margin:0 auto;text-align:left;">`,
+    `    <input type="email" data-role="email" placeholder="your@email.com *" style="${inputStyle}" required />`,
+    `    <input type="text" data-role="name" placeholder="Name (optional)" style="${inputStyle}" />`,
+    `    <div style="margin-bottom:12px;color:rgba(255,255,255,0.7);font-size:0.85rem;">`,
+    `      <label><input type="checkbox" data-role="anonymous" style="margin-right:6px;" />Make my donation anonymous</label>`,
+    `    </div>`,
+    `    <div data-role="error" style="color:#ff4d4f;font-size:0.9rem;margin-bottom:8px;display:none;"></div>`,
+    `    <button type="button" data-role="submit" style="${submitBtnStyle}">`,
+    o.preSelectedCents ? `Donate $${(o.preSelectedCents / 100).toFixed(0)}` : 'Donate',
+    `    </button>`,
+    `    <p style="margin-top:12px;font-size:0.75rem;color:rgba(255,255,255,0.4);text-align:center;">`,
+    `      Secure payment via Stripe.`,
+    `    </p>`,
+    `  </div>`,
+    `  <div class="cm-payment-fallback"><a href="/donate${o.preSelectedCents ? `?amount=${o.preSelectedCents}` : ''}" style="background:#eb2f96;">Donate Now</a></div>`,
+    `  <noscript><a href="/donate${o.preSelectedCents ? `?amount=${o.preSelectedCents}` : ''}" style="display:inline-block;padding:14px 36px;background:#eb2f96;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;">Donate Now</a></noscript>`,
+    `</div>`,
+  ];
+
+  return lines.join('\n');
+}
+
+// --- Inline Product Block Generator ---
+// Produces HTML with data-role attributes for hydration by payment-widgets.js.
+
+interface InlineProductOpts {
+  uid: string;
+  productId: string;
+  title: string;
+  description: string;
+  priceCents: number;
+  type: string;
+  imageUrl: string | null;
+  isSoldOut: boolean;
+}
+
+function generateInlineProductHtml(o: InlineProductOpts): string {
+  const id = `cm-product-${o.uid}`;
+  const priceStr = `$${(o.priceCents / 100).toFixed(2)}`;
+  const typeColor = o.type === 'EVENT' ? '#52c41a' : o.type === 'DONATION' ? '#722ed1' : '#1890ff';
+
+  const inputStyle = 'width:100%;padding:10px 14px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.25);border-radius:8px;color:#fff;font-size:0.95rem;box-sizing:border-box;margin-bottom:10px;outline:none;';
+  const buyBtnStyle = o.isSoldOut
+    ? 'width:100%;padding:14px 24px;background:#555;color:#999;border:none;border-radius:8px;font-weight:600;font-size:1.05rem;cursor:not-allowed;'
+    : 'width:100%;padding:14px 24px;background:#722ed1;color:#fff;border:none;border-radius:8px;font-weight:600;font-size:1.05rem;cursor:pointer;';
+
+  const imageHtml = o.imageUrl
+    ? `<div style="width:100%;height:180px;border-radius:8px;overflow:hidden;margin-bottom:16px;"><img src="${o.imageUrl}" alt="${o.title}" style="width:100%;height:100%;object-fit:cover;" /></div>`
+    : `<div style="width:80px;height:80px;border-radius:12px;background:linear-gradient(135deg,#9d4edd,#722ed1);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;"><span style="font-size:36px;color:#fff;">&#x1F6D2;</span></div>`;
+
+  const lines = [
+    `<div id="${id}" data-product-id="${o.productId}" data-price-label="${priceStr}" style="text-align:center;padding:32px 20px;background:linear-gradient(135deg,#1a1a2e,#16213e);border-radius:12px;margin:16px 0;max-width:420px;margin-left:auto;margin-right:auto;">`,
+    `  ${imageHtml}`,
+    `  <div style="display:inline-block;padding:2px 10px;border-radius:4px;background:${typeColor};color:#fff;font-size:11px;font-weight:600;margin-bottom:8px;">${o.type}</div>`,
+    o.isSoldOut ? `  <div style="display:inline-block;padding:2px 10px;border-radius:4px;background:#ff4d4f;color:#fff;font-size:11px;font-weight:600;margin-bottom:8px;margin-left:6px;">SOLD OUT</div>` : '',
+    `  <h3 style="color:#fff;margin:8px 0 4px;">${o.title}</h3>`,
+    o.description ? `  <p style="color:rgba(255,255,255,0.7);font-size:0.9rem;margin-bottom:12px;">${o.description}</p>` : '',
+    `  <p style="color:#fff;font-size:1.4rem;font-weight:700;margin-bottom:20px;">${priceStr}</p>`,
+  ];
+
+  if (o.isSoldOut) {
+    lines.push(
+      `  <button disabled style="${buyBtnStyle}">Sold Out</button>`,
+      `</div>`,
+    );
+    return lines.filter(Boolean).join('\n');
+  }
+
+  lines.push(
+    `  <div data-role="form" style="max-width:320px;margin:0 auto;text-align:left;">`,
+    `    <input type="email" data-role="email" placeholder="your@email.com *" style="${inputStyle}" required />`,
+    `    <input type="text" data-role="name" placeholder="Name (optional)" style="${inputStyle}" />`,
+    `    <div data-role="error" style="color:#ff4d4f;font-size:0.9rem;margin-bottom:8px;display:none;"></div>`,
+    `    <button type="button" data-role="submit" style="${buyBtnStyle}">Buy Now &mdash; ${priceStr}</button>`,
+    `    <p style="margin-top:12px;font-size:0.75rem;color:rgba(255,255,255,0.4);text-align:center;">`,
+    `      Secure payment via Stripe.`,
+    `    </p>`,
+    `  </div>`,
+    `  <div class="cm-payment-fallback"><a href="/shop" style="background:#722ed1;">View in Shop</a></div>`,
+    `  <noscript><a href="/shop" style="display:inline-block;padding:14px 36px;background:#722ed1;color:#fff;text-decoration:none;border-radius:8px;font-weight:600;">View in Shop</a></noscript>`,
+    `</div>`,
+  );
+
+  return lines.filter(Boolean).join('\n');
+}
 
 function applySnippet(
   ed: monacoEditor.IStandaloneCodeEditor,
@@ -405,6 +546,8 @@ export default function DocsPage() {
   const [contextPath, setContextPath] = useState<string>('');
 
   const [videoPickerOpen, setVideoPickerOpen] = useState(false);
+  const [donateInsertOpen, setDonateInsertOpen] = useState(false);
+  const [productInsertOpen, setProductInsertOpen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const dragCounter = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -583,10 +726,39 @@ export default function DocsPage() {
       setVideoPickerOpen(true);
       return;
     }
+
+    // Donate button — opens variant picker modal
+    if (snippetId === 'donate-button') {
+      setDonateInsertOpen(true);
+      return;
+    }
+
+    // Product card — opens product picker modal
+    if (snippetId === 'product-card') {
+      setProductInsertOpen(true);
+      return;
+    }
+
+    // Pricing table — static CTA (plans are dynamic, so link out)
+    if (snippetId === 'pricing-table') {
+      const appUrl = config
+        ? `${window.location.protocol}//${config.domain.replace(/^([^.]+)/, 'app')}`
+        : window.location.origin;
+      const html = `<div style="text-align: center; padding: 40px 20px; background: linear-gradient(135deg, #1a1a2e, #16213e); border-radius: 12px; margin: 16px 0;">\n  <h2 style="color: #fff; margin: 12px 0;">Choose Your Plan</h2>\n  <p style="color: rgba(255,255,255,0.8); margin-bottom: 24px;">Get access to exclusive content and features.</p>\n  <a href="${appUrl}/pricing" style="display: inline-block; padding: 14px 36px; background: #722ed1; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 1.1rem;">View Plans</a>\n</div>`;
+      const ed = monacoEditorRef.current;
+      if (ed) {
+        const sel = ed.getSelection();
+        if (sel) {
+          ed.executeEdits('payment-block-insert', [{ range: sel, text: '\n' + html + '\n' }]);
+        }
+      }
+      return;
+    }
+
     const snippet = SNIPPETS.find(s => s.id === snippetId);
     if (!snippet || !monacoEditorRef.current || !monacoRef.current) return;
     applySnippet(monacoEditorRef.current, snippet, monacoRef.current);
-  }, []);
+  }, [config]);
 
   const handleVideoCardInsert = useCallback((video: PickerVideo) => {
     const adminUrl = config
@@ -621,6 +793,82 @@ export default function DocsPage() {
     }
     setVideoPickerOpen(false);
   }, [config]);
+
+  const handleDonateInsert = useCallback((result: DonateInsertResult) => {
+    const uid = Date.now().toString(36);
+
+    let html = '';
+
+    if (result.variant === 'simple') {
+      html = [
+        '<div style="text-align: center; padding: 40px 20px; background: linear-gradient(135deg, #2d1b69, #1a1a2e); border-radius: 12px; margin: 16px 0;">',
+        '  <p style="font-size: 48px; margin: 0;">&#x2764;&#xFE0F;</p>',
+        '  <h2 style="color: #fff; margin: 12px 0;">Support Our Cause</h2>',
+        '  <p style="color: rgba(255,255,255,0.8); margin-bottom: 24px;">Your contribution helps us create lasting change in our community.</p>',
+        '  <a href="/donate" style="display: inline-block; padding: 14px 36px; background: #eb2f96; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 1.1rem;">Donate Now</a>',
+        '</div>',
+      ].join('\n');
+    } else if (result.variant === 'set-amount') {
+      const cents = result.amount || 2500;
+      const dollars = (cents / 100).toFixed(0);
+      html = generateInlineDonateHtml({
+        uid,
+        heading: `Donate $${dollars}`,
+        description: 'Make a meaningful impact with your generous contribution.',
+        amounts: [cents],
+        preSelectedCents: cents,
+        showAmountPicker: false,
+      });
+    } else {
+      const cfg = result.config;
+      const title = cfg?.donationPageTitle || 'Support Our Cause';
+      const desc = cfg?.donationPageDescription || 'Every contribution makes a difference. Choose an amount below.';
+      const amounts = cfg?.donationSuggestedAmounts?.length
+        ? cfg.donationSuggestedAmounts
+        : [1000, 2500, 5000, 10000];
+      html = generateInlineDonateHtml({
+        uid,
+        heading: title,
+        description: desc,
+        amounts,
+        preSelectedCents: null,
+        showAmountPicker: true,
+      });
+    }
+
+    const ed = monacoEditorRef.current;
+    if (ed) {
+      const sel = ed.getSelection();
+      if (sel) {
+        ed.executeEdits('donate-block-insert', [{ range: sel, text: '\n' + html + '\n' }]);
+      }
+    }
+  }, []);
+
+  const handleProductInsert = useCallback((result: ProductInsertResult) => {
+    const uid = Date.now().toString(36);
+    const p = result.product;
+    const isSoldOut = p.maxPurchases !== null && p.purchaseCount >= (p.maxPurchases ?? 0);
+
+    const html = generateInlineProductHtml({
+      uid,
+      productId: p.id,
+      title: p.title,
+      description: p.description || '',
+      priceCents: p.priceCAD,
+      type: p.type,
+      imageUrl: p.imageUrl,
+      isSoldOut,
+    });
+
+    const ed = monacoEditorRef.current;
+    if (ed) {
+      const sel = ed.getSelection();
+      if (sel) {
+        ed.executeEdits('product-block-insert', [{ range: sel, text: '\n' + html + '\n' }]);
+      }
+    }
+  }, []);
 
   const handleCtxMenuClick = useCallback((snippetId: string) => {
     setCtxMenu(null);
@@ -1540,7 +1788,7 @@ export default function DocsPage() {
                 <Dropdown menu={{ items: SNIPPETS.filter(s => s.group === 'insert').map(s => ({
                   key: s.id,
                   label: s.label,
-                  icon: s.id === 'video-card' ? <PlayCircleOutlined /> : s.id === 'link' ? <LinkOutlined /> : s.id === 'image' ? <PictureOutlined /> : s.id === 'table' ? <TableOutlined /> : <PlusOutlined />,
+                  icon: s.id === 'video-card' ? <PlayCircleOutlined /> : s.id === 'donate-button' ? <HeartOutlined /> : s.id === 'pricing-table' ? <CrownOutlined /> : s.id === 'product-card' ? <ShoppingCartOutlined /> : s.id === 'link' ? <LinkOutlined /> : s.id === 'image' ? <PictureOutlined /> : s.id === 'table' ? <TableOutlined /> : <PlusOutlined />,
                   onClick: () => handleToolbarSnippet(s.id),
                 })) }} trigger={['click']}>
                   <Button type="text" size="small" style={{ height: 24, fontSize: 12 }}>
@@ -1695,6 +1943,20 @@ export default function DocsPage() {
         onClose={() => setVideoPickerOpen(false)}
         onSelect={handleVideoCardInsert}
         title="Insert Video Card"
+      />
+
+      {/* Donate Block Picker Modal */}
+      <DonateInsertModal
+        open={donateInsertOpen}
+        onClose={() => setDonateInsertOpen(false)}
+        onInsert={handleDonateInsert}
+      />
+
+      {/* Product Card Picker Modal */}
+      <ProductInsertModal
+        open={productInsertOpen}
+        onClose={() => setProductInsertOpen(false)}
+        onInsert={handleProductInsert}
       />
 
       {/* Custom right-click context menu with submenus */}

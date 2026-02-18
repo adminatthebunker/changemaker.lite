@@ -32,6 +32,7 @@ export interface Video {
   isPublished?: boolean;
   publishedAt?: string | null;
   isShort?: boolean;
+  accessLevel?: 'free' | 'member' | 'premium';
 }
 
 // Video Analytics interfaces

@@ -29,7 +29,7 @@ router.get(
   requireRole(UserRole.SUPER_ADMIN),
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
-      const settings = await siteSettingsService.get();
+      const settings = await siteSettingsService.getEffective();
       res.json(settings);
     } catch (err) {
       next(err);

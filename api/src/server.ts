@@ -52,6 +52,14 @@ import { canvassService } from './modules/map/canvass/canvass.service';
 import { trackingService } from './modules/map/tracking/tracking.service';
 import { verificationTokenService } from './services/verification-token.service';
 import { passwordResetTokenService } from './services/password-reset-token.service';
+import { paymentsPublicRouter } from './modules/payments/payments-public.routes';
+import { paymentsAdminRouter } from './modules/payments/payments-admin.routes';
+import { webhookService } from './modules/payments/webhook.service';
+import { galleryAdsPublicRouter } from './modules/gallery-ads/gallery-ads-public.routes';
+import { galleryAdsAdminRouter } from './modules/gallery-ads/gallery-ads-admin.routes';
+import { effectivenessRouter } from './modules/influence/effectiveness/effectiveness.routes';
+import { docsAnalyticsPublicRouter, docsAnalyticsAdminRouter } from './modules/docs-analytics/docs-analytics.routes';
+import { docsAnalyticsService } from './modules/docs-analytics/docs-analytics.service';
 
 const app = express();
 
@@ -69,6 +77,24 @@ app.use(cors({
 }));
 
 app.use(compression());
+
+// Stripe webhook — must receive raw body BEFORE express.json() parses it
+app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+  const signature = req.headers['stripe-signature'];
+  if (!signature || typeof signature !== 'string') {
+    res.status(400).json({ error: 'Missing stripe-signature header' });
+    return;
+  }
+  try {
+    const event = await webhookService.constructEvent(req.body as Buffer, signature);
+    await webhookService.handleEvent(event);
+    res.json({ received: true });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Webhook error';
+    res.status(400).json({ error: message });
+  }
+});
+
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(globalRateLimit);
@@ -156,6 +182,13 @@ app.use('/api/settings', siteSettingsRouter);              // Site settings (pub
 app.use('/api/pangolin', pangolinRouter);                  // Pangolin tunnel management (SUPER_ADMIN)
 app.use('/api/observability', observabilityRouter);        // Observability / monitoring (SUPER_ADMIN)
 app.use('/api/dashboard', dashboardRouter);                  // Dashboard summary (ADMIN roles)
+app.use('/api/payments', paymentsPublicRouter);              // Public payment routes (plans, checkout, my subscription)
+app.use('/api/payments/admin', paymentsAdminRouter);         // Admin payment management (SUPER_ADMIN)
+app.use('/api/influence/effectiveness', effectivenessRouter);   // Campaign effectiveness analytics (ADMIN)
+app.use('/api/gallery-ads', galleryAdsPublicRouter);          // Public gallery ads (optional auth)
+app.use('/api/gallery-ads/admin', galleryAdsAdminRouter);     // Admin gallery ad CRUD (SUPER_ADMIN)
+app.use('/api/docs-analytics', docsAnalyticsPublicRouter);    // Public docs page view tracking (no auth)
+app.use('/api/docs-analytics', docsAnalyticsAdminRouter);     // Admin docs analytics (ADMIN roles)
 
 // --- Error Handler (must be last) ---
 app.use(errorHandler);
@@ -201,6 +234,10 @@ async function start() {
     // Close stale tracking sessions (no data for 2h) — hourly
     trackingService.closeStaleTrackingSessions(120).catch(() => {});
     setInterval(() => trackingService.closeStaleTrackingSessions(120).catch(() => {}), 60 * 60 * 1000);
+
+    // Clean old docs analytics data on startup + daily (90-day retention)
+    docsAnalyticsService.cleanupOldData(90).catch(() => {});
+    setInterval(() => docsAnalyticsService.cleanupOldData(90).catch(() => {}), 24 * 60 * 60 * 1000);
 
     // Sync MkDocs overrides on startup
     pagesService.syncOverrides()

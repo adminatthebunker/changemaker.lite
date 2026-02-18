@@ -14,6 +14,7 @@ import {
   Spin,
   Space,
   AutoComplete,
+  Switch,
 } from 'antd';
 import { SaveOutlined, PrinterOutlined, SearchOutlined } from '@ant-design/icons';
 import { useOutletContext } from 'react-router-dom';
@@ -40,6 +41,7 @@ export default function MapSettingsPage() {
     try {
       const { data } = await api.get<MapSettings>('/map/settings');
       form.setFieldsValue({
+        publicMapEnabled: data.publicMapEnabled ?? true,
         latitude: data.latitude ? parseFloat(data.latitude) : 45.4215,
         longitude: data.longitude ? parseFloat(data.longitude) : -75.6972,
         zoom: data.zoom ?? 12,
@@ -194,6 +196,21 @@ export default function MapSettingsPage() {
         {/* Left column: Settings form */}
         <Col xs={24} lg={10}>
           <Form form={form} onFinish={handleSave} layout="vertical">
+            <Card title="Public Map Visibility" style={{ marginBottom: 24 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div>
+                  <Text strong>Enable Public Map</Text>
+                  <br />
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    When disabled, the public-facing map at /map will show an unavailable message.
+                  </Text>
+                </div>
+                <Form.Item name="publicMapEnabled" valuePropName="checked" noStyle>
+                  <Switch />
+                </Form.Item>
+              </div>
+            </Card>
+
             <Card title="Map Center & Zoom" style={{ marginBottom: 24 }}>
               <div style={{ marginBottom: 16 }}>
                 <AutoComplete

@@ -36,6 +36,8 @@ import {
   EditOutlined,
   EnvironmentOutlined,
   BankOutlined,
+  CalendarOutlined,
+  PlayCircleOutlined,
 } from '@ant-design/icons';
 import axios from 'axios';
 import { useSettingsStore } from '@/stores/settings.store';
@@ -72,6 +74,10 @@ export default function CampaignsListPage() {
 
   // Campaign selector drawer (mobile)
   const [campaignDrawerOpen, setCampaignDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    document.title = `Campaigns | ${siteSettings?.organizationName || 'Changemaker'}`;
+  }, [siteSettings?.organizationName]);
 
   useEffect(() => {
     fetchCampaigns();
@@ -112,7 +118,7 @@ export default function CampaignsListPage() {
 
   const navigateToCampaign = (slug: string) => {
     const pc = postalCode.replace(/\s/g, '').toUpperCase();
-    window.location.href = `/campaign/${slug}?postalCode=${pc}`;
+    navigate(`/campaign/${slug}?postalCode=${pc}`);
   };
 
   const navigateToCreate = () => {
@@ -264,6 +270,7 @@ export default function CampaignsListPage() {
               onChange={(e) => setPostalCode(e.target.value)}
               onPressEnter={handleLookup}
               size="large"
+              aria-label="Postal code"
               style={{ textTransform: 'uppercase', flex: screens.sm ? 1 : undefined }}
               disabled={lookupLoading}
               prefix={lookupLoading ? <Spin size="small" /> : undefined}
@@ -510,6 +517,40 @@ export default function CampaignsListPage() {
         </Row>
       )}
 
+      {/* Explore More Section */}
+      {(() => {
+        const links = [
+          { to: '/map', icon: <EnvironmentOutlined />, label: 'Interactive Map', desc: 'Explore locations on the map', show: siteSettings?.enableMap !== false },
+          { to: '/shifts', icon: <CalendarOutlined />, label: 'Volunteer Shifts', desc: 'Sign up for upcoming events', show: siteSettings?.enableMap !== false },
+          { to: '/gallery', icon: <PlayCircleOutlined />, label: 'Media Gallery', desc: 'Watch videos and media', show: siteSettings?.enableMediaFeatures !== false },
+        ].filter(l => l.show);
+        if (links.length === 0) return null;
+        return (
+          <div style={{ marginTop: 48, textAlign: 'center' }}>
+            <Divider style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
+              <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 13 }}>Explore More</Text>
+            </Divider>
+            <Row gutter={[16, 16]} justify="center" style={{ marginTop: 16 }}>
+              {links.map(link => (
+                <Col xs={24} sm={8} key={link.to}>
+                  <Link to={link.to} style={{ textDecoration: 'none' }}>
+                    <Card
+                      hoverable
+                      size="small"
+                      style={{ background: colorBgContainer, border: '1px solid rgba(255,255,255,0.08)', textAlign: 'center' }}
+                    >
+                      <div style={{ fontSize: 24, marginBottom: 8, color: colorPrimary }}>{link.icon}</div>
+                      <Text strong style={{ display: 'block' }}>{link.label}</Text>
+                      <Text type="secondary" style={{ fontSize: 12 }}>{link.desc}</Text>
+                    </Card>
+                  </Link>
+                </Col>
+              ))}
+            </Row>
+          </div>
+        );
+      })()}
+
       <AuthModal
         open={authModalOpen}
         onCancel={() => setAuthModalOpen(false)}
@@ -713,7 +754,7 @@ function RepCard({
                   style={{ background: '#16a34a', border: 'none', color: '#fff', flex: isMobile ? 1 : undefined }}
                   onClick={() => {
                     const phone = rep.offices?.find(o => o.tel)?.tel;
-                    if (phone) window.open(`tel:${phone.replace(/\s/g, '')}`, '_blank');
+                    if (phone) window.location.href = `tel:${phone.replace(/\s/g, '')}`;
                   }}
                 >
                   Call
@@ -723,7 +764,7 @@ function RepCard({
                 <Button
                   size={isMobile ? 'large' : 'middle'}
                   icon={<GlobalOutlined />}
-                  onClick={() => window.open(rep.url!, '_blank')}
+                  onClick={() => window.open(rep.url!, '_blank', 'noopener,noreferrer')}
                   style={{ flex: isMobile ? 1 : undefined }}
                 >
                   Profile

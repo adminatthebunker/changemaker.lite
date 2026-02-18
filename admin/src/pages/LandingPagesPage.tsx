@@ -10,7 +10,6 @@ import {
   Form,
   Popconfirm,
   message,
-  Typography,
   Row,
   Col,
   Radio,
@@ -26,6 +25,7 @@ import {
   SettingOutlined,
   SyncOutlined,
   BuildOutlined,
+  ExclamationCircleOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
@@ -35,7 +35,6 @@ import { useMkDocsBuild } from '@/hooks/useMkDocsBuild';
 import LandingPageEditor from '@/components/landing-pages/LandingPageEditor';
 import type { LandingPage, EditorMode, LandingPagesListResponse, LandingPagesListParams, AppOutletContext } from '@/types/api';
 
-const { Title } = Typography;
 const { TextArea } = Input;
 
 const publishedOptions = [
@@ -187,6 +186,33 @@ export default function LandingPagesPage() {
     }
   };
 
+  // Critical MkDocs override pages that need a confirmation before editing
+  const CRITICAL_SLUGS = ['main', 'custom'];
+
+  const handleEditClick = (page: LandingPage) => {
+    if (CRITICAL_SLUGS.includes(page.slug)) {
+      Modal.confirm({
+        title: 'Edit critical MkDocs template?',
+        icon: <ExclamationCircleOutlined />,
+        content: (
+          <div>
+            <p>
+              <strong>{page.title}</strong> ({page.mkdocsPath || page.slug}) is a critical MkDocs
+              override template. Changes to this file affect the entire documentation site.
+            </p>
+            <p>Are you sure you want to edit it?</p>
+          </div>
+        ),
+        okText: 'Edit',
+        okType: 'danger',
+        cancelText: 'Cancel',
+        onOk: () => setEditingPageId(page.id),
+      });
+    } else {
+      setEditingPageId(page.id);
+    }
+  };
+
   const openSettings = (page: LandingPage) => {
     setEditingPage(page);
     settingsForm.setFieldsValue({
@@ -272,7 +298,7 @@ export default function LandingPagesPage() {
             type="link"
             size="small"
             icon={<EditOutlined />}
-            onClick={() => setEditingPageId(record.id)}
+            onClick={() => handleEditClick(record)}
             title={record.editorMode === 'CODE' ? 'Edit code' : 'Edit in builder'}
           />
           <Button
@@ -291,14 +317,25 @@ export default function LandingPagesPage() {
               title="View page"
             />
           )}
-          <Button
-            type="link"
-            size="small"
-            onClick={() => handleTogglePublished(record)}
-            title={record.published ? 'Unpublish' : 'Publish'}
-          >
-            {record.published ? 'Unpublish' : 'Publish'}
-          </Button>
+          {record.published ? (
+            <Popconfirm
+              title="Unpublish this page?"
+              description="It will no longer be publicly accessible."
+              onConfirm={() => handleTogglePublished(record)}
+            >
+              <Button type="link" size="small">
+                Unpublish
+              </Button>
+            </Popconfirm>
+          ) : (
+            <Button
+              type="link"
+              size="small"
+              onClick={() => handleTogglePublished(record)}
+            >
+              Publish
+            </Button>
+          )}
           <Popconfirm
             title="Delete this page?"
             description="This action cannot be undone."
@@ -311,12 +348,12 @@ export default function LandingPagesPage() {
     },
   ];
 
-  // Set fullBleed when editor is open to remove AppLayout padding/margin
+  // Set fullBleed when editor is open, title when in list mode
   useEffect(() => {
     if (editingPageId) {
       setPageHeader({ fullBleed: true });
     } else {
-      setPageHeader(null);
+      setPageHeader({ title: 'Landing Pages' });
     }
     return () => setPageHeader(null);
   }, [editingPageId, setPageHeader]);
@@ -336,12 +373,7 @@ export default function LandingPagesPage() {
 
   return (
     <>
-      <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
-        <Col>
-          <Title level={4} style={{ margin: 0 }}>
-            Landing Pages
-          </Title>
-        </Col>
+      <Row justify="end" align="middle" style={{ marginBottom: 16 }}>
         <Col>
           <Space>
             {isSuperAdmin && (
@@ -414,6 +446,7 @@ export default function LandingPagesPage() {
           showTotal: (total) => `${total} pages`,
         }}
         onChange={handleTableChange}
+        locale={{ emptyText: 'No landing pages yet. Create your first page to get started.' }}
       />
 
       {/* Create Modal */}
@@ -434,7 +467,7 @@ export default function LandingPagesPage() {
             label="Title"
             rules={[{ required: true, message: 'Title is required' }]}
           >
-            <Input />
+            <Input placeholder="e.g. Join Our Campaign" />
           </Form.Item>
           <Form.Item name="description" label="Description">
             <TextArea rows={3} />
@@ -468,7 +501,7 @@ export default function LandingPagesPage() {
             label="Title"
             rules={[{ required: true, message: 'Title is required' }]}
           >
-            <Input />
+            <Input placeholder="e.g. Join Our Campaign" />
           </Form.Item>
           <Form.Item name="description" label="Description">
             <TextArea rows={2} />

@@ -29,6 +29,7 @@ import {
 } from '@ant-design/icons';
 import axios from 'axios';
 import { useAuthStore } from '@/stores/auth.store';
+import { useSettingsStore } from '@/stores/settings.store';
 import type {
   Campaign,
   Representative,
@@ -50,6 +51,7 @@ export default function CampaignPage() {
   const isMobile = !screens.md;
   const { token } = theme.useToken();
   const { isAuthenticated } = useAuthStore();
+  const { settings: siteSettings } = useSettingsStore();
 
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [loading, setLoading] = useState(true);
@@ -73,6 +75,12 @@ export default function CampaignPage() {
   const [editSubject, setEditSubject] = useState('');
   const [editBody, setEditBody] = useState('');
   const [linkCopied, setLinkCopied] = useState(false);
+
+  useEffect(() => {
+    if (campaign) {
+      document.title = `${campaign.title} | ${siteSettings?.organizationName || 'Changemaker'}`;
+    }
+  }, [campaign, siteSettings?.organizationName]);
 
   useEffect(() => {
     fetchCampaign();
@@ -452,10 +460,13 @@ export default function CampaignPage() {
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', width: isMobile ? '100%' : 'auto' }}>
-                      {rep.email && !isSent && (
+                      {rep.email && !isSent && (campaign.allowSmtpEmail || campaign.allowMailtoLink) && (
                         <>
+                          <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 12, width: '100%', marginBottom: 2 }}>
+                            Choose how to send your message:
+                          </Text>
                           {campaign.allowSmtpEmail && (
-                            <Tooltip title="Send the campaign email directly through our system">
+                            <Tooltip title="We send the email for you right now — no extra steps">
                               <Button
                                 type="primary"
                                 size="small"
@@ -464,18 +475,18 @@ export default function CampaignPage() {
                                 onClick={() => handleSendSmtp(rep)}
                                 style={{ background: '#005a9c' }}
                               >
-                                Send via System
+                                Send Now
                               </Button>
                             </Tooltip>
                           )}
                           {campaign.allowMailtoLink && (
-                            <Tooltip title="Opens your default email app with the message pre-filled">
+                            <Tooltip title="Opens Gmail, Outlook, or your default email app with the message ready to send">
                               <Button
                                 size="small"
                                 icon={<MailOutlined />}
                                 onClick={() => handleMailto(rep)}
                               >
-                                Open Your Email
+                                Open in My Email App
                               </Button>
                             </Tooltip>
                           )}
