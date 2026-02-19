@@ -1,8 +1,12 @@
 import client from 'prom-client';
+import { env } from '../config/env';
 
 const register = new client.Registry();
 
-register.setDefaultLabels({ app: 'changemaker-v2-api' });
+register.setDefaultLabels({
+  app: 'changemaker-v2-api',
+  instance: env.INSTANCE_LABEL || env.DOMAIN || 'unknown',
+});
 
 client.collectDefaultMetrics({ register });
 

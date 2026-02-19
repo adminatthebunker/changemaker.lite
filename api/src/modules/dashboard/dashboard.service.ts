@@ -7,6 +7,9 @@ import { env } from '../../config/env';
 import { fetchWithTimeout } from '../../utils/fetch-with-timeout';
 import { validatePromQLQueries } from '../../utils/promql-validator';
 import { isServiceOnline } from '../../utils/health-check';
+import { listmonkClient } from '../../services/listmonk.client';
+import { gancioClient } from '../../services/gancio.client';
+import { rocketchatClient } from '../../services/rocketchat.client';
 import { logger } from '../../utils/logger';
 
 // --- Types ---
@@ -261,6 +264,171 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     cuts: { total: cutsTotal },
     representatives: { totalCached: repsCached },
     campaignModeration: { pendingReview: campaignsPendingReview },
+  };
+}
+
+// --- Activity Feed ---
+
+export interface ActivityItem {
+  id: string;
+  type: 'shift_signup' | 'response_submitted' | 'canvass_completed' | 'email_sent' | 'user_created';
+  module: 'map' | 'influence' | 'users';
+  title: string;
+  description: string;
+  timestamp: string;
+}
+
+export interface ActivityFeedResult {
+  items: ActivityItem[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export async function getActivityFeed(opts: {
+  page: number;
+  limit: number;
+  module?: string;
+}): Promise<ActivityFeedResult> {
+  const { page, limit, module } = opts;
+  const skip = (page - 1) * limit;
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000); // last 7 days
+
+  const items: ActivityItem[] = [];
+
+  const queries: Promise<void>[] = [];
+
+  // Shift signups (map module)
+  if (!module || module === 'all' || module === 'map') {
+    queries.push(
+      prisma.shiftSignup.findMany({
+        where: { signupDate: { gte: since }, status: 'CONFIRMED' },
+        orderBy: { signupDate: 'desc' },
+        take: limit * 2,
+        select: { id: true, userName: true, userEmail: true, shiftTitle: true, signupDate: true },
+      }).then(signups => {
+        for (const s of signups) {
+          items.push({
+            id: `signup-${s.id}`,
+            type: 'shift_signup',
+            module: 'map',
+            title: 'Shift Signup',
+            description: `${s.userName || s.userEmail} signed up for ${s.shiftTitle}`,
+            timestamp: s.signupDate.toISOString(),
+          });
+        }
+      }).catch(() => {}),
+    );
+  }
+
+  // Canvass sessions (map module)
+  if (!module || module === 'all' || module === 'map') {
+    queries.push(
+      prisma.canvassSession.findMany({
+        where: { status: 'COMPLETED', endedAt: { gte: since } },
+        orderBy: { endedAt: 'desc' },
+        take: limit * 2,
+        select: { id: true, endedAt: true, userId: true, cut: { select: { name: true } } },
+      }).then(async sessions => {
+        const userIds = sessions.map(s => s.userId);
+        const users = await prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, name: true, email: true },
+        });
+        const userMap = new Map(users.map(u => [u.id, u]));
+        for (const s of sessions) {
+          const user = userMap.get(s.userId);
+          items.push({
+            id: `canvass-${s.id}`,
+            type: 'canvass_completed',
+            module: 'map',
+            title: 'Canvass Completed',
+            description: `${user?.name || user?.email || 'Unknown'} completed a session${s.cut?.name ? ` in ${s.cut.name}` : ''}`,
+            timestamp: (s.endedAt || new Date()).toISOString(),
+          });
+        }
+      }).catch(() => {}),
+    );
+  }
+
+  // Responses (influence module)
+  if (!module || module === 'all' || module === 'influence') {
+    queries.push(
+      prisma.representativeResponse.findMany({
+        where: { createdAt: { gte: since } },
+        orderBy: { createdAt: 'desc' },
+        take: limit * 2,
+        select: { id: true, createdAt: true, submittedByName: true, campaign: { select: { title: true } } },
+      }).then(responses => {
+        for (const r of responses) {
+          items.push({
+            id: `response-${r.id}`,
+            type: 'response_submitted',
+            module: 'influence',
+            title: 'Response Submitted',
+            description: `${r.submittedByName || 'Anonymous'} submitted a response for ${r.campaign.title}`,
+            timestamp: r.createdAt.toISOString(),
+          });
+        }
+      }).catch(() => {}),
+    );
+  }
+
+  // Users (users module)
+  if (!module || module === 'all' || module === 'users') {
+    queries.push(
+      prisma.user.findMany({
+        where: { createdAt: { gte: since } },
+        orderBy: { createdAt: 'desc' },
+        take: limit * 2,
+        select: { id: true, name: true, email: true, role: true, createdAt: true },
+      }).then(users => {
+        for (const u of users) {
+          items.push({
+            id: `user-${u.id}`,
+            type: 'user_created',
+            module: 'users',
+            title: 'New User',
+            description: `${u.name || u.email} (${u.role.replace(/_/g, ' ')})`,
+            timestamp: u.createdAt.toISOString(),
+          });
+        }
+      }).catch(() => {}),
+    );
+  }
+
+  await Promise.all(queries);
+
+  // Sort by timestamp descending, paginate
+  items.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  const total = items.length;
+  const paged = items.slice(skip, skip + limit);
+
+  return { items: paged, total, page, limit };
+}
+
+// --- Connectivity Checks ---
+
+export interface ConnectivityStatus {
+  smtp: boolean;
+  listmonk: boolean;
+  rocketchat: boolean;
+  gancio: boolean;
+}
+
+export async function getConnectivity(): Promise<ConnectivityStatus> {
+  const [smtp, listmonk, rocketchat, gancio] = await Promise.all([
+    isServiceOnline(`${env.SMTP_HOST}`, 3000).catch(() => false),
+    listmonkClient.checkHealth().catch(() => false),
+    isServiceOnline(env.ROCKETCHAT_URL || '', 3000).catch(() => false),
+    gancioClient.isAvailable().catch(() => false),
+  ]);
+
+  return {
+    smtp: !!smtp,
+    listmonk: !!listmonk,
+    rocketchat: !!rocketchat,
+    gancio: !!gancio,
   };
 }
 
@@ -617,5 +785,142 @@ export async function getApiMetrics(): Promise<ApiMetrics | null> {
   } catch (err) {
     logger.warn('Failed to fetch API metrics from Prometheus', err);
     return null;
+  }
+}
+
+// --- Today's Events from Gancio ---
+
+export interface TodayEvent {
+  id: number;
+  title: string;
+  description: string;
+  placeName: string;
+  startTime: string;   // ISO string
+  endTime: string | null;
+  tags: string[];
+}
+
+export interface TodayEventsResult {
+  enabled: boolean;
+  events: TodayEvent[];
+  total: number;
+}
+
+export async function getTodayEvents(): Promise<TodayEventsResult> {
+  if (!gancioClient.enabled) {
+    return { enabled: false, events: [], total: 0 };
+  }
+
+  try {
+    // Gancio public API: GET /api/events returns all upcoming events
+    const url = `${env.GANCIO_URL}/api/events`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+
+    if (!res.ok) {
+      logger.debug(`Gancio events API returned ${res.status}`);
+      return { enabled: true, events: [], total: 0 };
+    }
+
+    const rawEvents = await res.json() as Array<{
+      id: number;
+      title: string;
+      description: string;
+      place_name: string;
+      place_address: string;
+      start_datetime: number;
+      end_datetime?: number;
+      tags: string[];
+    }>;
+
+    // Filter to today's events (UTC-based day boundaries matching local server time)
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const todayEnd = new Date(todayStart.getTime() + 86400000);
+    const todayStartUnix = Math.floor(todayStart.getTime() / 1000);
+    const todayEndUnix = Math.floor(todayEnd.getTime() / 1000);
+
+    const todayEvents = rawEvents
+      .filter(e => e.start_datetime >= todayStartUnix && e.start_datetime < todayEndUnix)
+      .sort((a, b) => a.start_datetime - b.start_datetime)
+      .slice(0, 20)
+      .map(e => ({
+        id: e.id,
+        title: e.title,
+        description: (e.description || '').slice(0, 200),
+        placeName: e.place_name || '',
+        startTime: new Date(e.start_datetime * 1000).toISOString(),
+        endTime: e.end_datetime ? new Date(e.end_datetime * 1000).toISOString() : null,
+        tags: Array.isArray(e.tags) ? e.tags : [],
+      }));
+
+    return { enabled: true, events: todayEvents, total: todayEvents.length };
+  } catch (err) {
+    logger.debug('Failed to fetch today events from Gancio:', err);
+    return { enabled: true, events: [], total: 0 };
+  }
+}
+
+// --- Chat Summary from Rocket.Chat ---
+
+export interface ChatMessage {
+  id: string;
+  channel: string;
+  username: string;
+  text: string;
+  timestamp: string;
+  isBot: boolean;
+}
+
+export interface ChatSummaryResult {
+  enabled: boolean;
+  messages: ChatMessage[];
+  unreadChannels: number;
+}
+
+export async function getChatSummary(): Promise<ChatSummaryResult> {
+  const chatEnabled = env.ENABLE_CHAT === 'true';
+  if (!chatEnabled) {
+    return { enabled: false, messages: [], unreadChannels: 0 };
+  }
+
+  try {
+    const online = await rocketchatClient.healthCheck();
+    if (!online) {
+      return { enabled: true, messages: [], unreadChannels: 0 };
+    }
+
+    // Fetch recent messages from our notification channels
+    const channels = ['general', 'shifts', 'canvassing', 'campaigns'];
+    const allMessages: ChatMessage[] = [];
+
+    await Promise.all(
+      channels.map(async (channelName) => {
+        const messages = await rocketchatClient.getChannelHistory(channelName, 5);
+        for (const msg of messages) {
+          if (!msg.msg?.trim()) continue;
+          allMessages.push({
+            id: msg._id,
+            channel: channelName,
+            username: msg.alias || msg.u?.username || 'unknown',
+            text: msg.msg.slice(0, 300),
+            timestamp: msg.ts,
+            isBot: !!(msg.bot || msg.alias),
+          });
+        }
+      }),
+    );
+
+    // Sort by timestamp descending, take most recent 15
+    allMessages.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    const messages = allMessages.slice(0, 15);
+
+    return {
+      enabled: true,
+      messages,
+      unreadChannels: 0,
+    };
+  } catch (err) {
+    logger.debug('Failed to fetch chat summary:', err);
+    return { enabled: true, messages: [], unreadChannels: 0 };
   }
 }

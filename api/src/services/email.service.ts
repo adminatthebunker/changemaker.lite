@@ -748,6 +748,260 @@ class EmailService {
     });
   }
 
+  // ─── Notification Emails ────────────────────────────────────────────
+
+  async sendAdminShiftSignupAlert(options: {
+    adminEmails: string[];
+    shiftTitle: string;
+    shiftDate: string;
+    volunteerName: string;
+    volunteerEmail: string;
+    signupSource: string;
+    adminUrl: string;
+  }): Promise<void> {
+    const orgName = await this.getOrganizationName();
+    const vars: Record<string, string> = {
+      ORGANIZATION_NAME: orgName,
+      SHIFT_TITLE: options.shiftTitle,
+      SHIFT_DATE: options.shiftDate,
+      VOLUNTEER_NAME: options.volunteerName,
+      VOLUNTEER_EMAIL: options.volunteerEmail,
+      SIGNUP_SOURCE: options.signupSource,
+      ADMIN_URL: options.adminUrl,
+    };
+
+    const dbTemplate = await this.loadTemplateFromDatabase('admin-shift-signup-alert');
+
+    let html: string, text: string, subject: string;
+    if (dbTemplate) {
+      html = await this.processTemplate(dbTemplate.html, vars);
+      text = await this.processTextTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+    } else {
+      const htmlTemplate = this.loadTemplate('admin-shift-signup-alert', 'html');
+      const txtTemplate = this.loadTemplate('admin-shift-signup-alert', 'txt');
+      html = await this.processTemplate(htmlTemplate, vars);
+      text = await this.processTextTemplate(txtTemplate, vars);
+      subject = `New shift signup — ${options.shiftTitle}`;
+    }
+
+    for (const email of options.adminEmails) {
+      await this.sendEmail({ to: email, subject, html, text });
+    }
+  }
+
+  async sendAdminShiftCancellationAlert(options: {
+    adminEmails: string[];
+    shiftTitle: string;
+    shiftDate: string;
+    volunteerName: string;
+    volunteerEmail: string;
+    cancellationSource: string;
+    adminUrl: string;
+  }): Promise<void> {
+    const orgName = await this.getOrganizationName();
+    const vars: Record<string, string> = {
+      ORGANIZATION_NAME: orgName,
+      SHIFT_TITLE: options.shiftTitle,
+      SHIFT_DATE: options.shiftDate,
+      VOLUNTEER_NAME: options.volunteerName,
+      VOLUNTEER_EMAIL: options.volunteerEmail,
+      CANCELLATION_SOURCE: options.cancellationSource,
+      ADMIN_URL: options.adminUrl,
+    };
+
+    const dbTemplate = await this.loadTemplateFromDatabase('admin-shift-cancellation-alert');
+
+    let html: string, text: string, subject: string;
+    if (dbTemplate) {
+      html = await this.processTemplate(dbTemplate.html, vars);
+      text = await this.processTextTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+    } else {
+      const htmlTemplate = this.loadTemplate('admin-shift-cancellation-alert', 'html');
+      const txtTemplate = this.loadTemplate('admin-shift-cancellation-alert', 'txt');
+      html = await this.processTemplate(htmlTemplate, vars);
+      text = await this.processTextTemplate(txtTemplate, vars);
+      subject = `Shift cancellation — ${options.shiftTitle}`;
+    }
+
+    for (const email of options.adminEmails) {
+      await this.sendEmail({ to: email, subject, html, text });
+    }
+  }
+
+  async sendAdminResponseSubmittedAlert(options: {
+    adminEmails: string[];
+    campaignTitle: string;
+    representativeName: string;
+    responseType: string;
+    submitterName: string;
+    adminUrl: string;
+  }): Promise<void> {
+    const orgName = await this.getOrganizationName();
+    const vars: Record<string, string> = {
+      ORGANIZATION_NAME: orgName,
+      CAMPAIGN_TITLE: options.campaignTitle,
+      REPRESENTATIVE_NAME: options.representativeName,
+      RESPONSE_TYPE: options.responseType.replace(/_/g, ' '),
+      SUBMITTER_NAME: options.submitterName,
+      ADMIN_URL: options.adminUrl,
+    };
+
+    const dbTemplate = await this.loadTemplateFromDatabase('admin-response-submitted-alert');
+
+    let html: string, text: string, subject: string;
+    if (dbTemplate) {
+      html = await this.processTemplate(dbTemplate.html, vars);
+      text = await this.processTextTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+    } else {
+      const htmlTemplate = this.loadTemplate('admin-response-submitted-alert', 'html');
+      const txtTemplate = this.loadTemplate('admin-response-submitted-alert', 'txt');
+      html = await this.processTemplate(htmlTemplate, vars);
+      text = await this.processTextTemplate(txtTemplate, vars);
+      subject = `New response submitted — ${options.campaignTitle}`;
+    }
+
+    for (const email of options.adminEmails) {
+      await this.sendEmail({ to: email, subject, html, text });
+    }
+  }
+
+  async sendAdminSignRequestedAlert(options: {
+    adminEmails: string[];
+    volunteerName: string;
+    address: string;
+    shiftTitle: string;
+    signSize: string;
+    adminUrl: string;
+  }): Promise<void> {
+    const orgName = await this.getOrganizationName();
+    const vars: Record<string, string> = {
+      ORGANIZATION_NAME: orgName,
+      VOLUNTEER_NAME: options.volunteerName,
+      ADDRESS: options.address,
+      SHIFT_TITLE: options.shiftTitle,
+      SIGN_SIZE: options.signSize || 'Not specified',
+      ADMIN_URL: options.adminUrl,
+    };
+
+    const dbTemplate = await this.loadTemplateFromDatabase('admin-sign-requested-alert');
+
+    let html: string, text: string, subject: string;
+    if (dbTemplate) {
+      html = await this.processTemplate(dbTemplate.html, vars);
+      text = await this.processTextTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+    } else {
+      const htmlTemplate = this.loadTemplate('admin-sign-requested-alert', 'html');
+      const txtTemplate = this.loadTemplate('admin-sign-requested-alert', 'txt');
+      html = await this.processTemplate(htmlTemplate, vars);
+      text = await this.processTextTemplate(txtTemplate, vars);
+      subject = `Sign requested — ${options.address}`;
+    }
+
+    for (const email of options.adminEmails) {
+      await this.sendEmail({ to: email, subject, html, text });
+    }
+  }
+
+  async sendVolunteerSessionSummary(options: {
+    volunteerEmail: string;
+    volunteerName: string;
+    cutName: string;
+    sessionDate: string;
+    visitCount: number;
+    durationMinutes: number;
+    distanceKm: number;
+    outcomeBreakdown: Record<string, number>;
+  }): Promise<void> {
+    const orgName = await this.getOrganizationName();
+
+    // Build outcome breakdown as HTML table and plain text list
+    const outcomeEntries = Object.entries(options.outcomeBreakdown);
+    let outcomeHtml = '';
+    let outcomeText = '';
+
+    if (outcomeEntries.length > 0) {
+      outcomeHtml = '<table class="outcome-table"><tr><th>Outcome</th><th>Count</th></tr>';
+      outcomeText = 'Outcome Breakdown:\n';
+      for (const [outcome, count] of outcomeEntries) {
+        const label = outcome.replace(/_/g, ' ');
+        outcomeHtml += `<tr><td>${this.escapeHtml(label)}</td><td>${count}</td></tr>`;
+        outcomeText += `  ${label}: ${count}\n`;
+      }
+      outcomeHtml += '</table>';
+    }
+
+    const vars: Record<string, string> = {
+      ORGANIZATION_NAME: orgName,
+      VOLUNTEER_NAME: options.volunteerName,
+      CUT_NAME: options.cutName,
+      SESSION_DATE: options.sessionDate,
+      VISIT_COUNT: options.visitCount.toString(),
+      DURATION_MINUTES: options.durationMinutes.toString(),
+      DISTANCE_KM: options.distanceKm.toFixed(1),
+      OUTCOME_BREAKDOWN: outcomeHtml,
+    };
+
+    const dbTemplate = await this.loadTemplateFromDatabase('volunteer-session-summary');
+
+    let html: string, text: string, subject: string;
+    if (dbTemplate) {
+      html = await this.processTemplate(dbTemplate.html, vars);
+      // Use plain text breakdown for text version
+      vars.OUTCOME_BREAKDOWN = outcomeText;
+      text = await this.processTextTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+    } else {
+      const htmlTemplate = this.loadTemplate('volunteer-session-summary', 'html');
+      const txtTemplate = this.loadTemplate('volunteer-session-summary', 'txt');
+      html = await this.processTemplate(htmlTemplate, vars);
+      vars.OUTCOME_BREAKDOWN = outcomeText;
+      text = await this.processTextTemplate(txtTemplate, vars);
+      subject = `Canvass session summary — ${options.cutName}`;
+    }
+
+    await this.sendEmail({ to: options.volunteerEmail, subject, html, text });
+  }
+
+  async sendVolunteerCancellationAck(options: {
+    volunteerEmail: string;
+    volunteerName: string;
+    shiftTitle: string;
+    shiftDate: string;
+    shiftTime: string;
+    signupUrl: string;
+  }): Promise<void> {
+    const orgName = await this.getOrganizationName();
+    const vars: Record<string, string> = {
+      ORGANIZATION_NAME: orgName,
+      VOLUNTEER_NAME: options.volunteerName,
+      SHIFT_TITLE: options.shiftTitle,
+      SHIFT_DATE: options.shiftDate,
+      SHIFT_TIME: options.shiftTime,
+      SIGNUP_URL: options.signupUrl,
+    };
+
+    const dbTemplate = await this.loadTemplateFromDatabase('volunteer-cancellation-ack');
+
+    let html: string, text: string, subject: string;
+    if (dbTemplate) {
+      html = await this.processTemplate(dbTemplate.html, vars);
+      text = await this.processTextTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+    } else {
+      const htmlTemplate = this.loadTemplate('volunteer-cancellation-ack', 'html');
+      const txtTemplate = this.loadTemplate('volunteer-cancellation-ack', 'txt');
+      html = await this.processTemplate(htmlTemplate, vars);
+      text = await this.processTextTemplate(txtTemplate, vars);
+      subject = `Signup cancelled — ${options.shiftTitle}`;
+    }
+
+    await this.sendEmail({ to: options.volunteerEmail, subject, html, text });
+  }
+
   async sendResponseVerification(options: {
     recipientEmail: string;
     campaignTitle: string;

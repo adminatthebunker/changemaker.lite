@@ -17,7 +17,7 @@ router.get(
   '/status',
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
-      const [nocodbOnline, n8nOnline, giteaOnline, mailhogOnline, miniqrOnline, excalidrawOnline, homepageOnline] = await Promise.all([
+      const [nocodbOnline, n8nOnline, giteaOnline, mailhogOnline, miniqrOnline, excalidrawOnline, homepageOnline, vaultwardenOnline, rocketchatOnline, gancioOnline] = await Promise.all([
         isServiceOnline(env.NOCODB_URL),
         isServiceOnline(env.N8N_URL),
         isServiceOnline(env.GITEA_URL),
@@ -25,6 +25,9 @@ router.get(
         isServiceOnline(env.MINI_QR_URL),
         isServiceOnline(env.EXCALIDRAW_URL),
         isServiceOnline(env.HOMEPAGE_URL),
+        isServiceOnline(env.VAULTWARDEN_URL),
+        isServiceOnline(`${env.ROCKETCHAT_URL}/api/info`),
+        isServiceOnline(env.GANCIO_URL),
       ]);
 
       // Update Prometheus gauges
@@ -35,6 +38,9 @@ router.get(
       setServiceUp('miniqr', miniqrOnline);
       setServiceUp('excalidraw', excalidrawOnline);
       setServiceUp('homepage', homepageOnline);
+      setServiceUp('vaultwarden', vaultwardenOnline);
+      setServiceUp('rocketchat', rocketchatOnline);
+      setServiceUp('gancio', gancioOnline);
 
       res.json({
         nocodb: { online: nocodbOnline, url: env.NOCODB_URL },
@@ -44,6 +50,9 @@ router.get(
         miniqr: { online: miniqrOnline, url: env.MINI_QR_URL },
         excalidraw: { online: excalidrawOnline, url: env.EXCALIDRAW_URL },
         homepage: { online: homepageOnline, url: env.HOMEPAGE_URL },
+        vaultwarden: { online: vaultwardenOnline, url: env.VAULTWARDEN_URL },
+        rocketchat: { online: rocketchatOnline, url: env.ROCKETCHAT_URL },
+        gancio: { online: gancioOnline, url: env.GANCIO_URL },
       });
     } catch (err) {
       logger.error('Failed to check services status', err);
@@ -88,6 +97,15 @@ router.get(
       // Homepage (service dashboard)
       homepagePort: env.HOMEPAGE_EMBED_PORT,
       homepageSubdomain: 'home',
+      // Vaultwarden (password manager)
+      vaultwardenPort: env.VAULTWARDEN_EMBED_PORT,
+      vaultwardenSubdomain: 'vault',
+      // Rocket.Chat (team chat)
+      rocketchatPort: env.ROCKETCHAT_EMBED_PORT,
+      rocketchatSubdomain: 'chat',
+      // Gancio (event management)
+      gancioPort: env.GANCIO_EMBED_PORT,
+      gancioSubdomain: 'events',
     });
   },
 );

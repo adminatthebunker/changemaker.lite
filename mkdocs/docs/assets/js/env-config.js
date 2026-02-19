@@ -3,8 +3,9 @@
 (function() {
   window.MEDIA_API_URL = 'http://localhost:4100';
   window.PUBLIC_URL = 'http://localhost:3002';
-  window.PAYMENT_API_URL = 'http://localhost:4000';
+  window.PAYMENT_API_URL = 'http://localhost:4002';
   window.APP_URL = 'http://localhost:3002';
+  window.GANCIO_URL = 'http://localhost:8092';
   window.VIDEO_PLAYER_DEBUG = false;
 
   console.log('[EnvConfig] Loaded from environment:', {
@@ -12,6 +13,7 @@
     publicUrl: window.PUBLIC_URL,
     paymentApiUrl: window.PAYMENT_API_URL,
     appUrl: window.APP_URL,
+    gancioUrl: window.GANCIO_URL,
     debug: window.VIDEO_PLAYER_DEBUG
   });
 })();

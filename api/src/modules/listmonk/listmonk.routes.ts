@@ -4,6 +4,7 @@ import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
 import { listmonkClient } from '../../services/listmonk.client';
 import { listmonkSyncService } from '../../services/listmonk-sync.service';
+import { listmonkEventSyncService } from '../../services/listmonk-event-sync.service';
 import { env } from '../../config/env';
 
 const router = Router();
@@ -138,6 +139,14 @@ router.post(
     } catch (err) {
       next(err);
     }
+  },
+);
+
+// GET /api/listmonk/event-sync-stats — event-driven sync stats
+router.get(
+  '/event-sync-stats',
+  (_req: Request, res: Response) => {
+    res.json(listmonkEventSyncService.getStats());
   },
 );
 

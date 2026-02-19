@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { Button, Space, Badge, Spin, Grid, Result } from 'antd';
+import { Button, Space, Badge, Spin, Grid, Result, Alert } from 'antd';
 import { ReloadOutlined, LinkOutlined, DatabaseOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import type { AppOutletContext } from '@/components/AppLayout';
 import type { ServicesStatus, ServicesConfig } from '@/types/api';
 import { buildServiceUrl } from '@/lib/service-url';
+
+const BANNER_DISMISSED_KEY = 'nocodb-auth-banner-dismissed';
 
 export default function NocoDBPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
@@ -15,6 +17,9 @@ export default function NocoDBPage() {
   const [online, setOnline] = useState<boolean | null>(null);
   const [config, setConfig] = useState<ServicesConfig | null>(null);
   const [loading, setLoading] = useState(true);
+  const [bannerDismissed, setBannerDismissed] = useState(
+    () => localStorage.getItem(BANNER_DISMISSED_KEY) === 'true'
+  );
 
   const fetchStatus = useCallback(async () => {
     try {
@@ -109,15 +114,38 @@ export default function NocoDBPage() {
   }
 
   return (
-    <iframe
-      src={serviceUrl}
-      style={{
-        width: '100%',
-        height: 'calc(100vh - 64px)',
-        border: 'none',
-        display: 'block',
-      }}
-      title="NocoDB"
-    />
+    <div style={{ height: 'calc(100vh - 64px)', display: 'flex', flexDirection: 'column' }}>
+      {!bannerDismissed && (
+        <Alert
+          message={
+            <>
+              If the database browser appears blank, you may need to{' '}
+              <a href={serviceUrl} target="_blank" rel="noopener noreferrer">
+                sign in to NocoDB in a new tab
+              </a>{' '}
+              first, then refresh this page.
+            </>
+          }
+          type="info"
+          showIcon
+          closable
+          onClose={() => {
+            setBannerDismissed(true);
+            localStorage.setItem(BANNER_DISMISSED_KEY, 'true');
+          }}
+          style={{ borderRadius: 0, flexShrink: 0 }}
+        />
+      )}
+      <iframe
+        src={serviceUrl}
+        style={{
+          width: '100%',
+          flex: 1,
+          border: 'none',
+          display: 'block',
+        }}
+        title="NocoDB"
+      />
+    </div>
   );
 }

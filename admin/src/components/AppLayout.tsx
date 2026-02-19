@@ -41,6 +41,7 @@ import {
   HeartOutlined,
   CrownOutlined,
   PictureOutlined,
+  LockOutlined,
 } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { api } from '@/lib/api';
@@ -166,12 +167,15 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
           { key: '/app/tunnel', icon: <CloudServerOutlined />, label: 'Tunnel' },
           { key: '/app/observability', icon: <LineChartOutlined />, label: 'Monitoring' },
           { key: '/app/services/nocodb', icon: <DatabaseOutlined />, label: 'Database' },
+          { key: '/app/services/vaultwarden', icon: <LockOutlined />, label: 'Vault' },
           { key: '/app/services/mailhog', icon: <MailOutlined />, label: 'MailHog' },
         ]},
         { type: 'group', label: 'Tools', children: [
           { key: '/app/services/n8n', icon: <ApiOutlined />, label: 'Workflows' },
           { key: '/app/services/gitea', icon: <BranchesOutlined />, label: 'Git' },
           { key: '/app/services/excalidraw', icon: <EditOutlined />, label: 'Whiteboard' },
+          ...(settings?.enableChat ? [{ key: '/app/services/rocketchat', icon: <MessageOutlined />, label: 'Team Chat' }] : []),
+          { key: '/app/services/gancio', icon: <CalendarOutlined />, label: 'Events' },
           { key: '/app/services/miniqr', icon: <QrcodeOutlined />, label: 'QR Codes' },
         ]},
       ],

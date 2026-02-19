@@ -1,0 +1,228 @@
+import { Queue, Worker, type Job } from 'bullmq';
+import { env } from '../config/env';
+import { logger } from '../utils/logger';
+import { emailService } from './email.service';
+
+// ─── Job Data Types ────────────────────────────────────────────────
+
+interface AdminShiftSignupJob {
+  type: 'admin-shift-signup';
+  adminEmails: string[];
+  shiftTitle: string;
+  shiftDate: string;
+  volunteerName: string;
+  volunteerEmail: string;
+  signupSource: string;
+  adminUrl: string;
+}
+
+interface AdminResponseSubmittedJob {
+  type: 'admin-response-submitted';
+  adminEmails: string[];
+  campaignTitle: string;
+  representativeName: string;
+  responseType: string;
+  submitterName: string;
+  adminUrl: string;
+}
+
+interface AdminSignRequestedJob {
+  type: 'admin-sign-requested';
+  adminEmails: string[];
+  volunteerName: string;
+  address: string;
+  shiftTitle: string;
+  signSize: string;
+  adminUrl: string;
+}
+
+interface AdminShiftCancellationJob {
+  type: 'admin-shift-cancellation';
+  adminEmails: string[];
+  shiftTitle: string;
+  shiftDate: string;
+  volunteerName: string;
+  volunteerEmail: string;
+  cancellationSource: string;
+  adminUrl: string;
+}
+
+interface VolunteerSessionSummaryJob {
+  type: 'volunteer-session-summary';
+  volunteerEmail: string;
+  volunteerName: string;
+  cutName: string;
+  sessionDate: string;
+  visitCount: number;
+  durationMinutes: number;
+  distanceKm: number;
+  outcomeBreakdown: Record<string, number>;
+}
+
+interface VolunteerCancellationJob {
+  type: 'volunteer-cancellation';
+  volunteerEmail: string;
+  volunteerName: string;
+  shiftTitle: string;
+  shiftDate: string;
+  shiftTime: string;
+  signupUrl: string;
+}
+
+interface VolunteerShiftReminderJob {
+  type: 'volunteer-shift-reminder';
+  recipientEmail: string;
+  recipientName: string;
+  shiftTitle: string;
+  shiftDate: string;
+  shiftStartTime: string;
+  shiftEndTime: string;
+  shiftLocation: string;
+  shiftDescription: string;
+  currentVolunteers: number;
+  maxVolunteers: number;
+  shiftStatus: string;
+}
+
+type NotificationJobData =
+  | AdminShiftSignupJob
+  | AdminResponseSubmittedJob
+  | AdminSignRequestedJob
+  | AdminShiftCancellationJob
+  | VolunteerSessionSummaryJob
+  | VolunteerCancellationJob
+  | VolunteerShiftReminderJob;
+
+// ─── Queue Service ─────────────────────────────────────────────────
+
+class NotificationQueueService {
+  private queue: Queue;
+  private worker: Worker | null = null;
+
+  constructor() {
+    this.queue = new Queue('notification-emails', {
+      connection: { url: env.REDIS_URL },
+      defaultJobOptions: {
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 5000 },
+        removeOnComplete: { age: 24 * 60 * 60, count: 500 },
+        removeOnFail: { age: 7 * 24 * 60 * 60 },
+      },
+    });
+  }
+
+  startWorker() {
+    this.worker = new Worker(
+      'notification-emails',
+      async (job: Job<NotificationJobData>) => {
+        const { data } = job;
+        logger.info(`Processing notification job ${job.id} type=${data.type}`);
+
+        switch (data.type) {
+          case 'admin-shift-signup':
+            await emailService.sendAdminShiftSignupAlert(data);
+            break;
+          case 'admin-response-submitted':
+            await emailService.sendAdminResponseSubmittedAlert(data);
+            break;
+          case 'admin-sign-requested':
+            await emailService.sendAdminSignRequestedAlert(data);
+            break;
+          case 'admin-shift-cancellation':
+            await emailService.sendAdminShiftCancellationAlert(data);
+            break;
+          case 'volunteer-session-summary':
+            await emailService.sendVolunteerSessionSummary(data);
+            break;
+          case 'volunteer-cancellation':
+            await emailService.sendVolunteerCancellationAck(data);
+            break;
+          case 'volunteer-shift-reminder':
+            await emailService.sendShiftDetailsEmail({
+              recipientEmail: data.recipientEmail,
+              recipientName: data.recipientName,
+              shiftTitle: data.shiftTitle,
+              shiftDate: data.shiftDate,
+              shiftStartTime: data.shiftStartTime,
+              shiftEndTime: data.shiftEndTime,
+              shiftLocation: data.shiftLocation,
+              shiftDescription: data.shiftDescription,
+              currentVolunteers: data.currentVolunteers,
+              maxVolunteers: data.maxVolunteers,
+              shiftStatus: data.shiftStatus,
+            });
+            break;
+        }
+      },
+      {
+        connection: { url: env.REDIS_URL },
+        concurrency: 2,
+      },
+    );
+
+    this.worker.on('completed', (job) => {
+      logger.info(`Notification job ${job.id} completed`);
+    });
+
+    this.worker.on('failed', (job, err) => {
+      logger.error(`Notification job ${job?.id} failed: ${err.message}`);
+    });
+
+    logger.info('Notification queue worker started');
+  }
+
+  /** Enqueue an immediate notification job. */
+  async enqueue(data: NotificationJobData): Promise<string> {
+    const job = await this.queue.add(data.type, data);
+    return job.id!;
+  }
+
+  /**
+   * Schedule a shift reminder as a delayed job.
+   * Uses a deterministic jobId so we can cancel it later.
+   */
+  async scheduleShiftReminder(
+    data: VolunteerShiftReminderJob,
+    shiftDatetime: Date,
+  ): Promise<string | null> {
+    const reminderTime = new Date(shiftDatetime.getTime() - 24 * 60 * 60 * 1000);
+    const delay = reminderTime.getTime() - Date.now();
+
+    if (delay <= 0) {
+      logger.debug('Shift is less than 24h away, skipping reminder scheduling');
+      return null;
+    }
+
+    const jobId = `shift-reminder-${data.recipientEmail}-${shiftDatetime.getTime()}`;
+    const job = await this.queue.add(data.type, data, {
+      delay,
+      jobId,
+    });
+    logger.info(`Scheduled shift reminder jobId=${jobId} delay=${Math.round(delay / 60000)}min`);
+    return job.id!;
+  }
+
+  /** Cancel a pending shift reminder. */
+  async cancelShiftReminder(email: string, shiftDatetime: Date): Promise<void> {
+    const jobId = `shift-reminder-${email}-${shiftDatetime.getTime()}`;
+    try {
+      const job = await this.queue.getJob(jobId);
+      if (job) {
+        await job.remove();
+        logger.info(`Cancelled shift reminder jobId=${jobId}`);
+      }
+    } catch (err) {
+      logger.warn(`Failed to cancel shift reminder jobId=${jobId}:`, err);
+    }
+  }
+
+  async close() {
+    if (this.worker) {
+      await this.worker.close();
+    }
+    await this.queue.close();
+    logger.info('Notification queue closed');
+  }
+}
+
+export const notificationQueueService = new NotificationQueueService();

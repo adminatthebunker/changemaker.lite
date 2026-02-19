@@ -1,11 +1,16 @@
 import bcrypt from 'bcryptjs';
-import { Prisma, ShiftStatus, SignupStatus, SignupSource } from '@prisma/client';
+import { Prisma, ShiftStatus, SignupStatus, SignupSource, UserRole } from '@prisma/client';
 import { prisma } from '../../../config/database';
 import { AppError } from '../../../middleware/error-handler';
 import { emailService } from '../../../services/email.service';
+import { notificationQueueService } from '../../../services/notification-queue.service';
+import { getAdminEmailsByRole, isNotificationEnabled } from '../../../services/notification.helper';
 import { env } from '../../../config/env';
 import { logger } from '../../../utils/logger';
 import { recordShiftSignup } from '../../../utils/metrics';
+import { rocketchatWebhookService } from '../../../services/rocketchat-webhook.service';
+import { listmonkEventSyncService } from '../../../services/listmonk-event-sync.service';
+import { gancioClient } from '../../../services/gancio.client';
 import type {
   CreateShiftInput,
   UpdateShiftInput,
@@ -121,6 +126,27 @@ export const shiftsService = {
       },
     });
 
+    // Gancio event sync (fire-and-forget)
+    if (gancioClient.enabled) {
+      gancioClient.createEvent({
+        title: shift.title,
+        description: shift.description,
+        location: shift.location,
+        date: shift.date,
+        startTime: shift.startTime,
+        endTime: shift.endTime,
+      }).then(async (eventId) => {
+        if (eventId) {
+          await prisma.shift.update({
+            where: { id: shift.id },
+            data: { gancioEventId: eventId },
+          });
+        }
+      }).catch((err) => {
+        logger.warn('Gancio sync on shift create failed:', err);
+      });
+    }
+
     return shift;
   },
 
@@ -150,6 +176,20 @@ export const shiftsService = {
       data: updateData,
     });
 
+    // Gancio event sync (fire-and-forget)
+    if (gancioClient.enabled && shift.gancioEventId) {
+      gancioClient.updateEvent(shift.gancioEventId, {
+        title: shift.title,
+        description: shift.description,
+        location: shift.location,
+        date: shift.date,
+        startTime: shift.startTime,
+        endTime: shift.endTime,
+      }).catch((err) => {
+        logger.warn('Gancio sync on shift update failed:', err);
+      });
+    }
+
     return shift;
   },
 
@@ -157,6 +197,13 @@ export const shiftsService = {
     const existing = await prisma.shift.findUnique({ where: { id } });
     if (!existing) {
       throw new AppError(404, 'Shift not found', 'SHIFT_NOT_FOUND');
+    }
+
+    // Delete Gancio event before deleting shift (fire-and-forget)
+    if (gancioClient.enabled && existing.gancioEventId) {
+      gancioClient.deleteEvent(existing.gancioEventId).catch((err) => {
+        logger.warn('Gancio sync on shift delete failed:', err);
+      });
     }
 
     await prisma.shift.delete({ where: { id } });
@@ -245,6 +292,14 @@ export const shiftsService = {
         },
       }),
     ]);
+
+    // Listmonk event sync
+    listmonkEventSyncService.onShiftSignup({
+      email: data.userEmail,
+      name: data.userName || data.userEmail,
+      shiftTitle: shift.title,
+      shiftDate: new Date(shift.date).toISOString().split('T')[0],
+    }).catch(() => {});
 
     return signup;
   },
@@ -403,7 +458,73 @@ export const shiftsService = {
       logger.error('Failed to send shift signup confirmation email:', err);
     }
 
+    // Notify Rocket.Chat
+    const shiftDateStr = new Date(shift.date).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+    rocketchatWebhookService.onShiftSignup({
+      userName: data.name || data.email,
+      shiftTitle: shift.title,
+      shiftDate: shiftDateStr,
+    }).catch(() => {});
+
+    // Notification: admin shift signup alert
+    try {
+      if (await isNotificationEnabled('notifyAdminShiftSignup')) {
+        const adminEmails = await getAdminEmailsByRole([UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN]);
+        if (adminEmails.length > 0) {
+          const adminUrl = `${env.ADMIN_URL || 'http://localhost:3000'}/app/map/shifts`;
+          const shiftDate = new Date(shift.date);
+          const dateStr = shiftDate.toLocaleDateString('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+          await notificationQueueService.enqueue({
+            type: 'admin-shift-signup',
+            adminEmails,
+            shiftTitle: shift.title,
+            shiftDate: dateStr,
+            volunteerName: data.name,
+            volunteerEmail: data.email,
+            signupSource: 'Public Form',
+            adminUrl,
+          });
+        }
+      }
+    } catch (err) {
+      logger.error('Failed to enqueue admin shift signup notification:', err);
+    }
+
+    // Notification: schedule 24h pre-shift reminder
+    try {
+      if (await isNotificationEnabled('notifyVolunteerShiftReminder')) {
+        const shiftDatetime = new Date(shift.date);
+        const [startH, startM] = shift.startTime.split(':').map(Number);
+        shiftDatetime.setHours(startH || 0, startM || 0, 0, 0);
+
+        await notificationQueueService.scheduleShiftReminder({
+          type: 'volunteer-shift-reminder',
+          recipientEmail: data.email,
+          recipientName: data.name,
+          shiftTitle: shift.title,
+          shiftDate: shiftDatetime.toLocaleDateString('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
+          shiftStartTime: shift.startTime,
+          shiftEndTime: shift.endTime,
+          shiftLocation: shift.location || 'TBD',
+          shiftDescription: shift.description || '',
+          currentVolunteers: shift.currentVolunteers + 1,
+          maxVolunteers: shift.maxVolunteers,
+          shiftStatus: shift.status,
+        }, shiftDatetime);
+      }
+    } catch (err) {
+      logger.error('Failed to schedule shift reminder:', err);
+    }
+
     recordShiftSignup();
+
+    // Listmonk event sync
+    listmonkEventSyncService.onShiftSignup({
+      email: data.email,
+      name: data.name,
+      shiftTitle: shift.title,
+      shiftDate: new Date(shift.date).toISOString().split('T')[0],
+    }).catch(() => {});
 
     return { signup, isNewUser };
   },
@@ -421,6 +542,8 @@ export const shiftsService = {
       throw new AppError(400, 'Signup already cancelled', 'ALREADY_CANCELLED');
     }
 
+    const shift = await prisma.shift.findUnique({ where: { id: shiftId } });
+
     await prisma.$transaction([
       prisma.shiftSignup.update({
         where: { id: signup.id },
@@ -434,6 +557,68 @@ export const shiftsService = {
         },
       }),
     ]);
+
+    // Notification: cancellation acknowledgement + cancel reminder
+    try {
+      if (shift && await isNotificationEnabled('notifyVolunteerCancellation')) {
+        const shiftDate = new Date(shift.date);
+        const dateStr = shiftDate.toLocaleDateString('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        const signupUrl = `${env.CORS_ORIGINS.split(',')[0].trim()}/shifts`;
+        await notificationQueueService.enqueue({
+          type: 'volunteer-cancellation',
+          volunteerEmail: userEmail,
+          volunteerName: signup.userName || userEmail,
+          shiftTitle: shift.title,
+          shiftDate: dateStr,
+          shiftTime: `${shift.startTime} — ${shift.endTime}`,
+          signupUrl,
+        });
+      }
+
+      // Cancel the pending shift reminder
+      if (shift) {
+        const shiftDatetime = new Date(shift.date);
+        const [startH, startM] = shift.startTime.split(':').map(Number);
+        shiftDatetime.setHours(startH || 0, startM || 0, 0, 0);
+        await notificationQueueService.cancelShiftReminder(userEmail, shiftDatetime);
+      }
+    } catch (err) {
+      logger.error('Failed to enqueue cancellation notification:', err);
+    }
+
+    // Notify Rocket.Chat of cancellation
+    if (shift) {
+      const shiftDateStr = new Date(shift.date).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+      rocketchatWebhookService.onShiftCancellation({
+        userName: signup.userName || userEmail,
+        shiftTitle: shift.title,
+        shiftDate: shiftDateStr,
+      }).catch(() => {});
+    }
+
+    // Notification: admin shift cancellation alert
+    try {
+      if (shift && await isNotificationEnabled('notifyAdminShiftCancellation')) {
+        const adminEmails = await getAdminEmailsByRole([UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN]);
+        if (adminEmails.length > 0) {
+          const adminUrl = `${env.ADMIN_URL || 'http://localhost:3000'}/app/map/shifts`;
+          const shiftDate = new Date(shift.date);
+          const dateStr = shiftDate.toLocaleDateString('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+          await notificationQueueService.enqueue({
+            type: 'admin-shift-cancellation',
+            adminEmails,
+            shiftTitle: shift.title,
+            shiftDate: dateStr,
+            volunteerName: signup.userName || userEmail,
+            volunteerEmail: userEmail,
+            cancellationSource: 'Public Form',
+            adminUrl,
+          });
+        }
+      }
+    } catch (err) {
+      logger.error('Failed to enqueue admin shift cancellation notification:', err);
+    }
   },
 
   async getUpcomingForVolunteer(userId: string) {
@@ -560,11 +745,77 @@ export const shiftsService = {
       logger.error('Failed to send volunteer shift signup confirmation email:', err);
     }
 
+    // Notify Rocket.Chat
+    const shiftDateStr = new Date(shift.date).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+    rocketchatWebhookService.onShiftSignup({
+      userName: user.name || user.email,
+      shiftTitle: shift.title,
+      shiftDate: shiftDateStr,
+    }).catch(() => {});
+
+    // Notification: admin shift signup alert
+    try {
+      if (await isNotificationEnabled('notifyAdminShiftSignup')) {
+        const adminEmails = await getAdminEmailsByRole([UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN]);
+        if (adminEmails.length > 0) {
+          const adminUrl = `${env.ADMIN_URL || 'http://localhost:3000'}/app/map/shifts`;
+          const shiftDate = new Date(shift.date);
+          const dateStr = shiftDate.toLocaleDateString('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+          await notificationQueueService.enqueue({
+            type: 'admin-shift-signup',
+            adminEmails,
+            shiftTitle: shift.title,
+            shiftDate: dateStr,
+            volunteerName: user.name || user.email,
+            volunteerEmail: user.email,
+            signupSource: 'Authenticated Volunteer',
+            adminUrl,
+          });
+        }
+      }
+    } catch (err) {
+      logger.error('Failed to enqueue admin shift signup notification:', err);
+    }
+
+    // Notification: schedule 24h pre-shift reminder
+    try {
+      if (await isNotificationEnabled('notifyVolunteerShiftReminder')) {
+        const shiftDatetime = new Date(shift.date);
+        const [startH, startM] = shift.startTime.split(':').map(Number);
+        shiftDatetime.setHours(startH || 0, startM || 0, 0, 0);
+
+        await notificationQueueService.scheduleShiftReminder({
+          type: 'volunteer-shift-reminder',
+          recipientEmail: user.email,
+          recipientName: user.name || user.email,
+          shiftTitle: shift.title,
+          shiftDate: shiftDatetime.toLocaleDateString('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
+          shiftStartTime: shift.startTime,
+          shiftEndTime: shift.endTime,
+          shiftLocation: shift.location || 'TBD',
+          shiftDescription: shift.description || '',
+          currentVolunteers: shift.currentVolunteers + 1,
+          maxVolunteers: shift.maxVolunteers,
+          shiftStatus: shift.status,
+        }, shiftDatetime);
+      }
+    } catch (err) {
+      logger.error('Failed to schedule shift reminder:', err);
+    }
+
+    // Listmonk event sync
+    listmonkEventSyncService.onShiftSignup({
+      email: user.email,
+      name: user.name || user.email,
+      shiftTitle: shift.title,
+      shiftDate: new Date(shift.date).toISOString().split('T')[0],
+    }).catch(() => {});
+
     return signup;
   },
 
   async cancelVolunteerSignup(shiftId: string, userId: string) {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, name: true } });
     if (!user) throw new AppError(404, 'User not found', 'USER_NOT_FOUND');
 
     const signup = await prisma.shiftSignup.findUnique({
@@ -573,6 +824,8 @@ export const shiftsService = {
 
     if (!signup) throw new AppError(404, 'Signup not found', 'SIGNUP_NOT_FOUND');
     if (signup.status === SignupStatus.CANCELLED) throw new AppError(400, 'Already cancelled', 'ALREADY_CANCELLED');
+
+    const shift = await prisma.shift.findUnique({ where: { id: shiftId } });
 
     await prisma.$transaction([
       prisma.shiftSignup.update({
@@ -587,6 +840,68 @@ export const shiftsService = {
         },
       }),
     ]);
+
+    // Notification: cancellation acknowledgement + cancel reminder
+    try {
+      if (shift && await isNotificationEnabled('notifyVolunteerCancellation')) {
+        const shiftDate = new Date(shift.date);
+        const dateStr = shiftDate.toLocaleDateString('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        const signupUrl = `${env.CORS_ORIGINS.split(',')[0].trim()}/shifts`;
+        await notificationQueueService.enqueue({
+          type: 'volunteer-cancellation',
+          volunteerEmail: user.email,
+          volunteerName: user.name || user.email,
+          shiftTitle: shift.title,
+          shiftDate: dateStr,
+          shiftTime: `${shift.startTime} — ${shift.endTime}`,
+          signupUrl,
+        });
+      }
+
+      // Cancel the pending shift reminder
+      if (shift) {
+        const shiftDatetime = new Date(shift.date);
+        const [startH, startM] = shift.startTime.split(':').map(Number);
+        shiftDatetime.setHours(startH || 0, startM || 0, 0, 0);
+        await notificationQueueService.cancelShiftReminder(user.email, shiftDatetime);
+      }
+    } catch (err) {
+      logger.error('Failed to enqueue cancellation notification:', err);
+    }
+
+    // Notify Rocket.Chat of cancellation
+    if (shift) {
+      const shiftDateStr = new Date(shift.date).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+      rocketchatWebhookService.onShiftCancellation({
+        userName: user.name || user.email,
+        shiftTitle: shift.title,
+        shiftDate: shiftDateStr,
+      }).catch(() => {});
+    }
+
+    // Notification: admin shift cancellation alert
+    try {
+      if (shift && await isNotificationEnabled('notifyAdminShiftCancellation')) {
+        const adminEmails = await getAdminEmailsByRole([UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN]);
+        if (adminEmails.length > 0) {
+          const adminUrl = `${env.ADMIN_URL || 'http://localhost:3000'}/app/map/shifts`;
+          const shiftDate = new Date(shift.date);
+          const dateStr = shiftDate.toLocaleDateString('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+          await notificationQueueService.enqueue({
+            type: 'admin-shift-cancellation',
+            adminEmails,
+            shiftTitle: shift.title,
+            shiftDate: dateStr,
+            volunteerName: user.name || user.email,
+            volunteerEmail: user.email,
+            cancellationSource: 'Volunteer Portal',
+            adminUrl,
+          });
+        }
+      }
+    } catch (err) {
+      logger.error('Failed to enqueue admin shift cancellation notification:', err);
+    }
   },
 
   async getMySignups(userId: string) {

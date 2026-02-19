@@ -1,0 +1,12 @@
+{{ORGANIZATION_NAME}} — Sign Requested
+
+A resident has requested a yard sign during canvassing:
+
+Address: {{ADDRESS}}
+Sign Size: {{SIGN_SIZE}}
+Canvasser: {{VOLUNTEER_NAME}}
+Shift: {{SHIFT_TITLE}}
+
+View in admin: {{ADMIN_URL}}
+
+— {{ORGANIZATION_NAME}}

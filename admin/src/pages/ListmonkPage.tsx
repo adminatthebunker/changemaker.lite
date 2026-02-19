@@ -44,6 +44,7 @@ export default function ListmonkPage() {
   const [status, setStatus] = useState<ListmonkStatus | null>(null);
   const [stats, setStats] = useState<ListmonkStats | null>(null);
   const [config, setConfig] = useState<ServicesConfig | null>(null);
+  const [eventSyncStats, setEventSyncStats] = useState<{ enabled: boolean; lastSyncAt: string | null; todaySyncCount: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState<Record<string, boolean>>({});
   const [iframeSrc, setIframeSrc] = useState<string | null>(null);
@@ -79,11 +80,20 @@ export default function ListmonkPage() {
     }
   }, []);
 
+  const fetchEventSyncStats = useCallback(async () => {
+    try {
+      const res = await api.get<{ enabled: boolean; lastSyncAt: string | null; todaySyncCount: number }>('/listmonk/event-sync-stats');
+      setEventSyncStats(res.data);
+    } catch {
+      // Event sync stats fetch failed — leave null
+    }
+  }, []);
+
   const fetchAll = useCallback(async () => {
     setLoading(true);
-    await Promise.all([fetchStatus(), fetchStats(), fetchConfig()]);
+    await Promise.all([fetchStatus(), fetchStats(), fetchConfig(), fetchEventSyncStats()]);
     setLoading(false);
-  }, [fetchStatus, fetchStats, fetchConfig]);
+  }, [fetchStatus, fetchStats, fetchConfig, fetchEventSyncStats]);
 
   useEffect(() => {
     fetchAll();
@@ -347,6 +357,29 @@ export default function ListmonkPage() {
                 },
               ]}
               locale={{ emptyText: status?.initialized ? 'No lists found' : 'Lists not initialized — run a sync or reinitialize' }}
+            />
+          </Card>
+
+          <Card title="Event-Driven Sync" size="small" style={{ marginTop: 16 }}>
+            <Descriptions column={1} size="small">
+              <Descriptions.Item label="Status">
+                <Badge
+                  status={eventSyncStats?.enabled ? 'success' : 'default'}
+                  text={eventSyncStats?.enabled ? 'Active' : 'Disabled'}
+                />
+              </Descriptions.Item>
+              <Descriptions.Item label="Last Event Sync">
+                {eventSyncStats?.lastSyncAt ? dayjs(eventSyncStats.lastSyncAt).fromNow() : 'No events yet'}
+              </Descriptions.Item>
+              <Descriptions.Item label="Today&apos;s Syncs">
+                {eventSyncStats?.todaySyncCount ?? 0}
+              </Descriptions.Item>
+            </Descriptions>
+            <Alert
+              type="info"
+              message="Shift signups, canvass completions, and campaign emails are automatically synced to Listmonk when LISTMONK_SYNC_ENABLED=true."
+              showIcon
+              style={{ marginTop: 12 }}
             />
           </Card>
 

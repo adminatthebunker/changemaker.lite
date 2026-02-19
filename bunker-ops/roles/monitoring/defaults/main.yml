@@ -1,0 +1,12 @@
+---
+# Monitoring role defaults
+
+# Prometheus scrape intervals
+prometheus_scrape_interval: 15s
+prometheus_evaluation_interval: 15s
+prometheus_api_scrape_interval: 10s
+
+# Remote write (Bunker Ops Tier 2)
+prometheus_remote_write_enabled: "{{ bunker_ops_enabled | default(false) }}"
+prometheus_remote_write_url: "{{ bunker_ops_remote_write_url | default('') }}"
+prometheus_remote_write_token: "{{ vault_bunker_ops_remote_write_token | default('') }}"

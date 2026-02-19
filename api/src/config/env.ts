@@ -11,6 +11,11 @@ const envSchema = z.object({
   ADMIN_URL: z.string().default('http://localhost:3000'),
   DOMAIN: z.string().default('cmlite.org'),
 
+  // Bunker Ops (Fleet Management)
+  INSTANCE_LABEL: z.string().default(''),
+  BUNKER_OPS_ENABLED: z.string().default('false'),
+  BUNKER_OPS_REMOTE_WRITE_URL: z.string().default(''),
+
   // Database
   DATABASE_URL: z.string(),
 
@@ -45,6 +50,7 @@ const envSchema = z.object({
   LISTMONK_ADMIN_USER: z.string().default('admin'),
   LISTMONK_ADMIN_PASSWORD: z.string().default(''),
   LISTMONK_SYNC_ENABLED: z.string().default('false'),
+  LISTMONK_WEBHOOK_SECRET: z.string().default(''),
   LISTMONK_PROXY_PORT: z.coerce.number().default(9002),
 
   // Represent API (Canadian electoral data)
@@ -100,6 +106,25 @@ const envSchema = z.object({
   // Homepage (service dashboard)
   HOMEPAGE_URL: z.string().default('http://homepage-changemaker:3000'),
   HOMEPAGE_EMBED_PORT: z.coerce.number().default(8887),
+
+  // Vaultwarden (password manager)
+  VAULTWARDEN_URL: z.string().default('http://vaultwarden-changemaker:80'),
+  VAULTWARDEN_EMBED_PORT: z.coerce.number().default(8890),
+
+  // Rocket.Chat (team chat)
+  ROCKETCHAT_URL: z.string().default('http://rocketchat-changemaker:3000'),
+  ROCKETCHAT_ADMIN_USER: z.string().default(''),
+  ROCKETCHAT_ADMIN_PASSWORD: z.string().default(''),
+  ROCKETCHAT_EMBED_PORT: z.coerce.number().default(8891),
+  ENABLE_CHAT: z.string().default('false'),
+
+  // Gancio (event management)
+  GANCIO_URL: z.string().default('http://gancio-changemaker:13120'),
+  GANCIO_PORT: z.coerce.number().default(8092),
+  GANCIO_EMBED_PORT: z.coerce.number().default(8892),
+  GANCIO_ADMIN_USER: z.string().default('admin'),
+  GANCIO_ADMIN_PASSWORD: z.string().default(''),
+  GANCIO_SYNC_ENABLED: z.string().default('false'),
 
   // Pangolin (tunnel / reverse proxy)
   PANGOLIN_API_URL: z.string()

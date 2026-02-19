@@ -9,6 +9,10 @@ import {
   getApiMetrics,
   getTimeSeries,
   getContainerResources,
+  getActivityFeed,
+  getConnectivity,
+  getTodayEvents,
+  getChatSummary,
 } from './dashboard.service';
 
 const router = Router();
@@ -116,6 +120,49 @@ router.get('/container-resources', requireRole('SUPER_ADMIN'), async (_req: Requ
   try {
     const containers = await getContainerResources();
     res.json({ containers });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/dashboard/activity — recent activity feed (paginated)
+router.get('/activity', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page as string) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 20));
+    const module = (req.query.module as string) || 'all';
+    const result = await getActivityFeed({ page, limit, module });
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/dashboard/connectivity — service connectivity checks
+router.get('/connectivity', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const connectivity = await getConnectivity();
+    res.json(connectivity);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/dashboard/today-events — today's events from Gancio
+router.get('/today-events', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const events = await getTodayEvents();
+    res.json(events);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/dashboard/chat-summary — recent messages from Rocket.Chat
+router.get('/chat-summary', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const summary = await getChatSummary();
+    res.json(summary);
   } catch (err) {
     next(err);
   }

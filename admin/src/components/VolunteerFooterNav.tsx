@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { theme } from 'antd';
 import {
@@ -5,10 +6,12 @@ import {
   CalendarOutlined,
   HistoryOutlined,
   NodeIndexOutlined,
+  MessageOutlined,
   MenuOutlined,
 } from '@ant-design/icons';
+import { useSettingsStore } from '@/stores/settings.store';
 
-const NAV_ITEMS = [
+const BASE_NAV_ITEMS = [
   { key: '/volunteer', icon: EnvironmentOutlined, label: 'Map' },
   { key: '/volunteer/shifts', icon: CalendarOutlined, label: 'Shifts' },
   { key: '/volunteer/activity', icon: HistoryOutlined, label: 'Activity' },
@@ -25,6 +28,15 @@ export default function VolunteerFooterNav({ style, onMenuOpen, menuActive = fal
   const navigate = useNavigate();
   const location = useLocation();
   const { token } = theme.useToken();
+  const { settings } = useSettingsStore();
+
+  const NAV_ITEMS = useMemo(() => {
+    const items = [...BASE_NAV_ITEMS];
+    if (settings?.enableChat) {
+      items.push({ key: '/volunteer/chat', icon: MessageOutlined, label: 'Chat' });
+    }
+    return items;
+  }, [settings?.enableChat]);
 
   const activeKey = (() => {
     const path = location.pathname;

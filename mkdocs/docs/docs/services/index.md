@@ -118,7 +118,7 @@ The essential services that power the application.
 
     Material-themed documentation site with full-text search, blog, social cards, and Jinja2 template overrides. Two containers: live preview (dev) and static site (production).
 
-    **Port:** `4003` (dev) / `4001` (static) &middot; **Container:** `mkdocs-changemaker` &middot; **Subdomain:** `docs.DOMAIN`
+    **Port:** `4003` (dev) / `4004` (static) &middot; **Container:** `mkdocs-changemaker` &middot; **Subdomain:** `docs.DOMAIN`
 
     [:octicons-arrow-right-24: MkDocs Material](https://squidfunk.github.io/mkdocs-material/){ target="_blank" }
 
@@ -206,6 +206,44 @@ The essential services that power the application.
 
     [:octicons-arrow-right-24: Excalidraw](https://excalidraw.com/){ target="_blank" }
 
+-   :material-shield-lock:{ .lg .middle } **Vaultwarden**
+
+    ---
+
+    Self-hosted Bitwarden-compatible password manager. Secure credential sharing for campaign teams. Requires HTTPS for account creation; local browsing works on HTTP.
+
+    **Port:** `8445` &middot; **Container:** `vaultwarden-changemaker` &middot; **Subdomain:** `vault.DOMAIN`
+
+    [:octicons-arrow-right-24: Vaultwarden Wiki](https://github.com/dani-garcia/vaultwarden/wiki){ target="_blank" }
+
+</div>
+
+---
+
+## Team Communication
+
+<div class="grid cards" markdown>
+
+-   :material-chat:{ .lg .middle } **Rocket.Chat**
+
+    ---
+
+    Self-hosted team chat for volunteer coordination. Supports channels, direct messaging, threads, and file sharing. Embeddable in the admin dashboard via iframe. Enable with `ENABLE_CHAT=true`.
+
+    **Port:** `3000` (internal) &middot; **Container:** `rocketchat-changemaker` &middot; **Subdomain:** `chat.DOMAIN`
+
+    [:octicons-arrow-right-24: Rocket.Chat Docs](https://docs.rocket.chat/){ target="_blank" }
+
+-   :material-calendar-multiple:{ .lg .middle } **Gancio**
+
+    ---
+
+    Self-hosted event management platform. Automatic shift-to-event sync (when `GANCIO_SYNC_ENABLED=true`) publishes shifts as public events. Uses the shared PostgreSQL database. Embeddable calendar widget available for MkDocs pages.
+
+    **Port:** `8092` &middot; **Container:** `gancio-changemaker` &middot; **Subdomain:** `events.DOMAIN`
+
+    [:octicons-arrow-right-24: Gancio Docs](https://gancio.org/){ target="_blank" }
+
 </div>
 
 ---
@@ -254,7 +292,7 @@ docker compose --profile monitoring up -d
 
     Metrics visualization with 3 auto-provisioned dashboards: API Overview, Infrastructure, and Campaign Activity. Supports custom dashboards and alerting.
 
-    **Port:** `3001` &middot; **Container:** `grafana-changemaker` &middot; **Subdomain:** `grafana.DOMAIN`
+    **Port:** `3005` &middot; **Container:** `grafana-changemaker` &middot; **Subdomain:** `grafana.DOMAIN`
 
     [:octicons-arrow-right-24: Grafana Docs](https://grafana.com/docs/grafana/latest/){ target="_blank" }
 
@@ -274,7 +312,7 @@ docker compose --profile monitoring up -d
 
     Container resource metrics. Exposes CPU, memory, network, and filesystem usage per container for Prometheus to scrape.
 
-    **Port:** `8080` &middot; **Container:** `cadvisor-changemaker`
+    **Port:** `8086` &middot; **Container:** `cadvisor-changemaker`
 
     [:octicons-arrow-right-24: cAdvisor GitHub](https://github.com/google/cadvisor){ target="_blank" }
 
@@ -327,7 +365,7 @@ All services at a glance with their default ports and subdomains.
 | Listmonk | 9001 | `listmonk.` | default |
 | MailHog | 8025 | `mail.` | default |
 | MkDocs (dev) | 4003 | `docs.` | default |
-| MkDocs (static) | 4001 | *(root)* | default |
+| MkDocs (static) | 4004 | *(root)* | default |
 | Code Server | 8888 | `code.` | default |
 | NocoDB | 8091 | `db.` | default |
 | n8n | 5678 | `n8n.` | default |
@@ -335,11 +373,14 @@ All services at a glance with their default ports and subdomains.
 | Mini QR | 8089 | `qr.` | default |
 | Homepage | 3010 | `home.` | default |
 | Excalidraw | 8090 | `draw.` | default |
+| Vaultwarden | 8445 | `vault.` | default |
+| Rocket.Chat | &mdash; | `chat.` | default |
+| Gancio | 8092 | `events.` | default |
 | Newt (tunnel) | &mdash; | &mdash; | default |
 | Prometheus | 9090 | &mdash; | `monitoring` |
-| Grafana | 3001 | `grafana.` | `monitoring` |
+| Grafana | 3005 | `grafana.` | `monitoring` |
 | Alertmanager | 9093 | &mdash; | `monitoring` |
-| cAdvisor | 8080 | &mdash; | `monitoring` |
+| cAdvisor | 8086 | &mdash; | `monitoring` |
 | Node Exporter | 9100 | &mdash; | `monitoring` |
 | Redis Exporter | 9121 | &mdash; | `monitoring` |
 | Gotify | 8889 | &mdash; | `monitoring` |

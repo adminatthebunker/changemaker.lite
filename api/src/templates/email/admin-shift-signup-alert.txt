@@ -1,0 +1,13 @@
+{{ORGANIZATION_NAME}} — New Shift Signup
+
+A volunteer has signed up for a shift:
+
+Shift: {{SHIFT_TITLE}}
+Date: {{SHIFT_DATE}}
+Volunteer: {{VOLUNTEER_NAME}}
+Email: {{VOLUNTEER_EMAIL}}
+Source: {{SIGNUP_SOURCE}}
+
+View in admin: {{ADMIN_URL}}
+
+— {{ORGANIZATION_NAME}}

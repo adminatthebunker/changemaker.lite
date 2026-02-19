@@ -23,7 +23,7 @@ Nginx handles all subdomain routing internally. Every service is accessed throug
 | `app.DOMAIN` | Admin GUI + public pages | 3000 |
 | `api.DOMAIN` | Express API | 4000 |
 | `media.DOMAIN` | Fastify Media API | 4100 |
-| `DOMAIN` (root) | MkDocs documentation site | 4001 |
+| `DOMAIN` (root) | MkDocs documentation site | 4004 |
 | `db.DOMAIN` | NocoDB | 8091 |
 | `docs.DOMAIN` | MkDocs live preview | 4003 |
 | `code.DOMAIN` | Code Server | 8888 |
@@ -34,7 +34,10 @@ Nginx handles all subdomain routing internally. Every service is accessed throug
 | `mail.DOMAIN` | MailHog (dev email) | 8025 |
 | `qr.DOMAIN` | Mini QR generator | 8089 |
 | `draw.DOMAIN` | Excalidraw whiteboard | 8090 |
-| `grafana.DOMAIN` | Monitoring dashboards | 3001 |
+| `vault.DOMAIN` | Vaultwarden password manager | 8445 |
+| `chat.DOMAIN` | Rocket.Chat team chat | &mdash; |
+| `events.DOMAIN` | Gancio event management | 8092 |
+| `grafana.DOMAIN` | Monitoring dashboards | 3005 |
 
 ---
 
@@ -478,9 +481,9 @@ This starts:
 | Service | Port | Purpose |
 |---------|------|---------|
 | Prometheus | 9090 | Metrics collection and queries |
-| Grafana | 3001 | Dashboards and visualization |
+| Grafana | 3005 | Dashboards and visualization |
 | Alertmanager | 9093 | Alert routing and notifications |
-| cAdvisor | 8080 | Container resource metrics |
+| cAdvisor | 8086 | Container resource metrics |
 | Node Exporter | 9100 | Host system metrics |
 | Redis Exporter | 9121 | Redis metrics |
 | Gotify | 8889 | Push notifications |

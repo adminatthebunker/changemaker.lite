@@ -15,6 +15,8 @@ const LIST_DEFINITIONS: Array<{ name: string; tags: string[] }> = [
   { name: 'Support Level 4 (Opposition)', tags: ['v2', 'map', 'support'] },
   { name: 'Has Campaign Sign', tags: ['v2', 'map', 'signs'] },
   { name: 'Users', tags: ['v2', 'users'] },
+  { name: 'Volunteers', tags: ['v2', 'map', 'shifts'] },
+  { name: 'Canvassers', tags: ['v2', 'map', 'canvass'] },
 ];
 
 const SUPPORT_LEVEL_LIST_MAP: Record<string, string> = {
@@ -49,10 +51,14 @@ class ListmonkSyncService {
     logger.info('Listmonk lists initialized', { listIds: this.listIds });
   }
 
-  private async ensureInitialized(): Promise<void> {
+  async ensureInitialized(): Promise<void> {
     if (!this.initialized) {
       await this.initializeLists();
     }
+  }
+
+  getListId(name: string): number | undefined {
+    return this.listIds[name];
   }
 
   async syncCampaignParticipants(): Promise<BulkSyncResult> {

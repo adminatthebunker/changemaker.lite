@@ -211,6 +211,8 @@ configure_domain() {
   update_env_var "EXCALIDRAW_WS_URL" "wss://draw.$domain"
   update_env_var "LISTMONK_SMTP_FROM" "Changemaker Lite <noreply@$domain>"
   update_env_var "HOMEPAGE_VAR_BASE_URL" "https://$domain"
+  update_env_var "VAULTWARDEN_DOMAIN" "https://vault.$domain"
+  update_env_var "GANCIO_BASE_URL" "https://events.$domain"
 
   # Update mkdocs.yml
   if [[ -f "$MKDOCS_YML" ]]; then
@@ -222,6 +224,16 @@ configure_domain() {
   fi
 
   success "Domain set to: $domain"
+
+  echo ""
+  if prompt_yes_no "Is this a production deployment?"; then
+    update_env_var "NODE_ENV" "production"
+    success "NODE_ENV set to production"
+    IS_PRODUCTION="yes"
+  else
+    info "NODE_ENV stays as development"
+    IS_PRODUCTION="no"
+  fi
 
   # Store for later use
   CONFIGURED_DOMAIN="$domain"
@@ -263,7 +275,7 @@ configure_admin() {
 generate_all_secrets() {
   header "Generating Secrets"
 
-  info "Auto-generating 16 unique secrets and passwords..."
+  info "Auto-generating 19 unique secrets and passwords..."
   echo ""
 
   # JWT & Encryption (64-char hex)
@@ -283,6 +295,7 @@ generate_all_secrets() {
   redis_pass=$(generate_password 24)
 
   update_env_var "V2_POSTGRES_PASSWORD" "$pg_pass"
+  update_env_var "DATABASE_URL" "postgresql://changemaker:${pg_pass}@localhost:5433/changemaker_v2"
   update_env_var "REDIS_PASSWORD" "$redis_pass"
   update_env_var "REDIS_URL" "redis://:${redis_pass}@redis-changemaker:6379"
   success "PostgreSQL + Redis passwords"
@@ -329,8 +342,26 @@ generate_all_secrets() {
   update_env_var "GOTIFY_ADMIN_PASSWORD" "$gotify_pass"
   success "Grafana + Gotify admin passwords"
 
+  # Vaultwarden
+  local vw_admin_token
+  vw_admin_token=$(generate_secret)
+  update_env_var "VAULTWARDEN_ADMIN_TOKEN" "$vw_admin_token"
+  success "Vaultwarden admin token"
+
+  # Rocket.Chat
+  local rc_pass
+  rc_pass=$(generate_password 20)
+  update_env_var "ROCKETCHAT_ADMIN_PASSWORD" "$rc_pass"
+  success "Rocket.Chat admin password"
+
+  # Gancio
+  local gancio_pass
+  gancio_pass=$(generate_password 20)
+  update_env_var "GANCIO_ADMIN_PASSWORD" "$gancio_pass"
+  success "Gancio admin password"
+
   echo ""
-  success "All 16 secrets generated. No placeholder passwords remain."
+  success "All 19 secrets generated. No placeholder passwords remain."
 }
 
 configure_smtp() {
@@ -388,6 +419,30 @@ configure_features() {
   else
     LISTMONK_SYNC="no"
   fi
+
+  if prompt_yes_no "Enable Payments (Stripe)?"; then
+    update_env_var "ENABLE_PAYMENTS" "true"
+    success "Payments enabled"
+    PAYMENTS_ENABLED="yes"
+  else
+    PAYMENTS_ENABLED="no"
+  fi
+
+  if prompt_yes_no "Enable Rocket.Chat (team chat)?"; then
+    update_env_var "ENABLE_CHAT" "true"
+    success "Rocket.Chat enabled"
+    CHAT_ENABLED="yes"
+  else
+    CHAT_ENABLED="no"
+  fi
+
+  if prompt_yes_no "Enable Gancio event sync (shift → event)?"; then
+    update_env_var "GANCIO_SYNC_ENABLED" "true"
+    success "Gancio sync enabled"
+    GANCIO_SYNC="yes"
+  else
+    GANCIO_SYNC="no"
+  fi
 }
 
 configure_pangolin() {
@@ -417,11 +472,10 @@ configure_pangolin() {
 
 configure_cors() {
   local domain="${CONFIGURED_DOMAIN:-cmlite.org}"
-  if [[ "$domain" != "cmlite.org" ]]; then
-    local origins="http://app.$domain,https://app.$domain,http://localhost:3000,http://localhost"
-    update_env_var "CORS_ORIGINS" "$origins"
-    success "CORS origins set for $domain"
-  fi
+  # Include app subdomain + root domain (for MkDocs payment widgets) + localhost fallbacks
+  local origins="http://app.$domain,https://app.$domain,http://$domain,https://$domain,http://localhost:3000,http://localhost,http://localhost:4003"
+  update_env_var "CORS_ORIGINS" "$origins"
+  success "CORS origins set for $domain"
 }
 
 # =============================================================================
@@ -496,6 +550,18 @@ generate_services_yaml() {
         href: "https://draw.$domain"
         description: Collaborative whiteboard
         container: excalidraw-changemaker
+
+    - Vaultwarden:
+        icon: mdi-lock
+        href: "https://vault.$domain"
+        description: Password manager (Bitwarden-compatible)
+        container: vaultwarden-changemaker
+
+    - Gancio:
+        icon: mdi-calendar-multiple
+        href: "https://events.$domain"
+        description: Event management platform
+        container: gancio-changemaker
 
 - Production - Integrations:
 
@@ -613,8 +679,8 @@ generate_services_yaml() {
 
     - Main Site:
         icon: mdi-web
-        href: "http://localhost:4001"
-        description: Documentation site (port 4001)
+        href: "http://localhost:4004"
+        description: Documentation site (port 4004)
         container: mkdocs-site-server-changemaker
 
     - Homepage:
@@ -654,6 +720,18 @@ generate_services_yaml() {
         href: "http://localhost:8090"
         description: Collaborative whiteboard (port 8090)
         container: excalidraw-changemaker
+
+    - Vaultwarden:
+        icon: mdi-lock
+        href: "http://localhost:8445"
+        description: Password manager (port 8445)
+        container: vaultwarden-changemaker
+
+    - Gancio:
+        icon: mdi-calendar-multiple
+        href: "http://localhost:8092"
+        description: Event management (port 8092)
+        container: gancio-changemaker
 
 - Local - Integrations:
 
@@ -705,8 +783,8 @@ generate_services_yaml() {
 
     - Grafana:
         icon: mdi-chart-box
-        href: "http://localhost:3001"
-        description: Monitoring dashboards (port 3001)
+        href: "http://localhost:3005"
+        description: Monitoring dashboards (port 3005)
         container: grafana-changemaker
 
     - Prometheus:
@@ -729,8 +807,8 @@ generate_services_yaml() {
 
     - cAdvisor:
         icon: mdi-docker
-        href: "http://localhost:8080"
-        description: Container metrics (port 8080)
+        href: "http://localhost:8086"
+        description: Container metrics (port 8086)
         container: cadvisor-changemaker
 
     - Node Exporter:
@@ -806,9 +884,12 @@ print_summary() {
   echo -e "  ${BOLD}Admin password:${NC}  [set]"
   echo -e "  ${BOLD}SMTP:${NC}            ${SMTP_MODE:-mailhog}"
   echo -e "  ${BOLD}Media Manager:${NC}   ${MEDIA_ENABLED:-no}"
+  echo -e "  ${BOLD}Payments:${NC}        ${PAYMENTS_ENABLED:-no}"
   echo -e "  ${BOLD}Listmonk sync:${NC}   ${LISTMONK_SYNC:-no}"
+  echo -e "  ${BOLD}Rocket.Chat:${NC}     ${CHAT_ENABLED:-no}"
+  echo -e "  ${BOLD}Gancio sync:${NC}     ${GANCIO_SYNC:-no}"
   echo -e "  ${BOLD}Pangolin:${NC}        ${PANGOLIN_CONFIGURED:-no}"
-  echo -e "  ${BOLD}Secrets:${NC}         16 auto-generated"
+  echo -e "  ${BOLD}Secrets:${NC}         19 auto-generated"
   echo ""
   echo -e "  ${DIM}Config file: $ENV_FILE${NC}"
 }

@@ -139,6 +139,14 @@ Shared by rate limiting, BullMQ job queues, geocoding cache, and session data.
 
 ---
 
+## Payments (Stripe) :material-flask:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ENABLE_PAYMENTS` | `false` | :material-flask: Set to `true` to enable the payments feature (memberships, products, donations). Stripe API keys are stored encrypted in the database via the admin settings page. |
+
+---
+
 ## Email / SMTP :material-tune-variant:
 
 | Variable | Default | Description |
@@ -164,7 +172,7 @@ Listmonk handles newsletter/marketing campaigns. Sync with the main platform is 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `LISTMONK_PORT` | `9001` | Listmonk web UI port. |
-| `LISTMONK_DB_PORT` | `5432` | Listmonk's own PostgreSQL port (separate from the main DB). |
+| `LISTMONK_DB_PORT` | `5434` | Listmonk's own PostgreSQL port (separate from the main DB). Uses 5434 to avoid conflict with the main PostgreSQL (5432 internal / 5433 host). |
 | `LISTMONK_DB_USER` | `listmonk` | Listmonk database user. |
 | `LISTMONK_DB_PASSWORD` | &mdash; | :material-alert-circle:{ .text-red } Listmonk database password. |
 | `LISTMONK_DB_NAME` | `listmonk` | Listmonk database name. |
@@ -224,6 +232,7 @@ Video library with upload, analytics, scheduling, and a public gallery.
 | `MEDIA_ROOT` | `/media/library` | Path to the video library inside the container. |
 | `MEDIA_UPLOADS` | `/media/uploads` | Path for upload processing. |
 | `MAX_UPLOAD_SIZE_GB` | `10` | Maximum single-file upload size in gigabytes. |
+| `PUBLIC_MEDIA_PORT` | `3100` | Public media gallery server port. |
 | `VIDEO_PLAYER_DEBUG` | `false` | Enable verbose video player logging. |
 
 ??? example "Analytics & scheduling settings"
@@ -275,7 +284,7 @@ Self-hosted Git repository. Optional service.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `MKDOCS_PORT` | `4003` | MkDocs dev server port (live preview). |
-| `MKDOCS_SITE_SERVER_PORT` | `4001` | MkDocs static site server port. |
+| `MKDOCS_SITE_SERVER_PORT` | `4004` | MkDocs static site server port. |
 | `BASE_DOMAIN` | `https://cmlite.org` | Base URL for generated documentation links. |
 | `MKDOCS_PREVIEW_URL` | `http://mkdocs:8000` | Internal container URL. |
 | `MKDOCS_DOCS_PATH` | `/mkdocs/docs` | Documentation source directory inside the container. |
@@ -320,6 +329,56 @@ Self-hosted Git repository. Optional service.
 | `EXCALIDRAW_URL` | `http://excalidraw-changemaker:80` | Internal container URL. |
 | `EXCALIDRAW_EMBED_PORT` | `8886` | Port for iframe embedding. |
 | `EXCALIDRAW_WS_URL` | `wss://draw.cmlite.org` | WebSocket URL for real-time collaboration. |
+
+---
+
+## Vaultwarden (Password Manager) :material-tune-variant:
+
+Self-hosted Bitwarden-compatible password manager. Optional service.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `VAULTWARDEN_PORT` | `8445` | Vaultwarden web UI port. |
+| `VAULTWARDEN_URL` | `http://vaultwarden-changemaker:80` | Internal container URL. |
+| `VAULTWARDEN_EMBED_PORT` | `8890` | Port for iframe embedding in admin. |
+| `VAULTWARDEN_ADMIN_TOKEN` | *(empty)* | Admin panel token (access at `/admin`). Generate with `openssl rand -hex 32`. |
+| `VAULTWARDEN_DOMAIN` | `https://vault.cmlite.org` | Public-facing URL. **Must use HTTPS** &mdash; Bitwarden web vault enforces HTTPS for account creation. Set to your Pangolin tunnel URL. |
+| `VAULTWARDEN_SIGNUPS_ALLOWED` | `false` | Allow new user self-registration. Keep `false` and use admin panel invites. |
+| `VAULTWARDEN_WEBSOCKET_ENABLED` | `true` | Enable WebSocket notifications for real-time sync. |
+| `VAULTWARDEN_SMTP_SECURITY` | `off` | SMTP security mode: `off` for MailHog, `starttls` or `force_tls` for production. Uses the main `SMTP_*` variables for host/credentials. |
+
+!!! info "Initial setup"
+    The `vaultwarden-init` container automatically invites the `INITIAL_ADMIN_EMAIL` user when starting. Check MailHog (or your SMTP) for the invitation email.
+
+---
+
+## Rocket.Chat (Team Chat) :material-flask:
+
+Self-hosted team chat for volunteer coordination. Requires MongoDB (auto-configured).
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ENABLE_CHAT` | `false` | :material-flask: Set to `true` to enable the Rocket.Chat integration. The initial default; once saved in admin Settings, the DB value is authoritative. |
+| `ROCKETCHAT_ADMIN_USER` | `rcadmin` | Rocket.Chat admin username. |
+| `ROCKETCHAT_ADMIN_PASSWORD` | &mdash; | :material-alert-circle:{ .text-red } Rocket.Chat admin password. |
+| `ROCKETCHAT_URL` | `http://rocketchat-changemaker:3000` | Internal container URL. |
+| `ROCKETCHAT_EMBED_PORT` | `8891` | Port for iframe embedding in admin. |
+
+---
+
+## Gancio (Event Management) :material-flask:
+
+Self-hosted event management platform. Uses the shared PostgreSQL database (auto-created by `init-gancio-db.sh`).
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `GANCIO_PORT` | `8092` | Gancio web UI port. |
+| `GANCIO_URL` | `http://gancio-changemaker:13120` | Internal container URL. |
+| `GANCIO_EMBED_PORT` | `8892` | Port for iframe embedding in admin. |
+| `GANCIO_BASE_URL` | `https://events.cmlite.org` | Public-facing URL for Gancio. Used in event links. |
+| `GANCIO_ADMIN_USER` | `admin` | Gancio admin username for shift-to-event sync (OAuth login). |
+| `GANCIO_ADMIN_PASSWORD` | &mdash; | :material-alert-circle:{ .text-red } Gancio admin password. |
+| `GANCIO_SYNC_ENABLED` | `false` | :material-flask: Set to `true` to enable automatic shift &rarr; Gancio event synchronization. |
 
 ---
 
@@ -405,10 +464,10 @@ docker compose --profile monitoring up -d
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PROMETHEUS_PORT` | `9090` | Prometheus web UI / query port. |
-| `GRAFANA_PORT` | `3001` | Grafana dashboard port. |
+| `GRAFANA_PORT` | `3005` | Grafana dashboard port. |
 | `GRAFANA_ADMIN_PASSWORD` | `admin` | :material-tune-variant: Change in production. |
-| `GRAFANA_ROOT_URL` | `http://localhost:3001` | Public URL for Grafana (used in links). |
-| `CADVISOR_PORT` | `8080` | cAdvisor container metrics port. |
+| `GRAFANA_ROOT_URL` | `http://localhost:3005` | Public URL for Grafana (used in links). |
+| `CADVISOR_PORT` | `8086` | cAdvisor container metrics port. |
 | `NODE_EXPORTER_PORT` | `9100` | Prometheus node exporter port. |
 | `REDIS_EXPORTER_PORT` | `9121` | Redis metrics exporter port. |
 | `ALERTMANAGER_PORT` | `9093` | Alertmanager web UI port. |
@@ -448,6 +507,15 @@ echo "N8N_ENCRYPTION_KEY=$(openssl rand -hex 32)"
 echo "N8N_USER_PASSWORD=$(openssl rand -hex 16)"
 echo "NC_ADMIN_PASSWORD=$(openssl rand -hex 16)"
 echo "INITIAL_ADMIN_PASSWORD=$(openssl rand -base64 18)"
+
+# Vaultwarden
+echo "VAULTWARDEN_ADMIN_TOKEN=$(openssl rand -hex 32)"
+
+# Rocket.Chat
+echo "ROCKETCHAT_ADMIN_PASSWORD=$(openssl rand -hex 16)"
+
+# Gancio
+echo "GANCIO_ADMIN_PASSWORD=$(openssl rand -hex 16)"
 ```
 
 !!! tip
@@ -481,7 +549,10 @@ echo "INITIAL_ADMIN_PASSWORD=$(openssl rand -base64 18)"
     ```bash title="Additional variables needed"
     # Everything above, plus:
     ENABLE_MEDIA_FEATURES=true
+    ENABLE_PAYMENTS=true
+    ENABLE_CHAT=true
     LISTMONK_SYNC_ENABLED=true
+    GANCIO_SYNC_ENABLED=true
     LISTMONK_DB_PASSWORD=...
     LISTMONK_WEB_ADMIN_PASSWORD=...
     LISTMONK_API_TOKEN=...
@@ -490,6 +561,9 @@ echo "INITIAL_ADMIN_PASSWORD=$(openssl rand -base64 18)"
     GITEA_DB_ROOT_PASSWORD=...
     N8N_ENCRYPTION_KEY=...
     N8N_USER_PASSWORD=...
+    VAULTWARDEN_ADMIN_TOKEN=...
+    ROCKETCHAT_ADMIN_PASSWORD=...
+    GANCIO_ADMIN_PASSWORD=...
     EMAIL_TEST_MODE=false
     SMTP_HOST=smtp.your-provider.com
     SMTP_PORT=587

@@ -34,7 +34,6 @@ import {
   CheckCircleFilled,
   CloseCircleFilled,
   MinusCircleFilled,
-  IdcardOutlined,
   HomeOutlined,
 } from '@ant-design/icons';
 import {
@@ -51,15 +50,19 @@ import RequestTrafficChart from '@/components/dashboard/RequestTrafficChart';
 import LatencyBandsChart from '@/components/dashboard/LatencyBandsChart';
 import ContainerPopover from '@/components/dashboard/ContainerPopover';
 import ContainerMemoryChart from '@/components/dashboard/ContainerMemoryChart';
+import ActivityFeedCard from '@/components/dashboard/ActivityFeedCard';
+import TodayEventsCard from '@/components/dashboard/TodayEventsCard';
+import ChatNotifierCard from '@/components/dashboard/ChatNotifierCard';
 import { buildServiceUrl } from '@/lib/service-url';
 import type {
   DashboardSummary, QueueStats, ServicesStatus, ServicesConfig,
   SystemInfo, ContainerInfo, WeatherData, ApiMetrics,
   TimeSeriesResult, ContainerResource, ContainerResourcesResponse,
+  ConnectivityStatus,
   AppOutletContext,
 } from '@/types/api';
 
-const { Text, Title } = Typography;
+const { Text } = Typography;
 
 // --- Pulse animation CSS (injected once) ---
 const PULSE_STYLE_ID = 'dashboard-pulse-css';
@@ -171,6 +174,7 @@ export default function DashboardPage() {
   const [apiMetrics, setApiMetrics] = useState<ApiMetrics | null>(null);
   const [timeSeries, setTimeSeries] = useState<TimeSeriesResult | null>(null);
   const [containerResources, setContainerResources] = useState<ContainerResource[] | null>(null);
+  const [connectivity, setConnectivity] = useState<ConnectivityStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [activeView, setActiveView] = useState<'dashboard' | 'homepage'>('dashboard');
@@ -208,6 +212,7 @@ export default function DashboardPage() {
         api.get<ContainerResourcesResponse>('/dashboard/container-resources').then(({ data }) => {
           setContainerResources(data.containers || []);
         }).catch(() => {}),
+        api.get<ConnectivityStatus>('/dashboard/connectivity').then(({ data }) => setConnectivity(data)).catch(() => {}),
       );
     }
     await Promise.allSettled(promises);
@@ -280,21 +285,20 @@ export default function DashboardPage() {
     <div>
       {/* === Welcome Banner === */}
       <Card
-        style={{ marginBottom: 16, background: 'linear-gradient(135deg, #1890ff 0%, #722ed1 100%)', border: 'none' }}
-        styles={{ body: { padding: screens.md ? '20px 24px' : '16px' } }}
+        style={{ marginBottom: 12, background: 'linear-gradient(135deg, #1890ff 0%, #722ed1 100%)', border: 'none' }}
+        styles={{ body: { padding: '10px 16px' } }}
       >
-        <Flex justify="space-between" align="center" wrap="wrap" gap={12}>
-          <Flex align="center" gap={16} wrap="wrap">
-            <div>
-              <Title level={4} style={{ color: '#fff', margin: 0 }}>
-                Welcome{user?.name ? `, ${user.name}` : ''}
-              </Title>
-              <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12 }}>
-                {lastRefresh && `Updated ${lastRefresh.toLocaleTimeString()}`}
-              </Text>
-            </div>
+        <Flex justify="space-between" align="center" wrap="wrap" gap={8}>
+          <Flex align="center" gap={12}>
+            <Text strong style={{ color: '#fff', fontSize: 16, whiteSpace: 'nowrap' }}>
+              Welcome{user?.name ? `, ${user.name}` : ''}
+            </Text>
+            <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12 }}>
+              {lastRefresh && `Updated ${lastRefresh.toLocaleTimeString()}`}
+            </Text>
             {isSuperAdmin && homepageUrl && (
               <Segmented
+                size="small"
                 value={activeView}
                 onChange={(val) => setActiveView(val as 'dashboard' | 'homepage')}
                 options={[
@@ -306,35 +310,29 @@ export default function DashboardPage() {
             )}
           </Flex>
           {activeView === 'dashboard' && (
-            <Flex gap={6} wrap="wrap" justify="flex-end">
-              {showInfluence && (
-                <Button size="small" icon={<PlusOutlined />} onClick={() => navigate('/app/campaigns')}>Campaign</Button>
-              )}
-              {showMap && (
-                <Button size="small" icon={<EnvironmentOutlined />} onClick={() => navigate('/app/map')}>Location</Button>
-              )}
-              {showMedia && (
-                <Button size="small" icon={<UploadOutlined />} onClick={() => navigate('/app/media/library')}>Video</Button>
-              )}
-              <Button size="small" icon={<FileTextOutlined />} onClick={() => navigate('/app/pages')}>Page</Button>
+            <Flex gap={4} wrap="wrap" justify="flex-end">
+              {showInfluence && <Tooltip title="New Campaign"><Button type="text" icon={<PlusOutlined style={{ color: '#fff', fontSize: 16 }} />} onClick={() => navigate('/app/campaigns')} /></Tooltip>}
+              {showMap && <Tooltip title="Locations"><Button type="text" icon={<EnvironmentOutlined style={{ color: '#fff', fontSize: 16 }} />} onClick={() => navigate('/app/map')} /></Tooltip>}
+              {showMedia && <Tooltip title="Videos"><Button type="text" icon={<UploadOutlined style={{ color: '#fff', fontSize: 16 }} />} onClick={() => navigate('/app/media/library')} /></Tooltip>}
+              <Tooltip title="Pages"><Button type="text" icon={<FileTextOutlined style={{ color: '#fff', fontSize: 16 }} />} onClick={() => navigate('/app/pages')} /></Tooltip>
               {isSuperAdmin && (
                 <>
-                  <Button size="small" icon={<BarChartOutlined />} onClick={() => navigate('/app/observability')}>Monitoring</Button>
-                  <Button size="small" icon={<CloudServerOutlined />} onClick={() => navigate('/app/tunnel')}>Tunnel</Button>
-                  <Button size="small" icon={<DatabaseOutlined />} onClick={() => navigate('/app/services/nocodb')}>NocoDB</Button>
-                  <Button size="small" icon={<BranchesOutlined />} onClick={() => navigate('/app/services/n8n')}>Workflows</Button>
-                  <Button size="small" icon={<GlobalOutlined />} onClick={() => navigate('/app/services/gitea')}>Git</Button>
-                  <Button size="small" icon={<CodeOutlined />} onClick={() => navigate('/app/code')}>Code</Button>
-                  <Button size="small" icon={<BookOutlined />} onClick={() => navigate('/app/docs')}>Docs</Button>
-                  <Button size="small" icon={<QrcodeOutlined />} onClick={() => navigate('/app/services/miniqr')}>QR</Button>
-                  <Button size="small" icon={<DashboardOutlined />} onClick={() => navigate('/app/map/data-quality')}>Data Quality</Button>
+                  <Tooltip title="Monitoring"><Button type="text" icon={<BarChartOutlined style={{ color: '#fff', fontSize: 16 }} />} onClick={() => navigate('/app/observability')} /></Tooltip>
+                  <Tooltip title="Tunnel"><Button type="text" icon={<CloudServerOutlined style={{ color: '#fff', fontSize: 16 }} />} onClick={() => navigate('/app/tunnel')} /></Tooltip>
+                  <Tooltip title="NocoDB"><Button type="text" icon={<DatabaseOutlined style={{ color: '#fff', fontSize: 16 }} />} onClick={() => navigate('/app/services/nocodb')} /></Tooltip>
+                  <Tooltip title="Workflows"><Button type="text" icon={<BranchesOutlined style={{ color: '#fff', fontSize: 16 }} />} onClick={() => navigate('/app/services/n8n')} /></Tooltip>
+                  <Tooltip title="Git"><Button type="text" icon={<GlobalOutlined style={{ color: '#fff', fontSize: 16 }} />} onClick={() => navigate('/app/services/gitea')} /></Tooltip>
+                  <Tooltip title="Code"><Button type="text" icon={<CodeOutlined style={{ color: '#fff', fontSize: 16 }} />} onClick={() => navigate('/app/code')} /></Tooltip>
+                  <Tooltip title="Docs"><Button type="text" icon={<BookOutlined style={{ color: '#fff', fontSize: 16 }} />} onClick={() => navigate('/app/docs')} /></Tooltip>
+                  <Tooltip title="QR"><Button type="text" icon={<QrcodeOutlined style={{ color: '#fff', fontSize: 16 }} />} onClick={() => navigate('/app/services/miniqr')} /></Tooltip>
+                  <Tooltip title="Data Quality"><Button type="text" icon={<DashboardOutlined style={{ color: '#fff', fontSize: 16 }} />} onClick={() => navigate('/app/map/data-quality')} /></Tooltip>
                 </>
               )}
-              <Button size="small" icon={<ReloadOutlined spin={loading} />} onClick={handleRefresh}>Refresh</Button>
+              <Tooltip title="Refresh"><Button type="text" icon={<ReloadOutlined spin={loading} style={{ color: '#fff', fontSize: 16 }} />} onClick={handleRefresh} /></Tooltip>
             </Flex>
           )}
           {activeView === 'homepage' && (
-            <Button size="small" icon={<ReloadOutlined spin={loading} />} onClick={handleRefresh}>Refresh</Button>
+            <Tooltip title="Refresh"><Button type="text" icon={<ReloadOutlined spin={loading} style={{ color: '#fff', fontSize: 16 }} />} onClick={handleRefresh} /></Tooltip>
           )}
         </Flex>
       </Card>
@@ -400,107 +398,130 @@ export default function DashboardPage() {
         );
       })()}
 
-      {/* === Weather + Key Metrics Row === */}
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        {weather && (
-          <Col xs={12} sm={12} lg={4}>
-            <Card size="small" style={{ height: '100%', borderTop: '3px solid #1890ff' }} styles={{ body: { padding: '12px 16px' } }}>
-              <div style={{ fontSize: 28, lineHeight: 1 }}>{getWeatherIcon(weather.weatherCode, weather.isDay)}</div>
-              <Text strong style={{ fontSize: 22 }}>{Math.round(weather.temperature)}{'°C'}</Text>
-              <br />
-              <Text type="secondary" style={{ fontSize: 11 }}>
-                {weather.weatherDescription}
-              </Text>
-              <br />
-              <Text type="secondary" style={{ fontSize: 11 }}>
-                {'Feels ' + Math.round(weather.apparentTemperature) + '° · ' + weather.humidity + '% · ' + Math.round(weather.windSpeed) + ' km/h'}
-              </Text>
-            </Card>
-          </Col>
-        )}
+      {/* === Status Bar (weather + stats + pending actions + connectivity) === */}
+      {summary && (
+        <Card size="small" style={{ marginBottom: 12 }} styles={{ body: { padding: '8px 16px' } }}>
+          <Flex justify="space-between" align="center" wrap="wrap" gap={8}>
+            <Flex gap={0} wrap="wrap" align="center">
+              {weather && (
+                <Flex align="center" gap={6} style={{ padding: '0 12px 0 0', borderRight: '1px solid rgba(255,255,255,0.08)' }}>
+                  <span style={{ fontSize: 20 }}>{getWeatherIcon(weather.weatherCode, weather.isDay)}</span>
+                  <Text strong style={{ fontSize: 14 }}>{Math.round(weather.temperature)}°C</Text>
+                  <Text type="secondary" style={{ fontSize: 12 }}>{weather.weatherDescription}</Text>
+                </Flex>
+              )}
+              {/* Quick stat chips */}
+              <QuickStat icon={<TeamOutlined />} color="#1890ff" value={summary.users.total} label="Users" onClick={() => navigate('/app/users')} />
+              {showInfluence && <QuickStat icon={<SendOutlined />} color="#52c41a" value={summary.campaigns.active} label={`of ${summary.campaigns.total}`} onClick={() => navigate('/app/campaigns')} />}
+              {showMap && <QuickStat icon={<EnvironmentOutlined />} color="#722ed1" value={summary.locations.total.toLocaleString()} label={`${geocodePct}% geo`} onClick={() => navigate('/app/map')} />}
+              {showInfluence && <QuickStat icon={<MailOutlined />} color="#faad14" value={summary.emails.sent} label="sent" onClick={() => navigate('/app/email-queue')} />}
+              {showMedia && <QuickStat icon={<VideoCameraOutlined />} color="#13c2c2" value={summary.videos.published} label={`of ${summary.videos.total}`} onClick={() => navigate('/app/media/library')} />}
+              {showMap && <QuickStat icon={<CalendarOutlined />} color="#eb2f96" value={summary.shifts.upcoming} label={`${summary.shifts.open} open`} onClick={() => navigate('/app/map/shifts')} />}
+              {/* Pending action tags */}
+              {summary.responses.pending > 0 && (
+                <Tag color="orange" style={{ cursor: 'pointer', margin: '0 0 0 4px' }} onClick={() => navigate('/app/responses')}>
+                  {summary.responses.pending} pending
+                </Tag>
+              )}
+              {summary.locations.total > 0 && summary.locations.total - summary.locations.geocoded > 0 && (
+                <Tag color="purple" style={{ cursor: 'pointer', margin: '0 0 0 4px' }} onClick={() => navigate('/app/map')}>
+                  {summary.locations.total - summary.locations.geocoded} ungeocoded
+                </Tag>
+              )}
+              {summary.emails.queued > 0 && (
+                <Tag color="blue" style={{ cursor: 'pointer', margin: '0 0 0 4px' }} onClick={() => navigate('/app/email-queue')}>
+                  {summary.emails.queued} queued
+                </Tag>
+              )}
+              {summary.campaignModeration.pendingReview > 0 && (
+                <Tag color="gold" style={{ cursor: 'pointer', margin: '0 0 0 4px' }} onClick={() => navigate('/app/campaign-moderation')}>
+                  {summary.campaignModeration.pendingReview} review
+                </Tag>
+              )}
+            </Flex>
+            {isSuperAdmin && connectivity && (
+              <Flex gap={6} align="center" style={{ flexShrink: 0 }}>
+                <ConnectivityDot label="SMTP" online={connectivity.smtp} />
+                <ConnectivityDot label="Listmonk" online={connectivity.listmonk} />
+                <ConnectivityDot label="Chat" online={connectivity.rocketchat} />
+                <ConnectivityDot label="Events" online={connectivity.gancio} />
+              </Flex>
+            )}
+          </Flex>
+        </Card>
+      )}
 
-        <Col xs={12} sm={12} lg={4}>
-          <StatCard title="Users" value={summary?.users.total} subtitle={summary ? `${summary.users.active} active` : ''} icon={<TeamOutlined />} color="#1890ff" onClick={() => navigate('/app/users')} />
-        </Col>
+      {/* === Email Queue Widget (shown if queue has items) === */}
+      {queue && (queue.waiting > 0 || queue.active > 0 || queue.failed > 0) && (
+        <Card
+          size="small"
+          style={{ marginBottom: 12, borderLeft: `4px solid ${queue.failed > 0 ? '#ff4d4f' : queue.paused ? '#faad14' : '#1890ff'}` }}
+          styles={{ body: { padding: '6px 16px' } }}
+        >
+          <Flex justify="space-between" align="center" wrap="wrap" gap={8}>
+            <Flex gap={16} align="center">
+              <MailOutlined style={{ fontSize: 16, color: '#1890ff' }} />
+              <div>
+                <Text strong style={{ fontSize: 13 }}>Email Queue</Text>
+                {queue.paused && <Tag color="red" style={{ marginLeft: 8 }}>Paused</Tag>}
+              </div>
+              <Space size={16}>
+                <Statistic title={<Text style={{ fontSize: 10 }}>Waiting</Text>} value={queue.waiting} valueStyle={{ fontSize: 18 }} />
+                <Statistic title={<Text style={{ fontSize: 10 }}>Active</Text>} value={queue.active} valueStyle={{ fontSize: 18, color: '#1890ff' }} />
+                {queue.failed > 0 && (
+                  <Statistic title={<Text style={{ fontSize: 10 }}>Failed</Text>} value={queue.failed} valueStyle={{ fontSize: 18, color: '#ff4d4f' }} />
+                )}
+              </Space>
+            </Flex>
+            <Button size="small" type="link" onClick={() => navigate('/app/email-queue')}>
+              Manage Queue
+            </Button>
+          </Flex>
+        </Card>
+      )}
 
+      {/* === Module Overview Row (3 columns) === */}
+      <Row gutter={[12, 12]} style={{ marginBottom: 12 }}>
         {showInfluence && (
-          <Col xs={12} sm={12} lg={4}>
-            <StatCard title="Campaigns" value={summary?.campaigns.active} subtitle={summary ? `of ${summary.campaigns.total} total` : ''} icon={<SendOutlined />} color="#52c41a" onClick={() => navigate('/app/campaigns')} />
-          </Col>
-        )}
-
-        {showMap && (
-          <Col xs={12} sm={12} lg={4}>
-            <StatCard title="Locations" value={summary?.locations.total} subtitle={summary ? `${geocodePct}% geocoded` : ''} icon={<EnvironmentOutlined />} color="#722ed1" onClick={() => navigate('/app/map')} />
-          </Col>
-        )}
-
-        {showInfluence && (
-          <Col xs={12} sm={12} lg={4}>
-            <StatCard title="Emails Sent" value={summary?.emails.sent} subtitle={summary?.emails.failed ? `${summary.emails.failed} failed` : '0 failed'} icon={<MailOutlined />} color="#faad14" onClick={() => navigate('/app/email-queue')} />
-          </Col>
-        )}
-
-        {showMedia && (
-          <Col xs={12} sm={12} lg={4}>
-            <StatCard title="Videos" value={summary?.videos.published} subtitle={summary ? `of ${summary.videos.total} total` : ''} icon={<VideoCameraOutlined />} color="#13c2c2" onClick={() => navigate('/app/media/library')} />
-          </Col>
-        )}
-
-        {showMap && (
-          <Col xs={12} sm={12} lg={4}>
-            <StatCard title="Shifts" value={summary?.shifts.upcoming} subtitle={summary ? `${summary.shifts.open} open` : ''} icon={<CalendarOutlined />} color="#eb2f96" onClick={() => navigate('/app/map/shifts')} />
-          </Col>
-        )}
-      </Row>
-
-      {/* === Module Overview Row === */}
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        {showInfluence && (
-          <Col xs={24} lg={12}>
+          <Col xs={24} lg={8}>
             <Card
-              title={<><SendOutlined style={{ marginRight: 6 }} />Influence</>}
+              title={
+                <Flex align="center" gap={6}>
+                  <SendOutlined />
+                  <span>Influence</span>
+                  {summary && <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>{summary.campaigns.active} active / {summary.campaigns.total}</Text>}
+                </Flex>
+              }
               size="small"
               extra={<Button type="link" size="small" onClick={() => navigate('/app/campaigns')}>View</Button>}
               style={{ height: '100%' }}
             >
               {summary && (
-                <Flex gap={12} align="flex-start">
-                  <div style={{ flex: 1 }}>
-                    <Space direction="vertical" style={{ width: '100%' }} size={4}>
-                      <Flex gap={4} wrap="wrap">
-                        <Text strong>Campaigns:</Text>
-                        <Tag color="green">{summary.campaigns.active} Active</Tag>
-                        <Tag>{summary.campaigns.draft} Draft</Tag>
-                        {summary.campaigns.paused > 0 && <Tag color="orange">{summary.campaigns.paused} Paused</Tag>}
+                <Flex gap={8} align="flex-start">
+                  <Space direction="vertical" style={{ width: '100%', flex: 1 }} size={4}>
+                    <Flex gap={4} wrap="wrap">
+                      <Tag color="green">{summary.campaigns.active} Active</Tag>
+                      <Tag>{summary.campaigns.draft} Draft</Tag>
+                      {summary.campaigns.paused > 0 && <Tag color="orange">{summary.campaigns.paused} Paused</Tag>}
+                    </Flex>
+                    <Flex justify="space-between">
+                      <Text>Responses: <Text strong>{summary.responses.total}</Text></Text>
+                      {summary.responses.pending > 0 && <Tag color="orange" style={{ margin: 0 }}>{summary.responses.pending} pending</Tag>}
+                    </Flex>
+                    <Flex justify="space-between">
+                      <Text>Emails: <Text strong>{summary.emails.sent}</Text> sent</Text>
+                      {summary.emails.failed > 0 && <Text type="danger">{summary.emails.failed} failed</Text>}
+                    </Flex>
+                    {queue && (
+                      <Flex justify="space-between">
+                        <Text>Queue: <Text strong>{queue.waiting}</Text> waiting</Text>
+                        {queue.paused && <Tag color="red" style={{ margin: 0 }}>Paused</Tag>}
                       </Flex>
-                      <div>
-                        <Text strong>Responses: </Text>
-                        <Text>{summary.responses.total} total</Text>
-                        {summary.responses.pending > 0 && <Tag color="orange" style={{ marginLeft: 6 }}>{summary.responses.pending} pending</Tag>}
-                      </div>
-                      <div>
-                        <Text strong>Queue: </Text>
-                        {queue ? (
-                          <>
-                            <Text>{queue.waiting} waiting, {queue.active} active</Text>
-                            {queue.paused && <Tag color="red" style={{ marginLeft: 6 }}>Paused</Tag>}
-                          </>
-                        ) : <Text type="secondary">unavailable</Text>}
-                      </div>
-                      {summary.campaignModeration.pendingReview > 0 && (
-                        <div>
-                          <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/app/campaign-moderation')}>
-                            <Tag color="orange">{summary.campaignModeration.pendingReview} pending review</Tag>
-                          </Button>
-                        </div>
-                      )}
-                    </Space>
-                  </div>
-                  {/* Campaign status donut */}
-                  {summary.campaigns.total > 0 && screens.sm && (
-                    <div style={{ width: 100, flexShrink: 0 }}>
-                      <MiniDonutChart data={campaignDonutData} height={100} innerRadius={24} outerRadius={42} />
+                    )}
+                  </Space>
+                  {summary.campaigns.total > 0 && screens.md && (
+                    <div style={{ width: 80, flexShrink: 0 }}>
+                      <MiniDonutChart data={campaignDonutData} height={80} innerRadius={20} outerRadius={34} />
                     </div>
                   )}
                 </Flex>
@@ -510,9 +531,15 @@ export default function DashboardPage() {
         )}
 
         {showMap && (
-          <Col xs={24} lg={12}>
+          <Col xs={24} lg={8}>
             <Card
-              title={<><CompassOutlined style={{ marginRight: 6 }} />Map & Canvassing</>}
+              title={
+                <Flex align="center" gap={6}>
+                  <CompassOutlined />
+                  <span>Map</span>
+                  {summary && <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>{summary.locations.total.toLocaleString()} locations</Text>}
+                </Flex>
+              }
               size="small"
               extra={<Button type="link" size="small" onClick={() => navigate('/app/map')}>View</Button>}
               style={{ height: '100%' }}
@@ -520,81 +547,87 @@ export default function DashboardPage() {
               {summary && (
                 <Space direction="vertical" style={{ width: '100%' }} size={4}>
                   <Flex align="center" gap={8}>
-                    <Text strong>Geocoding:</Text>
+                    <Text>Geocoded:</Text>
                     <Progress percent={geocodePct} size="small" style={{ flex: 1 }} />
                     <Text type="secondary" style={{ fontSize: 12 }}>{summary.locations.geocoded.toLocaleString()}/{summary.locations.total.toLocaleString()}</Text>
                   </Flex>
-                  <div>
-                    <Text strong>Addresses: </Text>
-                    <Text>{summary.locations.addresses.toLocaleString()}</Text>
-                    <Text type="secondary" style={{ marginLeft: 8 }}><ScissorOutlined /> {summary.cuts.total} cuts</Text>
-                  </div>
-                  <div>
-                    <Text strong>Canvassing: </Text>
-                    <Text>{summary.canvass.totalVisits} visits</Text>
-                    {summary.canvass.activeSessions > 0 && <Tag color="green" style={{ marginLeft: 6 }}>{summary.canvass.activeSessions} active</Tag>}
-                  </div>
+                  <Flex justify="space-between">
+                    <Text>Addresses: <Text strong>{summary.locations.addresses.toLocaleString()}</Text></Text>
+                    <Text type="secondary"><ScissorOutlined /> {summary.cuts.total} cuts</Text>
+                  </Flex>
+                  <Flex justify="space-between">
+                    <Text>Canvassing: <Text strong>{summary.canvass.totalVisits}</Text> visits</Text>
+                    {summary.canvass.activeSessions > 0 && <Tag color="green" style={{ margin: 0 }}>{summary.canvass.activeSessions} active</Tag>}
+                  </Flex>
+                  <Flex justify="space-between">
+                    <Text>Shifts: <Text strong>{summary.shifts.upcoming}</Text> upcoming</Text>
+                    <Text type="secondary">{summary.shifts.open} open</Text>
+                  </Flex>
                 </Space>
               )}
             </Card>
           </Col>
         )}
 
-        <Col xs={24} lg={12}>
+        <Col xs={24} lg={8}>
           <Card
-            title={<><FileTextOutlined style={{ marginRight: 6 }} />Content</>}
-            size="small"
-            extra={<Button type="link" size="small" onClick={() => navigate('/app/pages')}>View</Button>}
-            style={{ height: '100%' }}
-          >
-            {summary && (
-              <Flex gap={16} wrap="wrap" align="center">
-                <div>
-                  <Text strong>Pages: </Text>
-                  <Text>{summary.pages.published} published</Text>
-                  <Text type="secondary"> / {summary.pages.total}</Text>
-                </div>
-                <div>
-                  <Text strong>Templates: </Text>
-                  <Text>{summary.emailTemplates.total}</Text>
-                </div>
-                {showInfluence && (
-                  <div>
-                    <Text strong>Rep Cache: </Text>
-                    <Text>{summary.representatives.totalCached}</Text>
-                  </div>
-                )}
-                {showMedia && (
-                  <div>
-                    <Text strong>Videos: </Text>
-                    <Text>{summary.videos.published} published / {summary.videos.total}</Text>
-                  </div>
-                )}
+            title={
+              <Flex align="center" gap={6}>
+                <TeamOutlined />
+                <span>Users & Content</span>
+                {summary && <Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>{summary.users.total} users</Text>}
               </Flex>
-            )}
-          </Card>
-        </Col>
-
-        <Col xs={24} lg={12}>
-          <Card
-            title={<><IdcardOutlined style={{ marginRight: 6 }} />Users</>}
+            }
             size="small"
             extra={<Button type="link" size="small" onClick={() => navigate('/app/users')}>Manage</Button>}
             style={{ height: '100%' }}
           >
             {summary && (
-              <Flex gap={4} wrap="wrap">
-                {Object.entries(summary.users.byRole)
-                  .filter(([, count]) => count > 0)
-                  .map(([role, count]) => (
-                    <Tag key={role} color={ROLE_COLORS[role] || 'default'}>
-                      {ROLE_LABELS[role] || role}: {count}
-                    </Tag>
-                  ))}
-                {summary.users.suspended > 0 && <Tag color="volcano">Suspended: {summary.users.suspended}</Tag>}
-              </Flex>
+              <Space direction="vertical" style={{ width: '100%' }} size={4}>
+                <Flex gap={4} wrap="wrap">
+                  {Object.entries(summary.users.byRole)
+                    .filter(([, count]) => count > 0)
+                    .map(([role, count]) => (
+                      <Tag key={role} color={ROLE_COLORS[role] || 'default'} style={{ margin: 0 }}>
+                        {ROLE_LABELS[role] || role}: {count}
+                      </Tag>
+                    ))}
+                  {summary.users.suspended > 0 && <Tag color="volcano" style={{ margin: 0 }}>Suspended: {summary.users.suspended}</Tag>}
+                </Flex>
+                <Flex justify="space-between">
+                  <Text>Pages: <Text strong>{summary.pages.published}</Text> published</Text>
+                  <Text type="secondary">/ {summary.pages.total}</Text>
+                </Flex>
+                <Flex justify="space-between">
+                  <Text>Templates: <Text strong>{summary.emailTemplates.total}</Text></Text>
+                  {showInfluence && <Text type="secondary">Reps: {summary.representatives.totalCached}</Text>}
+                </Flex>
+                {showMedia && (
+                  <Flex justify="space-between">
+                    <Text>Videos: <Text strong>{summary.videos.published}</Text> published</Text>
+                    <Text type="secondary">/ {summary.videos.total}</Text>
+                  </Flex>
+                )}
+              </Space>
             )}
           </Card>
+        </Col>
+      </Row>
+
+      {/* === Activity Feed + Events + Chat === */}
+      <Row gutter={[12, 12]} style={{ marginBottom: 12 }}>
+        <Col xs={24} lg={12}>
+          <ActivityFeedCard />
+        </Col>
+        <Col xs={24} lg={12}>
+          <Row gutter={[12, 12]}>
+            <Col xs={24}>
+              <TodayEventsCard />
+            </Col>
+            <Col xs={24}>
+              <ChatNotifierCard />
+            </Col>
+          </Row>
         </Col>
       </Row>
 
@@ -876,34 +909,6 @@ function MiniSystemChart({ timeSeries }: { timeSeries: TimeSeriesResult }) {
   );
 }
 
-// --- Stat Card Component ---
-
-function StatCard({ title, value, subtitle, icon, color, onClick }: {
-  title: string;
-  value?: number | null;
-  subtitle: string;
-  icon: React.ReactNode;
-  color: string;
-  onClick: () => void;
-}) {
-  return (
-    <Card
-      hoverable
-      onClick={onClick}
-      size="small"
-      style={{ borderTop: `3px solid ${color}`, cursor: 'pointer', height: '100%' }}
-      styles={{ body: { padding: '12px 16px' } }}
-    >
-      <Statistic
-        title={<Text style={{ fontSize: 12 }}>{title}</Text>}
-        value={value ?? '--'}
-        prefix={icon}
-        valueStyle={{ color, fontSize: 22 }}
-      />
-      <Text type="secondary" style={{ fontSize: 11 }}>{subtitle}</Text>
-    </Card>
-  );
-}
 
 // --- Service Badge Component (with pulse animation) ---
 
@@ -926,6 +931,47 @@ const SERVICE_ICONS: Record<string, React.ReactNode> = {
   excalidraw: <FileTextOutlined />,
   homepage: <HomeOutlined />,
 };
+
+// --- Quick Stat chip (for status bar) ---
+
+function QuickStat({ icon, color, value, label, onClick }: {
+  icon: React.ReactNode;
+  color: string;
+  value: string | number;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <Flex
+      align="center"
+      gap={5}
+      onClick={onClick}
+      style={{
+        padding: '2px 10px',
+        cursor: 'pointer',
+        borderRight: '1px solid rgba(255,255,255,0.06)',
+      }}
+    >
+      <span style={{ color, fontSize: 14 }}>{icon}</span>
+      <Text strong style={{ fontSize: 14 }}>{value}</Text>
+      <Text type="secondary" style={{ fontSize: 12 }}>{label}</Text>
+    </Flex>
+  );
+}
+
+function ConnectivityDot({ label, online }: { label: string; online: boolean }) {
+  return (
+    <Tooltip title={`${label}: ${online ? 'Connected' : 'Offline'}`}>
+      <Flex gap={3} align="center">
+        <div style={{
+          width: 8, height: 8, borderRadius: '50%',
+          background: online ? '#52c41a' : '#ff4d4f',
+        }} />
+        <Text style={{ fontSize: 11 }}>{label}</Text>
+      </Flex>
+    </Tooltip>
+  );
+}
 
 function ServiceBadge({ name, online, icon }: {
   name: string;

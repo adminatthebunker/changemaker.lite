@@ -1,0 +1,13 @@
+{{ORGANIZATION_NAME}} — Signup Cancelled
+
+Hi {{VOLUNTEER_NAME}},
+
+Your shift signup has been cancelled:
+
+Shift: {{SHIFT_TITLE}}
+Date: {{SHIFT_DATE}}
+Time: {{SHIFT_TIME}}
+
+If this was a mistake, you can sign up again: {{SIGNUP_URL}}
+
+— {{ORGANIZATION_NAME}}

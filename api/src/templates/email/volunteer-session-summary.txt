@@ -1,0 +1,13 @@
+{{ORGANIZATION_NAME}} — Canvass Session Summary
+
+Great work, {{VOLUNTEER_NAME}}! Here's a summary of your canvassing session:
+
+Area: {{CUT_NAME}}
+Date: {{SESSION_DATE}}
+Doors Visited: {{VISIT_COUNT}}
+Duration: {{DURATION_MINUTES}} minutes
+Distance: {{DISTANCE_KM}} km
+
+{{OUTCOME_BREAKDOWN}}
+
+Thank you for volunteering with {{ORGANIZATION_NAME}}!

@@ -77,10 +77,28 @@ resources:
     port: 80
     required: false
 
+  - subdomain: vault
+    name: Vaultwarden
+    container: vaultwarden-changemaker
+    port: 80
+    required: false
+
   - subdomain: mail
     name: MailHog
     container: mailhog-changemaker
     port: 8025
+    required: false
+
+  - subdomain: chat
+    name: Rocket.Chat
+    container: rocketchat-changemaker
+    port: 3000
+    required: false
+
+  - subdomain: events
+    name: Gancio Events
+    container: gancio-changemaker
+    port: 13120
     required: false
 
   # Monitoring services (auto-detect profile)

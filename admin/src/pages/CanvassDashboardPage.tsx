@@ -10,6 +10,7 @@ import {
   HistoryOutlined,
   EyeOutlined,
   EyeInvisibleOutlined,
+  ExportOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useOutletContext } from 'react-router-dom';
@@ -26,6 +27,8 @@ import type { PaginationMeta, Cut, MapSettings } from '@/types/api';
 import type { SessionRoute } from '@/types/tracking';
 import AdminLiveMap from '@/components/canvass/AdminLiveMap';
 import HistoricalRoutesDrawer from '@/components/canvass/HistoricalRoutesDrawer';
+import ExportContactsModal from '@/components/canvass/ExportContactsModal';
+import CutCampaignAnalyticsCard from '@/components/canvass/CutCampaignAnalyticsCard';
 
 export default function CanvassDashboardPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
@@ -45,6 +48,8 @@ export default function CanvassDashboardPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [_historyRoute, setHistoryRoute] = useState<SessionRoute | null>(null);
   const [visibleCutIds, setVisibleCutIds] = useState<Set<string>>(new Set());
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportPreselectedCuts, setExportPreselectedCuts] = useState<string[]>([]);
 
   useEffect(() => {
     setPageHeader({ title: 'Canvassing', fullBleed: true });
@@ -203,6 +208,13 @@ export default function CanvassDashboardPage() {
         <Space>
           <Button
             size="small"
+            icon={<ExportOutlined />}
+            onClick={() => { setExportPreselectedCuts([]); setExportOpen(true); }}
+          >
+            Export to Campaign
+          </Button>
+          <Button
+            size="small"
             icon={<HistoryOutlined />}
             onClick={() => setHistoryOpen(true)}
           >
@@ -297,7 +309,7 @@ export default function CanvassDashboardPage() {
         />
       </Card>
 
-      <Card title="Volunteer Leaderboard" size="small">
+      <Card title="Volunteer Leaderboard" size="small" style={{ marginBottom: 12 }}>
         <Table
           dataSource={volunteers}
           columns={volunteerColumns}
@@ -308,6 +320,13 @@ export default function CanvassDashboardPage() {
           locale={{ emptyText: 'No sessions recorded yet.' }}
         />
       </Card>
+
+      <CutCampaignAnalyticsCard
+        onExportCut={(cutId) => {
+          setExportPreselectedCuts([cutId]);
+          setExportOpen(true);
+        }}
+      />
     </div>
   );
 
@@ -337,6 +356,14 @@ export default function CanvassDashboardPage() {
         onClose={() => setHistoryOpen(false)}
         onSelectRoute={setHistoryRoute}
         volunteers={volunteers.map((v) => ({ userId: v.userId, name: v.name, email: v.email }))}
+      />
+
+      {/* Export Contacts Modal */}
+      <ExportContactsModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        cuts={cuts}
+        preselectedCutIds={exportPreselectedCuts}
       />
     </div>
   );

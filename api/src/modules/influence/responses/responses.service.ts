@@ -1,10 +1,14 @@
 import { randomBytes } from 'crypto';
-import { CampaignStatus, Prisma, ResponseStatus } from '@prisma/client';
+import { CampaignStatus, Prisma, ResponseStatus, UserRole } from '@prisma/client';
 import { prisma } from '../../../config/database';
 import { AppError } from '../../../middleware/error-handler';
 import { emailService } from '../../../services/email.service';
+import { notificationQueueService } from '../../../services/notification-queue.service';
+import { getAdminEmailsByRole, isNotificationEnabled } from '../../../services/notification.helper';
 import { env } from '../../../config/env';
+import { logger } from '../../../utils/logger';
 import { recordResponseSubmission } from '../../../utils/metrics';
+import { rocketchatWebhookService } from '../../../services/rocketchat-webhook.service';
 import type {
   SubmitResponseInput,
   ListPublicResponsesInput,
@@ -76,6 +80,33 @@ export const responsesService = {
     }
 
     recordResponseSubmission();
+
+    // Notification: admin response submitted alert
+    try {
+      if (await isNotificationEnabled('notifyAdminResponseSubmitted')) {
+        const adminEmails = await getAdminEmailsByRole([UserRole.SUPER_ADMIN, UserRole.INFLUENCE_ADMIN]);
+        if (adminEmails.length > 0) {
+          const adminUrl = `${env.ADMIN_URL || 'http://localhost:3000'}/app/influence/responses`;
+          await notificationQueueService.enqueue({
+            type: 'admin-response-submitted',
+            adminEmails,
+            campaignTitle: campaign.title,
+            representativeName: data.representativeName,
+            responseType: data.responseType,
+            submitterName: data.isAnonymous ? 'Anonymous' : (data.submittedByName || 'Anonymous'),
+            adminUrl,
+          });
+        }
+      }
+    } catch (err) {
+      logger.error('Failed to enqueue response submitted notification:', err);
+    }
+
+    // Notify Rocket.Chat
+    rocketchatWebhookService.onCampaignResponseSubmitted({
+      campaignTitle: campaign.title,
+      representativeName: data.representativeName,
+    }).catch(() => {});
 
     return {
       id: response.id,

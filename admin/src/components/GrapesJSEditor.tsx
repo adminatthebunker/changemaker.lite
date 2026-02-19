@@ -348,6 +348,33 @@ function generateBlockHtml(type: string, defaults: Record<string, unknown>): str
           </div>
         </section>`;
     }
+    case 'gancio-events': {
+      const maxlength = defaults.maxlength || 10;
+      const evTheme = (defaults.theme as string) || 'dark';
+      const tags = (defaults.tags as string) || '';
+      const title = (defaults.title as string) || 'Upcoming Events';
+      return `
+        <section style="padding: 60px 40px;">
+          <div class="gancio-events-block"
+               data-maxlength="${maxlength}"
+               data-theme="${evTheme}"
+               data-tags="${tags}"
+               data-title="${title}"
+               style="max-width: 800px; margin: 0 auto;">
+            <div style="aspect-ratio: 16/9; background: linear-gradient(135deg, #1a472a 0%, #2d5a27 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden;">
+              <div style="text-align: center; color: #fff; padding: 24px;">
+                <svg style="width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.9;" fill="currentColor" viewBox="0 0 1024 1024">
+                  <path d="M880 184H712v-64c0-4.4-3.6-8-8-8h-56c-4.4 0-8 3.6-8 8v64H384v-64c0-4.4-3.6-8-8-8h-56c-4.4 0-8 3.6-8 8v64H144c-17.7 0-32 14.3-32 32v664c0 17.7 14.3 32 32 32h736c17.7 0 32-14.3 32-32V216c0-17.7-14.3-32-32-32z"/>
+                </svg>
+                <p style="margin: 0; font-size: 1.1rem; font-weight: 600;">${title}</p>
+                <p style="margin: 8px 0 0; font-size: 0.9rem; opacity: 0.8;">Theme: ${evTheme} | Max: ${maxlength} events</p>
+                ${tags ? `<p style="margin: 4px 0 0; font-size: 0.85rem; opacity: 0.7;">Tags: ${tags}</p>` : ''}
+                <p style="margin: 12px 0 0; font-size: 0.75rem; opacity: 0.6; font-style: italic;">Events will render on published page</p>
+              </div>
+            </div>
+          </div>
+        </section>`;
+    }
     default:
       return `<section style="padding: 40px; text-align: center;"><p>Custom block: ${type}</p></section>`;
   }

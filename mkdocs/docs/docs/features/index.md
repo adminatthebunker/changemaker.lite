@@ -159,3 +159,93 @@ Create reusable email templates with variable substitution for campaign communic
 ### Admin Routes
 
 - `/app/email-templates` — create and manage email templates with a visual editor
+
+---
+
+## Payments (Stripe)
+
+Accept memberships, product sales, and donations through Stripe. Enable with `ENABLE_PAYMENTS=true`.
+
+### How It Works
+
+1. Enable payments in the `.env` file or admin Settings page
+2. Configure your Stripe API keys in **Admin &rarr; Settings &rarr; Payments** (keys are stored encrypted in the database)
+3. Payment widgets become available on landing pages and MkDocs pages
+
+### Key Features
+
+- **Memberships** — recurring payment support for campaign subscribers
+- **Products** — one-time purchases for campaign merchandise or events
+- **Donations** — accept and track contributions
+- **Encrypted storage** — Stripe API keys stored with AES encryption (`ENCRYPTION_KEY`)
+
+### Admin Routes
+
+- `/app/settings` — configure Stripe API keys in the Payments tab
+
+---
+
+## Events (Gancio)
+
+Integrated with [Gancio](https://gancio.org/) for self-hosted event management. When enabled, volunteer shifts are automatically published as public events.
+
+### Shift-to-Event Sync
+
+When `GANCIO_SYNC_ENABLED=true`, the platform:
+
+1. **Creates** a Gancio event whenever a new shift is published
+2. **Updates** the event if the shift time, location, or details change
+3. **Deletes** the event if the shift is cancelled
+
+Sync uses OAuth authentication with the Gancio admin account.
+
+### Key Features
+
+- **Automatic sync** — shifts appear as public events without manual entry
+- **Embeddable calendar** — GrapesJS block and MkDocs widget for embedding the event calendar on pages
+- **Public events page** — linked from the public navigation when `enableEvents` is enabled in settings
+
+### Admin Routes
+
+- `/app/gancio` — Gancio service status and iframe embed
+
+### Public Routes
+
+- `/events` — public events navigation link (when enabled)
+- `events.DOMAIN` — Gancio web interface for browsing and RSVPs
+
+---
+
+## Team Chat (Rocket.Chat)
+
+Self-hosted team chat for volunteer coordination and campaign communication. Enable with `ENABLE_CHAT=true`.
+
+### Key Features
+
+- **Channels & DMs** — organize conversations by topic, team, or campaign
+- **Iframe integration** — embedded directly in the admin dashboard and volunteer portal
+- **SSO-ready** — supports iframe authentication for seamless login from the admin panel
+- **File sharing** — share documents, images, and campaign materials
+- **Mobile apps** — native Rocket.Chat mobile apps work with your self-hosted instance
+
+### Admin Routes
+
+- `/app/chat` — embedded Rocket.Chat interface
+
+---
+
+## Password Manager (Vaultwarden)
+
+Self-hosted Bitwarden-compatible password vault for secure credential sharing across the campaign team.
+
+### Key Features
+
+- **Bitwarden client compatible** — use the official Bitwarden browser extensions, desktop apps, and mobile apps
+- **Secure sharing** — share login credentials, notes, and API keys between team members
+- **Auto-invite** — the initial admin user is automatically invited on first startup
+- **HTTPS required** — account creation requires HTTPS (provided by Pangolin tunnel)
+
+### Access
+
+- `vault.DOMAIN` — Vaultwarden web vault
+- Bitwarden clients — point them to `https://vault.DOMAIN`

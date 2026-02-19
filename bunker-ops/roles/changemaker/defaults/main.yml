@@ -1,0 +1,53 @@
+---
+# Changemaker role defaults
+
+# PostgreSQL
+cml_v2_postgres_user: changemaker
+cml_v2_postgres_db: changemaker_v2
+
+# JWT
+cml_jwt_access_expiry: "15m"
+cml_jwt_refresh_expiry: "7d"
+
+# User/group IDs (match host deploy user)
+cml_user_id: 1000
+cml_group_id: 1000
+cml_docker_group_id: 984
+
+# Listmonk
+cml_listmonk_admin_user: admin
+cml_listmonk_smtp_tls_type: STARTTLS
+
+# NocoDB
+cml_nocodb_port: 8091
+
+# Gitea
+cml_gitea_port: 3030
+
+# n8n
+cml_n8n_port: 5678
+
+# Gancio
+cml_gancio_port: 8092
+cml_gancio_admin_user: admin
+
+# Vaultwarden
+cml_vaultwarden_port: 8445
+
+# Directories that must exist before docker compose up
+cml_required_dirs:
+  - configs/code-server/.config
+  - configs/code-server/.local
+  - configs/homepage/logs
+  - mkdocs/.cache
+  - mkdocs/site
+  - assets/uploads
+  - assets/images
+  - assets/icons
+  - media/local/inbox
+  - media/local/thumbnails
+  - media/public
+  - local-files
+  - data
+  - backups
+  - logs

@@ -1,0 +1,13 @@
+{{ORGANIZATION_NAME}} — Shift Cancellation
+
+A volunteer has cancelled their shift signup:
+
+Shift: {{SHIFT_TITLE}}
+Date: {{SHIFT_DATE}}
+Volunteer: {{VOLUNTEER_NAME}}
+Email: {{VOLUNTEER_EMAIL}}
+Source: {{CANCELLATION_SOURCE}}
+
+View in admin: {{ADMIN_URL}}
+
+— {{ORGANIZATION_NAME}}

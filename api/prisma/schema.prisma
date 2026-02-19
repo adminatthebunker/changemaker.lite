@@ -647,6 +647,9 @@ model Shift {
   series           ShiftSeries? @relation(fields: [seriesId], references: [id], onDelete: SetNull)
   isException      Boolean     @default(false)
 
+  // Gancio event sync
+  gancioEventId    Int?
+
   createdBy        String?
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
@@ -844,6 +847,17 @@ model SiteSettings {
   enableMediaFeatures    Boolean  @default(true) @map("enable_media_features")
   enablePayments         Boolean  @default(false)
   enableGalleryAds       Boolean  @default(false) @map("enable_gallery_ads")
+  enableChat             Boolean  @default(false) @map("enable_chat")
+  enableEvents           Boolean  @default(false) @map("enable_events")
+
+  // Notification settings
+  notifyAdminShiftSignup        Boolean  @default(true)
+  notifyAdminResponseSubmitted  Boolean  @default(true)
+  notifyAdminSignRequested      Boolean  @default(true)
+  notifyAdminShiftCancellation  Boolean  @default(true)
+  notifyVolunteerSessionSummary Boolean  @default(true)
+  notifyVolunteerCancellation   Boolean  @default(true)
+  notifyVolunteerShiftReminder  Boolean  @default(true)
 
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt

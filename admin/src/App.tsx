@@ -35,6 +35,9 @@ import GiteaPage from '@/pages/GiteaPage';
 import MailHogPage from '@/pages/MailHogPage';
 import MiniQRPage from '@/pages/MiniQRPage';
 import ExcalidrawPage from '@/pages/ExcalidrawPage';
+import VaultwardenPage from '@/pages/VaultwardenPage';
+import RocketChatPage from '@/pages/RocketChatPage';
+import GancioPage from '@/pages/GancioPage';
 import SettingsPage from '@/pages/SettingsPage';
 import PangolinPage from '@/pages/PangolinPage';
 import ObservabilityPage from '@/pages/ObservabilityPage';
@@ -67,6 +70,7 @@ import PlaylistViewerPage from '@/pages/public/PlaylistViewerPage';
 import PlaylistManagementPage from '@/pages/media/PlaylistManagementPage';
 import MyStatsPage from '@/pages/public/MyStatsPage';
 import MySettingsPage from '@/pages/public/MySettingsPage';
+import VolunteerChatPage from '@/pages/volunteer/VolunteerChatPage';
 import PricingPage from '@/pages/public/PricingPage';
 import ShopPage from '@/pages/public/ShopPage';
 import DonatePage from '@/pages/public/DonatePage';
@@ -235,6 +239,7 @@ export default function App() {
               <Route path="/volunteer/activity" element={<MyActivityPage />} />
               <Route path="/volunteer/shifts" element={<VolunteerShiftsPage />} />
               <Route path="/volunteer/routes" element={<MyRoutesPage />} />
+              <Route path="/volunteer/chat" element={<VolunteerChatPage />} />
             </Route>
 
             {/* Redirect old canvass routes to map with query param */}
@@ -412,6 +417,30 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
                     <ExcalidrawPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="services/vaultwarden"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <VaultwardenPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="services/rocketchat"
+                element={
+                  <ProtectedRoute>
+                    <RocketChatPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="services/gancio"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <GancioPage />
                   </ProtectedRoute>
                 }
               />

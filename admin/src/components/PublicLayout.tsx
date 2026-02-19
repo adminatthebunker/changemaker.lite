@@ -109,6 +109,17 @@ export default function PublicLayout() {
   const footerText = settings?.footerText ?? 'Powered by Changemaker Lite';
   const logoUrl = settings?.organizationLogoUrl;
 
+  // Resolve Gancio URL — subdomain in production, direct port in dev
+  const gancioUrl = (() => {
+    const host = window.location.hostname;
+    if (host !== 'localhost' && host.includes('.')) {
+      const protocol = window.location.protocol;
+      const baseDomain = host.split('.').slice(-2).join('.');
+      return `${protocol}//events.${baseDomain}`;
+    }
+    return `http://localhost:8092`;
+  })();
+
   // Dynamic document title + favicon for public pages
   useEffect(() => {
     if (!settings) return;
@@ -191,6 +202,9 @@ export default function PublicLayout() {
                       <NavLink to="/shifts" icon={<CalendarOutlined />} label="Shifts" active={activeRoute === '/shifts'} />
                     </>
                   )}
+                  {settings?.enableEvents !== false && (
+                    <NavExternalLink href={gancioUrl} icon={<CalendarOutlined />} label="Events" />
+                  )}
                   {settings?.enableMediaFeatures !== false && (
                     <NavLink to="/gallery" icon={<PlayCircleOutlined />} label="Gallery" active={activeRoute === '/gallery'} />
                   )}
@@ -237,6 +251,12 @@ export default function PublicLayout() {
                 <Link to="/map" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12 }}>Map</Link>
                 {' • '}
                 <Link to="/shifts" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12 }}>Shifts</Link>
+              </>
+            )}
+            {settings?.enableEvents !== false && (
+              <>
+                {' • '}
+                <a href={gancioUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12 }}>Events</a>
               </>
             )}
             {settings?.enableMediaFeatures !== false && (
@@ -310,6 +330,24 @@ export default function PublicLayout() {
                 <span>{item.label}</span>
               </Link>
             ))}
+            {settings?.enableEvents !== false && (
+              <a
+                href={gancioUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setDrawerOpen(false)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 10,
+                  padding: '12px 24px',
+                  color: 'rgba(255,255,255,0.85)',
+                  textDecoration: 'none', fontSize: 15,
+                  borderRadius: 4,
+                }}
+              >
+                <CalendarOutlined />
+                <span>Events</span>
+              </a>
+            )}
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', margin: '8px 24px' }} />
             {isAuthenticated ? (
               <span

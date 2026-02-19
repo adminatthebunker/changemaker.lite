@@ -27,6 +27,7 @@ import shiftSeriesRouter from './modules/map/shifts/shift-series.routes';
 import { mapSettingsRouter } from './modules/map/settings/settings.routes';
 import { qrRouter } from './modules/qr/qr.routes';
 import { listmonkRouter } from './modules/listmonk/listmonk.routes';
+import { listmonkWebhookRouter } from './modules/listmonk/listmonk-webhook.routes';
 import { pagesPublicRouter } from './modules/pages/pages-public.routes';
 import { pagesAdminRouter } from './modules/pages/pages-admin.routes';
 import { blocksRouter } from './modules/pages/blocks.routes';
@@ -34,9 +35,12 @@ import { docsRouter } from './modules/docs/docs.routes';
 import { servicesRouter } from './modules/services/services.routes';
 import { siteSettingsRouter } from './modules/settings/settings.routes';
 import { canvassVolunteerRouter, canvassAdminRouter } from './modules/map/canvass/canvass.routes';
+import { canvassExportRouter } from './modules/map/canvass/canvass-export.routes';
 import { trackingVolunteerRouter, trackingAdminRouter } from './modules/map/tracking/tracking.routes';
 import { geocodingRouter } from './modules/map/geocoding/geocoding.routes';
 import { pangolinRouter } from './modules/pangolin/pangolin.routes';
+import { rocketchatRouter } from './modules/rocketchat/rocketchat.routes';
+import { rocketchatWebhookService } from './services/rocketchat-webhook.service';
 import { narImportRouter } from './modules/map/locations/nar-import.routes';
 import { areaImportRouter } from './modules/map/locations/area-import.routes';
 import emailTemplatesRouter from './modules/email-templates/email-templates-admin.routes';
@@ -45,6 +49,7 @@ import { dashboardRouter } from './modules/dashboard/dashboard.routes';
 import { initEncryption } from './utils/crypto';
 import { emailService } from './services/email.service';
 import { emailQueueService } from './services/email-queue.service';
+import { notificationQueueService } from './services/notification-queue.service';
 import { geocodeQueueService } from './services/geocode-queue.service';
 import { startProxy, stopProxy } from './services/listmonk-proxy.service';
 import { pagesService } from './modules/pages/pages.service';
@@ -167,6 +172,7 @@ app.use('/api/map/shifts', shiftsAdminRouter);           // Admin shift CRUD (au
 app.use('/api/map/geocoding', geocodingRouter);          // Geocoding search (MAP_ADMIN+)
 app.use('/api/map/settings', mapSettingsRouter);         // Map settings (public GET, auth PUT)
 app.use('/api/qr', qrRouter);                           // QR code generation (public)
+app.use('/api/listmonk', listmonkWebhookRouter);         // Listmonk webhook (shared secret, no JWT)
 app.use('/api/listmonk', listmonkRouter);               // Listmonk newsletter sync (SUPER_ADMIN)
 app.use('/api/email-templates', emailTemplatesRouter);  // Email template management (ADMIN roles)
 app.use('/api/pages', pagesPublicRouter);                // Public landing pages (no auth)
@@ -176,10 +182,12 @@ app.use('/api/docs', docsRouter);                        // Docs status + config
 app.use('/api/services', servicesRouter);                // Platform services status (SUPER_ADMIN)
 app.use('/api/map/canvass', canvassVolunteerRouter);       // Volunteer canvass routes (auth required)
 app.use('/api/map/canvass', canvassAdminRouter);          // Admin canvass routes (MAP_ADMIN+)
+app.use('/api/map/canvass', canvassExportRouter);        // Canvass-to-campaign export (admin roles)
 app.use('/api/map/tracking', trackingVolunteerRouter);    // Volunteer GPS tracking (auth required)
 app.use('/api/map/tracking', trackingAdminRouter);        // Admin GPS tracking (MAP_ADMIN+)
 app.use('/api/settings', siteSettingsRouter);              // Site settings (public GET, SUPER_ADMIN PUT)
 app.use('/api/pangolin', pangolinRouter);                  // Pangolin tunnel management (SUPER_ADMIN)
+app.use('/api/rocketchat', rocketchatRouter);              // Rocket.Chat SSO + status (auth required)
 app.use('/api/observability', observabilityRouter);        // Observability / monitoring (SUPER_ADMIN)
 app.use('/api/dashboard', dashboardRouter);                  // Dashboard summary (ADMIN roles)
 app.use('/api/payments', paymentsPublicRouter);              // Public payment routes (plans, checkout, my subscription)
@@ -210,6 +218,7 @@ async function start() {
     await emailService.rebuildTransporter();
 
     emailQueueService.startWorker();
+    notificationQueueService.startWorker();
     geocodeQueueService.startWorker();
     startProxy();
 
@@ -238,6 +247,9 @@ async function start() {
     // Clean old docs analytics data on startup + daily (90-day retention)
     docsAnalyticsService.cleanupOldData(90).catch(() => {});
     setInterval(() => docsAnalyticsService.cleanupOldData(90).catch(() => {}), 24 * 60 * 60 * 1000);
+
+    // Setup Rocket.Chat notification channels (non-blocking)
+    rocketchatWebhookService.setupChannels().catch(() => {});
 
     // Sync MkDocs overrides on startup
     pagesService.syncOverrides()
@@ -283,6 +295,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
     logger.info(`${signal} received, shutting down...`);
     await stopProxy();
     await emailQueueService.close();
+    await notificationQueueService.close();
     await geocodeQueueService.close();
     await prisma.$disconnect();
     redis.disconnect();

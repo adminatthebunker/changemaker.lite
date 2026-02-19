@@ -26,6 +26,7 @@ import {
   LinkOutlined,
   EyeOutlined,
   QuestionCircleOutlined,
+  ExportOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
@@ -40,8 +41,10 @@ import type {
   CampaignsListParams,
   CreateCampaignPayload,
   UpdateCampaignPayload,
+  Cut,
 } from '@/types/api';
 import CampaignEmailsDrawer from '@/pages/CampaignEmailsDrawer';
+import ExportContactsModal from '@/components/canvass/ExportContactsModal';
 
 const { TextArea } = Input;
 
@@ -86,6 +89,9 @@ export default function CampaignsPage() {
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
   const [emailsDrawerOpen, setEmailsDrawerOpen] = useState(false);
   const [emailsCampaign, setEmailsCampaign] = useState<Campaign | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportCampaignId, setExportCampaignId] = useState<string | undefined>();
+  const [cuts, setCuts] = useState<Cut[]>([]);
   const [createForm] = Form.useForm();
   const [editForm] = Form.useForm();
 
@@ -168,6 +174,16 @@ export default function CampaignsPage() {
       message.error('Failed to delete campaign');
     }
   };
+
+  const openExport = useCallback((campaignId: string) => {
+    setExportCampaignId(campaignId);
+    setExportOpen(true);
+    if (cuts.length === 0) {
+      api.get('/map/cuts', { params: { limit: 100 } })
+        .then(({ data }) => setCuts(data.cuts ?? data))
+        .catch(() => {});
+    }
+  }, [cuts.length]);
 
   const openEdit = (campaign: Campaign) => {
     setEditingCampaign(campaign);
@@ -285,6 +301,14 @@ export default function CampaignsPage() {
                 setEmailsCampaign(record);
                 setEmailsDrawerOpen(true);
               }}
+            />
+          </Tooltip>
+          <Tooltip title="Target from canvass">
+            <Button
+              type="link"
+              size="small"
+              icon={<ExportOutlined />}
+              onClick={() => openExport(record.id)}
             />
           </Tooltip>
           <Tooltip title="Edit campaign">
@@ -518,6 +542,14 @@ export default function CampaignsPage() {
           setEmailsDrawerOpen(false);
           setEmailsCampaign(null);
         }}
+      />
+
+      {/* Export Canvass Contacts Modal */}
+      <ExportContactsModal
+        open={exportOpen}
+        onClose={() => { setExportOpen(false); setExportCampaignId(undefined); }}
+        cuts={cuts}
+        preselectedCampaignId={exportCampaignId}
       />
     </>
   );

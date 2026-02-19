@@ -77,6 +77,17 @@ else
   echo "  [WARN] Container ${PG_CONTAINER} not running, skipping V2 DB dump."
 fi
 
+# --- 1b. Gancio PostgreSQL Dump (shared PostgreSQL, separate database) ---
+echo "[1b/4] Dumping Gancio PostgreSQL (gancio)..."
+if docker ps --format '{{.Names}}' | grep -q "^${PG_CONTAINER}$"; then
+  docker exec "$PG_CONTAINER" pg_dump -U "$PG_USER" -d gancio --no-owner --no-acl \
+    | gzip > "${BACKUP_PATH}/gancio-postgres.sql.gz" 2>/dev/null \
+    && echo "  -> gancio-postgres.sql.gz ($(du -h "${BACKUP_PATH}/gancio-postgres.sql.gz" | cut -f1))" \
+    || echo "  [INFO] Gancio database not found, skipping."
+else
+  echo "  [INFO] V2 PostgreSQL not running, skipping Gancio dump."
+fi
+
 # --- 2. Listmonk PostgreSQL Dump (optional) ---
 echo "[2/4] Dumping Listmonk PostgreSQL (${LISTMONK_PG_DB})..."
 if docker ps --format '{{.Names}}' | grep -q "^${LISTMONK_PG_CONTAINER}$"; then
@@ -165,6 +176,19 @@ for old in "${BACKUP_DIR}"/changemaker-v2-backup-*.tar.gz; do
 done
 echo "  Deleted ${DELETED} old backup(s)."
 echo ""
+
+# --- Push metrics to Bunker Ops (if enabled) ---
+if [ "${BUNKER_OPS_ENABLED:-false}" = "true" ] && [ -n "${BUNKER_OPS_REMOTE_WRITE_URL:-}" ]; then
+  METRIC_TIMESTAMP=$(date +%s)
+  BACKUP_SIZE=$(stat --printf='%s' "$ARCHIVE_FILE" 2>/dev/null || stat -f '%z' "$ARCHIVE_FILE" 2>/dev/null || echo 0)
+  INSTANCE="${INSTANCE_LABEL:-${DOMAIN:-unknown}}"
+  curl -sf -X POST "${BUNKER_OPS_REMOTE_WRITE_URL}" \
+    --data-binary "cm_backup_last_success_timestamp{instance=\"${INSTANCE}\"} ${METRIC_TIMESTAMP}
+cm_backup_size_bytes{instance=\"${INSTANCE}\"} ${BACKUP_SIZE}" \
+    && echo "Pushed backup metrics to Bunker Ops." \
+    || echo "[WARN] Failed to push backup metrics to Bunker Ops."
+  echo ""
+fi
 
 echo "=========================================="
 echo "  Backup complete!"

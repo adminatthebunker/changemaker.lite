@@ -1,0 +1,12 @@
+{{ORGANIZATION_NAME}} — New Response Submitted
+
+A new response has been submitted to the response wall and is awaiting moderation:
+
+Campaign: {{CAMPAIGN_TITLE}}
+Representative: {{REPRESENTATIVE_NAME}}
+Response Type: {{RESPONSE_TYPE}}
+Submitted By: {{SUBMITTER_NAME}}
+
+Review responses: {{ADMIN_URL}}
+
+— {{ORGANIZATION_NAME}}

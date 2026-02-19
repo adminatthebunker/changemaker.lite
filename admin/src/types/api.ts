@@ -1005,6 +1005,9 @@ export interface ServicesStatus {
   miniqr: { online: boolean; url: string };
   excalidraw: { online: boolean; url: string };
   homepage: { online: boolean; url: string };
+  vaultwarden: { online: boolean; url: string };
+  rocketchat: { online: boolean; url: string };
+  gancio: { online: boolean; url: string };
 }
 
 export interface ServicesConfig {
@@ -1039,6 +1042,15 @@ export interface ServicesConfig {
   // Homepage (service dashboard)
   homepagePort: number;
   homepageSubdomain: string;
+  // Vaultwarden (password manager)
+  vaultwardenPort: number;
+  vaultwardenSubdomain: string;
+  // Rocket.Chat (team chat)
+  rocketchatPort: number;
+  rocketchatSubdomain: string;
+  // Gancio (event management)
+  gancioPort: number;
+  gancioSubdomain: string;
 }
 
 // --- Site Settings ---
@@ -1088,6 +1100,16 @@ export interface SiteSettings {
   enableMediaFeatures: boolean;
   enablePayments: boolean;
   enableGalleryAds: boolean;
+  enableChat: boolean;
+  enableEvents: boolean;
+  // Notification settings
+  notifyAdminShiftSignup: boolean;
+  notifyAdminResponseSubmitted: boolean;
+  notifyAdminSignRequested: boolean;
+  notifyAdminShiftCancellation: boolean;
+  notifyVolunteerSessionSummary: boolean;
+  notifyVolunteerCancellation: boolean;
+  notifyVolunteerShiftReminder: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -1691,6 +1713,96 @@ export interface ApiMetrics {
   topRoutes: { method: string; route: string; count: number }[];
   slowRoutes: { method: string; route: string; p95Ms: number }[];
   statusBreakdown: { status: string; count: number }[];
+}
+
+// --- Canvass Export ---
+
+export interface ExportContactsPreviewResult {
+  totalContacts: number;
+  contactsWithEmail: number;
+  byCut: { cutId: string; cutName: string; contacts: number; withEmail: number }[];
+  byOutcome: Record<string, number>;
+  bySupportLevel: Record<string, number>;
+}
+
+export interface ExportContactsResult {
+  created: number;
+  skippedDuplicate: number;
+  skippedNoEmail: number;
+  campaignId: string;
+  campaignTitle: string;
+}
+
+export interface CutCampaignAnalytics {
+  cutId: string;
+  cutName: string;
+  totalAddresses: number;
+  visitedAddresses: number;
+  completionPct: number;
+  addressesWithEmail: number;
+  supportBreakdown: Record<string, number>;
+}
+
+// --- Dashboard Activity Feed ---
+
+export interface ActivityItem {
+  id: string;
+  type: 'shift_signup' | 'response_submitted' | 'canvass_completed' | 'email_sent' | 'user_created';
+  module: 'map' | 'influence' | 'users';
+  title: string;
+  description: string;
+  timestamp: string;
+}
+
+export interface ActivityFeedResult {
+  items: ActivityItem[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+// --- Dashboard Connectivity ---
+
+export interface ConnectivityStatus {
+  smtp: boolean;
+  listmonk: boolean;
+  rocketchat: boolean;
+  gancio: boolean;
+}
+
+// --- Dashboard Today Events (Gancio) ---
+
+export interface TodayEvent {
+  id: number;
+  title: string;
+  description: string;
+  placeName: string;
+  startTime: string;
+  endTime: string | null;
+  tags: string[];
+}
+
+export interface TodayEventsResult {
+  enabled: boolean;
+  events: TodayEvent[];
+  total: number;
+}
+
+// --- Dashboard Chat Summary (Rocket.Chat) ---
+
+export interface ChatMessage {
+  id: string;
+  channel: string;
+  username: string;
+  text: string;
+  timestamp: string;
+  isBot: boolean;
+}
+
+export interface ChatSummaryResult {
+  enabled: boolean;
+  messages: ChatMessage[];
+  unreadChannels: number;
 }
 
 // --- Dashboard Time-Series ---

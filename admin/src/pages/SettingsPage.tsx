@@ -501,6 +501,89 @@ export default function SettingsPage() {
           <Form.Item label="Enable Gallery Ads" name="enableGalleryAds" valuePropName="checked" extra="Promotional cards inserted into the public video gallery">
             <Switch />
           </Form.Item>
+          <Form.Item label="Enable Team Chat" name="enableChat" valuePropName="checked" extra="Rocket.Chat integration for team coordination (requires rocketchat container)">
+            <Switch />
+          </Form.Item>
+          <Form.Item label="Enable Events" name="enableEvents" valuePropName="checked" extra="Gancio event calendar integration (requires gancio container)">
+            <Switch />
+          </Form.Item>
+        </div>
+      ),
+    },
+    {
+      key: 'notifications',
+      label: 'Notifications',
+      children: (
+        <div style={{ maxWidth: 600 }}>
+          <Alert
+            type="info"
+            message="Control which automated email notifications are sent. Disabling a notification stops future emails but does not affect existing queued jobs."
+            showIcon
+            style={{ marginBottom: 24 }}
+          />
+          <Text strong style={{ fontSize: 15 }}>Admin Alerts</Text>
+          <Divider style={{ margin: '12px 0' }} />
+          <Form.Item
+            label="New Shift Signup"
+            name="notifyAdminShiftSignup"
+            valuePropName="checked"
+            extra="Notify admins when a volunteer signs up for a shift"
+          >
+            <Switch />
+          </Form.Item>
+          <Form.Item
+            label="Response Wall Submission"
+            name="notifyAdminResponseSubmitted"
+            valuePropName="checked"
+            extra="Notify admins when a new response is submitted for moderation"
+          >
+            <Switch />
+          </Form.Item>
+          <Form.Item
+            label="Sign Request"
+            name="notifyAdminSignRequested"
+            valuePropName="checked"
+            extra="Notify admins when a resident requests a yard sign during canvassing"
+          >
+            <Switch />
+          </Form.Item>
+          <Form.Item
+            label="Shift Cancellation"
+            name="notifyAdminShiftCancellation"
+            valuePropName="checked"
+            extra="Notify admins when a volunteer cancels their shift signup"
+          >
+            <Switch />
+          </Form.Item>
+
+          <Divider />
+
+          <Text strong style={{ fontSize: 15 }}>Volunteer Emails</Text>
+          <Divider style={{ margin: '12px 0' }} />
+          <Form.Item
+            label="Canvass Session Summary"
+            name="notifyVolunteerSessionSummary"
+            valuePropName="checked"
+            extra="Send volunteers a summary email after completing a canvassing session"
+          >
+            <Switch />
+          </Form.Item>
+          <Form.Item
+            label="Signup Cancellation"
+            name="notifyVolunteerCancellation"
+            valuePropName="checked"
+            extra="Send volunteers a confirmation when their shift signup is cancelled"
+          >
+            <Switch />
+          </Form.Item>
+          <Form.Item
+            label="24h Pre-Shift Reminder"
+            name="notifyVolunteerShiftReminder"
+            valuePropName="checked"
+            extra="Send volunteers a reminder email 24 hours before their shift"
+          >
+            <Switch />
+          </Form.Item>
         </div>
       ),
     },

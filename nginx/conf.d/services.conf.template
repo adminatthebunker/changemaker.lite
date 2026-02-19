@@ -183,6 +183,65 @@ server {
     }
 }
 
+# Vaultwarden (password manager) — allows iframe embedding from admin
+server {
+    listen 80;
+    server_name vault.${DOMAIN};
+    add_header Content-Security-Policy "frame-ancestors 'self' app.${DOMAIN}" always;
+
+    location / {
+        set $upstream_vaultwarden http://vaultwarden-changemaker:80;
+        proxy_pass $upstream_vaultwarden;
+        proxy_hide_header X-Frame-Options;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_http_version 1.1;
+    }
+}
+
+# Rocket.Chat (team chat) — allows iframe embedding from admin (app.${DOMAIN})
+server {
+    listen 80;
+    server_name chat.${DOMAIN};
+    add_header Content-Security-Policy "frame-ancestors 'self' app.${DOMAIN}" always;
+
+    location / {
+        set $upstream_rocketchat http://rocketchat-changemaker:3000;
+        proxy_pass $upstream_rocketchat;
+        proxy_hide_header X-Frame-Options;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # WebSocket support (critical for RC real-time messaging)
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_http_version 1.1;
+        client_max_body_size 100m;
+    }
+}
+
+# Gancio (event management) — allows iframe embedding from admin (app.${DOMAIN})
+server {
+    listen 80;
+    server_name events.${DOMAIN};
+    add_header Content-Security-Policy "frame-ancestors 'self' app.${DOMAIN}" always;
+
+    location / {
+        set $upstream_gancio http://gancio-changemaker:13120;
+        proxy_pass $upstream_gancio;
+        proxy_hide_header X-Frame-Options;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
 # --- Embed proxy ports (for iframe embedding without DNS/subdomain) ---
 # These listen on dedicated ports so the admin GUI can iframe services via
 # localhost:PORT, bypassing X-Frame-Options without needing *.localhost DNS.
@@ -391,6 +450,58 @@ server {
     location / {
         set $upstream_homepage http://homepage-changemaker:3000;
         proxy_pass $upstream_homepage;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Content-Security-Policy;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+# Vaultwarden embed proxy (port 8890)
+server {
+    listen 8890;
+    location / {
+        set $upstream_vaultwarden http://vaultwarden-changemaker:80;
+        proxy_pass $upstream_vaultwarden;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Content-Security-Policy;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_http_version 1.1;
+    }
+}
+
+# Rocket.Chat embed proxy (port 8891)
+server {
+    listen 8891;
+    location / {
+        set $upstream_rocketchat http://rocketchat-changemaker:3000;
+        proxy_pass $upstream_rocketchat;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Content-Security-Policy;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_http_version 1.1;
+        client_max_body_size 100m;
+    }
+}
+
+# Gancio embed proxy (port 8892)
+server {
+    listen 8892;
+    location / {
+        set $upstream_gancio http://gancio-changemaker:13120;
+        proxy_pass $upstream_gancio;
         proxy_hide_header X-Frame-Options;
         proxy_hide_header Content-Security-Policy;
         proxy_set_header Host $host;

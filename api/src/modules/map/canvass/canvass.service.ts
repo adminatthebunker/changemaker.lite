@@ -7,6 +7,11 @@ import { recordLocationQuery } from '../../../utils/metrics';
 import { isPointInPolygon, parseGeoJsonPolygon } from '../../../utils/spatial';
 import { calculateWalkingRoute } from './canvass-route.service';
 import { recordCanvassVisit, setActiveCanvassSessions } from '../../../utils/metrics';
+import { notificationQueueService } from '../../../services/notification-queue.service';
+import { getAdminEmailsByRole, isNotificationEnabled } from '../../../services/notification.helper';
+import { env } from '../../../config/env';
+import { rocketchatWebhookService } from '../../../services/rocketchat-webhook.service';
+import { listmonkEventSyncService } from '../../../services/listmonk-event-sync.service';
 import type {
   RecordVisitInput,
   BulkRecordVisitInput,
@@ -236,6 +241,90 @@ export const canvassService = {
 
     // Recalculate cut completion percentage
     await this.recalculateCutCompletion(session.cutId);
+
+    // Notify Rocket.Chat
+    try {
+      const [rcUser, rcCut, rcVisitCount] = await Promise.all([
+        prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } }),
+        prisma.cut.findUnique({ where: { id: session.cutId }, select: { name: true } }),
+        prisma.canvassVisit.count({ where: { sessionId } }),
+      ]);
+      rocketchatWebhookService.onCanvassSessionCompleted({
+        userName: rcUser?.name || rcUser?.email || 'Unknown',
+        visitCount: rcVisitCount,
+        cutName: rcCut?.name || undefined,
+      }).catch(() => {});
+    } catch { /* non-critical */ }
+
+    // Notification: volunteer session summary
+    try {
+      if (await isNotificationEnabled('notifyVolunteerSessionSummary')) {
+        const [user, cut, visitCount, outcomeGroups, trackingSession] = await Promise.all([
+          prisma.user.findUnique({ where: { id: userId }, select: { email: true, name: true } }),
+          prisma.cut.findUnique({ where: { id: session.cutId }, select: { name: true } }),
+          prisma.canvassVisit.count({ where: { sessionId } }),
+          prisma.canvassVisit.groupBy({ by: ['outcome'], where: { sessionId }, _count: true }),
+          prisma.trackingSession.findFirst({
+            where: { userId, canvassSessionId: sessionId },
+            select: { totalDistanceM: true },
+          }),
+        ]);
+
+        if (user && visitCount > 0) {
+          const durationMs = updated.endedAt
+            ? updated.endedAt.getTime() - session.startedAt.getTime()
+            : 0;
+          const durationMinutes = Math.round(durationMs / 60000);
+          const distanceKm = trackingSession?.totalDistanceM
+            ? Number(trackingSession.totalDistanceM) / 1000
+            : 0;
+
+          const outcomeBreakdown: Record<string, number> = {};
+          for (const row of outcomeGroups) {
+            outcomeBreakdown[row.outcome] = row._count;
+          }
+
+          await notificationQueueService.enqueue({
+            type: 'volunteer-session-summary',
+            volunteerEmail: user.email,
+            volunteerName: user.name || user.email,
+            cutName: cut?.name || 'Unknown area',
+            sessionDate: session.startedAt.toLocaleDateString('en-CA', {
+              weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+            }),
+            visitCount,
+            durationMinutes,
+            distanceKm,
+            outcomeBreakdown,
+          });
+        }
+      }
+    } catch (err) {
+      logger.error('Failed to enqueue session summary notification:', err);
+    }
+
+    // Listmonk event sync — add canvasser to subscribers
+    try {
+      const [syncUser, syncCut, syncVisitCount, syncOutcomes] = await Promise.all([
+        prisma.user.findUnique({ where: { id: userId }, select: { email: true, name: true } }),
+        prisma.cut.findUnique({ where: { id: session.cutId }, select: { name: true } }),
+        prisma.canvassVisit.count({ where: { sessionId } }),
+        prisma.canvassVisit.groupBy({ by: ['outcome'], where: { sessionId }, _count: true }),
+      ]);
+      if (syncUser) {
+        const outcomes: Record<string, number> = {};
+        for (const row of syncOutcomes) {
+          outcomes[row.outcome] = row._count;
+        }
+        listmonkEventSyncService.onCanvassSessionCompleted({
+          email: syncUser.email,
+          name: syncUser.name || syncUser.email,
+          cutName: syncCut?.name || 'Unknown',
+          visitCount: syncVisitCount,
+          outcomes,
+        }).catch(() => {});
+      }
+    } catch { /* non-critical */ }
 
     return updated;
   },
@@ -548,6 +637,36 @@ export const canvassService = {
     }
 
     recordCanvassVisit(data.outcome);
+
+    // Notification: sign request alert for admins
+    if (data.signRequested) {
+      try {
+        if (await isNotificationEnabled('notifyAdminSignRequested')) {
+          const adminEmails = await getAdminEmailsByRole([UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN]);
+          if (adminEmails.length > 0) {
+            const [volunteer, shift] = await Promise.all([
+              prisma.user.findUnique({ where: { id: userId }, select: { name: true } }),
+              data.shiftId ? prisma.shift.findUnique({ where: { id: data.shiftId }, select: { title: true } }) : null,
+            ]);
+
+            const addressStr = visit.address?.location?.address || 'Unknown address';
+            const adminUrl = `${env.ADMIN_URL || 'http://localhost:3000'}/app/canvass/dashboard`;
+
+            await notificationQueueService.enqueue({
+              type: 'admin-sign-requested',
+              adminEmails,
+              volunteerName: volunteer?.name || 'Unknown',
+              address: addressStr,
+              shiftTitle: shift?.title || 'No shift',
+              signSize: data.signSize || '',
+              adminUrl,
+            });
+          }
+        }
+      } catch (err) {
+        logger.error('Failed to enqueue sign request notification:', err);
+      }
+    }
 
     return visit;
   },

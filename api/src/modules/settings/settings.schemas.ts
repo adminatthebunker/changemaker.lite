@@ -49,6 +49,17 @@ export const updateSiteSettingsSchema = z.object({
   enableMediaFeatures: z.boolean().optional(),
   enablePayments: z.boolean().optional(),
   enableGalleryAds: z.boolean().optional(),
+  enableChat: z.boolean().optional(),
+  enableEvents: z.boolean().optional(),
+
+  // Notification settings
+  notifyAdminShiftSignup: z.boolean().optional(),
+  notifyAdminResponseSubmitted: z.boolean().optional(),
+  notifyAdminSignRequested: z.boolean().optional(),
+  notifyAdminShiftCancellation: z.boolean().optional(),
+  notifyVolunteerSessionSummary: z.boolean().optional(),
+  notifyVolunteerCancellation: z.boolean().optional(),
+  notifyVolunteerShiftReminder: z.boolean().optional(),
 });
 
 export type UpdateSiteSettingsInput = z.infer<typeof updateSiteSettingsSchema>;
