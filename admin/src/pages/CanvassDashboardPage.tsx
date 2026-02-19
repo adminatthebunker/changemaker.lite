@@ -29,6 +29,7 @@ import AdminLiveMap from '@/components/canvass/AdminLiveMap';
 import HistoricalRoutesDrawer from '@/components/canvass/HistoricalRoutesDrawer';
 import ExportContactsModal from '@/components/canvass/ExportContactsModal';
 import CutCampaignAnalyticsCard from '@/components/canvass/CutCampaignAnalyticsCard';
+import CanvassTrendsCard from '@/components/canvass/CanvassTrendsCard';
 
 export default function CanvassDashboardPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
@@ -349,6 +350,11 @@ export default function CanvassDashboardPage() {
           </Col>
         </Row>
       )}
+
+      {/* Outcome Trends */}
+      <div style={{ marginTop: 16, padding: isMobile ? '0' : undefined }}>
+        <CanvassTrendsCard />
+      </div>
 
       {/* Historical Routes Drawer */}
       <HistoricalRoutesDrawer

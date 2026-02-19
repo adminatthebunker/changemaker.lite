@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
-import { Input, Select, theme, Grid } from 'antd';
-import { SearchOutlined } from '@ant-design/icons';
+import { Input, Select, Button, theme, Grid } from 'antd';
+import { SearchOutlined, SendOutlined } from '@ant-design/icons';
+import { useSettingsStore } from '@/stores/settings.store';
 
 const { useBreakpoint } = Grid;
 
@@ -12,6 +13,7 @@ export default function MediaBottomNav() {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { settings } = useSettingsStore();
 
   // Initialize from URL params
   const [searchInput, setSearchInput] = useState(searchParams.get('search') || '');
@@ -75,6 +77,17 @@ export default function MediaBottomNav() {
         zIndex: 1000,
       }}
     >
+      {isMobile && settings?.enableInfluence !== false && (
+        <Button
+          type="text"
+          size="small"
+          icon={<SendOutlined />}
+          onClick={() => navigate('/campaigns')}
+          style={{ color: token.colorTextSecondary, flexShrink: 0 }}
+        >
+          {!isShorts && 'Action'}
+        </Button>
+      )}
       <Input
         placeholder="Search videos..."
         prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}

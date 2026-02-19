@@ -127,6 +127,7 @@ services:
       - ${MEDIA_ROOT:-./media}:/media:ro
       - ${MEDIA_ROOT:-./media}/local/inbox:/media/local/inbox:rw
       - ${MEDIA_ROOT:-./media}/local/thumbnails:/media/local/thumbnails:rw
+      - ${MEDIA_ROOT:-./media}/local/photos:/media/local/photos:rw
       - ${MEDIA_ROOT:-./media}/public:/media/public:rw
     depends_on:
       v2-postgres:

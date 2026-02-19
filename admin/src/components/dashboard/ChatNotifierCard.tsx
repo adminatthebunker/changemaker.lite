@@ -31,28 +31,28 @@ function ChatRow({ message }: { message: ChatMessage }) {
     <Tooltip title={dayjs(message.timestamp).format('MMM D, h:mm A')} placement="left">
       <Flex
         align="center"
-        gap={4}
+        gap={6}
         style={{
-          padding: '3px 0',
+          padding: '5px 0',
           borderBottom: '1px solid rgba(255,255,255,0.04)',
-          lineHeight: 1.3,
+          lineHeight: 1.4,
         }}
       >
         {message.isBot
-          ? <RobotOutlined style={{ fontSize: 10, color: '#1890ff', flexShrink: 0 }} />
-          : <UserOutlined style={{ fontSize: 10, color: '#666', flexShrink: 0 }} />
+          ? <RobotOutlined style={{ fontSize: 13, color: '#1890ff', flexShrink: 0 }} />
+          : <UserOutlined style={{ fontSize: 13, color: '#666', flexShrink: 0 }} />
         }
-        <Text strong style={{ fontSize: 11, flexShrink: 0 }}>{message.username}</Text>
+        <Text strong style={{ fontSize: 13, flexShrink: 0 }}>{message.username}</Text>
         <Tag
           color={CHANNEL_COLORS[message.channel] || 'default'}
-          style={{ fontSize: 9, margin: 0, padding: '0 3px', lineHeight: '16px', flexShrink: 0 }}
+          style={{ fontSize: 11, margin: 0, padding: '0 4px', lineHeight: '18px', flexShrink: 0 }}
         >
           #{message.channel}
         </Tag>
         <Text
           type="secondary"
           style={{
-            fontSize: 11,
+            fontSize: 13,
             flex: 1,
             minWidth: 0,
             overflow: 'hidden',
@@ -62,7 +62,7 @@ function ChatRow({ message }: { message: ChatMessage }) {
         >
           {cleanText}
         </Text>
-        <Text type="secondary" style={{ fontSize: 9, flexShrink: 0, whiteSpace: 'nowrap' }}>
+        <Text type="secondary" style={{ fontSize: 11, flexShrink: 0, whiteSpace: 'nowrap' }}>
           {dayjs(message.timestamp).fromNow(true)}
         </Text>
       </Flex>
@@ -96,24 +96,23 @@ export default function ChatNotifierCard() {
 
   return (
     <Card
-      title={<span style={{ fontSize: 13 }}><MessageOutlined style={{ marginRight: 5 }} />Team Chat</span>}
+      title={<span style={{ fontSize: 14 }}><MessageOutlined style={{ marginRight: 6, fontSize: 15 }} />Team Chat</span>}
       size="small"
       extra={
-        <Button type="text" size="small" icon={<ReloadOutlined spin={loading} style={{ fontSize: 11 }} />} onClick={fetchChat} />
+        <Button type="text" size="small" icon={<ReloadOutlined spin={loading} style={{ fontSize: 13 }} />} onClick={fetchChat} />
       }
-      styles={{ body: { padding: '4px 12px 6px' } }}
-      style={{ height: '100%' }}
+      styles={{ body: { padding: '6px 14px 8px' } }}
     >
       {loading && !result ? (
-        <div style={{ textAlign: 'center', padding: 8 }}><Spin size="small" /></div>
+        <div style={{ textAlign: 'center', padding: 12 }}><Spin size="small" /></div>
       ) : result && result.messages.length > 0 ? (
-        <div style={{ maxHeight: 240, overflowY: 'auto' }}>
+        <div>
           {result.messages.map(msg => (
             <ChatRow key={msg.id} message={msg} />
           ))}
         </div>
       ) : (
-        <Text type="secondary" style={{ fontSize: 11, display: 'block', padding: '6px 0' }}>No recent messages</Text>
+        <Text type="secondary" style={{ fontSize: 13, display: 'block', padding: '8px 0' }}>No recent messages</Text>
       )}
     </Card>
   );

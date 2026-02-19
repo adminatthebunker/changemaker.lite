@@ -205,3 +205,15 @@ export interface VolunteerSummary {
   sessions: number;
   lastActive: string | null;
 }
+
+// --- Outcome Trends ---
+
+export type CanvassOutcomeTrendPoint = { date: string } & Partial<Record<VisitOutcome, number>>;
+
+export interface CanvassOutcomeTrendsData {
+  granularity: 'day' | 'week';
+  dateFrom: string;
+  dateTo: string;
+  series: CanvassOutcomeTrendPoint[];
+  totals: Partial<Record<VisitOutcome, number>>;
+}

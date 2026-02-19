@@ -17,7 +17,7 @@ export type UserRole = 'SUPER_ADMIN' | 'INFLUENCE_ADMIN' | 'MAP_ADMIN' | 'USER' 
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'EXPIRED' | 'PENDING_VERIFICATION' | 'PENDING_APPROVAL';
 
-export type CreatedVia = 'ADMIN' | 'PUBLIC_SHIFT_SIGNUP' | 'STANDARD' | 'SELF_REGISTRATION';
+export type CreatedVia = 'ADMIN' | 'PUBLIC_SHIFT_SIGNUP' | 'STANDARD' | 'SELF_REGISTRATION' | 'QUICK_JOIN_INVITE';
 
 export interface User {
   id: string;
@@ -2011,4 +2011,88 @@ export interface ActivityTrendsData {
   dateFrom: string;
   dateTo: string;
   series: Array<{ date: string; emails: number; responses: number }>;
+}
+
+// --- Dashboard Top Videos ---
+
+export interface DashboardTopVideo {
+  id: number;
+  title: string | null;
+  filename: string;
+  viewCount: number;
+  commentCount: number;
+  upvoteCount: number;
+  durationSeconds: number | null;
+  isPublished: boolean;
+}
+
+export interface DashboardTopVideosResult {
+  enabled: boolean;
+  videos: DashboardTopVideo[];
+}
+
+// --- Dashboard Recent Comments ---
+
+export interface DashboardRecentComment {
+  id: number;
+  content: string;
+  videoId: number;
+  videoTitle: string | null;
+  videoFilename: string;
+  authorName: string | null;
+  safetyStatus: string | null;
+  createdAt: string;
+}
+
+export interface DashboardRecentCommentsResult {
+  enabled: boolean;
+  comments: DashboardRecentComment[];
+  pendingCount: number;
+}
+
+// --- Dashboard Docs Analytics ---
+
+export interface DashboardDocsAnalytics {
+  totalViews: number;
+  uniqueSessions: number;
+  topPages: Array<{ path: string; views: number }>;
+  viewsByDay: Array<{ date: string; views: number }>;
+  topReferrers?: Array<{ referrer: string; views: number }>;
+}
+
+// --- Dashboard Upcoming Shifts ---
+
+export interface DashboardUpcomingShift {
+  id: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  location: string | null;
+  maxVolunteers: number;
+  currentVolunteers: number;
+  status: string;
+  cutName: string | null;
+}
+
+export interface DashboardUpcomingShiftsResult {
+  shifts: DashboardUpcomingShift[];
+  total: number;
+}
+
+// --- Dashboard Recent Signups ---
+
+export interface DashboardRecentSignup {
+  id: string;
+  userName: string | null;
+  userEmail: string;
+  shiftTitle: string | null;
+  shiftDate: string | null;
+  signupDate: string;
+  signupSource: string;
+}
+
+export interface DashboardRecentSignupsResult {
+  signups: DashboardRecentSignup[];
+  total: number;
 }

@@ -21,6 +21,7 @@ import type {
   AdminActivityInput,
   AdminVisitsInput,
   VolunteerUpdateLocationInput,
+  OutcomeTrendsQueryInput,
 } from './canvass.schemas';
 
 const ADDRESS_SELECT = {
@@ -992,6 +993,56 @@ export const canvassService = {
     return {
       visits,
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  },
+
+  async getOutcomeTrends(filters: OutcomeTrendsQueryInput) {
+    const { granularity } = filters;
+    const dateTo = filters.dateTo ? new Date(filters.dateTo) : new Date();
+    const dateFrom = filters.dateFrom
+      ? new Date(filters.dateFrom)
+      : new Date(dateTo.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    // Ensure dateTo covers end of day
+    const dateToEnd = new Date(dateTo);
+    dateToEnd.setHours(23, 59, 59, 999);
+
+    const rows = await prisma.$queryRaw<
+      { period: Date; outcome: string; count: number }[]
+    >`
+      SELECT DATE_TRUNC(${granularity}, "visitedAt") as period,
+             outcome::text as outcome,
+             COUNT(*)::int as count
+      FROM canvass_visits
+      WHERE "visitedAt" >= ${dateFrom} AND "visitedAt" <= ${dateToEnd}
+      GROUP BY period, outcome
+      ORDER BY period ASC
+    `;
+
+    // Pivot rows into series: [{ date, NOT_HOME: n, SPOKE_WITH: n, ... }]
+    const pivotMap = new Map<string, Record<string, number>>();
+    const totals: Record<string, number> = {};
+
+    for (const row of rows) {
+      const dateStr = row.period.toISOString().split('T')[0];
+      if (!pivotMap.has(dateStr)) {
+        pivotMap.set(dateStr, {});
+      }
+      pivotMap.get(dateStr)![row.outcome] = row.count;
+      totals[row.outcome] = (totals[row.outcome] || 0) + row.count;
+    }
+
+    const series = Array.from(pivotMap.entries()).map(([date, outcomes]) => ({
+      date,
+      ...outcomes,
+    }));
+
+    return {
+      granularity,
+      dateFrom: dateFrom.toISOString().split('T')[0],
+      dateTo: dateTo.toISOString().split('T')[0],
+      series,
+      totals,
     };
   },
 

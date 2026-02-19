@@ -28,7 +28,7 @@ import {
   BranchesOutlined,
   CloudServerOutlined,
   QrcodeOutlined,
-  VideoCameraOutlined,
+  PlaySquareOutlined,
   FolderOutlined,
   HistoryOutlined,
   LineChartOutlined,
@@ -129,10 +129,10 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
   if (settings?.enableMediaFeatures !== false) {
     items.push({
       key: 'media-submenu',
-      icon: <VideoCameraOutlined />,
-      label: 'Media Library',
+      icon: <PlaySquareOutlined />,
+      label: 'Media',
       children: [
-        { key: '/app/media/library', icon: <FolderOutlined />, label: 'Videos' },
+        { key: '/app/media/library', icon: <FolderOutlined />, label: 'Library' },
         { key: '/app/media/analytics', icon: <BarChartOutlined />, label: 'Analytics' },
         { key: '/app/media/curated', icon: <OrderedListOutlined />, label: 'Curated' },
         { key: '/app/media/moderation', icon: <MessageOutlined />, label: 'Moderation' },
@@ -444,10 +444,10 @@ export default function AppLayout() {
             </>
           )}
           {settings?.enableMediaFeatures !== false && (
-            <Tooltip title="Open Video Gallery">
+            <Tooltip title="Open Gallery">
               <Button
                 type="text"
-                icon={<VideoCameraOutlined />}
+                icon={<PlaySquareOutlined />}
                 onClick={() => navigate('/gallery')}
               >
                 {!isMobile && 'Gallery'}

@@ -18,6 +18,7 @@ import {
   EyeOutlined,
   ArrowLeftOutlined,
   PlusOutlined,
+  SendOutlined,
 } from '@ant-design/icons';
 import VideoPlayer from '@/components/media/VideoPlayer';
 import ReactionButtons from '@/components/media/ReactionButtons';
@@ -26,6 +27,8 @@ import PublicVideoCard from '@/components/media/PublicVideoCard';
 import AddToPlaylistModal from '@/components/media/AddToPlaylistModal';
 import { mediaPublicApi, getOrCreateSessionId } from '@/lib/media-public-api';
 import { useAuthStore } from '@/stores/auth.store';
+import { useSettingsStore } from '@/stores/settings.store';
+import { Link } from 'react-router-dom';
 
 const { Title, Text } = Typography;
 
@@ -59,6 +62,7 @@ export default function MediaViewerPage() {
   const [addToPlaylistOpen, setAddToPlaylistOpen] = useState(false);
   const currentTime = 0; // TODO: Track video playback time
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const { settings } = useSettingsStore();
 
   const videoId = parseInt(id || '0', 10);
 
@@ -312,6 +316,39 @@ export default function MediaViewerPage() {
             ))}
           </Row>
         </div>
+      )}
+
+      {/* Cross-site CTA */}
+      {settings?.enableInfluence !== false && (
+        <>
+          <Divider />
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '12px 16px',
+              background: 'linear-gradient(135deg, rgba(0,90,156,0.15) 0%, rgba(82,196,26,0.1) 100%)',
+              borderRadius: 8,
+              border: '1px solid rgba(0,90,156,0.25)',
+              flexWrap: 'wrap',
+              gap: 12,
+            }}
+          >
+            <div>
+              <Text strong>Want to take action?</Text>
+              <br />
+              <Text type="secondary" style={{ fontSize: 13 }}>
+                Join an active campaign and make your voice heard.
+              </Text>
+            </div>
+            <Link to="/campaigns">
+              <Button type="primary" icon={<SendOutlined />}>
+                View Campaigns
+              </Button>
+            </Link>
+          </div>
+        </>
       )}
 
       <Divider />

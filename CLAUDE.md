@@ -339,6 +339,33 @@ cd api && ./test-media-api.sh
 cd api && npx tsc --noEmit && cd ../admin && npx tsc --noEmit
 ```
 
+### API Testing Credentials & Login
+
+**Test admin account:** `admin@bnkops.ca` / `ChangeMe2025!` (SUPER_ADMIN role)
+
+**Reliable login method (avoids shell `!` escaping issues):**
+
+1. Write the JSON body to a file using the **Write tool** (NOT echo/printf — the `!` gets backslash-escaped by bash):
+   ```
+   Write /tmp/login.json → {"email":"admin@bnkops.ca","password":"ChangeMe2025!"}
+   ```
+2. Use `curl -d @/tmp/login.json`:
+   ```bash
+   curl -s -X POST http://localhost:4002/api/auth/login \
+     -H "Content-Type: application/json" -d @/tmp/login.json
+   ```
+3. Extract token and use for authenticated requests:
+   ```bash
+   TOKEN=$(curl -s -X POST http://localhost:4002/api/auth/login \
+     -H "Content-Type: application/json" -d @/tmp/login.json \
+     | python3 -c "import sys,json; print(json.load(sys.stdin)['accessToken'])")
+   curl -s http://localhost:4002/api/some-endpoint -H "Authorization: Bearer $TOKEN"
+   ```
+
+**Port mapping:** API container port 4000 → host port **4002**, Admin port 3000 → host port **3002**
+
+**Important:** The `!` character in `ChangeMe2025!` triggers bash history expansion. NEVER pass this password directly in bash command strings. Always use the Write-tool-to-file approach above.
+
 ---
 
 ## Core Modules Reference

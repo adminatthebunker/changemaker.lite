@@ -18,11 +18,11 @@ dayjs.extend(relativeTime);
 const { Text } = Typography;
 
 const TYPE_CONFIG: Record<ActivityItem['type'], { color: string; icon: React.ReactNode }> = {
-  shift_signup: { color: '#eb2f96', icon: <CalendarOutlined style={{ fontSize: 10 }} /> },
-  response_submitted: { color: '#faad14', icon: <MessageOutlined style={{ fontSize: 10 }} /> },
-  canvass_completed: { color: '#52c41a', icon: <CompassOutlined style={{ fontSize: 10 }} /> },
-  email_sent: { color: '#1890ff', icon: <MailOutlined style={{ fontSize: 10 }} /> },
-  user_created: { color: '#722ed1', icon: <UserAddOutlined style={{ fontSize: 10 }} /> },
+  shift_signup: { color: '#eb2f96', icon: <CalendarOutlined style={{ fontSize: 13 }} /> },
+  response_submitted: { color: '#faad14', icon: <MessageOutlined style={{ fontSize: 13 }} /> },
+  canvass_completed: { color: '#52c41a', icon: <CompassOutlined style={{ fontSize: 13 }} /> },
+  email_sent: { color: '#1890ff', icon: <MailOutlined style={{ fontSize: 13 }} /> },
+  user_created: { color: '#722ed1', icon: <UserAddOutlined style={{ fontSize: 13 }} /> },
 };
 
 const MODULE_OPTIONS = [
@@ -37,19 +37,19 @@ function ActivityRow({ item }: { item: ActivityItem }) {
   return (
     <Flex
       align="center"
-      gap={6}
+      gap={8}
       style={{
-        padding: '3px 0',
+        padding: '5px 0',
         borderBottom: '1px solid rgba(255,255,255,0.04)',
-        lineHeight: 1.3,
+        lineHeight: 1.4,
       }}
     >
-      <span style={{ color: config.color, flexShrink: 0, width: 14, textAlign: 'center' }}>{config.icon}</span>
-      <Text strong style={{ fontSize: 11, flexShrink: 0 }}>{item.title}</Text>
+      <span style={{ color: config.color, flexShrink: 0, width: 18, textAlign: 'center' }}>{config.icon}</span>
+      <Text strong style={{ fontSize: 13, flexShrink: 0 }}>{item.title}</Text>
       <Text
         type="secondary"
         style={{
-          fontSize: 11,
+          fontSize: 13,
           flex: 1,
           minWidth: 0,
           overflow: 'hidden',
@@ -59,7 +59,7 @@ function ActivityRow({ item }: { item: ActivityItem }) {
       >
         {item.description}
       </Text>
-      <Text type="secondary" style={{ fontSize: 9, flexShrink: 0, whiteSpace: 'nowrap' }}>
+      <Text type="secondary" style={{ fontSize: 11, flexShrink: 0, whiteSpace: 'nowrap' }}>
         {dayjs(item.timestamp).fromNow(true)}
       </Text>
     </Flex>
@@ -77,7 +77,7 @@ export default function ActivityFeedCard() {
     setLoading(true);
     try {
       const res = await api.get<ActivityFeedResult>('/dashboard/activity', {
-        params: { page: p, limit: 10, module: mod },
+        params: { page: p, limit: 15, module: mod },
       });
       if (append) {
         setItems(prev => [...prev, ...res.data.items]);
@@ -107,7 +107,7 @@ export default function ActivityFeedCard() {
 
   return (
     <Card
-      title={<span style={{ fontSize: 13 }}><HistoryOutlined style={{ marginRight: 5 }} />Recent Activity</span>}
+      title={<span style={{ fontSize: 14 }}><HistoryOutlined style={{ marginRight: 6, fontSize: 15 }} />Recent Activity</span>}
       size="small"
       extra={
         <Segmented
@@ -117,23 +117,22 @@ export default function ActivityFeedCard() {
           options={MODULE_OPTIONS}
         />
       }
-      styles={{ body: { padding: '4px 12px 6px' } }}
-      style={{ height: '100%' }}
+      styles={{ body: { padding: '6px 14px 8px' } }}
     >
       {loading && items.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: 8 }}><Spin size="small" /></div>
+        <div style={{ textAlign: 'center', padding: 12 }}><Spin size="small" /></div>
       ) : items.length === 0 ? (
-        <Text type="secondary" style={{ fontSize: 11, display: 'block', padding: '6px 0' }}>No recent activity</Text>
+        <Text type="secondary" style={{ fontSize: 13, display: 'block', padding: '8px 0' }}>No recent activity</Text>
       ) : (
         <>
-          <div style={{ maxHeight: 240, overflowY: 'auto' }}>
+          <div>
             {items.map(item => (
               <ActivityRow key={item.id} item={item} />
             ))}
           </div>
           {hasMore && (
-            <div style={{ textAlign: 'center', paddingTop: 2 }}>
-              <Button size="small" type="link" onClick={handleLoadMore} loading={loading} style={{ fontSize: 11 }}>
+            <div style={{ textAlign: 'center', paddingTop: 4 }}>
+              <Button size="small" type="link" onClick={handleLoadMore} loading={loading} style={{ fontSize: 13 }}>
                 Load more
               </Button>
             </div>

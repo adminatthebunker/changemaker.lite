@@ -64,6 +64,7 @@ import { galleryAdsPublicRouter } from './modules/gallery-ads/gallery-ads-public
 import { galleryAdsAdminRouter } from './modules/gallery-ads/gallery-ads-admin.routes';
 import { effectivenessRouter } from './modules/influence/effectiveness/effectiveness.routes';
 import { docsAnalyticsPublicRouter, docsAnalyticsAdminRouter } from './modules/docs-analytics/docs-analytics.routes';
+import { volunteerInviteRouter } from './modules/volunteer-invite/volunteer-invite.routes';
 import { docsAnalyticsService } from './modules/docs-analytics/docs-analytics.service';
 
 const app = express();
@@ -197,6 +198,7 @@ app.use('/api/gallery-ads', galleryAdsPublicRouter);          // Public gallery 
 app.use('/api/gallery-ads/admin', galleryAdsAdminRouter);     // Admin gallery ad CRUD (SUPER_ADMIN)
 app.use('/api/docs-analytics', docsAnalyticsPublicRouter);    // Public docs page view tracking (no auth)
 app.use('/api/docs-analytics', docsAnalyticsAdminRouter);     // Admin docs analytics (ADMIN roles)
+app.use('/api/volunteer-invite', volunteerInviteRouter);       // Quick join invite (admin generate + public redeem)
 
 // --- Error Handler (must be last) ---
 app.use(errorHandler);

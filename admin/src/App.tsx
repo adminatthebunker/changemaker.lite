@@ -81,6 +81,7 @@ import MyRoutesPage from '@/pages/volunteer/MyRoutesPage';
 import VolunteerMapPage from '@/pages/volunteer/VolunteerMapPage';
 import { ADMIN_ROLES } from '@/types/api';
 import { isAdmin } from '@/utils/roles';
+import QuickJoinPage from '@/pages/public/QuickJoinPage';
 import VerifyEmailPage from '@/pages/VerifyEmailPage';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
 
@@ -248,6 +249,7 @@ export default function App() {
               element={<NavigateToCutMap />}
             />
 
+            <Route path="/join" element={<QuickJoinPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />

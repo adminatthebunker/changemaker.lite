@@ -10,6 +10,7 @@ import { isServiceOnline } from '../../utils/health-check';
 import { listmonkClient } from '../../services/listmonk.client';
 import { gancioClient } from '../../services/gancio.client';
 import { rocketchatClient } from '../../services/rocketchat.client';
+import { emailService } from '../../services/email.service';
 import { logger } from '../../utils/logger';
 
 // --- Types ---
@@ -418,7 +419,7 @@ export interface ConnectivityStatus {
 
 export async function getConnectivity(): Promise<ConnectivityStatus> {
   const [smtp, listmonk, rocketchat, gancio] = await Promise.all([
-    isServiceOnline(`${env.SMTP_HOST}`, 3000).catch(() => false),
+    emailService.testConnection().catch(() => false),
     listmonkClient.checkHealth().catch(() => false),
     isServiceOnline(env.ROCKETCHAT_URL || '', 3000).catch(() => false),
     gancioClient.isAvailable().catch(() => false),
@@ -857,6 +858,243 @@ export async function getTodayEvents(): Promise<TodayEventsResult> {
   } catch (err) {
     logger.debug('Failed to fetch today events from Gancio:', err);
     return { enabled: true, events: [], total: 0 };
+  }
+}
+
+// --- Upcoming Shifts ---
+
+export interface UpcomingShiftItem {
+  id: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  location: string | null;
+  maxVolunteers: number;
+  currentVolunteers: number;
+  status: string;
+  cutName: string | null;
+}
+
+export interface UpcomingShiftsResult {
+  shifts: UpcomingShiftItem[];
+  total: number;
+}
+
+export async function getUpcomingShifts(): Promise<UpcomingShiftsResult> {
+  try {
+    const now = new Date();
+    const [shifts, total] = await Promise.all([
+      prisma.shift.findMany({
+        where: { date: { gte: now }, status: { not: 'CANCELLED' } },
+        orderBy: { date: 'asc' },
+        take: 5,
+        select: {
+          id: true,
+          title: true,
+          date: true,
+          startTime: true,
+          endTime: true,
+          location: true,
+          maxVolunteers: true,
+          currentVolunteers: true,
+          status: true,
+          cut: { select: { name: true } },
+        },
+      }),
+      prisma.shift.count({ where: { date: { gte: now }, status: { not: 'CANCELLED' } } }),
+    ]);
+
+    return {
+      shifts: shifts.map(s => ({
+        id: s.id,
+        title: s.title,
+        date: s.date.toISOString(),
+        startTime: s.startTime,
+        endTime: s.endTime,
+        location: s.location,
+        maxVolunteers: s.maxVolunteers,
+        currentVolunteers: s.currentVolunteers,
+        status: s.status,
+        cutName: s.cut?.name || null,
+      })),
+      total,
+    };
+  } catch (err) {
+    logger.debug('Failed to fetch upcoming shifts', err);
+    return { shifts: [], total: 0 };
+  }
+}
+
+// --- Recent Shift Signups ---
+
+export interface RecentSignupItem {
+  id: string;
+  userName: string | null;
+  userEmail: string;
+  shiftTitle: string | null;
+  shiftDate: string | null;
+  signupDate: string;
+  signupSource: string;
+}
+
+export interface RecentSignupsResult {
+  signups: RecentSignupItem[];
+  total: number;
+}
+
+export async function getRecentSignups(): Promise<RecentSignupsResult> {
+  try {
+    const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000); // last 14 days
+    const [signups, total] = await Promise.all([
+      prisma.shiftSignup.findMany({
+        where: { signupDate: { gte: since }, status: 'CONFIRMED' },
+        orderBy: { signupDate: 'desc' },
+        take: 8,
+        select: {
+          id: true,
+          userName: true,
+          userEmail: true,
+          shiftTitle: true,
+          signupDate: true,
+          signupSource: true,
+          shift: { select: { date: true } },
+        },
+      }),
+      prisma.shiftSignup.count({ where: { signupDate: { gte: since }, status: 'CONFIRMED' } }),
+    ]);
+
+    return {
+      signups: signups.map(s => ({
+        id: s.id,
+        userName: s.userName,
+        userEmail: s.userEmail,
+        shiftTitle: s.shiftTitle,
+        shiftDate: s.shift.date.toISOString(),
+        signupDate: s.signupDate.toISOString(),
+        signupSource: s.signupSource,
+      })),
+      total,
+    };
+  } catch (err) {
+    logger.debug('Failed to fetch recent signups', err);
+    return { signups: [], total: 0 };
+  }
+}
+
+// --- Top Videos (Media) ---
+
+export interface TopVideoItem {
+  id: number;
+  title: string | null;
+  filename: string;
+  viewCount: number;
+  commentCount: number;
+  upvoteCount: number;
+  durationSeconds: number | null;
+  isPublished: boolean;
+}
+
+export interface TopVideosResult {
+  enabled: boolean;
+  videos: TopVideoItem[];
+}
+
+export async function getTopVideos(): Promise<TopVideosResult> {
+  if (env.ENABLE_MEDIA_FEATURES !== 'true') {
+    return { enabled: false, videos: [] };
+  }
+
+  try {
+    const videos = await prisma.video.findMany({
+      select: {
+        id: true,
+        title: true,
+        filename: true,
+        viewCount: true,
+        commentCount: true,
+        upvoteCount: true,
+        durationSeconds: true,
+        isPublished: true,
+      },
+      orderBy: { viewCount: 'desc' },
+      take: 5,
+    });
+
+    return {
+      enabled: true,
+      videos: videos.map(v => ({
+        id: v.id,
+        title: v.title,
+        filename: v.filename,
+        viewCount: v.viewCount,
+        commentCount: v.commentCount,
+        upvoteCount: v.upvoteCount,
+        durationSeconds: v.durationSeconds,
+        isPublished: v.isPublished,
+      })),
+    };
+  } catch (err) {
+    logger.debug('Failed to fetch top videos', err);
+    return { enabled: true, videos: [] };
+  }
+}
+
+// --- Recent Comments (Media) ---
+
+export interface RecentCommentItem {
+  id: number;
+  content: string;
+  videoId: number;
+  videoTitle: string | null;
+  videoFilename: string;
+  authorName: string | null;
+  safetyStatus: string | null;
+  createdAt: string;
+}
+
+export interface RecentCommentsResult {
+  enabled: boolean;
+  comments: RecentCommentItem[];
+  pendingCount: number;
+}
+
+export async function getRecentComments(): Promise<RecentCommentsResult> {
+  if (env.ENABLE_MEDIA_FEATURES !== 'true') {
+    return { enabled: false, comments: [], pendingCount: 0 };
+  }
+
+  try {
+    const [comments, pendingCount] = await Promise.all([
+      prisma.comment.findMany({
+        where: { isHidden: { not: true } },
+        include: {
+          user: { select: { name: true, email: true } },
+          media: { select: { id: true, title: true, filename: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 8,
+      }),
+      prisma.comment.count({ where: { safetyStatus: 'pending' } }),
+    ]);
+
+    return {
+      enabled: true,
+      comments: comments.map(c => ({
+        id: c.id,
+        content: c.content.slice(0, 200),
+        videoId: c.media.id,
+        videoTitle: c.media.title,
+        videoFilename: c.media.filename,
+        authorName: c.user?.name || c.user?.email || null,
+        safetyStatus: c.safetyStatus,
+        createdAt: c.createdAt.toISOString(),
+      })),
+      pendingCount,
+    };
+  } catch (err) {
+    logger.debug('Failed to fetch recent comments', err);
+    return { enabled: true, comments: [], pendingCount: 0 };
   }
 }
 

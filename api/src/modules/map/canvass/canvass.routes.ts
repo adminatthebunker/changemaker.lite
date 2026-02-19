@@ -11,6 +11,7 @@ import {
   adminVisitsSchema,
   volunteerUpdateLocationSchema,
   volunteerCreateLocationSchema,
+  outcomeTrendsQuerySchema,
 } from './canvass.schemas';
 import { reverseGeocodeSchema, geocodeAddressSchema } from '../locations/locations.schemas';
 import { locationsService } from '../locations/locations.service';
@@ -358,6 +359,20 @@ adminRouter.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = await canvassService.getAdminVisits(req.query as any);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// GET /api/map/canvass/trends
+adminRouter.get(
+  '/trends',
+  validate(outcomeTrendsQuerySchema, 'query'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await canvassService.getOutcomeTrends(req.query as any);
       res.json(result);
     } catch (err) {
       next(err);

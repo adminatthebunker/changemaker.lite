@@ -17,14 +17,19 @@ export interface VideoData {
   createdAt: string;
 }
 
+export type ExpandedMediaType = 'video' | 'photo' | 'album';
+
 interface ExpandedVideoState {
   videoId: number | null;
   video: VideoData | null;
+  mediaType: ExpandedMediaType;
+  mediaData: any; // For photo/album expansion
 }
 
 interface ExpandedVideoContextValue {
   state: ExpandedVideoState;
   expandVideo: (id: number, video: VideoData) => void;
+  expandMedia: (id: number, type: ExpandedMediaType, data: any) => void;
   collapseVideo: () => void;
 }
 
@@ -48,10 +53,12 @@ export function ExpandedVideoProvider({ children }: ExpandedVideoProviderProps) 
   const [state, setState] = useState<ExpandedVideoState>({
     videoId: null,
     video: null,
+    mediaType: 'video',
+    mediaData: null,
   });
 
   const expandVideo = useCallback((id: number, video: VideoData) => {
-    setState({ videoId: id, video });
+    setState({ videoId: id, video, mediaType: 'video', mediaData: video });
 
     // Update URL with ?expanded=id (read current params at call time)
     const newParams = new URLSearchParams(window.location.search);
@@ -59,8 +66,21 @@ export function ExpandedVideoProvider({ children }: ExpandedVideoProviderProps) 
     navigate({ search: newParams.toString() }, { replace: true });
   }, [navigate]);
 
+  const expandMedia = useCallback((id: number, type: ExpandedMediaType, data: any) => {
+    setState({
+      videoId: type === 'video' ? id : null,
+      video: type === 'video' ? data : null,
+      mediaType: type,
+      mediaData: data,
+    });
+
+    const newParams = new URLSearchParams(window.location.search);
+    newParams.set('expanded', `${type}-${id}`);
+    navigate({ search: newParams.toString() }, { replace: true });
+  }, [navigate]);
+
   const collapseVideo = useCallback(() => {
-    setState({ videoId: null, video: null });
+    setState({ videoId: null, video: null, mediaType: 'video', mediaData: null });
 
     // Remove URL param (read current params at call time)
     const newParams = new URLSearchParams(window.location.search);
@@ -71,6 +91,7 @@ export function ExpandedVideoProvider({ children }: ExpandedVideoProviderProps) 
   const value: ExpandedVideoContextValue = {
     state,
     expandVideo,
+    expandMedia,
     collapseVideo,
   };
 

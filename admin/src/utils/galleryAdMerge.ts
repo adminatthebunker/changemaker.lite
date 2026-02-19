@@ -1,7 +1,9 @@
 import type { GalleryAd } from '@/types/gallery-ads';
 
-export type GridItem<T> =
+export type GridItem<T = any> =
   | { type: 'video'; data: T }
+  | { type: 'photo'; data: any }
+  | { type: 'album'; data: any }
   | { type: 'ad'; data: GalleryAd };
 
 /**
@@ -63,6 +65,53 @@ export function mergeAdsIntoGrid<T extends { id: number }>(
     if (videoIdx < videos.length) {
       result.push({ type: 'video', data: videos[videoIdx]! });
       videoIdx++;
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Merge ads into a unified media grid (videos + photos + albums).
+ */
+export function mergeAdsIntoMediaGrid(
+  items: Array<{ type: 'video' | 'photo' | 'album'; data: any }>,
+  ads: GalleryAd[]
+): GridItem[] {
+  if (ads.length === 0) {
+    return items;
+  }
+
+  const sortedAds = [...ads].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  const slotAssignments = new Map<number, GalleryAd>();
+  const usedSlots = new Set<number>();
+
+  for (const ad of sortedAds) {
+    const freq = ad.frequency;
+    for (let i = freq - 1; i < items.length; i += freq) {
+      let targetSlot = i;
+      while (usedSlots.has(targetSlot) && targetSlot < items.length + ads.length) {
+        targetSlot++;
+      }
+      if (!usedSlots.has(targetSlot)) {
+        slotAssignments.set(targetSlot, ad);
+        usedSlots.add(targetSlot);
+        break;
+      }
+    }
+  }
+
+  const result: GridItem[] = [];
+  let itemIdx = 0;
+
+  for (let pos = 0; itemIdx < items.length || slotAssignments.has(pos); pos++) {
+    const adForSlot = slotAssignments.get(pos);
+    if (adForSlot) {
+      result.push({ type: 'ad', data: adForSlot });
+    }
+    if (itemIdx < items.length) {
+      result.push(items[itemIdx]!);
+      itemIdx++;
     }
   }
 

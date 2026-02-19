@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ConfigProvider, Layout, Typography, theme, Space, Grid, Drawer, Button } from 'antd';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
-import { PlayCircleOutlined, LoginOutlined, LogoutOutlined, HeartOutlined, EnvironmentOutlined, CalendarOutlined, MenuOutlined, CloseOutlined, SendOutlined, HomeOutlined } from '@ant-design/icons';
+import { PlayCircleOutlined, LoginOutlined, LogoutOutlined, HeartOutlined, EnvironmentOutlined, CalendarOutlined, MenuOutlined, CloseOutlined, SendOutlined, HomeOutlined, TeamOutlined, AppstoreOutlined } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
 import { useAuthStore } from '@/stores/auth.store';
 import AuthModal from '@/components/AuthModal';
@@ -79,10 +79,12 @@ function NavButton({ onClick, icon, label }: { onClick: () => void; icon: React.
 
 export default function PublicLayout() {
   const { settings } = useSettingsStore();
-  const { isAuthenticated, logout } = useAuthStore();
+  const { isAuthenticated, logout, user } = useAuthStore();
+  const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'INFLUENCE_ADMIN' || user?.role === 'MAP_ADMIN';
   const navigate = useNavigate();
   const location = useLocation();
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalContext, setAuthModalContext] = useState<'generic' | 'campaign'>('generic');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
@@ -214,9 +216,16 @@ export default function PublicLayout() {
                 </>
               )}
               {isAuthenticated ? (
-                <NavButton onClick={() => logout()} icon={<LogoutOutlined />} label="Logout" />
+                <>
+                  {isAdmin ? (
+                    <NavLink to="/app" icon={<AppstoreOutlined />} label="Admin" />
+                  ) : (
+                    <NavLink to="/volunteer" icon={<TeamOutlined />} label="Volunteer Portal" />
+                  )}
+                  <NavButton onClick={() => logout()} icon={<LogoutOutlined />} label="Logout" />
+                </>
               ) : (
-                <NavButton onClick={() => setAuthModalOpen(true)} icon={<LoginOutlined />} label="Sign In" />
+                <NavButton onClick={() => { setAuthModalContext('generic'); setAuthModalOpen(true); }} icon={<LoginOutlined />} label="Sign In" />
               )}
             </Space>
           )}
@@ -350,21 +359,37 @@ export default function PublicLayout() {
             )}
             <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', margin: '8px 24px' }} />
             {isAuthenticated ? (
-              <span
-                role="button"
-                tabIndex={0}
-                onClick={() => { logout(); setDrawerOpen(false); }}
-                onKeyDown={(e) => { if (e.key === 'Enter') { logout(); setDrawerOpen(false); } }}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 24px', color: 'rgba(255,255,255,0.85)', cursor: 'pointer', fontSize: 15, background: 'none', border: 'none', font: 'inherit' }}
-              >
-                <LogoutOutlined /> <span>Logout</span>
-              </span>
+              <>
+                <Link
+                  to={isAdmin ? '/app' : '/volunteer'}
+                  onClick={() => setDrawerOpen(false)}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 10,
+                    padding: '12px 24px',
+                    color: 'rgba(255,255,255,0.85)',
+                    textDecoration: 'none', fontSize: 15,
+                    borderRadius: 4,
+                  }}
+                >
+                  {isAdmin ? <AppstoreOutlined /> : <TeamOutlined />}
+                  <span>{isAdmin ? 'Admin Panel' : 'Volunteer Portal'}</span>
+                </Link>
+                <span
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => { logout(); setDrawerOpen(false); }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { logout(); setDrawerOpen(false); } }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 24px', color: 'rgba(255,255,255,0.85)', cursor: 'pointer', fontSize: 15, background: 'none', border: 'none', font: 'inherit' }}
+                >
+                  <LogoutOutlined /> <span>Logout</span>
+                </span>
+              </>
             ) : (
               <span
                 role="button"
                 tabIndex={0}
-                onClick={() => { setAuthModalOpen(true); setDrawerOpen(false); }}
-                onKeyDown={(e) => { if (e.key === 'Enter') { setAuthModalOpen(true); setDrawerOpen(false); } }}
+                onClick={() => { setAuthModalContext('generic'); setAuthModalOpen(true); setDrawerOpen(false); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { setAuthModalContext('generic'); setAuthModalOpen(true); setDrawerOpen(false); } }}
                 style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 24px', color: 'rgba(255,255,255,0.85)', cursor: 'pointer', fontSize: 15, background: 'none', border: 'none', font: 'inherit' }}
               >
                 <LoginOutlined /> <span>Sign In</span>
@@ -378,10 +403,12 @@ export default function PublicLayout() {
           onCancel={() => setAuthModalOpen(false)}
           onSuccess={() => {
             setAuthModalOpen(false);
-            navigate('/campaigns/create');
+            if (authModalContext === 'campaign') {
+              navigate('/campaigns/create');
+            }
           }}
-          title="Sign in to Create a Campaign"
-          subtitle="Sign in or create an account to submit your own campaign"
+          title={authModalContext === 'campaign' ? 'Sign in to Create a Campaign' : 'Sign in to your account'}
+          subtitle={authModalContext === 'campaign' ? 'Sign in or create an account to submit your own campaign' : 'Sign in or create an account to get involved'}
         />
       </Layout>
     </ConfigProvider>

@@ -26,6 +26,8 @@ import {
   ArrowRightOutlined,
   RocketOutlined,
   ShareAltOutlined,
+  CalendarOutlined,
+  PlayCircleOutlined,
 } from '@ant-design/icons';
 import axios from 'axios';
 import { useAuthStore } from '@/stores/auth.store';
@@ -603,11 +605,25 @@ export default function CampaignPage() {
                 </Button>
               </Link>
             )}
+            {siteSettings?.enableMap !== false && (
+              <Link to="/shifts">
+                <Button icon={<CalendarOutlined />} style={{ borderColor: '#52c41a', color: '#52c41a' }}>
+                  Volunteer for a Shift
+                </Button>
+              </Link>
+            )}
             <Link to="/campaigns/create">
               <Button type="primary" icon={<RocketOutlined />}>
                 Start Your Own Campaign
               </Button>
             </Link>
+            {siteSettings?.enableMediaFeatures !== false && (
+              <Link to="/gallery">
+                <Button icon={<PlayCircleOutlined />} style={{ borderColor: 'rgba(255,255,255,0.25)', color: 'rgba(255,255,255,0.85)' }}>
+                  Watch Our Content
+                </Button>
+              </Link>
+            )}
             <Button
               icon={<ShareAltOutlined />}
               onClick={handleCopyLink}

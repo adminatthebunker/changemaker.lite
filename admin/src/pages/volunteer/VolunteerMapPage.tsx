@@ -547,6 +547,9 @@ export default function VolunteerMapPage() {
             sessionStartedAt={session?.startedAt}
             onEndSession={handleEndSession}
             endingSession={endingSession}
+            activeCutId={activeCutId ?? undefined}
+            activeShiftId={session?.shiftId ?? undefined}
+            isAdmin={isAdmin}
           />
 
           {/* Bottom sheet — visit recording */}

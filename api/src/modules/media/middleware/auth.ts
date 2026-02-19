@@ -33,15 +33,22 @@ export async function authenticate(
   reply: FastifyReply
 ): Promise<void> {
   const authHeader = request.headers.authorization;
+  const queryToken = (request.query as Record<string, string>)?.token;
 
-  if (!authHeader?.startsWith('Bearer ')) {
+  // Support both Authorization header and ?token= query param (for <img>/<video> src)
+  let token: string | null = null;
+  if (authHeader?.startsWith('Bearer ')) {
+    token = authHeader.substring(7);
+  } else if (queryToken) {
+    token = queryToken;
+  }
+
+  if (!token) {
     return reply.status(401).send({
       error: 'Authentication required',
       code: 'AUTH_REQUIRED'
     });
   }
-
-  const token = authHeader.substring(7);
 
   // Verify JWT with V2 access secret
   let payload: TokenPayload;
@@ -133,12 +140,18 @@ export async function optionalAuth(
   _reply: FastifyReply
 ): Promise<void> {
   const authHeader = request.headers.authorization;
+  const queryToken = (request.query as Record<string, string>)?.token;
 
-  if (!authHeader?.startsWith('Bearer ')) {
-    return;
+  let token: string | null = null;
+  if (authHeader?.startsWith('Bearer ')) {
+    token = authHeader.substring(7);
+  } else if (queryToken) {
+    token = queryToken;
   }
 
-  const token = authHeader.substring(7);
+  if (!token) {
+    return;
+  }
 
   try {
     const payload = jwt.verify(token, env.JWT_ACCESS_SECRET) as TokenPayload;

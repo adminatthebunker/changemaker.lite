@@ -219,3 +219,138 @@ export interface UpdatePlaylistBody {
 export interface ReorderPlaylistVideosBody {
   items: Array<{ mediaId: number; position: number }>;
 }
+
+// ============================================================================
+// PHOTO GALLERY
+// ============================================================================
+
+export interface Photo {
+  id: number;
+  path: string;
+  filename: string;
+  originalFilename: string | null;
+  title: string | null;
+  description: string | null;
+  producer: string | null;
+  creator: string | null;
+  tags: string[] | null;
+  width: number | null;
+  height: number | null;
+  orientation: 'H' | 'V' | 'S' | null;
+  fileSize: string | null; // BigInt serialized as string
+  format: string | null;
+  colorSpace: string | null;
+  hasAlpha: boolean | null;
+  dpi: number | null;
+  cameraMake: string | null;
+  cameraModel: string | null;
+  focalLength: string | null;
+  aperture: string | null;
+  shutterSpeed: string | null;
+  iso: number | null;
+  takenAt: string | null;
+  gpsLatitude: number | null;
+  gpsLongitude: number | null;
+  thumbnailPath: string | null;
+  thumbnailUrl: string | null;
+  isPublished: boolean;
+  publishedAt: string | null;
+  category: string | null;
+  accessLevel: string;
+  position: number | null;
+  isLocked: boolean;
+  viewCount: number;
+  upvoteCount: number;
+  commentCount: number;
+  albumId: number | null;
+  albumPosition: number | null;
+  uploaderId: string | null;
+  createdAt: string;
+  album?: { id: number; title: string } | null;
+  uploader?: { id: string; name: string | null; email: string } | null;
+}
+
+export interface PhotoAlbum {
+  id: number;
+  title: string;
+  description: string | null;
+  coverPhotoId: number | null;
+  isPublished: boolean;
+  publishedAt: string | null;
+  category: string | null;
+  accessLevel: string;
+  position: number | null;
+  isLocked: boolean;
+  viewCount: number;
+  upvoteCount: number;
+  photoCount: number;
+  creatorId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  coverPhoto?: { id: number; thumbnailPath: string | null } | null;
+  coverThumbnailUrl?: string | null;
+  creator?: { id: string; name: string | null; email: string } | null;
+  photos?: PhotoAlbumItem[];
+  _count?: { photos: number };
+}
+
+export interface PhotoAlbumItem {
+  id: number;
+  title: string | null;
+  originalFilename: string | null;
+  thumbnailPath: string | null;
+  thumbnailUrl: string | null;
+  width: number | null;
+  height: number | null;
+  orientation: string | null;
+  format: string | null;
+  fileSize: string | null;
+  albumPosition: number | null;
+  isPublished: boolean;
+  createdAt: string;
+}
+
+export interface PhotosListResponse {
+  photos: Photo[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface PublicPhoto {
+  id: number;
+  title: string | null;
+  width: number | null;
+  height: number | null;
+  orientation: string | null;
+  format: string | null;
+  producer: string | null;
+  category: string | null;
+  publishedAt: string | null;
+  viewCount: number;
+  upvoteCount: number;
+  commentCount: number;
+  thumbnailUrl: string;
+  imageUrl: string;
+  albumId: number | null;
+}
+
+export interface PublicAlbum {
+  id: number;
+  title: string;
+  description: string | null;
+  category: string | null;
+  photoCount: number;
+  viewCount: number;
+  upvoteCount: number;
+  publishedAt: string | null;
+  coverThumbnailUrl: string | null;
+  coverPhoto?: { id: number; width: number | null; height: number | null } | null;
+}
+
+export type GalleryItemType = 'video' | 'photo' | 'album';
+
+export interface GalleryItem {
+  type: GalleryItemType;
+  data: any;
+}

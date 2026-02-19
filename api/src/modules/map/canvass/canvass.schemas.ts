@@ -101,5 +101,12 @@ export type WalkingRouteInput = z.infer<typeof walkingRouteSchema>;
 export type ListMyVisitsInput = z.infer<typeof listMyVisitsSchema>;
 export type AdminActivityInput = z.infer<typeof adminActivitySchema>;
 export type AdminVisitsInput = z.infer<typeof adminVisitsSchema>;
+export const outcomeTrendsQuerySchema = z.object({
+  granularity: z.enum(['day', 'week']).default('day'),
+  dateFrom: z.string().optional(),
+  dateTo: z.string().optional(),
+});
+
 export type VolunteerUpdateLocationInput = z.infer<typeof volunteerUpdateLocationSchema>;
 export type VolunteerCreateLocationInput = z.infer<typeof volunteerCreateLocationSchema>;
+export type OutcomeTrendsQueryInput = z.infer<typeof outcomeTrendsQuerySchema>;

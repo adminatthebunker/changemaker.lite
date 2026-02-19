@@ -18,7 +18,7 @@ interface TokenPayload {
   roles: UserRole[];
 }
 
-interface TokenPair {
+export interface TokenPair {
   accessToken: string;
   refreshToken: string;
 }

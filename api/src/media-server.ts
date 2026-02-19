@@ -25,6 +25,11 @@ import { fetchRoutes } from './modules/media/routes/fetch.routes';
 import { playlistsPublicRoutes } from './modules/media/routes/playlists-public.routes';
 import { playlistsUserRoutes } from './modules/media/routes/playlists-user.routes';
 import { playlistsAdminRoutes } from './modules/media/routes/playlists-admin.routes';
+import { photosRoutes } from './modules/media/routes/photos.routes';
+import { photoUploadRoutes } from './modules/media/routes/photo-upload.routes';
+import { photoAlbumsRoutes } from './modules/media/routes/photo-albums.routes';
+import { photosPublicRoutes } from './modules/media/routes/photos-public.routes';
+import { photoEngagementRoutes } from './modules/media/routes/photo-engagement.routes';
 
 // Add BigInt serialization support for Prisma BigInt fields
 // This converts BigInt values to strings when JSON.stringify() is called
@@ -140,6 +145,13 @@ const start = async () => {
     await fastify.register(playlistsPublicRoutes, { prefix: '/api/playlists' });
     await fastify.register(playlistsUserRoutes, { prefix: '/api/playlists' });
     await fastify.register(playlistsAdminRoutes, { prefix: '/api/media' });
+
+    // Photo gallery routes
+    await fastify.register(photosRoutes, { prefix: '/api/photos' });
+    await fastify.register(photoUploadRoutes, { prefix: '/api/photos' });
+    await fastify.register(photoAlbumsRoutes, { prefix: '/api/albums' });
+    await fastify.register(photosPublicRoutes, { prefix: '/api' });
+    await fastify.register(photoEngagementRoutes, { prefix: '/api' });
 
     const port = env.MEDIA_API_PORT;
     const host = '0.0.0.0';

@@ -13,6 +13,10 @@ import {
   getConnectivity,
   getTodayEvents,
   getChatSummary,
+  getTopVideos,
+  getRecentComments,
+  getUpcomingShifts,
+  getRecentSignups,
 } from './dashboard.service';
 
 const router = Router();
@@ -163,6 +167,46 @@ router.get('/chat-summary', async (_req: Request, res: Response, next: NextFunct
   try {
     const summary = await getChatSummary();
     res.json(summary);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/dashboard/upcoming-shifts — next 5 shifts
+router.get('/upcoming-shifts', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await getUpcomingShifts();
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/dashboard/recent-signups — latest 8 shift signups
+router.get('/recent-signups', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await getRecentSignups();
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/dashboard/top-videos — top 5 videos by view count (if media enabled)
+router.get('/top-videos', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await getTopVideos();
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/dashboard/recent-comments — latest 8 visible comments (if media enabled)
+router.get('/recent-comments', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await getRecentComments();
+    res.json(result);
   } catch (err) {
     next(err);
   }

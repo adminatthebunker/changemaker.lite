@@ -5,6 +5,7 @@ import {
   HomeOutlined,
   ThunderboltOutlined,
   VideoCameraOutlined,
+  PictureOutlined,
   StarOutlined,
   PlayCircleOutlined,
   TeamOutlined,
@@ -125,7 +126,8 @@ export default function MediaSidebar() {
     { key: 'all', label: 'All', icon: <HomeOutlined />, path: '/gallery' },
     { key: 'shorts', label: 'Shorts', icon: <ThunderboltOutlined />, path: '/gallery/shorts' },
     { key: 'videos', label: 'Videos', icon: <VideoCameraOutlined />, path: '/gallery/videos' },
-{ key: 'curated', label: 'Curated', icon: <StarOutlined />, path: '/gallery/curated' },
+    { key: 'photos', label: 'Photos', icon: <PictureOutlined />, path: '/gallery/photos' },
+    { key: 'curated', label: 'Curated', icon: <StarOutlined />, path: '/gallery/curated' },
     { key: 'playback', label: 'Playback', icon: <PlayCircleOutlined />, path: '/gallery/playback' },
   ];
 
@@ -204,7 +206,7 @@ export default function MediaSidebar() {
                 color: 'rgba(255,255,255,0.45)',
               }}
             >
-              Video Platform
+              Media Platform
             </Text>
           </Space>
         )}

@@ -156,6 +156,23 @@ export const adTrackingRateLimit = rateLimit({
   },
 });
 
+export const quickJoinRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:quick-join:',
+  }),
+  message: {
+    error: {
+      message: 'Too many join attempts, please try again later',
+      code: 'QUICK_JOIN_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
 export const authRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10, // Reduced from 20 to prevent brute force attacks
