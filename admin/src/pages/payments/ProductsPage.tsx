@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Table, Button, Space, App, Modal, Form, Input, InputNumber, Select, Switch, Tag, Popconfirm } from 'antd';
+import { Table, Button, Space, App, Modal, Form, Input, InputNumber, Select, Switch, Tag, Popconfirm, Grid } from 'antd';
 import { PlusOutlined, SyncOutlined, EditOutlined, DeleteOutlined, PictureOutlined } from '@ant-design/icons';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { api } from '@/lib/api';
@@ -10,6 +10,8 @@ export default function ProductsPage() {
   const navigate = useNavigate();
   const { setPageHeader } = useOutletContext<AppOutletContext>();
   const [products, setProducts] = useState<Product[]>([]);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -176,7 +178,7 @@ export default function ProductsPage() {
         open={modalOpen}
         onOk={handleSubmit}
         onCancel={() => { setModalOpen(false); setEditingProduct(null); form.resetFields(); }}
-        width={600}
+        width={isMobile ? '95vw' : 600}
       >
         <Form form={form} layout="vertical" initialValues={{ type: 'DIGITAL', isActive: true }}>
           <Form.Item name="title" label="Title" rules={[{ required: true }]}>

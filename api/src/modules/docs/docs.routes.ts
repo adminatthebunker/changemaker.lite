@@ -1,7 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 import { rm } from 'fs/promises';
-import { extname } from 'path';
+import { extname, basename } from 'path';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireNonTemp, requireRole } from '../../middleware/rbac.middleware';
 import { env } from '../../config/env';
@@ -172,6 +172,7 @@ const upload = multer({
 // POST /api/docs/upload — upload binary file (image, pdf, etc.)
 router.post(
   '/upload',
+  requireRole('SUPER_ADMIN'),
   upload.single('file'),
   async (req: Request, res: Response, next: NextFunction) => {
     const tempPath = req.file?.path;
@@ -183,7 +184,7 @@ router.post(
       }
 
       const targetDir = (req.body as { path?: string }).path || '';
-      const fileName = req.file.originalname;
+      const fileName = basename(req.file.originalname).replace(/[^a-zA-Z0-9._-]/g, '_');
       const relativePath = targetDir ? `${targetDir}/${fileName}` : fileName;
 
       await docsFilesService.uploadFile(relativePath, req.file.path);
@@ -223,6 +224,7 @@ router.get(
 // POST /api/docs/files/rename — rename/move file
 router.post(
   '/files/rename',
+  requireRole('SUPER_ADMIN'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       cm_docs_operations.inc({ operation: 'rename' });
@@ -261,6 +263,7 @@ router.get(
 // PUT /api/docs/files/* — write/update file content
 router.put(
   '/files/*',
+  requireRole('SUPER_ADMIN'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       cm_docs_operations.inc({ operation: 'write' });
@@ -285,6 +288,7 @@ router.put(
 // POST /api/docs/files/* — create new file or folder
 router.post(
   '/files/*',
+  requireRole('SUPER_ADMIN'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       cm_docs_operations.inc({ operation: 'create' });
@@ -305,6 +309,7 @@ router.post(
 // DELETE /api/docs/files/* — delete file or empty folder
 router.delete(
   '/files/*',
+  requireRole('SUPER_ADMIN'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       cm_docs_operations.inc({ operation: 'delete' });

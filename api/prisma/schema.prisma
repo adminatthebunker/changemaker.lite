@@ -189,6 +189,7 @@ model Campaign {
   emailBody              String           @db.Text
   callToAction           String?          @db.Text
   coverPhoto             String?
+  coverVideoId           Int?
   status                 CampaignStatus   @default(DRAFT)
 
   // Feature flags

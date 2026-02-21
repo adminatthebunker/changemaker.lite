@@ -17,6 +17,8 @@ const LIST_DEFINITIONS: Array<{ name: string; tags: string[] }> = [
   { name: 'Users', tags: ['v2', 'users'] },
   { name: 'Volunteers', tags: ['v2', 'map', 'shifts'] },
   { name: 'Canvassers', tags: ['v2', 'map', 'canvass'] },
+  { name: 'Subscribers', tags: ['v2', 'payments'] },
+  { name: 'Donors', tags: ['v2', 'payments'] },
 ];
 
 const SUPPORT_LEVEL_LIST_MAP: Record<string, string> = {

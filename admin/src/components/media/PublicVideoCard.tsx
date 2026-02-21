@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Card, Tag, Space, Typography, theme, Modal } from 'antd';
+import { Card, Tag, Space, Typography, theme, Modal, Grid } from 'antd';
 import { PlayCircleOutlined, LikeOutlined, EyeOutlined, CommentOutlined, LockOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { useExpandedVideo } from '@/contexts/ExpandedVideoContext';
@@ -27,6 +27,8 @@ export default function PublicVideoCard({ video }: PublicVideoCardProps) {
   const { token } = theme.useToken();
   const navigate = useNavigate();
   const { expandVideo } = useExpandedVideo();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
 
   // Hover video preview state
   const [hovering, setHovering] = useState(false);
@@ -210,7 +212,7 @@ export default function PublicVideoCard({ video }: PublicVideoCardProps) {
             </div>
           )}
 
-          {/* Play button overlay */}
+          {/* Play button overlay — always visible on mobile, hover-only on desktop */}
           {!video.isLocked && (
             <div
               style={{
@@ -219,21 +221,21 @@ export default function PublicVideoCard({ video }: PublicVideoCardProps) {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'rgba(0, 0, 0, 0.3)',
-                opacity: 0,
+                background: isMobile ? 'rgba(0, 0, 0, 0.2)' : 'rgba(0, 0, 0, 0.3)',
+                opacity: isMobile ? 1 : 0,
                 transition: 'opacity 0.2s ease',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.opacity = '1';
+                if (!isMobile) e.currentTarget.style.opacity = '1';
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.opacity = '0';
+                if (!isMobile) e.currentTarget.style.opacity = '0';
               }}
             >
               <div
                 style={{
-                  width: 64,
-                  height: 64,
+                  width: isMobile ? 48 : 64,
+                  height: isMobile ? 48 : 64,
                   borderRadius: '50%',
                   background: hexToRgba(token.colorPrimary, 0.9),
                   display: 'flex',
@@ -242,13 +244,13 @@ export default function PublicVideoCard({ video }: PublicVideoCardProps) {
                   transition: 'transform 0.2s ease',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = 'scale(1.1)';
+                  if (!isMobile) e.currentTarget.style.transform = 'scale(1.1)';
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'scale(1)';
+                  if (!isMobile) e.currentTarget.style.transform = 'scale(1)';
                 }}
               >
-                <PlayCircleOutlined style={{ fontSize: 32, color: '#fff' }} />
+                <PlayCircleOutlined style={{ fontSize: isMobile ? 24 : 32, color: '#fff' }} />
               </div>
             </div>
           )}

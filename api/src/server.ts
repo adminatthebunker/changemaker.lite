@@ -8,6 +8,8 @@ import { prisma } from './config/database';
 import { redis } from './config/redis';
 import { register, httpRequestDuration, httpRequestsTotal } from './utils/metrics';
 import { errorHandler } from './middleware/error-handler';
+import { authenticate } from './middleware/auth.middleware';
+import { requireRole } from './middleware/rbac.middleware';
 import { globalRateLimit, healthMetricsRateLimit } from './middleware/rate-limit';
 import { authRouter } from './modules/auth/auth.routes';
 import { usersRouter } from './modules/users/users.routes';
@@ -139,8 +141,8 @@ app.get('/api/health', healthMetricsRateLimit, async (_req, res) => {
   res.status(healthy ? 200 : 503).json({ status: healthy ? 'healthy' : 'degraded', checks });
 });
 
-// --- Metrics Endpoint ---
-app.get('/api/metrics', healthMetricsRateLimit, async (_req, res) => {
+// --- Metrics Endpoint (authenticated - SUPER_ADMIN only) ---
+app.get('/api/metrics', authenticate, requireRole('SUPER_ADMIN'), healthMetricsRateLimit, async (_req, res) => {
   res.set('Content-Type', register.contentType);
   res.end(await register.metrics());
 });
@@ -214,7 +216,15 @@ async function start() {
     if (env.NODE_ENV === 'production' && !env.ENCRYPTION_KEY) {
       throw new Error('ENCRYPTION_KEY must be set in production (do not reuse JWT_ACCESS_SECRET)');
     }
+    if (!env.ENCRYPTION_KEY) {
+      logger.warn('ENCRYPTION_KEY not set — falling back to JWT_ACCESS_SECRET for encryption. Set ENCRYPTION_KEY in production.');
+    }
     initEncryption(env.ENCRYPTION_KEY || env.JWT_ACCESS_SECRET);
+
+    // Warn if Listmonk sync is enabled but webhook secret is not configured
+    if (env.LISTMONK_SYNC_ENABLED === 'true' && !env.LISTMONK_WEBHOOK_SECRET) {
+      logger.warn('LISTMONK_SYNC_ENABLED is true but LISTMONK_WEBHOOK_SECRET is not set. Unsubscribe events from Listmonk will not be processed.');
+    }
 
     // Rebuild SMTP transporter from DB settings (env fallback for empty fields)
     await emailService.rebuildTransporter();

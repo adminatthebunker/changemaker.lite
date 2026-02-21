@@ -1,4 +1,4 @@
-import { Modal, Statistic, Row, Col, Empty, Tag, Button, Alert, Skeleton } from 'antd';
+import { Modal, Statistic, Row, Col, Empty, Tag, Button, Alert, Skeleton, Grid } from 'antd';
 import {
   EyeOutlined,
   UserOutlined,
@@ -24,6 +24,8 @@ export default function QuickAnalyticsModal({
   onClose,
 }: QuickAnalyticsModalProps) {
   const [loading, setLoading] = useState(false);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [error, setError] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState<VideoAnalytics | null>(null);
 
@@ -66,7 +68,7 @@ export default function QuickAnalyticsModal({
       open={open}
       onCancel={onClose}
       footer={null}
-      width={800}
+      width={isMobile ? '95vw' : 800}
       aria-label="Video analytics modal"
     >
       {error ? (

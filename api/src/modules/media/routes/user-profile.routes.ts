@@ -380,12 +380,15 @@ export async function userProfileRoutes(fastify: FastifyInstance) {
         return reply.code(401).send({ message: 'Current password is incorrect' });
       }
 
-      // Hash and save new password
+      // Hash and save new password, invalidate all sessions
       const hashedPassword = await bcrypt.hash(newPassword, 12);
-      await prisma.user.update({
-        where: { id: userId },
-        data: { password: hashedPassword },
-      });
+      await prisma.$transaction([
+        prisma.user.update({
+          where: { id: userId },
+          data: { password: hashedPassword },
+        }),
+        prisma.refreshToken.deleteMany({ where: { userId } }),
+      ]);
 
       return reply.send({ message: 'Password updated successfully' });
     }

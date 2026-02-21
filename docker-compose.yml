@@ -11,7 +11,7 @@ services:
   api:
     build:
       context: ./api
-      target: development
+      target: ${BUILD_TARGET:-development}
     container_name: changemaker-v2-api
     restart: unless-stopped
     ports:
@@ -59,7 +59,7 @@ services:
       - PANGOLIN_ENDPOINT=${PANGOLIN_ENDPOINT:-}
       - PANGOLIN_NEWT_ID=${PANGOLIN_NEWT_ID:-}
       - PANGOLIN_NEWT_SECRET=${PANGOLIN_NEWT_SECRET:-}
-      - NODE_TLS_REJECT_UNAUTHORIZED=${NODE_TLS_REJECT_UNAUTHORIZED:-}
+      # NODE_TLS_REJECT_UNAUTHORIZED removed — never disable TLS validation globally
       - EXCALIDRAW_URL=${EXCALIDRAW_URL:-http://excalidraw-changemaker:80}
       - EXCALIDRAW_PORT=${EXCALIDRAW_PORT:-8090}
       - EXCALIDRAW_EMBED_PORT=${EXCALIDRAW_EMBED_PORT:-8886}
@@ -84,7 +84,15 @@ services:
       - ./mkdocs:/mkdocs:rw
       - ./data:/data:ro
       - ./configs:/app/configs:ro
-      - /var/run/docker.sock:/var/run/docker.sock
+      # Docker socket access removed for security — use docker-socket-proxy if container info needed
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.25'
+          memory: 256M
     depends_on:
       v2-postgres:
         condition: service_healthy
@@ -98,7 +106,7 @@ services:
     build:
       context: ./api
       dockerfile: Dockerfile.media
-      target: development
+      target: ${BUILD_TARGET:-development}
     container_name: changemaker-media-api
     restart: unless-stopped
     ports:
@@ -129,6 +137,14 @@ services:
       - ${MEDIA_ROOT:-./media}/local/thumbnails:/media/local/thumbnails:rw
       - ${MEDIA_ROOT:-./media}/local/photos:/media/local/photos:rw
       - ${MEDIA_ROOT:-./media}/public:/media/public:rw
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1G
+        reservations:
+          cpus: '0.25'
+          memory: 256M
     depends_on:
       v2-postgres:
         condition: service_healthy
@@ -139,7 +155,7 @@ services:
   admin:
     build:
       context: ./admin
-      target: development
+      target: ${BUILD_TARGET:-development}
     container_name: changemaker-v2-admin
     restart: unless-stopped
     ports:
@@ -240,7 +256,7 @@ services:
     environment:
       NC_DB: "pg://changemaker-v2-postgres:5432?u=${V2_POSTGRES_USER:-changemaker}&p=${V2_POSTGRES_PASSWORD:-changemaker}&d=nocodb_meta"
       NC_ADMIN_EMAIL: ${NC_ADMIN_EMAIL:-admin@cmlite.org}
-      NC_ADMIN_PASSWORD: ${NC_ADMIN_PASSWORD:-admin123}
+      NC_ADMIN_PASSWORD: ${NC_ADMIN_PASSWORD:?NC_ADMIN_PASSWORD must be set in .env}
       NC_PUBLIC_URL: ${NC_PUBLIC_URL:-http://localhost:8091}
     volumes:
       - nocodb-v2-data:/usr/app/data
@@ -260,7 +276,7 @@ services:
     container_name: redis-changemaker
     command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru --requirepass "${REDIS_PASSWORD}"
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis-data:/data
     restart: always
@@ -492,10 +508,10 @@ services:
       - NODE_ENV=production
       - WEBHOOK_URL=https://${N8N_HOST:-n8n.cmlite.org}/
       - GENERIC_TIMEZONE=${GENERIC_TIMEZONE:-UTC}
-      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:-changeMe}
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:?N8N_ENCRYPTION_KEY must be set in .env}
       - N8N_USER_MANAGEMENT_DISABLED=false
       - N8N_DEFAULT_USER_EMAIL=${N8N_USER_EMAIL:-admin@example.com}
-      - N8N_DEFAULT_USER_PASSWORD=${N8N_USER_PASSWORD:-changeMe}
+      - N8N_DEFAULT_USER_PASSWORD=${N8N_USER_PASSWORD:?N8N_USER_PASSWORD must be set in .env}
     volumes:
       - n8n-data:/home/node/.n8n
       - ./local-files:/files
@@ -512,7 +528,7 @@ services:
       - ./configs/homepage:/app/config
       - ./assets/icons:/app/public/icons
       - ./assets/images:/app/public/images
-      - /var/run/docker.sock:/var/run/docker.sock
+      # Docker socket access removed for security — configure homepage widgets via config files instead
     environment:
       - PUID=${USER_ID:-1000}
       - PGID=${DOCKER_GROUP_ID:-984}
@@ -728,7 +744,7 @@ services:
       - ADMIN_USERNAME=${ROCKETCHAT_ADMIN_USER:-rcadmin}
       - ADMIN_NAME=Admin
       - ADMIN_EMAIL=${INITIAL_ADMIN_EMAIL:-admin@cmlite.org}
-      - ADMIN_PASS=${ROCKETCHAT_ADMIN_PASSWORD:-changeme}
+      - ADMIN_PASS=${ROCKETCHAT_ADMIN_PASSWORD:?ROCKETCHAT_ADMIN_PASSWORD must be set in .env}
       - CREATE_TOKENS_FOR_USERS=true
       - OVERWRITE_SETTING_Iframe_Integration_send_enable=true
       - OVERWRITE_SETTING_Iframe_Integration_receive_enable=true
@@ -801,6 +817,32 @@ services:
     networks:
       - changemaker-lite
 
+  # Gancio Init — Seeds default theme settings after Gancio creates its tables
+  # Runs once after Gancio is healthy, then exits. Idempotent (ON CONFLICT DO NOTHING).
+  gancio-init:
+    image: postgres:16-alpine
+    container_name: gancio-init
+    depends_on:
+      gancio:
+        condition: service_healthy
+    environment:
+      - PGHOST=changemaker-v2-postgres
+      - PGUSER=${V2_POSTGRES_USER:-changemaker}
+      - PGPASSWORD=${V2_POSTGRES_PASSWORD:-changemaker}
+      - PGDATABASE=gancio
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        echo "Seeding Gancio default theme settings..."
+        psql -c "INSERT INTO settings (key, value, is_secret, \"createdAt\", \"updatedAt\") VALUES
+          ('dark_colors', '{\"primary\": \"#FF6E40\", \"error\": \"#FF5252\", \"info\": \"#2196F3\", \"success\": \"#4CAF50\", \"warning\": \"#FB8C00\"}', false, NOW(), NOW()),
+          ('light_colors', '{\"primary\": \"#FF4500\", \"error\": \"#FF5252\", \"info\": \"#2196F3\", \"success\": \"#4CAF50\", \"warning\": \"#FB8C00\"}', false, NOW(), NOW())
+        ON CONFLICT (key) DO NOTHING;"
+        echo "Gancio theme settings seeded."
+    restart: "no"
+    networks:
+      - changemaker-lite
+
   # MailHog — Email testing (dev)
   mailhog:
     image: mailhog/mailhog:latest
@@ -863,7 +905,7 @@ services:
     ports:
       - "${GRAFANA_PORT:-3001}:3000"
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set in .env}
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_SERVER_ROOT_URL=${GRAFANA_ROOT_URL:-http://localhost:3001}
       - GF_SECURITY_ALLOW_EMBEDDING=true
@@ -958,7 +1000,7 @@ services:
       - "${GOTIFY_PORT:-8889}:80"
     environment:
       - GOTIFY_DEFAULTUSER_NAME=${GOTIFY_ADMIN_USER:-admin}
-      - GOTIFY_DEFAULTUSER_PASS=${GOTIFY_ADMIN_PASSWORD:-admin}
+      - GOTIFY_DEFAULTUSER_PASS=${GOTIFY_ADMIN_PASSWORD:?GOTIFY_ADMIN_PASSWORD must be set in .env}
       - TZ=Etc/UTC
     volumes:
       - gotify-data:/app/data

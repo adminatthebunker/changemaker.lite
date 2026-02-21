@@ -1,4 +1,4 @@
-import { Modal, Descriptions, Tag } from 'antd';
+import { Modal, Descriptions, Tag, Grid } from 'antd';
 import { CameraOutlined } from '@ant-design/icons';
 import { getAuthCallbacks } from '@/lib/api';
 import type { Photo } from '@/types/media';
@@ -19,6 +19,9 @@ interface PhotoViewerModalProps {
 }
 
 export default function PhotoViewerModal({ photo, open, onClose }: PhotoViewerModalProps) {
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
+
   if (!photo) return null;
 
   const adminImageUrl = `/media/photos/${photo.id}/image?size=large`;
@@ -28,7 +31,7 @@ export default function PhotoViewerModal({ photo, open, onClose }: PhotoViewerMo
       open={open}
       onCancel={onClose}
       footer={null}
-      width={900}
+      width={isMobile ? '95vw' : 900}
       centered
       styles={{ body: { padding: 0 } }}
     >

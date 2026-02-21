@@ -1,4 +1,4 @@
-import { Modal, DatePicker, Select, Space, Alert, Switch, message } from 'antd';
+import { Modal, DatePicker, Select, Space, Alert, Switch, message, Grid } from 'antd';
 import { ClockCircleOutlined } from '@ant-design/icons';
 import { useState, useEffect } from 'react';
 import dayjs, { Dayjs } from 'dayjs';
@@ -39,6 +39,8 @@ export default function SchedulePublishModal({
   onSuccess,
 }: SchedulePublishModalProps) {
   const [publishNow, setPublishNow] = useState(false);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [publishAt, setPublishAt] = useState<Dayjs | null>(null);
   const [selectedTimezone, setSelectedTimezone] = useState<string>('UTC');
   const [unpublishEnabled, setUnpublishEnabled] = useState(false);
@@ -161,7 +163,7 @@ export default function SchedulePublishModal({
       onOk={handleSchedule}
       okText={publishNow ? 'Publish Now' : 'Schedule'}
       confirmLoading={loading}
-      width={600}
+      width={isMobile ? '95vw' : 600}
       style={{ top: 20 }}
       styles={{
         body: { maxHeight: 'calc(100vh - 200px)', overflowY: 'auto' }

@@ -12,6 +12,7 @@ import {
   Descriptions,
   Row,
   Col,
+  Grid,
 } from 'antd';
 import {
   CheckCircleOutlined,
@@ -53,6 +54,8 @@ export default function ResponsesPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [detailResponse, setDetailResponse] = useState<RepresentativeResponse | null>(null);
   const searchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
 
   const fetchResponses = useCallback(async (page = 1) => {
     setLoading(true);
@@ -347,7 +350,7 @@ export default function ResponsesPage() {
         title="Response Details"
         open={!!detailResponse}
         onClose={() => setDetailResponse(null)}
-        width={520}
+        width={isMobile ? '100%' : 520}
         destroyOnClose
       >
         {detailResponse && (

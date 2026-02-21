@@ -22,6 +22,7 @@ import {
   Drawer,
   InputNumber,
   Tabs,
+  Grid,
 } from 'antd';
 import {
   PlusOutlined,
@@ -101,6 +102,8 @@ function formatNarSize(bytes: number): string {
 export default function LocationsPage() {
   const navigate = useNavigate();
   const [locations, setLocations] = useState<Location[]>([]);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState<LocationStats | null>(null);
@@ -1195,6 +1198,7 @@ export default function LocationsPage() {
                   dataSource={locations}
                   rowKey="id"
                   loading={loading}
+                  scroll={{ x: 'max-content' }}
                   rowSelection={{
                     selectedRowKeys,
                     onChange: (keys) => setSelectedRowKeys(keys as string[]),
@@ -1230,8 +1234,8 @@ export default function LocationsPage() {
                 locations={allLocations}
                 loading={mapLoading}
                 onEditLocation={openEdit}
-                onAddLocationAtPoint={handleAddFromMap}
-                onMoveLocation={handleMoveLocation}
+                onAddLocationAtPoint={isMobile ? undefined : handleAddFromMap}
+                onMoveLocation={isMobile ? undefined : handleMoveLocation}
                 onRefresh={handleRefresh}
                 onMapMove={handleMapMove}
                 visible={activeTab === 'map'}
@@ -1246,7 +1250,7 @@ export default function LocationsPage() {
         title="Add Location"
         open={createModalOpen}
         destroyOnHidden
-        width={600}
+        width={isMobile ? '95vw' : 600}
         onCancel={() => {
           setCreateModalOpen(false);
           createForm.resetFields();
@@ -1263,7 +1267,7 @@ export default function LocationsPage() {
       <Drawer
         title="Edit Location"
         open={editDrawerOpen}
-        width={700}
+        width={isMobile ? '100%' : 700}
         onClose={() => {
           setEditDrawerOpen(false);
           setEditingLocation(null);
@@ -1850,7 +1854,7 @@ export default function LocationsPage() {
           bulkGeocodeForm.resetFields();
         }}
         footer={null}
-        width={600}
+        width={isMobile ? '95vw' : 600}
       >
         {!bulkGeocoding && !bulkGeocodeStatus ? (
           <Form

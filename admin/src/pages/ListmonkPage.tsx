@@ -346,6 +346,7 @@ export default function ListmonkPage() {
               size="small"
               loading={loading}
               pagination={false}
+              scroll={{ x: 'max-content' }}
               columns={[
                 { title: 'List Name', dataIndex: 'name', key: 'name' },
                 {

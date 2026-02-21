@@ -13,8 +13,11 @@ const ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.INFLUENCE_ADMIN,
 export const docsAnalyticsPublicRouter = Router();
 
 // Per-route CORS override: MkDocs runs on a different origin (root domain vs API subdomain)
+import { env } from '../../config/env';
+const DOCS_ORIGIN = env.ADMIN_URL || `https://docs.${env.DOMAIN}`;
 docsAnalyticsPublicRouter.use((_req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Origin', DOCS_ORIGIN);
+  res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   next();

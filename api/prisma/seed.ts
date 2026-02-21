@@ -28,7 +28,7 @@ async function main() {
     console.warn('⚠️  INITIAL_ADMIN_PASSWORD contains placeholder value');
     console.warn('⚠️  Skipping admin user creation. Please set a real password in .env');
   } else {
-    const hashedPassword = await bcrypt.hash(initialAdminPassword, 10);
+    const hashedPassword = await bcrypt.hash(initialAdminPassword, 12);
 
     admin = await prisma.user.upsert({
       where: { email: initialAdminEmail },
@@ -309,6 +309,21 @@ async function main() {
       defaults: {
         productSlug: '',
         buttonText: 'Buy Now',
+      },
+    },
+    {
+      id: 'default-campaign-form',
+      type: 'campaign-form',
+      label: 'Campaign Email Form',
+      category: 'Influence',
+      sortOrder: 13,
+      schema: {
+        campaignSlug: { type: 'string', label: 'Campaign Slug', required: true },
+        compact: { type: 'boolean', label: 'Compact Mode', default: false },
+      },
+      defaults: {
+        campaignSlug: '',
+        compact: false,
       },
     },
     {

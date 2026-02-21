@@ -39,6 +39,7 @@ import type {
 } from '@/types/api';
 import { GOVERNMENT_LEVEL_COLORS, GOVERNMENT_LEVEL_LABELS } from '@/types/api';
 import { mapRepSetToLevel } from '@/utils/representatives';
+import { VideoPlayer } from '@/components/media/VideoPlayer';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -260,6 +261,18 @@ export default function CampaignPage() {
           </Button>
         </div>
       </div>
+
+      {/* Cover Video */}
+      {campaign.coverVideoId && siteSettings?.enableMediaFeatures !== false && (
+        <div style={{ marginBottom: 24, borderRadius: 12, overflow: 'hidden' }}>
+          <VideoPlayer
+            videoId={campaign.coverVideoId}
+            width="100%"
+            height="auto"
+            controls
+          />
+        </div>
+      )}
 
       {/* Call to Action */}
       {campaign.callToAction && (

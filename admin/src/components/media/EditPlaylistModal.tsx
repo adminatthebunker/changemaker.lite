@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Drawer, Form, Input, Switch, Tabs, List, Button, Typography, Space, message, theme } from 'antd';
+import { Drawer, Form, Input, Switch, Tabs, List, Button, Typography, Space, message, theme, Grid } from 'antd';
 import { DeleteOutlined, ArrowUpOutlined, ArrowDownOutlined } from '@ant-design/icons';
 import { mediaApi } from '@/lib/media-api';
 import { mediaPublicApi } from '@/lib/media-public-api';
@@ -29,6 +29,8 @@ export default function EditPlaylistModal({
 }: EditPlaylistModalProps) {
   const [form] = Form.useForm();
   const { token } = theme.useToken();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [videos, setVideos] = useState<PlaylistVideoItem[]>([]);
@@ -126,7 +128,7 @@ export default function EditPlaylistModal({
         onClose();
       }}
       placement="right"
-      width={520}
+      width={isMobile ? '100%' : 520}
       style={{ top: 64 }}
       loading={loading}
     >

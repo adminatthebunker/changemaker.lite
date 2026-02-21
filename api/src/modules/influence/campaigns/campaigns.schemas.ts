@@ -2,11 +2,11 @@ import { z } from 'zod';
 import { CampaignStatus, CampaignModerationStatus, GovernmentLevel } from '@prisma/client';
 
 export const createCampaignSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
-  description: z.string().optional(),
-  emailSubject: z.string().min(1, 'Email subject is required'),
-  emailBody: z.string().min(1, 'Email body is required'),
-  callToAction: z.string().optional(),
+  title: z.string().min(1, 'Title is required').max(200),
+  description: z.string().max(2000).optional(),
+  emailSubject: z.string().min(1, 'Email subject is required').max(200),
+  emailBody: z.string().min(1, 'Email body is required').max(10000),
+  callToAction: z.string().max(500).optional(),
   status: z.nativeEnum(CampaignStatus).optional().default(CampaignStatus.DRAFT),
   targetGovernmentLevels: z.array(z.nativeEnum(GovernmentLevel)).optional().default([]),
   allowSmtpEmail: z.boolean().optional().default(true),
@@ -18,15 +18,16 @@ export const createCampaignSchema = z.object({
   allowCustomRecipients: z.boolean().optional().default(false),
   showResponseWall: z.boolean().optional().default(false),
   highlightCampaign: z.boolean().optional().default(false),
-  coverPhoto: z.string().optional(),
+  coverPhoto: z.string().url().max(500).optional(),
+  coverVideoId: z.number().int().positive().nullable().optional(),
 });
 
 export const updateCampaignSchema = z.object({
-  title: z.string().min(1).optional(),
-  description: z.string().nullable().optional(),
-  emailSubject: z.string().min(1).optional(),
-  emailBody: z.string().min(1).optional(),
-  callToAction: z.string().nullable().optional(),
+  title: z.string().min(1).max(200).optional(),
+  description: z.string().max(2000).nullable().optional(),
+  emailSubject: z.string().min(1).max(200).optional(),
+  emailBody: z.string().min(1).max(10000).optional(),
+  callToAction: z.string().max(500).nullable().optional(),
   status: z.nativeEnum(CampaignStatus).optional(),
   targetGovernmentLevels: z.array(z.nativeEnum(GovernmentLevel)).optional(),
   allowSmtpEmail: z.boolean().optional(),
@@ -38,7 +39,8 @@ export const updateCampaignSchema = z.object({
   allowCustomRecipients: z.boolean().optional(),
   showResponseWall: z.boolean().optional(),
   highlightCampaign: z.boolean().optional(),
-  coverPhoto: z.string().nullable().optional(),
+  coverPhoto: z.string().url().max(500).nullable().optional(),
+  coverVideoId: z.number().int().positive().nullable().optional(),
 });
 
 export const listCampaignsSchema = z.object({

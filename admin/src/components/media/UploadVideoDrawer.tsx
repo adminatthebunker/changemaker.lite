@@ -11,6 +11,7 @@ import {
   List,
   Tag,
   Button,
+  Grid,
 } from 'antd';
 import { InboxOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import type { UploadFile } from 'antd/es/upload/interface';
@@ -33,6 +34,8 @@ interface UploadResult {
 
 export default function UploadVideoDrawer({ open, onClose, onSuccess }: UploadVideoDrawerProps) {
   const [form] = Form.useForm();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [fileList, setFileList] = useState<UploadFile[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -149,7 +152,7 @@ export default function UploadVideoDrawer({ open, onClose, onSuccess }: UploadVi
       open={open}
       onClose={handleClose}
       placement="right"
-      width={520}
+      width={isMobile ? '100%' : 520}
       mask={false}
       destroyOnClose
       closable={!uploading}

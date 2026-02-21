@@ -196,16 +196,18 @@ router.post(
 
       const hashedPassword = await bcrypt.hash(password, 12);
 
-      // Update password, mark token used, invalidate all refresh tokens
+      // Update password, mark token used, invalidate all refresh tokens — all in one transaction
       await prisma.$transaction(async (tx) => {
         await tx.user.update({
           where: { id: result.userId },
           data: { password: hashedPassword },
         });
         await tx.refreshToken.deleteMany({ where: { userId: result.userId } });
+        await tx.passwordResetToken.update({
+          where: { token },
+          data: { usedAt: new Date() },
+        });
       });
-
-      await passwordResetTokenService.markTokenUsed(token);
 
       res.json({ message: 'Password has been reset. You can now log in with your new password.' });
     } catch (err) {

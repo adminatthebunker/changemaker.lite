@@ -315,16 +315,26 @@ router.post(
     try {
       // This is a placeholder - the actual seeding is done via the script
       // But we keep this endpoint for manual triggering if needed
-      const { exec } = require('child_process');
-      const { promisify } = require('util');
-      const execAsync = promisify(exec);
-
-      const result = await execAsync('npx tsx src/scripts/seed-email-templates.ts', {
+      const { spawn } = require('child_process');
+      const child = spawn('npx', ['tsx', 'src/scripts/seed-email-templates.ts'], {
         cwd: '/app',
+        shell: false,
       });
 
+      let exitCode = 0;
+      await new Promise<void>((resolve) => {
+        child.on('close', (code: number) => {
+          exitCode = code;
+          resolve();
+        });
+      });
+
+      if (exitCode !== 0) {
+        throw new Error(`Seed script exited with code ${exitCode}`);
+      }
+
       logger.info('Email templates seeded via API');
-      res.json({ success: true, output: result.stdout });
+      res.json({ success: true, message: 'Templates seeded successfully' });
     } catch (error) {
       logger.error('Error seeding templates:', error);
       res.status(500).json({ error: 'Failed to seed templates' });

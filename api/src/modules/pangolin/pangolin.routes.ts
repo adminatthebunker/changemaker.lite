@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from 'express';
+import { z } from 'zod';
 import rateLimit from 'express-rate-limit';
 import RedisStore from 'rate-limit-redis';
 import { readFileSync } from 'fs';
@@ -954,10 +955,24 @@ router.post('/test-2step', pangolinSetupLimiter, async (req: Request, res: Respo
 });
 
 // PUT /api/pangolin/resource/:id — Update a resource
+const updateResourceSchema = z.object({
+  name: z.string().max(200).optional(),
+  subdomain: z.string().max(200).optional(),
+  ssl: z.boolean().optional(),
+  blockAccess: z.boolean().optional(),
+  proxyPort: z.number().int().optional(),
+  protocol: z.string().max(20).optional(),
+  domainId: z.string().max(200).optional(),
+  isBaseDomain: z.boolean().optional(),
+  http: z.boolean().optional(),
+  https: z.boolean().optional(),
+}).passthrough();
+
 router.put('/resource/:id', async (req: Request, res: Response) => {
   try {
     const resourceId = req.params.id as string;
-    const resource = await pangolinClient.updateResource(resourceId, req.body);
+    const body = updateResourceSchema.parse(req.body);
+    const resource = await pangolinClient.updateResource(resourceId, body);
     res.json({ success: true, resource });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown error';
@@ -979,10 +994,16 @@ router.get('/certificate/:domainId/:domain', async (req: Request, res: Response)
 });
 
 // POST /api/pangolin/certificate/:certId — Update certificate
+const updateCertificateSchema = z.object({
+  autoRenew: z.boolean().optional(),
+  isWildcard: z.boolean().optional(),
+}).passthrough();
+
 router.post('/certificate/:certId', async (req: Request, res: Response) => {
   try {
     const certId = req.params.certId as string;
-    const certificate = await pangolinClient.updateCertificate(certId, req.body);
+    const body = updateCertificateSchema.parse(req.body);
+    const certificate = await pangolinClient.updateCertificate(certId, body);
     res.json({ success: true, certificate });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown error';

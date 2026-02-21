@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { Drawer, Table, DatePicker, Select, Button, Space, Typography, Tag } from 'antd';
+import { Drawer, Table, DatePicker, Select, Button, Space, Typography, Tag, Grid } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { HistoryOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
@@ -24,6 +24,8 @@ export default function HistoricalRoutesDrawer({
   volunteers,
 }: HistoricalRoutesDrawerProps) {
   const [sessions, setSessions] = useState<TrackingSessionSummary[]>([]);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
   const [loading, setLoading] = useState(false);
   const [routeLoading, setRouteLoading] = useState<string | null>(null);
@@ -142,7 +144,7 @@ export default function HistoricalRoutesDrawer({
     <Drawer
       title={<><HistoryOutlined /> Route History</>}
       placement="right"
-      width={600}
+      width={isMobile ? '100%' : 600}
       open={open}
       onClose={() => {
         onClose();

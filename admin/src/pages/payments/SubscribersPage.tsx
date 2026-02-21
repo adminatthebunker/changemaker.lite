@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Table, Card, Input, Select, Button, Tag, Space, Typography, App, Popconfirm, Drawer } from 'antd';
+import { Table, Card, Input, Select, Button, Tag, Space, Typography, App, Popconfirm, Drawer, Grid } from 'antd';
 import { SearchOutlined, StopOutlined, DownloadOutlined } from '@ant-design/icons';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '@/lib/api';
@@ -10,6 +10,8 @@ const { Text } = Typography;
 export default function SubscribersPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
   const [subscriptions, setSubscriptions] = useState<UserSubscription[]>([]);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
@@ -175,7 +177,7 @@ export default function SubscribersPage() {
         title="Subscription Details"
         open={!!selectedSub}
         onClose={() => setSelectedSub(null)}
-        width={400}
+        width={isMobile ? '100%' : 400}
       >
         {selectedSub && (
           <div>

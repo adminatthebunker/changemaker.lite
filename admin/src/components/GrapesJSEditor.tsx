@@ -348,6 +348,26 @@ function generateBlockHtml(type: string, defaults: Record<string, unknown>): str
           </div>
         </section>`;
     }
+    case 'campaign-form': {
+      const campaignSlug = (defaults.campaignSlug as string) || '';
+      const compact = defaults.compact === true;
+      return `
+        <section class="campaign-form-block"
+                 data-campaign-slug="${campaignSlug}"
+                 data-compact="${compact}"
+                 style="padding: 60px 40px;">
+          <div style="max-width: 600px; margin: 0 auto; border-radius: 12px; overflow: hidden; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
+            <div style="padding: 32px; text-align: center; color: #fff;">
+              <svg style="width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.9;" fill="currentColor" viewBox="0 0 1024 1024">
+                <path d="M928 160H96c-17.7 0-32 14.3-32 32v640c0 17.7 14.3 32 32 32h832c17.7 0 32-14.3 32-32V192c0-17.7-14.3-32-32-32zm-40 110.8V792H136V270.8l-27.6-21.5 39.3-50.5 42.8 33.3h643.1l42.8-33.3 39.3 50.5-27.7 21.5zM833.6 232L512 482 190.4 232l-42.8-33.3-39.3 50.5 27.6 21.5 356.9 277.7c11.7 9.1 28.4 9.1 40.1 0L889.7 270.8l27.6-21.5-39.3-50.5-44.4 33.2z"/>
+              </svg>
+              <p style="margin: 0; font-size: 1.2rem; font-weight: 600;">Campaign Email Form</p>
+              <p style="margin: 8px 0 0; font-size: 0.9rem; opacity: 0.8;">${campaignSlug || 'Set campaign slug in block properties'}</p>
+              <p style="margin: 12px 0 0; font-size: 0.75rem; opacity: 0.6; font-style: italic;">Interactive form will render on published page</p>
+            </div>
+          </div>
+        </section>`;
+    }
     case 'gancio-events': {
       const maxlength = defaults.maxlength || 10;
       const evTheme = (defaults.theme as string) || 'dark';

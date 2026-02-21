@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Modal, Card, Row, Col, Typography, Tag, Spin, Empty, Input } from 'antd';
+import { Modal, Card, Row, Col, Typography, Tag, Spin, Empty, Input, Grid } from 'antd';
 import { ShoppingCartOutlined, SearchOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import axios from 'axios';
 import type { Product, ProductType } from '@/types/api';
@@ -24,6 +24,8 @@ const typeColors: Record<ProductType, string> = {
 
 export function ProductInsertModal({ open, onClose, onInsert }: ProductInsertModalProps) {
   const [products, setProducts] = useState<Product[]>([]);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -65,7 +67,7 @@ export function ProductInsertModal({ open, onClose, onInsert }: ProductInsertMod
       onOk={handleOk}
       okText="Insert"
       okButtonProps={{ disabled: !selectedId }}
-      width={640}
+      width={isMobile ? '95vw' : 640}
     >
       <Paragraph type="secondary" style={{ marginBottom: 12 }}>
         Select a product to embed as an inline purchase card.

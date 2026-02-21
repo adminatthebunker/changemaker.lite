@@ -137,6 +137,113 @@ class ListmonkEventSyncService {
     }
   }
 
+  /**
+   * Sync an activated subscription to Listmonk "All Contacts" + "Subscribers" lists.
+   */
+  async onSubscriptionActivated(data: {
+    email: string;
+    name: string;
+    planName: string;
+    subscriptionId: string;
+  }): Promise<void> {
+    if (!this.enabled) return;
+
+    try {
+      await listmonkSyncService.ensureInitialized();
+      const allContactsId = listmonkSyncService.getListId('All Contacts');
+      const subscribersId = listmonkSyncService.getListId('Subscribers');
+      if (!allContactsId || !subscribersId) return;
+
+      await listmonkClient.upsertSubscriber(
+        data.email,
+        data.name,
+        [allContactsId, subscribersId],
+        {
+          source: 'subscription',
+          plan_name: data.planName,
+          subscription_id: data.subscriptionId,
+          last_synced: new Date().toISOString(),
+        },
+      );
+      this.incrementCounter();
+      logger.debug(`Listmonk event sync: subscription activated for ${data.email}`);
+    } catch (err) {
+      logger.debug('Listmonk event sync failed (onSubscriptionActivated):', err);
+    }
+  }
+
+  /**
+   * Sync a completed donation to Listmonk "All Contacts" + "Donors" lists.
+   */
+  async onDonationCompleted(data: {
+    email: string;
+    name: string;
+    amountCents: number;
+    orderId: string;
+  }): Promise<void> {
+    if (!this.enabled) return;
+
+    try {
+      await listmonkSyncService.ensureInitialized();
+      const allContactsId = listmonkSyncService.getListId('All Contacts');
+      const donorsId = listmonkSyncService.getListId('Donors');
+      if (!allContactsId || !donorsId) return;
+
+      await listmonkClient.upsertSubscriber(
+        data.email,
+        data.name,
+        [allContactsId, donorsId],
+        {
+          source: 'donation',
+          last_donation_amount: data.amountCents,
+          last_order_id: data.orderId,
+          last_synced: new Date().toISOString(),
+        },
+      );
+      this.incrementCounter();
+      logger.debug(`Listmonk event sync: donation completed for ${data.email}`);
+    } catch (err) {
+      logger.debug('Listmonk event sync failed (onDonationCompleted):', err);
+    }
+  }
+
+  /**
+   * Sync a product purchase to Listmonk "All Contacts" + "Donors" lists.
+   */
+  async onProductPurchased(data: {
+    email: string;
+    name: string;
+    productTitle: string;
+    amountCents: number;
+    orderId: string;
+  }): Promise<void> {
+    if (!this.enabled) return;
+
+    try {
+      await listmonkSyncService.ensureInitialized();
+      const allContactsId = listmonkSyncService.getListId('All Contacts');
+      const donorsId = listmonkSyncService.getListId('Donors');
+      if (!allContactsId || !donorsId) return;
+
+      await listmonkClient.upsertSubscriber(
+        data.email,
+        data.name,
+        [allContactsId, donorsId],
+        {
+          source: 'product_purchase',
+          last_product: data.productTitle,
+          last_purchase_amount: data.amountCents,
+          last_order_id: data.orderId,
+          last_synced: new Date().toISOString(),
+        },
+      );
+      this.incrementCounter();
+      logger.debug(`Listmonk event sync: product purchased for ${data.email}`);
+    } catch (err) {
+      logger.debug('Listmonk event sync failed (onProductPurchased):', err);
+    }
+  }
+
   getStats(): {
     enabled: boolean;
     lastSyncAt: string | null;

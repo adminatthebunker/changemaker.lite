@@ -25,6 +25,7 @@ import {
   Checkbox,
   Alert,
   Tooltip,
+  Grid,
 } from 'antd';
 import {
   PlusOutlined,
@@ -118,6 +119,8 @@ export default function ShiftsPage() {
   const [calendarData, setCalendarData] = useState<CalendarData['dates']>({});
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [currentMonth] = useState(dayjs());
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
@@ -811,7 +814,7 @@ export default function ShiftsPage() {
       {/* Main Content Container - shifts when drawer opens */}
       <div
         style={{
-          marginRight: activeDrawerWidth,
+          marginRight: isMobile ? 0 : activeDrawerWidth,
           transition: 'margin-right 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
         }}
       >
@@ -902,6 +905,7 @@ export default function ShiftsPage() {
                     onClick: () => openSignups(record),
                     style: { cursor: 'pointer' },
                   })}
+                  scroll={{ x: 'max-content' }}
                   locale={{ emptyText: (debouncedSearch || statusFilter)
                     ? 'No shifts match your filters.'
                     : <div style={{ padding: 16 }}>
@@ -952,13 +956,13 @@ export default function ShiftsPage() {
 
       {/* Create Drawer */}
       <Drawer
-        mask={false}
+        mask={isMobile}
         title={createMode === 'single' ? 'Create Shift' : 'Create Shift Series'}
         open={createDrawerOpen}
         placement="right"
-        width={createMode === 'series' ? 700 : 600}
+        width={isMobile ? '100%' : (createMode === 'series' ? 700 : 600)}
         destroyOnClose
-        rootStyle={{ top: 64, height: 'calc(100vh - 64px)' }}
+        {...(!isMobile && { rootStyle: { top: 64, height: 'calc(100vh - 64px)' } })}
         onClose={() => {
           setCreateDrawerOpen(false);
           createForm.resetFields();
@@ -992,9 +996,9 @@ export default function ShiftsPage() {
       <Drawer
         title="Edit Shift"
         open={editDrawerOpen}
-        width={520}
-        mask={false}
-        rootStyle={{ top: 64, height: 'calc(100vh - 64px)' }}
+        width={isMobile ? '100%' : 520}
+        mask={isMobile}
+        {...(!isMobile && { rootStyle: { top: 64, height: 'calc(100vh - 64px)' } })}
         onClose={() => {
           setEditDrawerOpen(false);
           setEditingShift(null);
@@ -1020,9 +1024,9 @@ export default function ShiftsPage() {
           </Space>
         }
         open={signupsDrawerOpen}
-        width={640}
-        mask={false}
-        rootStyle={{ top: 64, height: 'calc(100vh - 64px)' }}
+        width={isMobile ? '100%' : 640}
+        mask={isMobile}
+        {...(!isMobile && { rootStyle: { top: 64, height: 'calc(100vh - 64px)' } })}
         onClose={() => {
           setSignupsDrawerOpen(false);
           setSignupsShift(null);

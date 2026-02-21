@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Drawer, Table, Tag, Select, Statistic, Row, Col, Card, message } from 'antd';
+import { Drawer, Table, Tag, Select, Statistic, Row, Col, Card, message, Grid } from 'antd';
 import type { TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { api } from '@/lib/api';
@@ -36,6 +36,8 @@ const statusOptions: { value: CampaignEmailStatus; label: string }[] = [
 
 export default function CampaignEmailsDrawer({ campaign, open, onClose }: Props) {
   const [emails, setEmails] = useState<CampaignEmail[]>([]);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState<CampaignEmailStatus | undefined>();
@@ -123,7 +125,7 @@ export default function CampaignEmailsDrawer({ campaign, open, onClose }: Props)
       title={`Emails — ${campaign?.title || ''}`}
       open={open}
       onClose={onClose}
-      width={720}
+      width={isMobile ? '100%' : 720}
       destroyOnClose
     >
       {stats && (
@@ -166,6 +168,7 @@ export default function CampaignEmailsDrawer({ campaign, open, onClose }: Props)
         rowKey="id"
         loading={loading}
         size="small"
+        scroll={{ x: 'max-content' }}
         pagination={{
           current: pagination.page,
           pageSize: pagination.limit,

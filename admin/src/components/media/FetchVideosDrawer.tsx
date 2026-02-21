@@ -13,6 +13,7 @@ import {
   Collapse,
   List,
   Tooltip,
+  Grid,
 } from 'antd';
 import {
   CloudDownloadOutlined,
@@ -76,6 +77,8 @@ const STATE_ICONS: Record<string, React.ReactNode> = {
 
 export default function FetchVideosDrawer({ open, onClose, onSuccess }: FetchVideosDrawerProps) {
   const [urls, setUrls] = useState('');
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [submitting, setSubmitting] = useState(false);
   const [jobs, setJobs] = useState<FetchJob[]>([]);
   const [expandedJobId, setExpandedJobId] = useState<string | null>(null);
@@ -292,7 +295,7 @@ export default function FetchVideosDrawer({ open, onClose, onSuccess }: FetchVid
       }
       open={open}
       onClose={onClose}
-      width={560}
+      width={isMobile ? '100%' : 560}
       destroyOnClose
     >
       {/* URL Input Section */}

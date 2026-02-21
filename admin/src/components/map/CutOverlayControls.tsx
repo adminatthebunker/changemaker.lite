@@ -1,4 +1,4 @@
-import { Checkbox, Button, Space } from 'antd';
+import { Checkbox, Button, Space, Grid } from 'antd';
 import type { Cut, PublicCut } from '@/types/api';
 
 const VARIANT_BG = {
@@ -15,6 +15,8 @@ interface Props {
 }
 
 export default function CutOverlayControls({ cuts, visibleCutIds, onToggleCut, variant = 'admin', style }: Props) {
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const allVisible = cuts.every((c) => visibleCutIds.has(c.id));
   const noneVisible = cuts.every((c) => !visibleCutIds.has(c.id));
 
@@ -22,7 +24,7 @@ export default function CutOverlayControls({ cuts, visibleCutIds, onToggleCut, v
     <div
       style={{
         position: 'absolute',
-        bottom: 24,
+        bottom: 'max(24px, calc(24px + env(safe-area-inset-bottom, 0px)))',
         left: 12,
         zIndex: 1000,
         background: VARIANT_BG[variant],
@@ -31,7 +33,7 @@ export default function CutOverlayControls({ cuts, visibleCutIds, onToggleCut, v
         backdropFilter: 'blur(8px)',
         border: '1px solid rgba(255,255,255,0.12)',
         minWidth: 140,
-        maxHeight: 280,
+        maxHeight: isMobile ? 120 : 280,
         overflowY: 'auto',
         ...style,
       }}

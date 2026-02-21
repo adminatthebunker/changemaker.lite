@@ -1,4 +1,4 @@
-import { Drawer, Calendar, Badge, List, Tag, Button, Space, message, Empty, Alert, Skeleton } from 'antd';
+import { Drawer, Calendar, Badge, List, Tag, Button, Space, message, Empty, Alert, Skeleton, Grid } from 'antd';
 import type { CalendarProps } from 'antd';
 import { CalendarOutlined, ClockCircleOutlined, DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useState, useEffect } from 'react';
@@ -26,6 +26,8 @@ export default function ScheduleCalendarDrawer({
   onRefresh,
 }: ScheduleCalendarDrawerProps) {
   const [schedules, setSchedules] = useState<ScheduleEvent[]>([]);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
@@ -117,7 +119,7 @@ export default function ScheduleCalendarDrawer({
       open={open}
       onClose={onClose}
       placement="right"
-      width={700}
+      width={isMobile ? '100%' : 700}
       mask={false}
       destroyOnClose={false}
       styles={{

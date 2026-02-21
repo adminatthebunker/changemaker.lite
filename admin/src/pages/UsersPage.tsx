@@ -17,6 +17,7 @@ import {
   DatePicker,
   Modal,
   Badge,
+  Grid,
 } from 'antd';
 import {
   PlusOutlined,
@@ -94,6 +95,8 @@ export default function UsersPage() {
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectingUser, setRejectingUser] = useState<User | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
 
   useEffect(() => {
     setPageHeader({ title: 'Users' });
@@ -263,6 +266,7 @@ export default function UsersPage() {
     {
       title: 'Roles',
       key: 'roles',
+      responsive: ['md'] as any,
       render: (_: unknown, record: User) => {
         const roles = getUserRoles(record);
         return (
@@ -349,7 +353,7 @@ export default function UsersPage() {
       {/* Main Content Container - shifts when drawer opens */}
       <div
         style={{
-          marginRight: activeDrawerWidth,
+          marginRight: isMobile ? 0 : activeDrawerWidth,
           transition: 'margin-right 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
         }}
       >
@@ -415,6 +419,7 @@ export default function UsersPage() {
             showTotal: (total) => `${total} users`,
           }}
           onChange={handleTableChange}
+          scroll={{ x: 'max-content' }}
           locale={{ emptyText: 'No users found' }}
         />
       </div>
@@ -424,10 +429,10 @@ export default function UsersPage() {
         title="Create User"
         open={createDrawerOpen}
         placement="right"
-        width={520}
-        mask={false}
+        width={isMobile ? '100%' : 520}
+        mask={isMobile}
         destroyOnClose
-        rootStyle={{ top: 64, height: 'calc(100vh - 64px)' }}
+        {...(!isMobile && { rootStyle: { top: 64, height: 'calc(100vh - 64px)' } })}
         onClose={() => {
           setCreateDrawerOpen(false);
           createForm.resetFields();
@@ -514,10 +519,10 @@ export default function UsersPage() {
         title="Edit User"
         open={editDrawerOpen}
         placement="right"
-        width={520}
-        mask={false}
+        width={isMobile ? '100%' : 520}
+        mask={isMobile}
         destroyOnClose
-        rootStyle={{ top: 64, height: 'calc(100vh - 64px)' }}
+        {...(!isMobile && { rootStyle: { top: 64, height: 'calc(100vh - 64px)' } })}
         onClose={() => {
           setEditDrawerOpen(false);
           setEditingUser(null);

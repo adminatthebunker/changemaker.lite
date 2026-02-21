@@ -19,6 +19,7 @@ import {
   Tabs,
   Form,
   Descriptions,
+  Grid,
 } from 'antd';
 import {
   CheckCircleOutlined,
@@ -87,6 +88,8 @@ export default function CommentModerationPage() {
 
   // Comments state
   const [comments, setComments] = useState<CommentRecord[]>([]);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [stats, setStats] = useState<CommentStats>({ total: 0, pending: 0, flagged: 0, hidden: 0, safe: 0 });
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
@@ -504,7 +507,7 @@ export default function CommentModerationPage() {
         title="Comment Details"
         open={!!selectedComment}
         onClose={() => setSelectedComment(null)}
-        width={480}
+        width={isMobile ? '100%' : 480}
       >
         {selectedComment && (
           <Space direction="vertical" size="large" style={{ width: '100%' }}>

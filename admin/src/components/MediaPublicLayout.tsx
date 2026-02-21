@@ -88,7 +88,7 @@ export default function MediaPublicLayout() {
               marginLeft: mainContentMarginLeft,
               minHeight: '100vh',
               overflowY: 'auto',
-              paddingBottom: 48, // Space for bottom search bar
+              paddingBottom: 'calc(48px + env(safe-area-inset-bottom, 0px))', // Space for bottom search bar + iOS safe area
               transition: 'margin-left 0.3s ease',
               background: colorBgBase,
             }}
@@ -97,7 +97,7 @@ export default function MediaPublicLayout() {
               style={{
                 width: '100%',
                 margin: '0 auto',
-                padding: isMobile ? '8px 8px' : '12px 12px',
+                padding: isMobile ? '8px 12px' : '12px 12px',
               }}
             >
               <Outlet />

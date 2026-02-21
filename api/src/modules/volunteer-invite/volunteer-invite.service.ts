@@ -84,7 +84,7 @@ export const volunteerInviteService = {
 
     // 4. Create new TEMP user with random password (never shown to user)
     const randomPassword = crypto.randomBytes(16).toString('hex');
-    const hashedPassword = await bcrypt.hash(randomPassword, 10);
+    const hashedPassword = await bcrypt.hash(randomPassword, 12);
 
     const newUser = await prisma.user.create({
       data: {

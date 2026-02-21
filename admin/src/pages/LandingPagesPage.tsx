@@ -15,6 +15,7 @@ import {
   Radio,
   Checkbox,
   Divider,
+  Grid,
 } from 'antd';
 import {
   PlusOutlined,
@@ -26,6 +27,7 @@ import {
   SyncOutlined,
   BuildOutlined,
   ExclamationCircleOutlined,
+  QrcodeOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
@@ -33,6 +35,7 @@ import { useOutletContext } from 'react-router-dom';
 import { api } from '@/lib/api';
 import { useMkDocsBuild } from '@/hooks/useMkDocsBuild';
 import LandingPageEditor from '@/components/landing-pages/LandingPageEditor';
+import QrCodeModal from '@/components/QrCodeModal';
 import type { LandingPage, EditorMode, LandingPagesListResponse, LandingPagesListParams, AppOutletContext } from '@/types/api';
 
 const { TextArea } = Input;
@@ -48,6 +51,8 @@ export default function LandingPagesPage() {
   const [pages, setPages] = useState<LandingPage[]>([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [syncing, setSyncing] = useState(false);
   const [validating, setValidating] = useState(false);
   const [search, setSearch] = useState('');
@@ -58,6 +63,8 @@ export default function LandingPagesPage() {
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [editingPage, setEditingPage] = useState<LandingPage | null>(null);
   const [editingPageId, setEditingPageId] = useState<string | null>(null);
+  const [qrPage, setQrPage] = useState<LandingPage | null>(null);
+  const [viewCounts, setViewCounts] = useState<Record<string, number>>({});
   const [createForm] = Form.useForm();
   const [settingsForm] = Form.useForm();
 
@@ -94,6 +101,12 @@ export default function LandingPagesPage() {
   useEffect(() => {
     fetchPages({ page: 1 });
   }, [debouncedSearch, publishedFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    api.get<Record<string, number>>('/pages/view-counts')
+      .then(({ data }) => setViewCounts(data))
+      .catch(() => {});
+  }, []);
 
   const handleTableChange = (pag: TablePaginationConfig) => {
     fetchPages({ page: pag.current ?? 1, limit: pag.pageSize ?? 20 });
@@ -290,6 +303,12 @@ export default function LandingPagesPage() {
       responsive: ['md'],
     },
     {
+      title: 'Views (30d)',
+      key: 'views',
+      render: (_: unknown, record: LandingPage) => viewCounts[record.slug] ?? 0,
+      responsive: ['md'],
+    },
+    {
       title: 'Actions',
       key: 'actions',
       render: (_: unknown, record: LandingPage) => (
@@ -309,13 +328,22 @@ export default function LandingPagesPage() {
             title="Page settings"
           />
           {record.published && (
-            <Button
-              type="link"
-              size="small"
-              icon={<EyeOutlined />}
-              onClick={() => window.open(`/p/${record.slug}`, '_blank')}
-              title="View page"
-            />
+            <>
+              <Button
+                type="link"
+                size="small"
+                icon={<EyeOutlined />}
+                onClick={() => window.open(`/p/${record.slug}`, '_blank')}
+                title="View page"
+              />
+              <Button
+                type="link"
+                size="small"
+                icon={<QrcodeOutlined />}
+                onClick={() => setQrPage(record)}
+                title="QR code"
+              />
+            </>
           )}
           {record.published ? (
             <Popconfirm
@@ -481,12 +509,22 @@ export default function LandingPagesPage() {
         </Form>
       </Modal>
 
+      {/* QR Code Modal */}
+      {qrPage && (
+        <QrCodeModal
+          open={!!qrPage}
+          onClose={() => setQrPage(null)}
+          url={`${window.location.origin}/p/${qrPage.slug}`}
+          title={qrPage.title}
+        />
+      )}
+
       {/* Settings Modal */}
       <Modal
         title="Page Settings"
         open={settingsModalOpen}
         destroyOnHidden
-        width={560}
+        width={isMobile ? '95vw' : 560}
         onCancel={() => {
           setSettingsModalOpen(false);
           setEditingPage(null);

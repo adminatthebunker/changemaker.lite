@@ -14,6 +14,7 @@ import {
   Row,
   Col,
   Modal,
+  Grid,
 } from 'antd';
 import {
   CheckCircleOutlined,
@@ -44,6 +45,8 @@ const { TextArea } = Input;
 
 export default function CampaignModerationPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [loading, setLoading] = useState(false);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -283,7 +286,7 @@ export default function CampaignModerationPage() {
         title="Campaign Details"
         open={drawerOpen}
         onClose={() => { setDrawerOpen(false); setSelectedCampaign(null); }}
-        width={600}
+        width={isMobile ? '100%' : 600}
       >
         {selectedCampaign && (
           <div>

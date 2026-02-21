@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Modal, Radio, InputNumber, Spin, Typography, Space, theme } from 'antd';
+import { Modal, Radio, InputNumber, Spin, Typography, Space, theme, Grid } from 'antd';
 import { HeartOutlined, DollarOutlined, AppstoreOutlined } from '@ant-design/icons';
 import axios from 'axios';
 
@@ -29,6 +29,8 @@ interface DonateInsertModalProps {
 
 export function DonateInsertModal({ open, onClose, onInsert }: DonateInsertModalProps) {
   const [variant, setVariant] = useState<DonateVariant>('simple');
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [amount, setAmount] = useState<number | null>(25);
   const [config, setConfig] = useState<PaymentConfig | null>(null);
   const [configLoading, setConfigLoading] = useState(false);
@@ -85,7 +87,7 @@ export function DonateInsertModal({ open, onClose, onInsert }: DonateInsertModal
       onOk={handleOk}
       okText="Insert"
       okButtonProps={{ disabled: variant === 'set-amount' && (!amount || amount <= 0) }}
-      width={520}
+      width={isMobile ? '95vw' : 520}
     >
       <Paragraph type="secondary" style={{ marginBottom: 16 }}>
         Choose a donation block style to insert into your document.

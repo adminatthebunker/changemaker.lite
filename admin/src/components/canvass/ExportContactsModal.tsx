@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Modal, Form, Select, Checkbox, Slider, DatePicker, Switch,
-  Button, Statistic, Row, Col, Descriptions, Alert, Spin, App,
+  Button, Statistic, Row, Col, Descriptions, Alert, Spin, App, Grid,
 } from 'antd';
 import { ExportOutlined, EyeOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
@@ -42,6 +42,8 @@ export default function ExportContactsModal({
   const { message } = App.useApp();
   const [form] = Form.useForm();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [preview, setPreview] = useState<ExportContactsPreviewResult | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -154,7 +156,7 @@ export default function ExportContactsModal({
       title="Export Canvass Contacts to Campaign"
       open={open}
       onCancel={onClose}
-      width={640}
+      width={isMobile ? '95vw' : 640}
       footer={[
         <Button key="cancel" onClick={onClose}>Cancel</Button>,
         <Button

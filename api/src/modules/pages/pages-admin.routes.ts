@@ -5,6 +5,7 @@ import { createLandingPageSchema, updateLandingPageSchema, listLandingPagesSchem
 import { validate } from '../../middleware/validate';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
+import { prisma } from '../../config/database';
 
 const ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.INFLUENCE_ADMIN, UserRole.MAP_ADMIN];
 
@@ -12,6 +13,34 @@ const router = Router();
 
 router.use(authenticate);
 router.use(requireRole(...ADMIN_ROLES));
+
+// GET /api/pages/view-counts — landing page view counts (last 30d)
+router.get(
+  '/view-counts',
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const since = new Date();
+      since.setDate(since.getDate() - 30);
+      const rows = await prisma.docsPageView.groupBy({
+        by: ['path'],
+        where: {
+          path: { startsWith: '/p/' },
+          createdAt: { gte: since },
+        },
+        _count: { id: true },
+      });
+      const counts: Record<string, number> = {};
+      for (const row of rows) {
+        // Extract slug from /p/:slug
+        const slug = row.path.replace(/^\/p\//, '');
+        counts[slug] = row._count.id;
+      }
+      res.json(counts);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 // POST /api/pages/sync — sync MkDocs overrides (must be before /:id routes)
 router.post(

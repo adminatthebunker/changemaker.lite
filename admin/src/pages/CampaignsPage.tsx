@@ -15,6 +15,7 @@ import {
   Col,
   Divider,
   Tooltip,
+  Grid,
 } from 'antd';
 import {
   PlusOutlined,
@@ -27,6 +28,7 @@ import {
   EyeOutlined,
   QuestionCircleOutlined,
   ExportOutlined,
+  QrcodeOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
@@ -45,8 +47,29 @@ import type {
 } from '@/types/api';
 import CampaignEmailsDrawer from '@/pages/CampaignEmailsDrawer';
 import ExportContactsModal from '@/components/canvass/ExportContactsModal';
+import QrCodeModal from '@/components/QrCodeModal';
+import { VideoPickerModal } from '@/components/media/VideoPickerModal';
+import type { Video } from '@/components/media/VideoPickerModal';
+import { useSettingsStore } from '@/stores/settings.store';
 
 const { TextArea } = Input;
+
+function CoverVideoField({ video, onChoose, onRemove, target }: {
+  video: Video | null;
+  onChoose: (target: 'create' | 'edit') => void;
+  onRemove: (target: 'create' | 'edit') => void;
+  target: 'create' | 'edit';
+}) {
+  if (video) {
+    return (
+      <Space>
+        <Tag color="blue">Video #{video.id}: {video.title}</Tag>
+        <Button size="small" danger onClick={() => onRemove(target)}>Remove</Button>
+      </Space>
+    );
+  }
+  return <Button size="small" onClick={() => onChoose(target)}>Choose Cover Video</Button>;
+}
 
 const statusColors: Record<CampaignStatus, string> = {
   DRAFT: 'default',
@@ -92,8 +115,16 @@ export default function CampaignsPage() {
   const [exportOpen, setExportOpen] = useState(false);
   const [exportCampaignId, setExportCampaignId] = useState<string | undefined>();
   const [cuts, setCuts] = useState<Cut[]>([]);
+  const [qrCampaign, setQrCampaign] = useState<Campaign | null>(null);
   const [createForm] = Form.useForm();
   const [editForm] = Form.useForm();
+  const [videoPickerOpen, setVideoPickerOpen] = useState(false);
+  const [videoPickerTarget, setVideoPickerTarget] = useState<'create' | 'edit'>('create');
+  const [createSelectedVideo, setCreateSelectedVideo] = useState<Video | null>(null);
+  const [editSelectedVideo, setEditSelectedVideo] = useState<Video | null>(null);
+  const { settings: siteSettings } = useSettingsStore();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
@@ -135,10 +166,11 @@ export default function CampaignsPage() {
 
   const handleCreate = async (values: CreateCampaignPayload) => {
     try {
-      await api.post('/campaigns', values);
+      await api.post('/campaigns', { ...values, coverVideoId: createSelectedVideo?.id ?? null });
       message.success('Campaign created');
       setCreateModalOpen(false);
       createForm.resetFields();
+      setCreateSelectedVideo(null);
       fetchCampaigns({ page: 1 });
     } catch (err: unknown) {
       const msg =
@@ -151,11 +183,12 @@ export default function CampaignsPage() {
   const handleEdit = async (values: UpdateCampaignPayload) => {
     if (!editingCampaign) return;
     try {
-      await api.put(`/campaigns/${editingCampaign.id}`, values);
+      await api.put(`/campaigns/${editingCampaign.id}`, { ...values, coverVideoId: editSelectedVideo?.id ?? null });
       message.success('Campaign updated');
       setEditModalOpen(false);
       setEditingCampaign(null);
       editForm.resetFields();
+      setEditSelectedVideo(null);
       fetchCampaigns();
     } catch (err: unknown) {
       const msg =
@@ -205,7 +238,9 @@ export default function CampaignsPage() {
       showResponseWall: campaign.showResponseWall,
       highlightCampaign: campaign.highlightCampaign,
       coverPhoto: campaign.coverPhoto,
+      coverVideoId: campaign.coverVideoId,
     });
+    setEditSelectedVideo(campaign.coverVideoId ? { id: campaign.coverVideoId, title: `Video #${campaign.coverVideoId}` } as Video : null);
     setEditModalOpen(true);
   };
 
@@ -303,6 +338,14 @@ export default function CampaignsPage() {
               }}
             />
           </Tooltip>
+          <Tooltip title="QR code">
+            <Button
+              type="link"
+              size="small"
+              icon={<QrcodeOutlined />}
+              onClick={() => setQrCampaign(record)}
+            />
+          </Tooltip>
           <Tooltip title="Target from canvass">
             <Button
               type="link"
@@ -377,6 +420,20 @@ export default function CampaignsPage() {
       <Form.Item name="coverPhoto" label="Cover Photo URL">
         <Input placeholder="https://..." />
       </Form.Item>
+
+      {siteSettings?.enableMediaFeatures !== false && (
+        <Form.Item label="Cover Video">
+          <CoverVideoField
+            video={videoPickerTarget === 'create' ? createSelectedVideo : editSelectedVideo}
+            onChoose={(target) => { setVideoPickerTarget(target); setVideoPickerOpen(true); }}
+            onRemove={(target) => {
+              if (target === 'create') { setCreateSelectedVideo(null); createForm.setFieldsValue({ coverVideoId: null }); }
+              else { setEditSelectedVideo(null); editForm.setFieldsValue({ coverVideoId: null }); }
+            }}
+            target={editModalOpen ? 'edit' : 'create'}
+          />
+        </Form.Item>
+      )}
 
       <Divider orientation="left" plain>
         Campaign Options
@@ -494,6 +551,7 @@ export default function CampaignsPage() {
           showTotal: (total) => `${total} campaigns`,
         }}
         onChange={handleTableChange}
+        scroll={{ x: 'max-content' }}
         locale={{ emptyText: 'No campaigns yet. Create your first campaign to get started.' }}
       />
 
@@ -502,7 +560,7 @@ export default function CampaignsPage() {
         title="Create Campaign"
         open={createModalOpen}
         destroyOnHidden
-        width={640}
+        width={isMobile ? '95vw' : 640}
         onCancel={() => {
           setCreateModalOpen(false);
           createForm.resetFields();
@@ -520,7 +578,7 @@ export default function CampaignsPage() {
         title="Edit Campaign"
         open={editModalOpen}
         destroyOnHidden
-        width={640}
+        width={isMobile ? '95vw' : 640}
         onCancel={() => {
           setEditModalOpen(false);
           setEditingCampaign(null);
@@ -544,12 +602,39 @@ export default function CampaignsPage() {
         }}
       />
 
+      {/* QR Code Modal */}
+      {qrCampaign && (
+        <QrCodeModal
+          open={!!qrCampaign}
+          onClose={() => setQrCampaign(null)}
+          url={`${window.location.origin}/campaign/${qrCampaign.slug}`}
+          title={qrCampaign.title}
+        />
+      )}
+
       {/* Export Canvass Contacts Modal */}
       <ExportContactsModal
         open={exportOpen}
         onClose={() => { setExportOpen(false); setExportCampaignId(undefined); }}
         cuts={cuts}
         preselectedCampaignId={exportCampaignId}
+      />
+
+      {/* Video Picker Modal */}
+      <VideoPickerModal
+        open={videoPickerOpen}
+        onClose={() => setVideoPickerOpen(false)}
+        onSelect={(video: Video) => {
+          if (videoPickerTarget === 'create') {
+            setCreateSelectedVideo(video);
+            createForm.setFieldsValue({ coverVideoId: video.id });
+          } else {
+            setEditSelectedVideo(video);
+            editForm.setFieldsValue({ coverVideoId: video.id });
+          }
+          setVideoPickerOpen(false);
+        }}
+        title="Select Cover Video"
       />
     </>
   );

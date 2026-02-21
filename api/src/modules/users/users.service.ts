@@ -145,6 +145,12 @@ export const usersService = {
       select: userSelect,
     });
 
+    // Invalidate sessions when user is deactivated
+    const deactivatedStatuses = ['INACTIVE', 'PENDING_APPROVAL', 'PENDING_VERIFICATION'];
+    if (data.status && deactivatedStatuses.includes(data.status)) {
+      await prisma.refreshToken.deleteMany({ where: { userId: id } });
+    }
+
     return user;
   },
 

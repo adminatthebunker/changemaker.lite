@@ -6,7 +6,7 @@ import { logger } from '../../../utils/logger';
 import { sign } from 'jsonwebtoken';
 import { env } from '../../../config/env';
 import { copyFile } from 'fs/promises';
-import { join, dirname, basename, extname } from 'path';
+import { join, dirname, basename, extname, normalize } from 'path';
 import { z } from 'zod';
 
 const UpdateVideoSchema = z.object({
@@ -149,16 +149,18 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
    * Replace video file while keeping metadata and URL
    * Note: This endpoint accepts a new file path - actual file upload should go through upload routes
    */
+  const ReplaceVideoSchema = z.object({
+    newPath: z.string().min(1).max(500),
+    newFilename: z.string().min(1).max(255),
+    durationSeconds: z.number().optional(),
+    width: z.number().int().optional(),
+    height: z.number().int().optional(),
+    fileSize: z.number().optional(),
+  });
+
   fastify.post<{
     Params: { id: string };
-    Body: {
-      newPath: string;
-      newFilename: string;
-      durationSeconds?: number;
-      width?: number;
-      height?: number;
-      fileSize?: number;
-    };
+    Body: z.infer<typeof ReplaceVideoSchema>;
   }>(
     '/:id/replace',
     {
@@ -166,7 +168,23 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const videoId = parseInt(request.params.id);
-      const { newPath, newFilename, durationSeconds, width, height, fileSize } = request.body;
+
+      // Validate input with Zod
+      const parseResult = ReplaceVideoSchema.safeParse(request.body);
+      if (!parseResult.success) {
+        return reply.code(400).send({ message: 'Invalid input' });
+      }
+      const { newPath, newFilename, durationSeconds, width, height, fileSize } = parseResult.data;
+
+      // Path traversal protection
+      if (newPath.includes('\0') || newFilename.includes('\0')) {
+        return reply.code(400).send({ message: 'Invalid file path' });
+      }
+      const normalizedPath = normalize(newPath);
+      if (normalizedPath.includes('..') || normalizedPath.startsWith('/') || normalizedPath.startsWith('\\')) {
+        return reply.code(400).send({ message: 'Invalid file path: must be relative with no traversal' });
+      }
+      const sanitizedFilename = basename(newFilename);
 
       try {
         const existingVideo = await prisma.video.findUnique({
@@ -181,8 +199,8 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
         const updatedVideo = await prisma.video.update({
           where: { id: videoId },
           data: {
-            path: newPath,
-            filename: newFilename,
+            path: normalizedPath,
+            filename: sanitizedFilename,
             originalPath: existingVideo.path, // Save old path for reference
             originalFilename: existingVideo.filename,
             durationSeconds: durationSeconds || existingVideo.durationSeconds,

@@ -13,6 +13,7 @@ import {
   Card,
   Statistic,
   Descriptions,
+  Grid,
 } from 'antd';
 import {
   SearchOutlined,
@@ -50,6 +51,8 @@ export default function RepresentativesPage() {
 
   const [stats, setStats] = useState<CacheStats | null>(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [selectedRep, setSelectedRep] = useState<Representative | null>(null);
 
   const handleSearchChange = (value: string) => {
@@ -320,6 +323,7 @@ export default function RepresentativesPage() {
           showTotal: (total) => `${total} representatives`,
         }}
         onChange={handleTableChange}
+        scroll={{ x: 'max-content' }}
         locale={{ emptyText: 'No cached representatives. Use the lookup above to fetch and cache results.' }}
       />
 
@@ -350,7 +354,7 @@ export default function RepresentativesPage() {
             </Space>
           ) : null
         }
-        width={640}
+        width={isMobile ? '95vw' : 640}
       >
         {selectedRep && (
           <Descriptions column={1} bordered size="small">

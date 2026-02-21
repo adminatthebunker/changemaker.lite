@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Drawer, Button, Input, List, Image, message, Tag, Popconfirm, Space, Empty } from 'antd';
+import { Drawer, Button, Input, List, Image, message, Tag, Popconfirm, Space, Empty, Grid } from 'antd';
 import {
   DeleteOutlined,
   PictureOutlined,
@@ -28,6 +28,8 @@ interface AlbumDetailDrawerProps {
 
 export default function AlbumDetailDrawer({ albumId, open, onClose, onRefresh }: AlbumDetailDrawerProps) {
   const [album, setAlbum] = useState<PhotoAlbum | null>(null);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState('');
@@ -122,7 +124,7 @@ export default function AlbumDetailDrawer({ albumId, open, onClose, onRefresh }:
       title={album?.title || 'Album Detail'}
       open={open}
       onClose={onClose}
-      width={600}
+      width={isMobile ? '100%' : 600}
       loading={loading}
       footer={
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>

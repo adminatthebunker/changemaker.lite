@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
   Card, Button, Form, Input, Space, Table, Tag, Typography, Spin, Alert, Descriptions, App,
-  Modal, Checkbox, Select, Popconfirm,
+  Modal, Checkbox, Select, Popconfirm, Grid,
 } from 'antd';
 import {
   CloudServerOutlined, SyncOutlined, CheckCircleOutlined, CloseCircleOutlined,
@@ -69,6 +69,8 @@ const suggestNextSubnet = (sites: PangolinSite[]): string => {
 export default function PangolinPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
   const { message } = App.useApp();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
 
   const [status, setStatus] = useState<PangolinStatus | null>(null);
   const [config, setConfig] = useState<PangolinConfig | null>(null);
@@ -697,7 +699,7 @@ export default function PangolinPage() {
           editForm.resetFields();
         }}
         footer={null}
-        width={600}
+        width={isMobile ? '95vw' : 600}
       >
         <Form form={editForm} layout="vertical" onFinish={handleUpdateResource}>
           <Form.Item label="Name" name="name" rules={[{ required: true }]}>

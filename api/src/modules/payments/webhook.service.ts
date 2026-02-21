@@ -3,6 +3,7 @@ import { prisma } from '../../config/database';
 import { getStripe, getWebhookSecret } from '../../services/stripe.client';
 import { logger } from '../../utils/logger';
 import { paymentEmailService } from './payment-email.service';
+import { listmonkEventSyncService } from '../../services/listmonk-event-sync.service';
 
 // Helper to extract subscription ID from invoice (may be string, object, or missing in newer types)
 function getSubscriptionId(invoice: Stripe.Invoice): string | null {
@@ -130,6 +131,18 @@ export const webhookService = {
       stripeSubscriptionId: subscriptionId,
       currentPeriodEnd,
     });
+
+    // Sync to Listmonk Subscribers list (fire-and-forget)
+    const subUser = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, name: true } });
+    const plan = await prisma.subscriptionPlan.findUnique({ where: { id: parseInt(planId, 10) }, select: { name: true } });
+    if (subUser) {
+      listmonkEventSyncService.onSubscriptionActivated({
+        email: subUser.email,
+        name: subUser.name || '',
+        planName: plan?.name || `Plan ${planId}`,
+        subscriptionId,
+      }).catch(() => {});
+    }
   },
 
   async handleProductCheckout(session: Stripe.Checkout.Session) {
@@ -185,6 +198,17 @@ export const webhookService = {
         completedAt: updatedOrder.completedAt,
         product: updatedOrder.product,
       });
+
+      // Sync to Listmonk Donors list (fire-and-forget)
+      if (updatedOrder.buyerEmail) {
+        listmonkEventSyncService.onProductPurchased({
+          email: updatedOrder.buyerEmail,
+          name: updatedOrder.buyerName || '',
+          productTitle: updatedOrder.product?.title || 'Product',
+          amountCents: updatedOrder.amountCAD,
+          orderId: updatedOrder.id,
+        }).catch(() => {});
+      }
     }
   },
 
@@ -228,6 +252,16 @@ export const webhookService = {
       isAnonymous: order.isAnonymous,
       completedAt: new Date(),
     });
+
+    // Sync to Listmonk Donors list (fire-and-forget)
+    if (order.buyerEmail) {
+      listmonkEventSyncService.onDonationCompleted({
+        email: order.buyerEmail,
+        name: order.buyerName || '',
+        amountCents: order.amountCAD,
+        orderId: order.id,
+      }).catch(() => {});
+    }
   },
 
   async handleInvoicePaid(invoice: Stripe.Invoice) {

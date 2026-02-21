@@ -152,8 +152,8 @@ export async function commentsRoutes(fastify: FastifyInstance) {
           },
         });
 
-        // Rate limiting check
-        const rateLimitKey = userId || sessionId;
+        // Rate limiting check — use IP for anonymous users to prevent header-based bypass
+        const rateLimitKey = userId || `ip:${request.ip}`;
         const now = Date.now();
         const timestamps = commentRateLimitMap.get(rateLimitKey) || [];
         const recentTimestamps = timestamps.filter(

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Modal, Form, Input, Button, Tabs, Space, message, Table, Tag, Typography } from 'antd';
+import { Modal, Form, Input, Button, Tabs, Space, message, Table, Tag, Typography, Grid } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -22,6 +22,8 @@ export default function TestEmailModal({ open, template, onClose, onSuccess }: T
   const { user } = useAuthStore();
   const [form] = Form.useForm();
   const [sending, setSending] = useState(false);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [testData, setTestData] = useState<Record<string, string>>({});
   const [testLogs, setTestLogs] = useState<EmailTemplateTestLog[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
@@ -120,7 +122,7 @@ export default function TestEmailModal({ open, template, onClose, onSuccess }: T
       title={`Send Test Email: ${template.name}`}
       open={open}
       onCancel={onClose}
-      width={900}
+      width={isMobile ? '95vw' : 900}
       footer={[
         <Button key="cancel" onClick={onClose}>
           Cancel

@@ -286,27 +286,30 @@ export const effectivenessService = {
     }
 
     // For city/province grouping, we need to join with postal_code_cache
-    const groupCol = query.groupBy === 'province' ? 'pcc.province' : 'pcc.city';
-    const dateClause = dateFilter
-      ? `AND ce."sentAt" ${dateFilter.gte ? `>= '${dateFilter.gte.toISOString()}'` : ''} ${dateFilter.lte ? `AND ce."sentAt" <= '${dateFilter.lte.toISOString()}'` : ''}`
-      : '';
-    const campaignClause = query.campaignId
-      ? `AND ce."campaignId" = '${query.campaignId}'`
-      : '';
+    const groupCol = query.groupBy === 'province' ? Prisma.raw('pcc.province') : Prisma.raw('pcc.city');
+    const campaignFilter = query.campaignId
+      ? Prisma.sql`AND ce."campaignId" = ${query.campaignId}`
+      : Prisma.sql``;
+    const dateGteFilter = dateFilter?.gte
+      ? Prisma.sql`AND ce."sentAt" >= ${dateFilter.gte}`
+      : Prisma.sql``;
+    const dateLteFilter = dateFilter?.lte
+      ? Prisma.sql`AND ce."sentAt" <= ${dateFilter.lte}`
+      : Prisma.sql``;
 
-    const rawResults = await prisma.$queryRawUnsafe<Array<{ key: string; email_count: bigint }>>(
-      `SELECT ${groupCol} as key, COUNT(*) as email_count
-       FROM campaign_emails ce
-       LEFT JOIN postal_code_cache pcc ON ce."userPostalCode" = pcc."postalCode"
-       WHERE ce."userPostalCode" IS NOT NULL
-         AND ${groupCol} IS NOT NULL
-         ${campaignClause}
-         ${dateClause}
-       GROUP BY ${groupCol}
-       ORDER BY email_count DESC
-       LIMIT $1`,
-      query.limit,
-    );
+    const rawResults = await prisma.$queryRaw<Array<{ key: string; email_count: bigint }>>`
+      SELECT ${groupCol} as key, COUNT(*) as email_count
+      FROM campaign_emails ce
+      LEFT JOIN postal_code_cache pcc ON ce."userPostalCode" = pcc."postalCode"
+      WHERE ce."userPostalCode" IS NOT NULL
+        AND ${groupCol} IS NOT NULL
+        ${campaignFilter}
+        ${dateGteFilter}
+        ${dateLteFilter}
+      GROUP BY ${groupCol}
+      ORDER BY email_count DESC
+      LIMIT ${query.limit}
+    `;
 
     return {
       groupBy: query.groupBy,
@@ -337,20 +340,23 @@ export const effectivenessService = {
     if (query.campaignId) callWhere.campaignId = query.campaignId;
     if (dateFilter) callWhere.calledAt = dateFilter;
 
-    // Build date clause for raw SQL
-    const dateClauseParts: string[] = [];
-    if (query.campaignId) dateClauseParts.push(`"campaignId" = '${query.campaignId}'`);
-    if (dateFilter?.gte) dateClauseParts.push(`"sentAt" >= '${dateFilter.gte.toISOString()}'`);
-    if (dateFilter?.lte) dateClauseParts.push(`"sentAt" <= '${dateFilter.lte.toISOString()}'`);
-    const rawWhereClause = dateClauseParts.length > 0
-      ? `WHERE ${dateClauseParts.join(' AND ')}`
-      : '';
+    // Build parameterized conditions for unique participant count
+    const campaignFilter = query.campaignId
+      ? Prisma.sql`AND "campaignId" = ${query.campaignId}`
+      : Prisma.sql``;
+    const dateGteFilter = dateFilter?.gte
+      ? Prisma.sql`AND "sentAt" >= ${dateFilter.gte}`
+      : Prisma.sql``;
+    const dateLteFilter = dateFilter?.lte
+      ? Prisma.sql`AND "sentAt" <= ${dateFilter.lte}`
+      : Prisma.sql``;
 
     const [emailsSent, uniqueParticipants, approvedResponses, verifiedResponses, callsMade] = await Promise.all([
       prisma.campaignEmail.count({ where: emailWhere }),
-      prisma.$queryRawUnsafe<[{ count: bigint }]>(
-        `SELECT COUNT(DISTINCT "userEmail") as count FROM campaign_emails ${rawWhereClause}`,
-      ),
+      prisma.$queryRaw<[{ count: bigint }]>`
+        SELECT COUNT(DISTINCT "userEmail") as count FROM campaign_emails
+        WHERE 1=1 ${campaignFilter} ${dateGteFilter} ${dateLteFilter}
+      `,
       prisma.representativeResponse.count({
         where: { ...responseWhere, status: ResponseStatus.APPROVED },
       }),
@@ -397,32 +403,29 @@ export const effectivenessService = {
     const from = dateFilter?.gte || defaultFrom;
     const to = dateFilter?.lte || new Date();
 
-    const campaignClause = query.campaignId
-      ? `AND "campaignId" = '${query.campaignId}'`
-      : '';
+    const truncFnSql = Prisma.raw(`'${truncFn}'`);
+    const campaignFilter = query.campaignId
+      ? Prisma.sql`AND "campaignId" = ${query.campaignId}`
+      : Prisma.sql``;
 
     const [emailTrends, responseTrends] = await Promise.all([
-      prisma.$queryRawUnsafe<Array<{ period: Date; count: bigint }>>(
-        `SELECT DATE_TRUNC('${truncFn}', "sentAt") as period, COUNT(*) as count
-         FROM campaign_emails
-         WHERE "sentAt" >= $1 AND "sentAt" <= $2
-           ${campaignClause}
-         GROUP BY period
-         ORDER BY period ASC`,
-        from,
-        to,
-      ),
-      prisma.$queryRawUnsafe<Array<{ period: Date; count: bigint }>>(
-        `SELECT DATE_TRUNC('${truncFn}', "createdAt") as period, COUNT(*) as count
-         FROM representative_responses
-         WHERE "createdAt" >= $1 AND "createdAt" <= $2
-           AND status = 'APPROVED'
-           ${campaignClause}
-         GROUP BY period
-         ORDER BY period ASC`,
-        from,
-        to,
-      ),
+      prisma.$queryRaw<Array<{ period: Date; count: bigint }>>`
+        SELECT DATE_TRUNC(${truncFnSql}, "sentAt") as period, COUNT(*) as count
+        FROM campaign_emails
+        WHERE "sentAt" >= ${from} AND "sentAt" <= ${to}
+          ${campaignFilter}
+        GROUP BY period
+        ORDER BY period ASC
+      `,
+      prisma.$queryRaw<Array<{ period: Date; count: bigint }>>`
+        SELECT DATE_TRUNC(${truncFnSql}, "createdAt") as period, COUNT(*) as count
+        FROM representative_responses
+        WHERE "createdAt" >= ${from} AND "createdAt" <= ${to}
+          AND status = 'APPROVED'
+          ${campaignFilter}
+        GROUP BY period
+        ORDER BY period ASC
+      `,
     ]);
 
     // Merge into a single series with both email and response counts

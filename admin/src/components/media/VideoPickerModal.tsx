@@ -13,6 +13,7 @@ import {
   Button,
   Tag,
   message,
+  Grid,
 } from 'antd';
 import {
   SearchOutlined,
@@ -60,6 +61,8 @@ export const VideoPickerModal: React.FC<VideoPickerModalProps> = ({
   title = 'Select Video',
 }) => {
   const [activeTab, setActiveTab] = useState('library');
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [loading, setLoading] = useState(false);
   const [videos, setVideos] = useState<Video[]>([]);
   const [total, setTotal] = useState(0);
@@ -172,7 +175,7 @@ export const VideoPickerModal: React.FC<VideoPickerModalProps> = ({
       open={open}
       onCancel={onClose}
       title={title}
-      width={900}
+      width={isMobile ? '95vw' : 900}
       footer={
         mode === 'multiple' && activeTab === 'library' ? (
           <div>

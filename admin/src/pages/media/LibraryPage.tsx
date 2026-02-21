@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Row, Col, Input, Select, Button, Pagination, message, Empty, Spin, Tooltip, Modal, Segmented } from 'antd';
+import { Row, Col, Input, Select, Button, Pagination, message, Empty, Spin, Tooltip, Modal, Segmented, Grid } from 'antd';
 import {
   SearchOutlined,
   GlobalOutlined,
@@ -49,6 +49,8 @@ type MediaTab = 'Videos' | 'Photos' | 'Albums';
 
 export default function LibraryPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [mediaTab, setMediaTab] = useLocalStorage<MediaTab>('libraryMediaTab', 'Videos');
 
   // === Video state ===
@@ -372,7 +374,7 @@ export default function LibraryPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           allowClear
-          style={{ width: 200 }}
+          style={{ width: isMobile ? '100%' : 200 }}
         />
 
         {/* Orientation filter (Videos + Photos) */}

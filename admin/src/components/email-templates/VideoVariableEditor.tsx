@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Form, Input, Button, Alert } from 'antd';
+import { Modal, Form, Input, Button, Alert, Grid } from 'antd';
 import { VideoPickerModal } from '../media/VideoPickerModal';
 import type { Video } from '../media/VideoPickerModal';
 
@@ -23,6 +23,8 @@ export const VideoVariableEditor: React.FC<VideoVariableEditorProps> = ({
   existingKeys,
 }) => {
   const [form] = Form.useForm();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
   const [showVideoPicker, setShowVideoPicker] = useState(false);
 
@@ -77,7 +79,7 @@ export const VideoVariableEditor: React.FC<VideoVariableEditorProps> = ({
         open={open}
         onCancel={onClose}
         title="Add Video Variable"
-        width={600}
+        width={isMobile ? '95vw' : 600}
         footer={[
           <Button key="cancel" onClick={onClose}>
             Cancel

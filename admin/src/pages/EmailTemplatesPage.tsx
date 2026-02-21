@@ -10,6 +10,7 @@ import {
   message,
   Typography,
   Badge,
+  Grid,
 } from 'antd';
 import {
   EditOutlined,
@@ -54,6 +55,8 @@ const activeOptions = [
 
 export default function EmailTemplatesPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
@@ -273,7 +276,7 @@ export default function EmailTemplatesPage() {
           prefix={<SearchOutlined />}
           value={search}
           onChange={(e) => handleSearchChange(e.target.value)}
-          style={{ width: 200 }}
+          style={{ width: isMobile ? '100%' : 200 }}
           allowClear
           size="small"
         />

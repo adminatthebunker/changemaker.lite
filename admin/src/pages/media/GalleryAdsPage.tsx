@@ -24,6 +24,7 @@ import {
   Spin,
   ConfigProvider,
   theme as antTheme,
+  Grid,
 } from 'antd';
 import {
   PlusOutlined,
@@ -68,6 +69,8 @@ export default function GalleryAdsPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
   const navigate = useNavigate();
   const [ads, setAds] = useState<GalleryAd[]>([]);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingAd, setEditingAd] = useState<GalleryAd | null>(null);
@@ -373,7 +376,7 @@ export default function GalleryAdsPage() {
         title={editingAd ? 'Edit Ad' : 'Create Ad'}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        width={520}
+        width={isMobile ? '100%' : 520}
         extra={
           <Button type="primary" onClick={handleSave} loading={saving}>
             Save
@@ -485,7 +488,7 @@ export default function GalleryAdsPage() {
         open={!!previewAd}
         onCancel={() => setPreviewAd(null)}
         footer={null}
-        width={360}
+        width={isMobile ? '95vw' : 360}
         styles={{ content: { background: '#0d1b2a', padding: 24 } }}
       >
         {previewAd && (
@@ -508,7 +511,7 @@ export default function GalleryAdsPage() {
         title={analyticsAd ? `Analytics: ${analyticsAd.title}` : 'Ad Analytics'}
         open={!!analyticsAd}
         onClose={() => { setAnalyticsAd(null); setAnalytics(null); }}
-        width={520}
+        width={isMobile ? '100%' : 520}
       >
         {analyticsLoading ? (
           <div style={{ textAlign: 'center', padding: 48 }}><Spin /></div>

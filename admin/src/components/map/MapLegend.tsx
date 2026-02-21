@@ -24,7 +24,7 @@ export default function MapLegend({ variant = 'public' }: Props) {
     <div
       style={{
         position: 'absolute',
-        bottom: 24,
+        bottom: 'max(24px, calc(24px + env(safe-area-inset-bottom, 0px)))',
         right: 12,
         zIndex: 1000,
         background: VARIANT_BG[variant],

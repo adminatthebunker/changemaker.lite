@@ -131,7 +131,8 @@ class ListmonkClient {
   async findSubscriberByEmail(email: string): Promise<ListmonkSubscriber | null> {
     this.assertEnabled();
     try {
-      const query = encodeURIComponent(`subscribers.email='${email}'`);
+      const safeEmail = email.replace(/'/g, "''");
+      const query = encodeURIComponent(`subscribers.email='${safeEmail}'`);
       const res = await this.request<{ data: { results: ListmonkSubscriber[] } }>(
         'GET',
         `/api/subscribers?query=${query}&per_page=1`,

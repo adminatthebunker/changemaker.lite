@@ -25,6 +25,7 @@ const campaignSelect = {
   emailBody: true,
   callToAction: true,
   coverPhoto: true,
+  coverVideoId: true,
   status: true,
   allowSmtpEmail: true,
   allowMailtoLink: true,

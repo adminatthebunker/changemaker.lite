@@ -1,4 +1,4 @@
-import { Modal, Tabs, Statistic, Row, Col, Empty, Card, Table, Alert, Button, Skeleton } from 'antd';
+import { Modal, Tabs, Statistic, Row, Col, Empty, Card, Table, Alert, Button, Skeleton, Grid } from 'antd';
 import {
   EyeOutlined,
   UserOutlined,
@@ -27,6 +27,8 @@ export default function VideoAnalyticsModal({
   onClose,
 }: VideoAnalyticsModalProps) {
   const [loading, setLoading] = useState(false);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [error, setError] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState<VideoAnalytics | null>(null);
 
@@ -224,7 +226,7 @@ export default function VideoAnalyticsModal({
       open={open}
       onCancel={onClose}
       footer={null}
-      width={1000}
+      width={isMobile ? '95vw' : 1000}
       style={{ top: 20 }}
       styles={{
         body: { maxHeight: 'calc(100vh - 200px)', overflowY: 'auto' }

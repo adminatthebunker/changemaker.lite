@@ -1,4 +1,4 @@
-import { Modal, Radio, Space, Typography } from 'antd';
+import { Modal, Radio, Space, Typography, Grid } from 'antd';
 import { useState } from 'react';
 import type { EditMode } from '@/types/api';
 import dayjs from 'dayjs';
@@ -21,6 +21,8 @@ export default function EditModeModal({
   shiftsCount,
 }: Props) {
   const [mode, setMode] = useState<'THIS' | 'FUTURE' | 'ALL'>('THIS');
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
 
   const handleOk = () => {
     onConfirm({
@@ -36,7 +38,7 @@ export default function EditModeModal({
       title="Edit Shift Series"
       okText="Continue"
       onOk={handleOk}
-      width={500}
+      width={isMobile ? '95vw' : 500}
     >
       <Text>
         This shift is part of a repeating series. What would you like to edit?

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const effectivenessQuerySchema = z.object({
-  campaignId: z.string().optional(),
+  campaignId: z.string().uuid().optional(),
   dateFrom: z.string().datetime({ offset: true }).optional(),
   dateTo: z.string().datetime({ offset: true }).optional(),
 });

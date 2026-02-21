@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { ConfigProvider, Spin, Typography, theme, Button, Tooltip, message, Result } from 'antd';
+import { ConfigProvider, Spin, Typography, theme, Button, Tooltip, message, Result, Grid } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeftOutlined, AimOutlined, FullscreenOutlined, FullscreenExitOutlined, CalendarOutlined, SendOutlined } from '@ant-design/icons';
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap, useMapEvents } from 'react-leaflet';
@@ -105,6 +105,8 @@ export default function MapPage() {
   const fetchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const abortControllerRef = useRef<AbortController | null>(null);
   const { settings: siteSettings } = useSettingsStore();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -374,6 +376,7 @@ export default function MapPage() {
                 <Button
                   type="primary"
                   shape="circle"
+                  size={isMobile ? 'large' : 'middle'}
                   icon={<AimOutlined />}
                   onClick={handleGeolocate}
                   style={{ background: 'rgba(27, 40, 56, 0.9)', borderColor: 'rgba(255,255,255,0.2)' }}
@@ -383,6 +386,7 @@ export default function MapPage() {
                 <Button
                   type="primary"
                   shape="circle"
+                  size={isMobile ? 'large' : 'middle'}
                   icon={isFullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
                   onClick={handleFullscreen}
                   style={{ background: 'rgba(27, 40, 56, 0.9)', borderColor: 'rgba(255,255,255,0.2)' }}

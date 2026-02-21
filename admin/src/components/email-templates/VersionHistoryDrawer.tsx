@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Drawer, Timeline, Space, Tag, Typography, Button, Popconfirm, Input, message, Spin } from 'antd';
+import { Drawer, Timeline, Space, Tag, Typography, Button, Popconfirm, Input, message, Spin, Grid } from 'antd';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { api } from '@/lib/api';
@@ -26,6 +26,8 @@ export default function VersionHistoryDrawer({
   onRollbackSuccess,
 }: VersionHistoryDrawerProps) {
   const [versions, setVersions] = useState<EmailTemplateVersion[]>([]);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [loading, setLoading] = useState(false);
   const [rollbackNotes, setRollbackNotes] = useState('');
   const [rollingBack, setRollingBack] = useState<number | null>(null);
@@ -73,7 +75,7 @@ export default function VersionHistoryDrawer({
       title={`Version History: ${templateName}`}
       open={open}
       onClose={onClose}
-      width={600}
+      width={isMobile ? '100%' : 600}
     >
       {loading ? (
         <div style={{ textAlign: 'center', padding: 40 }}>

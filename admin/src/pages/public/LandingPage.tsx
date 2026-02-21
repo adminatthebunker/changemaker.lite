@@ -9,6 +9,7 @@ import { AdvancedVideoPlayer } from '@/components/media/AdvancedVideoPlayer';
 import { DonationWidget } from '@/components/payments/DonationWidget';
 import { PricingWidget } from '@/components/payments/PricingWidget';
 import { ProductWidget } from '@/components/payments/ProductWidget';
+import { CampaignFormWidget } from '@/components/influence/CampaignFormWidget';
 
 export default function PublicLandingPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -18,6 +19,21 @@ export default function PublicLandingPage() {
   const contentRef = useRef<HTMLDivElement>(null);
   const videoRootsRef = useRef<Array<ReturnType<typeof createRoot>>>([]);
   const paymentRootsRef = useRef<Array<ReturnType<typeof createRoot>>>([]);
+  const campaignFormRootsRef = useRef<Array<ReturnType<typeof createRoot>>>([]);
+
+  // Track page view
+  useEffect(() => {
+    if (!slug) return;
+    const sessionHash = sessionStorage.getItem('cm_session') ||
+      Math.random().toString(36).slice(2) + Date.now().toString(36);
+    sessionStorage.setItem('cm_session', sessionHash);
+
+    axios.post('/api/docs-analytics/track', {
+      path: `/p/${slug}`,
+      referrer: document.referrer || null,
+      sessionHash,
+    }).catch(() => {}); // fire-and-forget
+  }, [slug]);
 
   useEffect(() => {
     const fetchPage = async () => {
@@ -207,10 +223,42 @@ export default function PublicLandingPage() {
       });
     };
 
+    // Hydrate campaign form blocks
+    const hydrateCampaignFormBlocks = () => {
+      const formBlocks = contentRef.current?.querySelectorAll('.campaign-form-block');
+      if (!formBlocks) return;
+
+      // Clean up previous roots
+      campaignFormRootsRef.current.forEach((root) => {
+        try { root.unmount(); } catch (err) { console.error('Failed to unmount campaign form root:', err); }
+      });
+      campaignFormRootsRef.current = [];
+
+      formBlocks.forEach((blockEl) => {
+        const campaignSlug = blockEl.getAttribute('data-campaign-slug');
+        if (!campaignSlug) return;
+
+        const compact = blockEl.getAttribute('data-compact') === 'true';
+
+        const container = document.createElement('div');
+        blockEl.innerHTML = '';
+        blockEl.appendChild(container);
+
+        try {
+          const root = createRoot(container);
+          campaignFormRootsRef.current.push(root);
+          root.render(<CampaignFormWidget campaignSlug={campaignSlug} compact={compact} />);
+        } catch (err) {
+          console.error('Failed to render campaign form widget:', err);
+        }
+      });
+    };
+
     // Hydrate after DOM is ready
     setTimeout(hydrateVideoBlocks, 100);
     setTimeout(hydrateVideoCards, 200);
     setTimeout(hydratePaymentBlocks, 150);
+    setTimeout(hydrateCampaignFormBlocks, 175);
 
     // Cleanup on unmount
     return () => {
@@ -223,6 +271,11 @@ export default function PublicLandingPage() {
         try { root.unmount(); } catch (err) { console.error('Failed to unmount payment root on cleanup:', err); }
       });
       paymentRootsRef.current = [];
+
+      campaignFormRootsRef.current.forEach((root) => {
+        try { root.unmount(); } catch (err) { console.error('Failed to unmount campaign form root on cleanup:', err); }
+      });
+      campaignFormRootsRef.current = [];
     };
   }, [page]);
 

@@ -116,6 +116,7 @@ export interface Campaign {
   emailBody: string;
   callToAction: string | null;
   coverPhoto: string | null;
+  coverVideoId: number | null;
   status: CampaignStatus;
   allowSmtpEmail: boolean;
   allowMailtoLink: boolean;
@@ -167,6 +168,7 @@ export interface CreateCampaignPayload {
   showResponseWall?: boolean;
   highlightCampaign?: boolean;
   coverPhoto?: string;
+  coverVideoId?: number | null;
 }
 
 export interface UpdateCampaignPayload {
@@ -187,6 +189,7 @@ export interface UpdateCampaignPayload {
   showResponseWall?: boolean;
   highlightCampaign?: boolean;
   coverPhoto?: string | null;
+  coverVideoId?: number | null;
 }
 
 export interface CampaignsListParams {

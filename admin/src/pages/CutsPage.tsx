@@ -18,6 +18,8 @@ import {
   Drawer,
   Upload,
   Typography,
+  Result,
+  Grid,
 } from 'antd';
 import {
   PlusOutlined,
@@ -54,6 +56,8 @@ const categoryOptions = Object.entries(CUT_CATEGORY_LABELS).map(([value, label])
 export default function CutsPage() {
   const navigate = useNavigate();
   const [cuts, setCuts] = useState<Cut[]>([]);
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
@@ -465,6 +469,7 @@ export default function CutsPage() {
             dataSource={cuts}
             rowKey="id"
             loading={loading}
+            scroll={{ x: 'max-content' }}
             pagination={{
               current: pagination.page,
               pageSize: pagination.limit,
@@ -479,6 +484,17 @@ export default function CutsPage() {
             })}
           />
         </>
+      ) : isMobile ? (
+        <Result
+          status="warning"
+          title="Desktop Required"
+          subTitle="Cut drawing requires a mouse for precise polygon editing. Please use a desktop browser for the map editor. The table view above is fully usable on mobile."
+          extra={
+            <Button type="primary" onClick={() => setActiveTab('table')}>
+              Switch to Table
+            </Button>
+          }
+        />
       ) : (
         <CutEditorMap
           cuts={cuts}
@@ -491,7 +507,7 @@ export default function CutsPage() {
         title="Create Cut"
         open={createModalOpen}
         destroyOnHidden
-        width={500}
+        width={isMobile ? '95vw' : 500}
         onCancel={() => {
           setCreateModalOpen(false);
           createForm.resetFields();
@@ -516,7 +532,7 @@ export default function CutsPage() {
         title="Import GeoJSON"
         open={importModalOpen}
         destroyOnHidden
-        width={500}
+        width={isMobile ? '95vw' : 500}
         onCancel={() => setImportModalOpen(false)}
         footer={null}
       >
@@ -543,7 +559,7 @@ export default function CutsPage() {
       <Drawer
         title="Edit Cut"
         open={editDrawerOpen}
-        width={480}
+        width={isMobile ? '100%' : 480}
         onClose={() => {
           setEditDrawerOpen(false);
           setEditingCut(null);
