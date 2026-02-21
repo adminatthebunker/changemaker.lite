@@ -1,0 +1,278 @@
+import { Router, Request, Response } from 'express';
+import { AuditAction } from '@prisma/client';
+import rateLimit from 'express-rate-limit';
+import { prisma } from '../../lib/prisma';
+import { authenticate, requireRole } from '../../middleware/auth';
+import { validate } from '../../middleware/validate';
+import { createInstanceSchema, updateInstanceSchema, registerInstanceSchema, reconfigureInstanceSchema, importInstancesSchema } from './instances.schemas';
+import * as instancesService from './instances.service';
+import * as healthService from '../../services/health.service';
+import * as backupService from '../../services/backup.service';
+import { discoverInstances } from '../../services/discovery.service';
+
+const secretsLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: { message: 'Too many secrets requests, please try again later', code: 'RATE_LIMITED' } },
+});
+
+const router = Router();
+
+// All instance routes require authentication
+router.use(authenticate);
+
+// ─── Discovery Endpoints ────────────────────────────────────────────
+
+router.post(
+  '/discover',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (_req: Request, res: Response) => {
+    const result = await discoverInstances();
+    res.json({ data: result });
+  }
+);
+
+router.post(
+  '/import',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  validate(importInstancesSchema),
+  async (req: Request, res: Response) => {
+    const { instances } = req.body as { instances: Array<Record<string, unknown>> };
+    const results: Array<{ slug: string; success: boolean; instanceId?: string; error?: string }> = [];
+
+    for (const inst of instances) {
+      try {
+        const registered = await instancesService.registerInstance(
+          inst as Parameters<typeof instancesService.registerInstance>[0],
+          req.user!.id,
+          req.ip
+        );
+        results.push({ slug: inst.slug as string, success: true, instanceId: registered?.id });
+      } catch (err) {
+        results.push({ slug: inst.slug as string, success: false, error: (err as Error).message });
+      }
+    }
+
+    const succeeded = results.filter((r) => r.success).length;
+    const failed = results.filter((r) => !r.success).length;
+    res.json({
+      data: {
+        results,
+        summary: { total: results.length, succeeded, failed },
+      },
+    });
+  }
+);
+
+// ─── CRUD Endpoints ──────────────────────────────────────────────────
+
+router.get('/', async (_req: Request, res: Response) => {
+  const instances = await instancesService.listInstances();
+  res.json({ data: instances });
+});
+
+// Register an existing (externally-managed) instance for monitoring
+router.post(
+  '/register',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  validate(registerInstanceSchema),
+  async (req: Request, res: Response) => {
+    const instance = await instancesService.registerInstance(req.body, req.user!.id, req.ip);
+    res.status(201).json({ data: instance });
+  }
+);
+
+router.get('/:id', async (req: Request, res: Response) => {
+  const instance = await instancesService.getInstance(req.params.id as string);
+  res.json({ data: instance });
+});
+
+router.post(
+  '/',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  validate(createInstanceSchema),
+  async (req: Request, res: Response) => {
+    const instance = await instancesService.createInstance(req.body, req.user!.id, req.ip);
+    res.status(201).json({ data: instance });
+  }
+);
+
+router.put(
+  '/:id',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  validate(updateInstanceSchema),
+  async (req: Request, res: Response) => {
+    const instance = await instancesService.updateInstance(
+      req.params.id as string,
+      req.body,
+      req.user!.id,
+      req.ip
+    );
+    res.json({ data: instance });
+  }
+);
+
+router.delete(
+  '/:id',
+  requireRole('SUPER_ADMIN'),
+  async (req: Request, res: Response) => {
+    const result = await instancesService.deleteInstance(req.params.id as string, req.user!.id, req.ip);
+    res.json(result);
+  }
+);
+
+// Get decrypted secrets (SUPER_ADMIN only, rate limited)
+router.get(
+  '/:id/secrets',
+  secretsLimiter,
+  requireRole('SUPER_ADMIN'),
+  async (req: Request, res: Response) => {
+    const secrets = await instancesService.getInstanceSecrets(req.params.id as string);
+
+    // Audit log: someone viewed secrets
+    await prisma.auditLog.create({
+      data: {
+        userId: req.user!.id,
+        instanceId: req.params.id as string,
+        action: AuditAction.INSTANCE_UPDATE,
+        details: { type: 'secrets_viewed' },
+        ipAddress: req.ip,
+      },
+    });
+
+    res.json({ data: secrets });
+  }
+);
+
+// ─── Reconfiguration ────────────────────────────────────────────────
+
+router.post(
+  '/:id/reconfigure',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  validate(reconfigureInstanceSchema),
+  async (req: Request, res: Response) => {
+    const result = await instancesService.reconfigureInstance(
+      req.params.id as string,
+      req.body,
+      req.user!.id,
+      req.ip
+    );
+    res.json({ data: result });
+  }
+);
+
+// ─── Lifecycle Endpoints ─────────────────────────────────────────────
+
+router.post(
+  '/:id/provision',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (req: Request, res: Response) => {
+    const result = await instancesService.provisionInstance(req.params.id as string, req.user!.id, req.ip);
+    res.json(result);
+  }
+);
+
+router.post(
+  '/:id/start',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (req: Request, res: Response) => {
+    const result = await instancesService.startInstance(req.params.id as string, req.user!.id, req.ip);
+    res.json(result);
+  }
+);
+
+router.post(
+  '/:id/stop',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (req: Request, res: Response) => {
+    const result = await instancesService.stopInstance(req.params.id as string, req.user!.id, req.ip);
+    res.json(result);
+  }
+);
+
+router.post(
+  '/:id/restart',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (req: Request, res: Response) => {
+    const service = req.query.service as string | undefined;
+    const result = await instancesService.restartInstance(
+      req.params.id as string,
+      req.user!.id,
+      req.ip,
+      service
+    );
+    res.json(result);
+  }
+);
+
+// ─── Services & Logs ─────────────────────────────────────────────────
+
+router.get(
+  '/:id/services',
+  async (req: Request, res: Response) => {
+    const services = await instancesService.getInstanceServices(req.params.id as string);
+    res.json({ data: services });
+  }
+);
+
+router.get(
+  '/:id/logs',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (req: Request, res: Response) => {
+    const { service, tail, since } = req.query;
+    const tailNum = tail ? Math.min(Math.max(parseInt(tail as string, 10) || 200, 1), 2000) : 200;
+    const logs = await instancesService.getInstanceLogs(
+      req.params.id as string,
+      service as string | undefined,
+      tailNum,
+      since as string | undefined
+    );
+    res.json({ data: logs });
+  }
+);
+
+// ─── Health Checks ──────────────────────────────────────────────────
+
+router.post(
+  '/:id/health-check',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (req: Request, res: Response) => {
+    const check = await healthService.checkInstanceHealth(req.params.id as string);
+    res.json({ data: check });
+  }
+);
+
+router.get(
+  '/:id/health-history',
+  async (req: Request, res: Response) => {
+    const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string, 10) || 20));
+    const result = await healthService.getHealthHistory(req.params.id as string, page, limit);
+    res.json(result);
+  }
+);
+
+// ─── Backups ────────────────────────────────────────────────────────
+
+router.post(
+  '/:id/backup',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (req: Request, res: Response) => {
+    const backup = await backupService.createBackup(req.params.id as string, req.user!.id, req.ip);
+    res.status(201).json({ data: backup });
+  }
+);
+
+router.get(
+  '/:id/backups',
+  async (req: Request, res: Response) => {
+    const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string, 10) || 50));
+    const result = await backupService.listBackups(req.params.id as string, page, limit);
+    res.json(result);
+  }
+);
+
+export default router;

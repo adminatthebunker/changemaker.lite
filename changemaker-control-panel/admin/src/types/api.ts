@@ -1,0 +1,135 @@
+export interface Instance {
+  id: string;
+  slug: string;
+  name: string;
+  domain: string;
+  status: 'PROVISIONING' | 'RUNNING' | 'STOPPED' | 'ERROR' | 'DESTROYING';
+  statusMessage?: string;
+  basePath: string;
+  composeProject: string;
+  gitBranch: string;
+  gitCommit?: string;
+  portConfig: Record<string, number>;
+  enableMedia: boolean;
+  enableChat: boolean;
+  enableGancio: boolean;
+  enableListmonk: boolean;
+  enableMonitoring: boolean;
+  enableDevTools: boolean;
+  enablePayments: boolean;
+  isRegistered: boolean;
+  adminEmail: string;
+  pangolinSiteId?: string;
+  pangolinNewtId?: string;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUser?: string;
+  smtpFrom?: string;
+  emailTestMode: boolean;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+  lastHealthCheck?: string;
+  portAllocations?: PortAllocation[];
+  healthChecks?: HealthCheck[];
+  backups?: Backup[];
+  _count?: { healthChecks: number; backups: number };
+}
+
+export interface PortAllocation {
+  id: string;
+  port: number;
+  instanceId: string;
+  service: string;
+  notes?: string;
+}
+
+export interface HealthCheck {
+  id: string;
+  instanceId: string;
+  status: 'HEALTHY' | 'DEGRADED' | 'UNHEALTHY' | 'UNKNOWN';
+  serviceStatus: Record<string, unknown>;
+  totalServices: number;
+  healthyServices: number;
+  responseTimeMs?: number;
+  checkedAt: string;
+}
+
+export interface Backup {
+  id: string;
+  instanceId: string;
+  status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED';
+  archivePath?: string;
+  sizeBytes?: number;
+  manifest?: Record<string, unknown>;
+  startedAt: string;
+  completedAt?: string;
+  errorMessage?: string;
+  s3Uploaded: boolean;
+}
+
+// ─── Discovery Types ──────────────────────────────────────────────
+
+export interface DiscoveredInstance {
+  name: string;
+  slug: string;
+  domain: string;
+  basePath: string;
+  composeProject: string;
+  portConfig: { api: number; admin: number; postgres: number; nginx: number };
+  adminEmail: string;
+  enableMedia: boolean;
+  enableChat: boolean;
+  enableGancio: boolean;
+  enableListmonk: boolean;
+  enableMonitoring: boolean;
+  enableDevTools: boolean;
+  enablePayments: boolean;
+  emailTestMode: boolean;
+  source: 'parent' | 'docker';
+  isRunning: boolean;
+  runningContainers: number;
+  totalContainers: number;
+  isAlreadyRegistered: boolean;
+  existingInstanceId?: string;
+  isParentInstance: boolean;
+}
+
+export interface DiscoverySummary {
+  total: number;
+  newInstances: number;
+  alreadyRegistered: number;
+  running: number;
+  parentFound: boolean;
+}
+
+export interface DiscoveryResult {
+  instances: DiscoveredInstance[];
+  summary: DiscoverySummary;
+}
+
+export interface ImportResultItem {
+  slug: string;
+  success: boolean;
+  instanceId?: string;
+  error?: string;
+}
+
+export interface ImportResult {
+  results: ImportResultItem[];
+  summary: { total: number; succeeded: number; failed: number };
+}
+
+// ─── Audit Types ──────────────────────────────────────────────────
+
+export interface AuditLogEntry {
+  id: string;
+  userId?: string;
+  instanceId?: string;
+  action: string;
+  details?: Record<string, unknown>;
+  ipAddress?: string;
+  createdAt: string;
+  user?: { id: string; email: string; name: string } | null;
+  instance?: { id: string; name: string; slug: string } | null;
+}

@@ -49,3 +49,7 @@ docker-compose.override.yml
 /logs/
 /backups/
 .upgrade.lock
+
+# Control Panel runtime data (managed deployments + backups)
+/changemaker-control-panel/instances/
+/changemaker-control-panel/backups/

@@ -1,0 +1,227 @@
+import Handlebars from 'handlebars';
+import fs from 'fs/promises';
+import path from 'path';
+import { logger } from '../utils/logger';
+
+// Register helpers
+Handlebars.registerHelper('ifEq', function (this: unknown, a: unknown, b: unknown, options: Handlebars.HelperOptions) {
+  return a === b ? options.fn(this) : options.inverse(this);
+});
+
+Handlebars.registerHelper('unless', function (this: unknown, condition: unknown, options: Handlebars.HelperOptions) {
+  return !condition ? options.fn(this) : options.inverse(this);
+});
+
+Handlebars.registerHelper('now', function () {
+  return new Date().toISOString();
+});
+
+Handlebars.registerHelper('math', function (a: number, op: string, b: number) {
+  switch (op) {
+    case '+': return a + b;
+    case '-': return a - b;
+    default: return a;
+  }
+});
+
+export interface TemplateContext {
+  // Instance identity
+  slug: string;
+  name: string;
+  domain: string;
+  containerPrefix: string;   // e.g., "cml-better-edmonton"
+  networkName: string;        // e.g., "cml-better-edmonton"
+  composeProject: string;     // e.g., "cml-better-edmonton"
+
+  // Ports
+  ports: {
+    api: number;
+    admin: number;
+    postgres: number;
+    nginx: number;
+    embed: number;
+  };
+
+  // Secrets (decrypted)
+  secrets: {
+    postgresPassword: string;
+    redisPassword: string;
+    jwtAccessSecret: string;
+    jwtRefreshSecret: string;
+    encryptionKey: string;
+    initialAdminPassword: string;
+    adminEmail: string;
+    nocodbAdminPassword: string;
+    grafanaAdminPassword: string;
+    listmonkAdminPassword: string;
+    listmonkApiToken: string;
+    giteaAdminPassword: string;
+    n8nEncryptionKey: string;
+    gancioAdminPassword: string;
+  };
+
+  // Feature flags
+  enableMedia: boolean;
+  enableChat: boolean;
+  enableGancio: boolean;
+  enableListmonk: boolean;
+  enableMonitoring: boolean;
+  enableDevTools: boolean;
+  enablePayments: boolean;
+
+  // SMTP
+  smtpHost: string;
+  smtpPort: number;
+  smtpUser: string;
+  smtpFrom: string;
+  emailTestMode: boolean;
+
+  // Git
+  gitBranch: string;
+}
+
+/** Subset of Instance fields needed to build a TemplateContext. */
+export interface InstanceForTemplate {
+  slug: string;
+  name: string;
+  domain: string;
+  composeProject: string;
+  portConfig: unknown;
+  enableMedia: boolean;
+  enableChat: boolean;
+  enableGancio: boolean;
+  enableListmonk: boolean;
+  enableMonitoring: boolean;
+  enableDevTools: boolean;
+  enablePayments: boolean;
+  smtpHost: string | null;
+  smtpPort: number | null;
+  smtpUser: string | null;
+  smtpFrom: string | null;
+  emailTestMode: boolean;
+  gitBranch: string;
+}
+
+/**
+ * Build the TemplateContext from an instance record and its decrypted secrets.
+ */
+export function buildTemplateContext(
+  instance: InstanceForTemplate,
+  secrets: Record<string, string>
+): TemplateContext {
+  const ports = instance.portConfig as Record<string, number>;
+  return {
+    slug: instance.slug,
+    name: instance.name,
+    domain: instance.domain,
+    containerPrefix: instance.composeProject,
+    networkName: instance.composeProject,
+    composeProject: instance.composeProject,
+    ports: {
+      api: ports.api,
+      admin: ports.admin,
+      postgres: ports.postgres,
+      nginx: ports.nginx,
+      embed: ports.embed,
+    },
+    secrets: {
+      postgresPassword: secrets.postgresPassword,
+      redisPassword: secrets.redisPassword,
+      jwtAccessSecret: secrets.jwtAccessSecret,
+      jwtRefreshSecret: secrets.jwtRefreshSecret,
+      encryptionKey: secrets.encryptionKey,
+      initialAdminPassword: secrets.initialAdminPassword,
+      adminEmail: secrets.adminEmail,
+      nocodbAdminPassword: secrets.nocodbAdminPassword,
+      grafanaAdminPassword: secrets.grafanaAdminPassword,
+      listmonkAdminPassword: secrets.listmonkAdminPassword,
+      listmonkApiToken: secrets.listmonkApiToken,
+      giteaAdminPassword: secrets.giteaAdminPassword,
+      n8nEncryptionKey: secrets.n8nEncryptionKey,
+      gancioAdminPassword: secrets.gancioAdminPassword,
+    },
+    enableMedia: instance.enableMedia,
+    enableChat: instance.enableChat,
+    enableGancio: instance.enableGancio,
+    enableListmonk: instance.enableListmonk,
+    enableMonitoring: instance.enableMonitoring,
+    enableDevTools: instance.enableDevTools,
+    enablePayments: instance.enablePayments,
+    smtpHost: instance.smtpHost || '',
+    smtpPort: instance.smtpPort || 587,
+    smtpUser: instance.smtpUser || '',
+    smtpFrom: instance.smtpFrom || '',
+    emailTestMode: instance.emailTestMode,
+    gitBranch: instance.gitBranch,
+  };
+}
+
+const templateCache = new Map<string, HandlebarsTemplateDelegate>();
+
+async function loadTemplate(templatePath: string): Promise<HandlebarsTemplateDelegate> {
+  if (templateCache.has(templatePath)) {
+    return templateCache.get(templatePath)!;
+  }
+
+  const source = await fs.readFile(templatePath, 'utf-8');
+  const compiled = Handlebars.compile(source, { noEscape: true });
+  templateCache.set(templatePath, compiled);
+  return compiled;
+}
+
+export async function renderTemplate(templateName: string, context: TemplateContext): Promise<string> {
+  const templatesDir = path.resolve(__dirname, '../..', 'templates');
+  const templatePath = path.join(templatesDir, templateName);
+  const template = await loadTemplate(templatePath);
+  return template(context);
+}
+
+export async function renderAllTemplates(context: TemplateContext, outputDir: string): Promise<void> {
+  const templatesDir = path.resolve(__dirname, '../..', 'templates');
+
+  const templateFiles = [
+    { template: 'docker-compose.yml.hbs', output: 'docker-compose.yml' },
+    { template: 'env.hbs', output: '.env' },
+    { template: 'nginx/conf.d/default.conf.hbs', output: 'nginx/conf.d/default.conf' },
+    { template: 'nginx/conf.d/api.conf.hbs', output: 'nginx/conf.d/api.conf' },
+    { template: 'nginx/conf.d/services.conf.hbs', output: 'nginx/conf.d/services.conf' },
+    { template: 'configs/pangolin/resources.yml.hbs', output: 'configs/pangolin/resources.yml' },
+    { template: 'configs/prometheus/prometheus.yml.hbs', output: 'configs/prometheus/prometheus.yml' },
+  ];
+
+  for (const { template, output } of templateFiles) {
+    const templatePath = path.join(templatesDir, template);
+    try {
+      await fs.access(templatePath);
+    } catch {
+      logger.warn(`Template not found: ${template}, skipping`);
+      continue;
+    }
+
+    const rendered = await renderTemplate(template, context);
+    const outputPath = path.join(outputDir, output);
+
+    // Ensure output directory exists
+    await fs.mkdir(path.dirname(outputPath), { recursive: true });
+    await fs.writeFile(outputPath, rendered, 'utf-8');
+    logger.debug(`Rendered ${template} → ${outputPath}`);
+  }
+
+  // Copy static files (nginx.conf doesn't need templating)
+  const staticFiles = ['nginx/nginx.conf'];
+  for (const file of staticFiles) {
+    const srcPath = path.join(templatesDir, file);
+    try {
+      await fs.access(srcPath);
+      const destPath = path.join(outputDir, file);
+      await fs.mkdir(path.dirname(destPath), { recursive: true });
+      await fs.copyFile(srcPath, destPath);
+    } catch {
+      logger.warn(`Static file not found: ${file}, skipping`);
+    }
+  }
+}
+
+export function clearTemplateCache(): void {
+  templateCache.clear();
+}

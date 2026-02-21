@@ -1,0 +1,138 @@
+import { Table, Tag, Button, Space, Tooltip, Empty } from 'antd';
+import { ReloadOutlined, FileTextOutlined } from '@ant-design/icons';
+
+export interface ServiceInfo {
+  name: string;
+  service: string;
+  status: string;
+  state: string;
+  health: string;
+  ports: string;
+  createdAt: string;
+  exitCode: number;
+}
+
+interface ServiceHealthGridProps {
+  services: ServiceInfo[];
+  loading?: boolean;
+  onRestart?: (service: string) => void;
+  onViewLogs?: (service: string) => void;
+}
+
+const stateColors: Record<string, string> = {
+  running: 'green',
+  exited: 'red',
+  restarting: 'orange',
+  paused: 'gold',
+  dead: 'red',
+  created: 'blue',
+};
+
+const healthColors: Record<string, string> = {
+  healthy: 'green',
+  unhealthy: 'red',
+  starting: 'processing',
+};
+
+export default function ServiceHealthGrid({
+  services,
+  loading,
+  onRestart,
+  onViewLogs,
+}: ServiceHealthGridProps) {
+  if (!loading && services.length === 0) {
+    return <Empty description="No containers found" />;
+  }
+
+  const columns = [
+    {
+      title: 'Service',
+      dataIndex: 'service',
+      key: 'service',
+      render: (name: string) => <strong>{name}</strong>,
+    },
+    {
+      title: 'Container',
+      dataIndex: 'name',
+      key: 'name',
+      render: (name: string) => (
+        <span style={{ fontSize: 12, fontFamily: 'monospace' }}>{name}</span>
+      ),
+    },
+    {
+      title: 'State',
+      dataIndex: 'state',
+      key: 'state',
+      render: (state: string) => (
+        <Tag color={stateColors[state] || 'default'}>{state.toUpperCase()}</Tag>
+      ),
+    },
+    {
+      title: 'Health',
+      dataIndex: 'health',
+      key: 'health',
+      render: (health: string) => {
+        if (!health || health === 'none' || health === '') {
+          return <Tag>N/A</Tag>;
+        }
+        return <Tag color={healthColors[health] || 'default'}>{health}</Tag>;
+      },
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      render: (status: string) => (
+        <span style={{ fontSize: 12 }}>{status}</span>
+      ),
+    },
+    {
+      title: 'Ports',
+      dataIndex: 'ports',
+      key: 'ports',
+      render: (ports: string) => (
+        <span style={{ fontSize: 11, fontFamily: 'monospace' }}>{ports || '-'}</span>
+      ),
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      width: 100,
+      render: (_: unknown, record: ServiceInfo) => (
+        <Space size="small">
+          {onRestart && (
+            <Tooltip title="Restart">
+              <Button
+                type="text"
+                size="small"
+                icon={<ReloadOutlined />}
+                onClick={() => onRestart(record.service)}
+              />
+            </Tooltip>
+          )}
+          {onViewLogs && (
+            <Tooltip title="View Logs">
+              <Button
+                type="text"
+                size="small"
+                icon={<FileTextOutlined />}
+                onClick={() => onViewLogs(record.service)}
+              />
+            </Tooltip>
+          )}
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <Table
+      dataSource={services}
+      columns={columns}
+      rowKey="name"
+      loading={loading}
+      pagination={false}
+      size="small"
+    />
+  );
+}

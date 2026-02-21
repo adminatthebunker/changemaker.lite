@@ -1,0 +1,1083 @@
+import { useEffect, useState, useCallback, useRef } from 'react';
+import {
+  Typography,
+  Tabs,
+  Card,
+  Descriptions,
+  Tag,
+  Space,
+  Button,
+  Spin,
+  message,
+  Table,
+  Empty,
+  Alert,
+  Popconfirm,
+  Progress,
+  Switch,
+  Divider,
+  Input,
+  Modal,
+  Form,
+} from 'antd';
+import {
+  ArrowLeftOutlined,
+  LinkOutlined,
+  ReloadOutlined,
+  PlayCircleOutlined,
+  PauseCircleOutlined,
+  SyncOutlined,
+  HeartOutlined,
+  CloudDownloadOutlined,
+  DeleteOutlined,
+  PlusOutlined,
+  SettingOutlined,
+  LockOutlined,
+  EyeOutlined,
+  EyeInvisibleOutlined,
+  CopyOutlined,
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { useNavigate, useParams } from 'react-router-dom';
+import { api } from '@/lib/api';
+import type { Instance, HealthCheck, Backup } from '@/types/api';
+import ServiceHealthGrid, { type ServiceInfo } from '@/components/ServiceHealthGrid';
+import LogViewer from '@/components/LogViewer';
+
+const statusColors: Record<string, string> = {
+  RUNNING: 'green',
+  STOPPED: 'default',
+  PROVISIONING: 'processing',
+  ERROR: 'red',
+  DESTROYING: 'orange',
+};
+
+const healthColors: Record<string, string> = {
+  HEALTHY: 'green',
+  DEGRADED: 'orange',
+  UNHEALTHY: 'red',
+  UNKNOWN: 'default',
+};
+
+export default function InstanceDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [instance, setInstance] = useState<Instance | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [services, setServices] = useState<ServiceInfo[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState('overview');
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [selectedLogService, setSelectedLogService] = useState<string | undefined>(undefined);
+  const servicesIntervalRef = useRef<ReturnType<typeof setInterval>>(undefined);
+
+  // Health history
+  const [healthHistory, setHealthHistory] = useState<HealthCheck[]>([]);
+  const [healthLoading, setHealthLoading] = useState(false);
+  const [checkingHealth, setCheckingHealth] = useState(false);
+
+  // Backup state
+  const [backups, setBackups] = useState<Backup[]>([]);
+  const [backupsLoading, setBackupsLoading] = useState(false);
+  const [creatingBackup, setCreatingBackup] = useState(false);
+
+  // Feature reconfiguration state
+  const [featureFlags, setFeatureFlags] = useState<Record<string, boolean>>({});
+  const [reconfiguring, setReconfiguring] = useState(false);
+
+  // Credentials state
+  const [secrets, setSecrets] = useState<Record<string, string | null> | null>(null);
+  const [secretsLoading, setSecretsLoading] = useState(false);
+  const [secretsError, setSecretsError] = useState<string | null>(null);
+  const [secretsFetched, setSecretsFetched] = useState(false);
+  const [revealAll, setRevealAll] = useState(false);
+  const [passwordVerified, setPasswordVerified] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [passwordForm] = Form.useForm();
+
+  const fetchInstance = useCallback(async () => {
+    try {
+      const { data } = await api.get(`/instances/${id}`);
+      setInstance(data.data);
+    } catch {
+      message.error('Failed to load instance');
+      navigate('/app/instances');
+    } finally {
+      setLoading(false);
+    }
+  }, [id, navigate]);
+
+  const fetchServices = useCallback(async () => {
+    if (!id) return;
+    setServicesLoading(true);
+    try {
+      const { data } = await api.get(`/instances/${id}/services`);
+      setServices(data.data);
+    } catch {
+      // Silently fail — services tab will show empty
+    } finally {
+      setServicesLoading(false);
+    }
+  }, [id]);
+
+  const fetchHealthHistory = useCallback(async () => {
+    if (!id) return;
+    setHealthLoading(true);
+    try {
+      const { data } = await api.get(`/instances/${id}/health-history`, { params: { limit: 20 } });
+      setHealthHistory(data.data);
+    } catch {
+      // Silently fail
+    } finally {
+      setHealthLoading(false);
+    }
+  }, [id]);
+
+  const fetchBackups = useCallback(async () => {
+    if (!id) return;
+    setBackupsLoading(true);
+    try {
+      const { data } = await api.get(`/instances/${id}/backups`);
+      setBackups(data.data);
+    } catch {
+      // Silently fail
+    } finally {
+      setBackupsLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    fetchInstance();
+  }, [fetchInstance]);
+
+  // Auto-refresh services every 10s when on the services tab
+  useEffect(() => {
+    if (activeTab === 'services') {
+      fetchServices();
+      servicesIntervalRef.current = setInterval(fetchServices, 10_000);
+    }
+    return () => {
+      if (servicesIntervalRef.current) clearInterval(servicesIntervalRef.current);
+    };
+  }, [activeTab, fetchServices]);
+
+  // Fetch health history when on overview tab
+  useEffect(() => {
+    if (activeTab === 'overview' && instance?.status === 'RUNNING') {
+      fetchHealthHistory();
+    }
+  }, [activeTab, instance?.status, fetchHealthHistory]);
+
+  // Fetch backups when on backups tab
+  useEffect(() => {
+    if (activeTab === 'backups') {
+      fetchBackups();
+    }
+  }, [activeTab, fetchBackups]);
+
+  // Fetch secrets (only called after password verification)
+  const fetchSecrets = useCallback(async () => {
+    if (!id) return;
+    setSecretsLoading(true);
+    setSecretsError(null);
+    try {
+      const { data } = await api.get(`/instances/${id}/secrets`);
+      setSecrets(data.data);
+      setSecretsFetched(true);
+    } catch (err: unknown) {
+      const resp = (err as { response?: { data?: { error?: { message?: string } } } })?.response
+        ?.data?.error;
+      setSecretsError(resp?.message || 'Failed to load credentials');
+    } finally {
+      setSecretsLoading(false);
+    }
+  }, [id]);
+
+  // Show password modal when credentials tab is first activated
+  useEffect(() => {
+    if (activeTab === 'credentials' && !passwordVerified && !secretsFetched) {
+      setPasswordModalOpen(true);
+    }
+  }, [activeTab, passwordVerified, secretsFetched]);
+
+  const handlePasswordVerify = async (values: { password: string }) => {
+    setVerifying(true);
+    try {
+      await api.post('/auth/verify-password', { password: values.password });
+      setPasswordVerified(true);
+      setPasswordModalOpen(false);
+      passwordForm.resetFields();
+      fetchSecrets();
+    } catch {
+      message.error('Incorrect password');
+      passwordForm.setFields([{ name: 'password', errors: ['Incorrect password'] }]);
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  // Auto-refresh instance when in PROVISIONING state
+  useEffect(() => {
+    if (instance?.status === 'PROVISIONING') {
+      const interval = setInterval(fetchInstance, 3_000);
+      return () => clearInterval(interval);
+    }
+  }, [instance?.status, fetchInstance]);
+
+  const handleAction = async (action: string, label: string) => {
+    setActionLoading(action);
+    try {
+      await api.post(`/instances/${id}/${action}`);
+      message.success(`${label} successful`);
+      fetchInstance();
+      if (activeTab === 'services') fetchServices();
+    } catch (err: unknown) {
+      const resp = (err as { response?: { data?: { error?: { message?: string } } } })?.response
+        ?.data?.error;
+      message.error(resp?.message || `${label} failed`);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleServiceRestart = async (service: string) => {
+    try {
+      await api.post(`/instances/${id}/restart?service=${service}`);
+      message.success(`${service} restarted`);
+      fetchServices();
+    } catch {
+      message.error(`Failed to restart ${service}`);
+    }
+  };
+
+  const handleViewServiceLogs = (service: string) => {
+    setSelectedLogService(service);
+    setActiveTab('logs');
+  };
+
+  const handleHealthCheck = async () => {
+    setCheckingHealth(true);
+    try {
+      await api.post(`/instances/${id}/health-check`);
+      message.success('Health check complete');
+      fetchHealthHistory();
+      fetchInstance();
+    } catch (err: unknown) {
+      const resp = (err as { response?: { data?: { error?: { message?: string } } } })?.response
+        ?.data?.error;
+      message.error(resp?.message || 'Health check failed');
+    } finally {
+      setCheckingHealth(false);
+    }
+  };
+
+  const handleCreateBackup = async () => {
+    setCreatingBackup(true);
+    try {
+      await api.post(`/instances/${id}/backup`);
+      message.success('Backup started');
+      fetchBackups();
+    } catch (err: unknown) {
+      const resp = (err as { response?: { data?: { error?: { message?: string } } } })?.response
+        ?.data?.error;
+      message.error(resp?.message || 'Failed to create backup');
+    } finally {
+      setCreatingBackup(false);
+    }
+  };
+
+  const handleDeleteBackup = async (backupId: string) => {
+    try {
+      await api.delete(`/backups/${backupId}`);
+      message.success('Backup deleted');
+      fetchBackups();
+    } catch {
+      message.error('Failed to delete backup');
+    }
+  };
+
+  const handleDownloadBackup = (backupId: string) => {
+    window.open(`/api/backups/${backupId}/download`, '_blank');
+  };
+
+  // Initialize feature flags when instance loads
+  useEffect(() => {
+    if (instance) {
+      setFeatureFlags({
+        enableMedia: instance.enableMedia,
+        enableListmonk: instance.enableListmonk,
+        enableGancio: instance.enableGancio,
+        enableChat: instance.enableChat,
+        enableMonitoring: instance.enableMonitoring,
+        enableDevTools: instance.enableDevTools,
+        enablePayments: instance.enablePayments,
+      });
+    }
+  }, [instance]);
+
+  const handleReconfigure = async () => {
+    setReconfiguring(true);
+    try {
+      await api.post(`/instances/${id}/reconfigure`, featureFlags);
+      message.success('Reconfiguration complete');
+      fetchInstance();
+      if (activeTab === 'services') fetchServices();
+    } catch (err: unknown) {
+      const resp = (err as { response?: { data?: { error?: { message?: string } } } })?.response
+        ?.data?.error;
+      message.error(resp?.message || 'Reconfiguration failed');
+    } finally {
+      setReconfiguring(false);
+    }
+  };
+
+  const hasFeatureChanges = instance ? (
+    featureFlags.enableMedia !== instance.enableMedia ||
+    featureFlags.enableListmonk !== instance.enableListmonk ||
+    featureFlags.enableGancio !== instance.enableGancio ||
+    featureFlags.enableChat !== instance.enableChat ||
+    featureFlags.enableMonitoring !== instance.enableMonitoring ||
+    featureFlags.enableDevTools !== instance.enableDevTools ||
+    featureFlags.enablePayments !== instance.enablePayments
+  ) : false;
+
+  if (loading || !instance) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', padding: 100 }}>
+        <Spin size="large" />
+      </div>
+    );
+  }
+
+  const ports = instance.portConfig as Record<string, number>;
+  const isProvisioning = instance.status === 'PROVISIONING';
+  const isRegistered = instance.isRegistered;
+  const canStart = instance.status === 'STOPPED' || instance.status === 'ERROR';
+  const canStop = instance.status === 'RUNNING' || instance.status === 'ERROR';
+  const canRestart = instance.status === 'RUNNING';
+  const canProvision = !isRegistered && (instance.status === 'ERROR' || instance.status === 'STOPPED');
+
+  const latestHealth = instance.healthChecks?.[0];
+
+  const overviewTab = (
+    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+      {isProvisioning && (
+        <Alert
+          message="Provisioning in Progress"
+          description={instance.statusMessage || 'Setting up instance...'}
+          type="info"
+          showIcon
+          icon={<SyncOutlined spin />}
+        />
+      )}
+
+      <Descriptions bordered column={{ xs: 1, sm: 2 }}>
+        <Descriptions.Item label="Name">{instance.name}</Descriptions.Item>
+        <Descriptions.Item label="Status">
+          <Tag color={statusColors[instance.status]}>{instance.status}</Tag>
+        </Descriptions.Item>
+        <Descriptions.Item label="Deployment">
+          {isRegistered ? (
+            <Tag color="purple">External — deployed outside CCP</Tag>
+          ) : (
+            <Tag color="blue">Managed — provisioned by CCP</Tag>
+          )}
+        </Descriptions.Item>
+        <Descriptions.Item label="Domain">{instance.domain}</Descriptions.Item>
+        <Descriptions.Item label="Slug">{instance.slug}</Descriptions.Item>
+        <Descriptions.Item label="Compose Project">{instance.composeProject}</Descriptions.Item>
+        <Descriptions.Item label="Git Branch">{instance.gitBranch}</Descriptions.Item>
+        <Descriptions.Item label="Admin Email">{instance.adminEmail}</Descriptions.Item>
+        <Descriptions.Item label="Email Mode">
+          {instance.emailTestMode ? 'Test (MailHog)' : `SMTP: ${instance.smtpHost}:${instance.smtpPort}`}
+        </Descriptions.Item>
+        <Descriptions.Item label="Base Path" span={2}>
+          <Typography.Text code>{instance.basePath}</Typography.Text>
+        </Descriptions.Item>
+        <Descriptions.Item label="Created">{new Date(instance.createdAt).toLocaleString()}</Descriptions.Item>
+        <Descriptions.Item label="Updated">{new Date(instance.updatedAt).toLocaleString()}</Descriptions.Item>
+      </Descriptions>
+
+      <Card title="Features" size="small">
+        <Space wrap>
+          <Tag color={instance.enableMedia ? 'blue' : 'default'}>
+            Media {instance.enableMedia ? 'ON' : 'OFF'}
+          </Tag>
+          <Tag color={instance.enableListmonk ? 'green' : 'default'}>
+            Newsletter {instance.enableListmonk ? 'ON' : 'OFF'}
+          </Tag>
+          <Tag color={instance.enableGancio ? 'purple' : 'default'}>
+            Events {instance.enableGancio ? 'ON' : 'OFF'}
+          </Tag>
+          <Tag color={instance.enableChat ? 'orange' : 'default'}>
+            Chat {instance.enableChat ? 'ON' : 'OFF'}
+          </Tag>
+          <Tag color={instance.enableMonitoring ? 'cyan' : 'default'}>
+            Monitoring {instance.enableMonitoring ? 'ON' : 'OFF'}
+          </Tag>
+          <Tag color={instance.enableDevTools ? 'geekblue' : 'default'}>
+            Dev Tools {instance.enableDevTools ? 'ON' : 'OFF'}
+          </Tag>
+          <Tag color={instance.enablePayments ? 'gold' : 'default'}>
+            Payments {instance.enablePayments ? 'ON' : 'OFF'}
+          </Tag>
+        </Space>
+      </Card>
+
+      <Card title="Port Allocations" size="small">
+        <Descriptions column={{ xs: 1, sm: 2 }}>
+          <Descriptions.Item label="API">{ports.api}</Descriptions.Item>
+          <Descriptions.Item label="Admin">{ports.admin}</Descriptions.Item>
+          <Descriptions.Item label="PostgreSQL">{ports.postgres}</Descriptions.Item>
+          <Descriptions.Item label="Nginx">{ports.nginx}</Descriptions.Item>
+        </Descriptions>
+      </Card>
+
+      {/* Health History Section */}
+      {instance.status === 'RUNNING' && (
+        <Card
+          title={
+            <Space>
+              <HeartOutlined />
+              <span>Health</span>
+              {latestHealth && (
+                <Tag color={healthColors[latestHealth.status]}>{latestHealth.status}</Tag>
+              )}
+            </Space>
+          }
+          size="small"
+          extra={
+            <Button
+              icon={<HeartOutlined />}
+              size="small"
+              onClick={handleHealthCheck}
+              loading={checkingHealth}
+            >
+              Check Now
+            </Button>
+          }
+        >
+          {latestHealth && (
+            <div style={{ marginBottom: 16 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                Services: {latestHealth.healthyServices}/{latestHealth.totalServices}
+              </Typography.Text>
+              <Progress
+                percent={Math.round((latestHealth.healthyServices / latestHealth.totalServices) * 100)}
+                size="small"
+                status={
+                  latestHealth.status === 'HEALTHY' ? 'success'
+                    : latestHealth.status === 'DEGRADED' ? 'active'
+                    : 'exception'
+                }
+              />
+              {latestHealth.responseTimeMs != null && (
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  Response: {latestHealth.responseTimeMs}ms
+                </Typography.Text>
+              )}
+            </div>
+          )}
+
+          <Table
+            dataSource={healthHistory}
+            rowKey="id"
+            loading={healthLoading}
+            size="small"
+            pagination={false}
+            columns={[
+              {
+                title: 'Time',
+                dataIndex: 'checkedAt',
+                width: 160,
+                render: (d: string) => dayjs(d).format('MM-DD HH:mm:ss'),
+              },
+              {
+                title: 'Status',
+                dataIndex: 'status',
+                width: 100,
+                render: (s: string) => <Tag color={healthColors[s]}>{s}</Tag>,
+              },
+              {
+                title: 'Services',
+                render: (_: unknown, r: HealthCheck) => `${r.healthyServices}/${r.totalServices}`,
+                width: 80,
+              },
+              {
+                title: 'Response',
+                dataIndex: 'responseTimeMs',
+                width: 80,
+                render: (ms: number | null) => (ms != null ? `${ms}ms` : '-'),
+              },
+            ]}
+          />
+        </Card>
+      )}
+
+      {instance.statusMessage && instance.status === 'ERROR' && (
+        <Alert
+          message="Error"
+          description={instance.statusMessage}
+          type="error"
+          showIcon
+          action={
+            canProvision ? (
+              <Button
+                size="small"
+                onClick={() => handleAction('provision', 'Retry provisioning')}
+                loading={actionLoading === 'provision'}
+              >
+                Retry
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
+    </Space>
+  );
+
+  const serviceNames = services.map((s) => s.service).filter(Boolean);
+
+  const servicesTab = (
+    <div>
+      <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'flex-end' }}>
+        <Button icon={<ReloadOutlined />} onClick={fetchServices} loading={servicesLoading}>
+          Refresh
+        </Button>
+      </div>
+      <ServiceHealthGrid
+        services={services}
+        loading={servicesLoading}
+        onRestart={handleServiceRestart}
+        onViewLogs={handleViewServiceLogs}
+      />
+    </div>
+  );
+
+  const logsTab = (
+    <LogViewer instanceId={id!} services={serviceNames} initialService={selectedLogService} />
+  );
+
+  const backupsTab = (
+    <div>
+      {isRegistered && (
+        <Alert
+          message="Backups not managed by CCP"
+          description="This instance was deployed outside the control panel. Use its own backup tools to manage backups."
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between' }}>
+        <Typography.Text type="secondary">
+          {backups.length} backup{backups.length !== 1 ? 's' : ''}
+        </Typography.Text>
+        <Button
+          icon={<PlusOutlined />}
+          type="primary"
+          onClick={handleCreateBackup}
+          loading={creatingBackup}
+          disabled={instance.status !== 'RUNNING' || isRegistered}
+        >
+          Create Backup
+        </Button>
+      </div>
+      {backups.length > 0 ? (
+        <Table
+          dataSource={backups}
+          rowKey="id"
+          loading={backupsLoading}
+          size="small"
+          columns={[
+            {
+              title: 'Status',
+              dataIndex: 'status',
+              width: 120,
+              render: (s: string) => (
+                <Tag color={s === 'COMPLETED' ? 'green' : s === 'FAILED' ? 'red' : s === 'IN_PROGRESS' ? 'processing' : 'default'}>
+                  {s}
+                </Tag>
+              ),
+            },
+            {
+              title: 'Started',
+              dataIndex: 'startedAt',
+              render: (d: string) => dayjs(d).format('YYYY-MM-DD HH:mm'),
+            },
+            {
+              title: 'Completed',
+              dataIndex: 'completedAt',
+              render: (d: string | null) => (d ? dayjs(d).format('YYYY-MM-DD HH:mm') : '-'),
+            },
+            {
+              title: 'Size',
+              dataIndex: 'sizeBytes',
+              render: (b: number | null) => (b ? `${(b / 1024 / 1024).toFixed(1)} MB` : '-'),
+            },
+            {
+              title: 'Actions',
+              width: 120,
+              render: (_: unknown, record: Backup) => (
+                <Space size="small">
+                  {record.status === 'COMPLETED' && (
+                    <Button
+                      icon={<CloudDownloadOutlined />}
+                      size="small"
+                      type="text"
+                      onClick={() => handleDownloadBackup(record.id)}
+                    />
+                  )}
+                  <Popconfirm
+                    title="Delete this backup?"
+                    onConfirm={() => handleDeleteBackup(record.id)}
+                  >
+                    <Button icon={<DeleteOutlined />} size="small" type="text" danger />
+                  </Popconfirm>
+                </Space>
+              ),
+            },
+          ]}
+        />
+      ) : (
+        <Empty description="No backups yet" />
+      )}
+    </div>
+  );
+
+  const canReconfigure = !isRegistered && (instance.status === 'RUNNING' || instance.status === 'STOPPED');
+
+  const featuresTab = (
+    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+      {isRegistered && (
+        <Alert
+          message="Features are read-only for external instances"
+          description="This instance was deployed outside the control panel. Feature toggles are informational only — changes must be made directly on the instance."
+          type="info"
+          showIcon
+        />
+      )}
+      {!isRegistered && (
+        <Alert
+          message="Reconfiguration will regenerate config files"
+          description="Applying changes will re-render docker-compose.yml, .env, and nginx configs, then restart Docker services. This may cause brief downtime."
+          type="warning"
+          showIcon
+        />
+      )}
+
+      <Card title="Application Features" size="small">
+        <Space direction="vertical" style={{ width: '100%' }} size="middle">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>Media Manager</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Video library, uploads, gallery, analytics</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enableMedia}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableMedia: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+          <Divider style={{ margin: '4px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>Newsletter (Listmonk)</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Email newsletters, subscriber management</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enableListmonk}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableListmonk: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+          <Divider style={{ margin: '4px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>Events (Gancio)</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Community events calendar, shift sync</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enableGancio}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableGancio: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+          <Divider style={{ margin: '4px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>Chat (Rocket.Chat)</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Team communication, channels</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enableChat}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableChat: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+        </Space>
+      </Card>
+
+      <Card title="Infrastructure" size="small">
+        <Space direction="vertical" style={{ width: '100%' }} size="middle">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>Monitoring</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Prometheus, Grafana, Alertmanager</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enableMonitoring}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableMonitoring: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+          <Divider style={{ margin: '4px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>Dev Tools</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Code Server, Gitea, n8n, Homepage, Excalidraw</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enableDevTools}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableDevTools: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+          <Divider style={{ margin: '4px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>Payments</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Vaultwarden (secrets vault, future)</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enablePayments}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enablePayments: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+        </Space>
+      </Card>
+
+      {canReconfigure && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+          <Button
+            onClick={() => {
+              setFeatureFlags({
+                enableMedia: instance.enableMedia,
+                enableListmonk: instance.enableListmonk,
+                enableGancio: instance.enableGancio,
+                enableChat: instance.enableChat,
+                enableMonitoring: instance.enableMonitoring,
+                enableDevTools: instance.enableDevTools,
+                enablePayments: instance.enablePayments,
+              });
+            }}
+            disabled={!hasFeatureChanges}
+          >
+            Reset
+          </Button>
+          <Popconfirm
+            title="Apply feature changes?"
+            description="This will regenerate configs and restart affected services."
+            onConfirm={handleReconfigure}
+            disabled={!hasFeatureChanges}
+          >
+            <Button
+              type="primary"
+              icon={<SettingOutlined />}
+              loading={reconfiguring}
+              disabled={!hasFeatureChanges}
+            >
+              Apply Changes
+            </Button>
+          </Popconfirm>
+        </div>
+      )}
+    </Space>
+  );
+
+  const tunnelTab = (
+    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+      <Descriptions bordered column={1}>
+        <Descriptions.Item label="Pangolin Site ID">
+          {instance.pangolinSiteId || <Typography.Text type="secondary">Not configured</Typography.Text>}
+        </Descriptions.Item>
+        <Descriptions.Item label="Newt ID">
+          {instance.pangolinNewtId || <Typography.Text type="secondary">Not configured</Typography.Text>}
+        </Descriptions.Item>
+      </Descriptions>
+      <Alert
+        message="Pangolin Integration (Phase 4)"
+        description="Automatic tunnel setup and management will be available in Phase 4."
+        type="info"
+        showIcon
+      />
+    </Space>
+  );
+
+  const secretEntries = secrets ? Object.entries(secrets) : [];
+  const isRegisteredSecrets = isRegistered;
+
+  const credentialsTab = (
+    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+      {!passwordVerified && !secretsFetched ? (
+        <div style={{ textAlign: 'center', padding: '64px 0' }}>
+          <LockOutlined style={{ fontSize: 48, color: '#999', marginBottom: 16 }} />
+          <Typography.Title level={4} type="secondary">
+            Password Required
+          </Typography.Title>
+          <Typography.Paragraph type="secondary">
+            Re-enter your password to view instance credentials.
+          </Typography.Paragraph>
+          <Button
+            type="primary"
+            icon={<LockOutlined />}
+            onClick={() => setPasswordModalOpen(true)}
+          >
+            Unlock Credentials
+          </Button>
+        </div>
+      ) : (
+        <>
+          <Alert
+            message="Initial Credentials"
+            description={
+              isRegistered
+                ? 'These credentials are read from the instance\'s .env file on disk. If the admin user has changed their password since setup, the password shown here will be outdated.'
+                : 'These are the secrets generated when the instance was provisioned by CCP. If the admin user has changed their password, the initial password may be outdated.'
+            }
+            type="warning"
+            showIcon
+          />
+
+          {secretsLoading && (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: 48 }}>
+              <Spin tip="Loading credentials..." />
+            </div>
+          )}
+
+          {secretsError && (
+            <Alert
+              message="Could not load credentials"
+              description={secretsError}
+              type="error"
+              showIcon
+              action={
+                <Button size="small" onClick={fetchSecrets}>
+                  Retry
+                </Button>
+              }
+            />
+          )}
+
+          {secrets && !secretsLoading && (
+            <>
+              {isRegisteredSecrets ? (
+                <Card title="Admin Credentials" size="small">
+                  <Descriptions bordered column={1}>
+                    <Descriptions.Item label="Admin Email">
+                      <Typography.Text copyable>
+                        {secrets.initialAdminEmail || 'Not set'}
+                      </Typography.Text>
+                    </Descriptions.Item>
+                    <Descriptions.Item label="Admin Password">
+                      <Space>
+                        <Input.Password
+                          value={secrets.initialAdminPassword || 'Not set'}
+                          readOnly
+                          style={{ width: 300 }}
+                        />
+                        <Button
+                          icon={<CopyOutlined />}
+                          size="small"
+                          type="text"
+                          onClick={() => {
+                            if (secrets.initialAdminPassword) {
+                              navigator.clipboard.writeText(secrets.initialAdminPassword);
+                              message.success('Password copied');
+                            }
+                          }}
+                          disabled={!secrets.initialAdminPassword}
+                        />
+                      </Space>
+                    </Descriptions.Item>
+                  </Descriptions>
+                </Card>
+              ) : (
+                <Card
+                  title="Instance Secrets"
+                  size="small"
+                  extra={
+                    <Button
+                      icon={revealAll ? <EyeInvisibleOutlined /> : <EyeOutlined />}
+                      size="small"
+                      onClick={() => setRevealAll((v) => !v)}
+                    >
+                      {revealAll ? 'Hide All' : 'Reveal All'}
+                    </Button>
+                  }
+                >
+                  <Descriptions bordered column={1} size="small">
+                    {secretEntries.map(([key, value]) => (
+                      <Descriptions.Item key={key} label={key}>
+                        <Space>
+                          {revealAll ? (
+                            <Typography.Text code style={{ maxWidth: 400, wordBreak: 'break-all' }}>
+                              {String(value ?? 'null')}
+                            </Typography.Text>
+                          ) : (
+                            <Input.Password
+                              value={String(value ?? '')}
+                              readOnly
+                              style={{ width: 300 }}
+                            />
+                          )}
+                          <Button
+                            icon={<CopyOutlined />}
+                            size="small"
+                            type="text"
+                            onClick={() => {
+                              if (value) {
+                                navigator.clipboard.writeText(String(value));
+                                message.success(`${key} copied`);
+                              }
+                            }}
+                            disabled={!value}
+                          />
+                        </Space>
+                      </Descriptions.Item>
+                    ))}
+                  </Descriptions>
+                </Card>
+              )}
+            </>
+          )}
+        </>
+      )}
+
+      <Modal
+        title="Confirm Your Password"
+        open={passwordModalOpen}
+        onCancel={() => {
+          setPasswordModalOpen(false);
+          passwordForm.resetFields();
+          if (!passwordVerified) setActiveTab('overview');
+        }}
+        footer={null}
+        destroyOnHidden
+      >
+        <Typography.Paragraph type="secondary">
+          For security, please re-enter your password to access instance credentials.
+        </Typography.Paragraph>
+        <Form form={passwordForm} onFinish={handlePasswordVerify} layout="vertical">
+          <Form.Item
+            name="password"
+            label="Password"
+            rules={[{ required: true, message: 'Please enter your password' }]}
+          >
+            <Input.Password
+              placeholder="Enter your CCP password"
+              autoFocus
+              size="large"
+            />
+          </Form.Item>
+          <Form.Item style={{ marginBottom: 0, textAlign: 'right' }}>
+            <Space>
+              <Button onClick={() => {
+                setPasswordModalOpen(false);
+                passwordForm.resetFields();
+                if (!passwordVerified) setActiveTab('overview');
+              }}>
+                Cancel
+              </Button>
+              <Button type="primary" htmlType="submit" loading={verifying}>
+                Verify
+              </Button>
+            </Space>
+          </Form.Item>
+        </Form>
+      </Modal>
+    </Space>
+  );
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 24, flexWrap: 'wrap' }}>
+        <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/app/instances')} />
+        <Typography.Title level={3} style={{ margin: 0 }}>
+          {instance.name}
+        </Typography.Title>
+        <Tag color={statusColors[instance.status]}>{instance.status}</Tag>
+        {isRegistered && <Tag color="purple">External</Tag>}
+        <div style={{ flex: 1 }} />
+        <Space wrap>
+          {canStart && (
+            <Button
+              icon={<PlayCircleOutlined />}
+              type="primary"
+              onClick={() => handleAction('start', 'Start')}
+              loading={actionLoading === 'start'}
+            >
+              Start
+            </Button>
+          )}
+          {canStop && (
+            <Popconfirm
+              title="Stop this instance?"
+              description="All containers will be stopped."
+              onConfirm={() => handleAction('stop', 'Stop')}
+            >
+              <Button
+                icon={<PauseCircleOutlined />}
+                danger
+                loading={actionLoading === 'stop'}
+              >
+                Stop
+              </Button>
+            </Popconfirm>
+          )}
+          {canRestart && (
+            <Button
+              icon={<SyncOutlined />}
+              onClick={() => handleAction('restart', 'Restart')}
+              loading={actionLoading === 'restart'}
+            >
+              Restart
+            </Button>
+          )}
+          <Button
+            icon={<LinkOutlined />}
+            onClick={() => window.open(`https://app.${instance.domain}`, '_blank')}
+          >
+            Open Site
+          </Button>
+          <Button icon={<ReloadOutlined />} onClick={fetchInstance}>
+            Refresh
+          </Button>
+        </Space>
+      </div>
+
+      <Tabs
+        activeKey={activeTab}
+        onChange={setActiveTab}
+        items={[
+          { key: 'overview', label: 'Overview', children: overviewTab },
+          { key: 'credentials', label: 'Credentials', icon: <LockOutlined />, children: credentialsTab },
+          { key: 'features', label: 'Features', children: featuresTab },
+          { key: 'services', label: 'Services', children: servicesTab },
+          { key: 'logs', label: 'Logs', children: logsTab },
+          { key: 'backups', label: 'Backups', children: backupsTab },
+          { key: 'tunnel', label: 'Tunnel', children: tunnelTab },
+        ]}
+      />
+    </div>
+  );
+}
