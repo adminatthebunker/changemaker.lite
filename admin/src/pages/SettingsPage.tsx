@@ -38,6 +38,7 @@ import {
   AlertOutlined,
   MailOutlined,
   RetweetOutlined,
+  PhoneOutlined,
 } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
 import { api } from '@/lib/api';
@@ -614,6 +615,36 @@ export default function SettingsPage() {
                 </Form.Item>
               </Card>
             </Col>
+
+            {/* SMS Notifications — only show when enableSms is on */}
+            <Form.Item noStyle shouldUpdate={(prev: Record<string, unknown>, cur: Record<string, unknown>) => prev.enableSms !== cur.enableSms}>
+              {({ getFieldValue }: { getFieldValue: (name: string) => unknown }) =>
+                getFieldValue('enableSms') ? (
+                  <Col xs={24} lg={12}>
+                    <Card
+                      size="small"
+                      title={<Space><PhoneOutlined /> SMS Notifications</Space>}
+                    >
+                      <Form.Item label="Shift Reminders" name="smsShiftReminders" valuePropName="checked" extra="SMS reminder before a volunteer's shift. Variables: {name}, {shiftTitle}, {shiftTime}, {shiftLocation}" style={{ marginBottom: 12 }}>
+                        <Switch />
+                      </Form.Item>
+                      <Form.Item label="Reminder Hours Before" name="smsShiftReminderHours" extra="Hours before shift to send the SMS reminder (1-72)" style={{ marginBottom: 12 }}>
+                        <InputNumber min={1} max={72} />
+                      </Form.Item>
+                      <Form.Item label="Signup Confirmations" name="smsShiftSignupConfirm" valuePropName="checked" extra="SMS confirmation when a volunteer signs up. Variables: {name}, {shiftTitle}, {shiftDate}, {shiftTime}" style={{ marginBottom: 12 }}>
+                        <Switch />
+                      </Form.Item>
+                      <Form.Item label="Volunteer Welcome" name="smsVolunteerWelcome" valuePropName="checked" extra="Welcome SMS when a new volunteer account is created. Variables: {name}" style={{ marginBottom: 12 }}>
+                        <Switch />
+                      </Form.Item>
+                      <Text type="secondary" style={{ fontSize: 12, display: 'block' }}>
+                        All SMS notifications respect opt-outs. Requires an active phone connection.
+                      </Text>
+                    </Card>
+                  </Col>
+                ) : null
+              }
+            </Form.Item>
           </Row>
         </div>
       ),

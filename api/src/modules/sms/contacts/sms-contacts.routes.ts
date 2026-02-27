@@ -30,6 +30,63 @@ router.post('/', validate(createContactListSchema), async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// --- Database Import Previews (must be BEFORE /:id routes) ---
+
+// GET /api/sms/contacts/preview-users — preview users with phone numbers
+router.get('/preview-users', async (req, res, next) => {
+  try {
+    const result = await smsContactsService.previewUsers({
+      role: req.query.role as string | undefined,
+    });
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
+// GET /api/sms/contacts/preview-addresses — preview addresses with phone numbers
+router.get('/preview-addresses', async (req, res, next) => {
+  try {
+    const result = await smsContactsService.previewAddresses({
+      province: req.query.province as string | undefined,
+      supportLevel: req.query.supportLevel as string | undefined,
+    });
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
+// GET /api/sms/contacts/preview-signups — preview shift signups with phone numbers
+router.get('/preview-signups', async (req, res, next) => {
+  try {
+    const result = await smsContactsService.previewSignups({
+      shiftId: req.query.shiftId as string | undefined,
+    });
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
+// GET /api/sms/contacts/preview-conversations — preview conversations
+router.get('/preview-conversations', async (req, res, next) => {
+  try {
+    const result = await smsContactsService.previewConversations({
+      campaignId: req.query.campaignId as string | undefined,
+      responseType: req.query.responseType as string | undefined,
+    });
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
+// GET /api/sms/contacts/preview-contacts — preview CRM contacts with phones
+router.get('/preview-contacts', async (req, res, next) => {
+  try {
+    const result = await smsContactsService.previewContacts({
+      tag: req.query.tag as string | undefined,
+      supportLevel: req.query.supportLevel as string | undefined,
+    });
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
+// --- Single List Routes (/:id) ---
+
 // GET /api/sms/contacts/:id — get a single contact list
 router.get('/:id', async (req, res, next) => {
   try {
@@ -102,6 +159,53 @@ router.post('/:id/import-csv', async (req, res, next) => {
 router.post('/:id/import-phone', async (req, res, next) => {
   try {
     const result = await smsContactsService.importFromPhone(req.params.id as string);
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
+// --- Database Import Routes ---
+
+// POST /api/sms/contacts/:id/import-users — import users with phone numbers
+router.post('/:id/import-users', async (req, res, next) => {
+  try {
+    const { role } = req.body as { role?: string };
+    const result = await smsContactsService.importFromUsers(req.params.id as string, { role });
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
+// POST /api/sms/contacts/:id/import-addresses — import addresses with phone numbers
+router.post('/:id/import-addresses', async (req, res, next) => {
+  try {
+    const { province, supportLevel } = req.body as { province?: string; supportLevel?: string };
+    const result = await smsContactsService.importFromAddresses(req.params.id as string, { province, supportLevel });
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
+// POST /api/sms/contacts/:id/import-signups — import shift signups with phone numbers
+router.post('/:id/import-signups', async (req, res, next) => {
+  try {
+    const { shiftId } = req.body as { shiftId?: string };
+    const result = await smsContactsService.importFromSignups(req.params.id as string, { shiftId });
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
+// POST /api/sms/contacts/:id/import-conversations — import from conversations
+router.post('/:id/import-conversations', async (req, res, next) => {
+  try {
+    const { campaignId, responseType } = req.body as { campaignId?: string; responseType?: string };
+    const result = await smsContactsService.importFromConversations(req.params.id as string, { campaignId, responseType });
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
+// POST /api/sms/contacts/:id/import-contacts — import CRM contacts with phones
+router.post('/:id/import-contacts', async (req, res, next) => {
+  try {
+    const { tag, supportLevel } = req.body as { tag?: string; supportLevel?: string };
+    const result = await smsContactsService.importFromContacts(req.params.id as string, { tag, supportLevel });
     res.json(result);
   } catch (err) { next(err); }
 });

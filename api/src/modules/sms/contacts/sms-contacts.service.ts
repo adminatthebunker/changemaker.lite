@@ -1,5 +1,5 @@
 import { prisma } from '../../../config/database';
-import { Prisma } from '@prisma/client';
+import { Prisma, type UserRole, type SupportLevel, type SmsResponseType } from '@prisma/client';
 import { termuxClient } from '../../../services/termux.client';
 import type { CreateContactListInput, UpdateContactListInput, CreateContactEntryInput } from './sms-contacts.schemas';
 
@@ -290,5 +290,333 @@ export const smsContactsService = {
     // shouldn't exist. This method counts entries and returns stats.
     const count = await prisma.smsContactListEntry.count({ where: { listId } });
     return { totalEntries: count, duplicatesRemoved: 0 };
+  },
+
+  // =========================================================================
+  // Database Import Sources — preview + import methods
+  // =========================================================================
+
+  /**
+   * Preview users with phone numbers matching filters
+   */
+  async previewUsers(filters: { role?: string }) {
+    const where: Prisma.UserWhereInput = { phone: { not: null } };
+    if (filters.role) where.role = filters.role as UserRole;
+
+    const [total, sample] = await Promise.all([
+      prisma.user.count({ where }),
+      prisma.user.findMany({
+        where,
+        select: { phone: true, name: true },
+        take: 10,
+      }),
+    ]);
+
+    return {
+      total,
+      sample: sample.map((u) => ({ phone: u.phone!, name: u.name || undefined })),
+    };
+  },
+
+  /**
+   * Import users with phone numbers into a contact list
+   */
+  async importFromUsers(listId: string, filters: { role?: string }) {
+    const where: Prisma.UserWhereInput = { phone: { not: null } };
+    if (filters.role) where.role = filters.role as UserRole;
+
+    const users = await prisma.user.findMany({
+      where,
+      select: { phone: true, name: true, email: true },
+    });
+
+    let imported = 0;
+    let skipped = 0;
+
+    for (const user of users) {
+      const phone = normalizePhone(user.phone!);
+      if (!phone) { skipped++; continue; }
+
+      try {
+        await prisma.smsContactListEntry.upsert({
+          where: { listId_phone: { listId, phone } },
+          create: { listId, phone, name: user.name || undefined, email: user.email || undefined },
+          update: { name: user.name || undefined, email: user.email || undefined },
+        });
+        imported++;
+      } catch {
+        skipped++;
+      }
+    }
+
+    const total = await prisma.smsContactListEntry.count({ where: { listId } });
+    await prisma.smsContactList.update({ where: { id: listId }, data: { totalContacts: total } });
+
+    return { imported, skipped, total };
+  },
+
+  /**
+   * Preview addresses with phone numbers matching filters
+   */
+  async previewAddresses(filters: { province?: string; supportLevel?: string }) {
+    const where: Prisma.AddressWhereInput = { phone: { not: null } };
+    if (filters.supportLevel) where.supportLevel = filters.supportLevel as SupportLevel;
+    if (filters.province) where.location = { province: filters.province };
+
+    const [total, sample] = await Promise.all([
+      prisma.address.count({ where }),
+      prisma.address.findMany({
+        where,
+        select: { phone: true, firstName: true, lastName: true },
+        take: 10,
+      }),
+    ]);
+
+    return {
+      total,
+      sample: sample.map((a) => ({
+        phone: a.phone!,
+        name: [a.firstName, a.lastName].filter(Boolean).join(' ') || undefined,
+      })),
+    };
+  },
+
+  /**
+   * Import addresses with phone numbers into a contact list
+   */
+  async importFromAddresses(listId: string, filters: { province?: string; supportLevel?: string }) {
+    const where: Prisma.AddressWhereInput = { phone: { not: null } };
+    if (filters.supportLevel) where.supportLevel = filters.supportLevel as SupportLevel;
+    if (filters.province) where.location = { province: filters.province };
+
+    const addresses = await prisma.address.findMany({
+      where,
+      select: { phone: true, firstName: true, lastName: true, email: true },
+    });
+
+    let imported = 0;
+    let skipped = 0;
+
+    for (const addr of addresses) {
+      const phone = normalizePhone(addr.phone!);
+      if (!phone) { skipped++; continue; }
+
+      const name = [addr.firstName, addr.lastName].filter(Boolean).join(' ') || undefined;
+      try {
+        await prisma.smsContactListEntry.upsert({
+          where: { listId_phone: { listId, phone } },
+          create: { listId, phone, name, email: addr.email || undefined },
+          update: { name, email: addr.email || undefined },
+        });
+        imported++;
+      } catch {
+        skipped++;
+      }
+    }
+
+    const total = await prisma.smsContactListEntry.count({ where: { listId } });
+    await prisma.smsContactList.update({ where: { id: listId }, data: { totalContacts: total } });
+
+    return { imported, skipped, total };
+  },
+
+  /**
+   * Preview shift signups with phone numbers matching filters
+   */
+  async previewSignups(filters: { shiftId?: string }) {
+    const where: Prisma.ShiftSignupWhereInput = { userPhone: { not: null } };
+    if (filters.shiftId) where.shiftId = filters.shiftId;
+
+    const [total, sample] = await Promise.all([
+      prisma.shiftSignup.count({ where }),
+      prisma.shiftSignup.findMany({
+        where,
+        select: { userPhone: true, userName: true },
+        take: 10,
+      }),
+    ]);
+
+    return {
+      total,
+      sample: sample.map((s) => ({ phone: s.userPhone!, name: s.userName || undefined })),
+    };
+  },
+
+  /**
+   * Import shift signups with phone numbers into a contact list
+   */
+  async importFromSignups(listId: string, filters: { shiftId?: string }) {
+    const where: Prisma.ShiftSignupWhereInput = { userPhone: { not: null } };
+    if (filters.shiftId) where.shiftId = filters.shiftId;
+
+    const signups = await prisma.shiftSignup.findMany({
+      where,
+      select: { userPhone: true, userName: true, userEmail: true },
+    });
+
+    let imported = 0;
+    let skipped = 0;
+
+    for (const signup of signups) {
+      const phone = normalizePhone(signup.userPhone!);
+      if (!phone) { skipped++; continue; }
+
+      try {
+        await prisma.smsContactListEntry.upsert({
+          where: { listId_phone: { listId, phone } },
+          create: { listId, phone, name: signup.userName || undefined, email: signup.userEmail || undefined },
+          update: { name: signup.userName || undefined, email: signup.userEmail || undefined },
+        });
+        imported++;
+      } catch {
+        skipped++;
+      }
+    }
+
+    const total = await prisma.smsContactListEntry.count({ where: { listId } });
+    await prisma.smsContactList.update({ where: { id: listId }, data: { totalContacts: total } });
+
+    return { imported, skipped, total };
+  },
+
+  /**
+   * Preview conversations matching filters (excluding opted-out)
+   */
+  async previewConversations(filters: { campaignId?: string; responseType?: string }) {
+    const where: Prisma.SmsConversationWhereInput = { status: { not: 'OPTED_OUT' } };
+    if (filters.campaignId) where.campaignId = filters.campaignId;
+    if (filters.responseType) {
+      where.messages = { some: { responseType: filters.responseType as SmsResponseType } };
+    }
+
+    const [total, sample] = await Promise.all([
+      prisma.smsConversation.count({ where }),
+      prisma.smsConversation.findMany({
+        where,
+        select: { phone: true, contactName: true },
+        take: 10,
+      }),
+    ]);
+
+    return {
+      total,
+      sample: sample.map((c) => ({ phone: c.phone, name: c.contactName || undefined })),
+    };
+  },
+
+  /**
+   * Import conversation contacts into a contact list (excluding opted-out)
+   */
+  async importFromConversations(listId: string, filters: { campaignId?: string; responseType?: string }) {
+    const where: Prisma.SmsConversationWhereInput = { status: { not: 'OPTED_OUT' } };
+    if (filters.campaignId) where.campaignId = filters.campaignId;
+    if (filters.responseType) {
+      where.messages = { some: { responseType: filters.responseType as SmsResponseType } };
+    }
+
+    const conversations = await prisma.smsConversation.findMany({
+      where,
+      select: { phone: true, contactName: true },
+    });
+
+    let imported = 0;
+    let skipped = 0;
+
+    for (const conv of conversations) {
+      const phone = normalizePhone(conv.phone);
+      if (!phone) { skipped++; continue; }
+
+      try {
+        await prisma.smsContactListEntry.upsert({
+          where: { listId_phone: { listId, phone } },
+          create: { listId, phone, name: conv.contactName || undefined },
+          update: { name: conv.contactName || undefined },
+        });
+        imported++;
+      } catch {
+        skipped++;
+      }
+    }
+
+    const total = await prisma.smsContactListEntry.count({ where: { listId } });
+    await prisma.smsContactList.update({ where: { id: listId }, data: { totalContacts: total } });
+
+    return { imported, skipped, total };
+  },
+
+  /**
+   * Preview CRM contacts with phones matching filters
+   */
+  async previewContacts(filters: { tag?: string; supportLevel?: string }) {
+    const where: Prisma.ContactWhereInput = {
+      phones: { some: {} },
+      mergedIntoId: null,
+      doNotContact: false,
+      smsOptOut: false,
+    };
+    if (filters.supportLevel) where.supportLevel = filters.supportLevel as SupportLevel;
+    if (filters.tag) where.tags = { array_contains: [filters.tag] };
+
+    const [total, sample] = await Promise.all([
+      prisma.contact.count({ where }),
+      prisma.contact.findMany({
+        where,
+        select: { displayName: true, phones: { select: { phone: true }, take: 1 } },
+        take: 10,
+      }),
+    ]);
+
+    return {
+      total,
+      sample: sample.map((c) => ({
+        phone: c.phones[0]?.phone || '',
+        name: c.displayName || undefined,
+      })),
+    };
+  },
+
+  /**
+   * Import CRM contacts with phones into a contact list
+   */
+  async importFromContacts(listId: string, filters: { tag?: string; supportLevel?: string }) {
+    const where: Prisma.ContactWhereInput = {
+      phones: { some: {} },
+      mergedIntoId: null,
+      doNotContact: false,
+      smsOptOut: false,
+    };
+    if (filters.supportLevel) where.supportLevel = filters.supportLevel as SupportLevel;
+    if (filters.tag) where.tags = { array_contains: [filters.tag] };
+
+    const contacts = await prisma.contact.findMany({
+      where,
+      select: { displayName: true, email: true, phones: { select: { phone: true } } },
+    });
+
+    let imported = 0;
+    let skipped = 0;
+
+    for (const contact of contacts) {
+      for (const cp of contact.phones) {
+        const phone = normalizePhone(cp.phone);
+        if (!phone) { skipped++; continue; }
+
+        try {
+          await prisma.smsContactListEntry.upsert({
+            where: { listId_phone: { listId, phone } },
+            create: { listId, phone, name: contact.displayName || undefined, email: contact.email || undefined },
+            update: { name: contact.displayName || undefined, email: contact.email || undefined },
+          });
+          imported++;
+        } catch {
+          skipped++;
+        }
+      }
+    }
+
+    const total = await prisma.smsContactListEntry.count({ where: { listId } });
+    await prisma.smsContactList.update({ where: { id: listId }, data: { totalContacts: total } });
+
+    return { imported, skipped, total };
   },
 };

@@ -46,6 +46,7 @@ export const smsConversationsService = {
       where: { id },
       include: {
         campaign: { select: { id: true, name: true } },
+        contact: { select: { id: true, displayName: true } },
         messages: {
           orderBy: { sentAt: 'asc' },
           take: 200,
@@ -135,5 +136,39 @@ export const smsConversationsService = {
       prisma.smsConversation.count({ where: { unreadCount: { gt: 0 } } }),
     ]);
     return { total, active, optedOut, unread };
+  },
+
+  /**
+   * Bulk mark conversations as read
+   */
+  async bulkMarkRead(ids: string[]) {
+    if (ids.length === 0) return { updated: 0 };
+
+    const result = await prisma.smsConversation.updateMany({
+      where: { id: { in: ids } },
+      data: { unreadCount: 0 },
+    });
+
+    // Also mark all messages in these conversations as read
+    await prisma.smsMessage.updateMany({
+      where: { conversationId: { in: ids }, isRead: false },
+      data: { isRead: true },
+    });
+
+    return { updated: result.count };
+  },
+
+  /**
+   * Bulk close conversations
+   */
+  async bulkClose(ids: string[]) {
+    if (ids.length === 0) return { updated: 0 };
+
+    const result = await prisma.smsConversation.updateMany({
+      where: { id: { in: ids }, status: 'ACTIVE' },
+      data: { status: 'CLOSED' },
+    });
+
+    return { updated: result.count };
   },
 };

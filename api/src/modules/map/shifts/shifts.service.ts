@@ -16,6 +16,7 @@ import { groupService } from '../../social/group.service';
 import { achievementsService } from '../../social/achievements.service';
 import { generateSlug } from '../../../utils/slug';
 import { siteSettingsService } from '../../settings/settings.service';
+import { smsNotificationService } from '../../../services/sms-notification.service';
 import crypto from 'crypto';
 import type {
   CreateShiftInput,
@@ -537,6 +538,23 @@ export const shiftsService = {
       logger.error('Failed to send shift signup confirmation email:', err);
     }
 
+    // SMS signup confirmation (fire-and-forget)
+    if (data.phone) {
+      const shiftDate = new Date(shift.date);
+      const smsDateStr = shiftDate.toLocaleDateString('en-CA', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      });
+      smsNotificationService.sendShiftSignupConfirmation(data.phone, {
+        name: data.name,
+        shiftTitle: shift.title,
+        shiftDate: smsDateStr,
+        shiftTime: `${shift.startTime} — ${shift.endTime}`,
+      }).catch(err => logger.error('SMS signup confirmation failed:', err));
+    }
+
     // Notify Rocket.Chat
     const shiftDateStr = new Date(shift.date).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
     rocketchatWebhookService.onShiftSignup({
@@ -593,6 +611,20 @@ export const shiftsService = {
       }
     } catch (err) {
       logger.error('Failed to schedule shift reminder:', err);
+    }
+
+    // SMS shift reminder (fire-and-forget, delay calculated by notification service)
+    if (data.phone) {
+      const smsShiftDatetime = new Date(shift.date);
+      const [smsH, smsM] = shift.startTime.split(':').map(Number);
+      smsShiftDatetime.setHours(smsH || 0, smsM || 0, 0, 0);
+
+      smsNotificationService.sendShiftReminder(data.phone, {
+        name: data.name,
+        shiftTitle: shift.title,
+        shiftTime: shift.startTime,
+        shiftLocation: shift.location || 'TBD',
+      }, smsShiftDatetime).catch(err => logger.error('SMS shift reminder failed:', err));
     }
 
     // Notification: schedule post-shift thank-you (2h after end)

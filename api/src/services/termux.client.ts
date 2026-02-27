@@ -76,7 +76,7 @@ class TermuxClient {
       this.dbKey = settings.smsTermuxApiKey || '';
       this.dbEnabled = settings.enableSms;
     } catch (err) {
-      logger.warn('Failed to load SMS config from DB:', err instanceof Error ? err.message : err);
+      logger.warn(`Failed to load SMS config from DB: ${err instanceof Error ? err.message : err}`);
     }
   }
 
@@ -152,7 +152,7 @@ class TermuxClient {
     try {
       return await this.request<TermuxHealthResponse>('GET', '/health');
     } catch (err) {
-      logger.warn('Termux getHealth failed:', err instanceof Error ? err.message : err);
+      logger.warn(`Termux getHealth failed: ${err instanceof Error ? err.message : err}`);
       return null;
     }
   }
@@ -171,7 +171,7 @@ class TermuxClient {
       }, 30000); // 30s timeout for SMS send
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Unknown error';
-      logger.warn(`Termux sendSms to ${phone} failed:`, errorMsg);
+      logger.warn(`Termux sendSms to ${phone} failed: ${errorMsg}`);
       return { success: false, error: errorMsg };
     }
   }
@@ -193,7 +193,7 @@ class TermuxClient {
       );
       return data.messages || [];
     } catch (err) {
-      logger.warn('Termux getInbox failed:', err instanceof Error ? err.message : err);
+      logger.warn(`Termux getInbox failed: ${err instanceof Error ? err.message : err}`);
       return [];
     }
   }
@@ -211,7 +211,7 @@ class TermuxClient {
       );
       return data.contacts || [];
     } catch (err) {
-      logger.warn('Termux getContacts failed:', err instanceof Error ? err.message : err);
+      logger.warn(`Termux getContacts failed: ${err instanceof Error ? err.message : err}`);
       return [];
     }
   }
@@ -228,7 +228,7 @@ class TermuxClient {
       );
       return data.battery || data as unknown as TermuxBatteryStatus;
     } catch (err) {
-      logger.warn('Termux getBattery failed:', err instanceof Error ? err.message : err);
+      logger.warn(`Termux getBattery failed: ${err instanceof Error ? err.message : err}`);
       return null;
     }
   }
@@ -239,7 +239,33 @@ class TermuxClient {
     try {
       return await this.request<Record<string, unknown>>('GET', '/api/device/info');
     } catch (err) {
-      logger.warn('Termux getDeviceInfo failed:', err instanceof Error ? err.message : err);
+      logger.warn(`Termux getDeviceInfo failed: ${err instanceof Error ? err.message : err}`);
+      return null;
+    }
+  }
+
+  // --- Logs ---
+
+  /**
+   * Get last N lines from the phone's SMS API log file.
+   */
+  async getLogs(lines = 100): Promise<{ lines: string[]; totalLines: number; fileSize: number } | null> {
+    if (!this.enabled) return null;
+
+    try {
+      const data = await this.request<{ lines?: string[]; total_lines?: number; file_size?: number; success?: boolean }>(
+        'GET',
+        `/api/logs/tail?lines=${Math.min(500, Math.max(1, lines))}`,
+        undefined,
+        15000,
+      );
+      return {
+        lines: data.lines || [],
+        totalLines: data.total_lines || 0,
+        fileSize: data.file_size || 0,
+      };
+    } catch (err) {
+      logger.warn(`Termux getLogs failed: ${err instanceof Error ? err.message : err}`);
       return null;
     }
   }

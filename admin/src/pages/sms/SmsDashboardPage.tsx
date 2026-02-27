@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Card, Row, Col, Statistic, Tag, Typography, Space, Button, Descriptions, Spin, App } from 'antd';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Card, Row, Col, Statistic, Tag, Typography, Space, Button, Descriptions, Spin, App, Input, Drawer, Switch } from 'antd';
 import {
   PhoneOutlined,
   CheckCircleOutlined,
@@ -8,6 +8,8 @@ import {
   ThunderboltOutlined,
   SyncOutlined,
   MobileOutlined,
+  SendOutlined,
+  FileTextOutlined,
 } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import type { SmsDeviceStatus, SmsCampaign, SmsPaginatedResponse } from '@/types/sms';
@@ -15,6 +17,7 @@ import type { AppOutletContext } from '@/types/api';
 import { useOutletContext } from 'react-router-dom';
 
 const { Title, Text } = Typography;
+const { TextArea } = Input;
 
 export default function SmsDashboardPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
@@ -60,16 +63,123 @@ export default function SmsDashboardPage() {
     }
   };
 
+  // --- Quick Send ---
+  const [quickPhone, setQuickPhone] = useState('');
+  const [quickMessage, setQuickMessage] = useState('');
+  const [quickSending, setQuickSending] = useState(false);
+
+  const handleQuickSend = async () => {
+    if (!quickPhone.trim() || !quickMessage.trim()) {
+      message.warning('Enter both a phone number and a message');
+      return;
+    }
+    setQuickSending(true);
+    try {
+      await api.post('/sms/messages/send', { phone: quickPhone.trim(), message: quickMessage.trim() });
+      message.success('Message sent');
+      setQuickMessage('');
+    } catch {
+      message.error('Failed to send message');
+    } finally {
+      setQuickSending(false);
+    }
+  };
+
+  // --- Logs Drawer ---
+  const [logsOpen, setLogsOpen] = useState(false);
+  const [logLines, setLogLines] = useState<string[]>([]);
+  const [logInfo, setLogInfo] = useState<{ totalLines: number; fileSize: number } | null>(null);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logsAutoRefresh, setLogsAutoRefresh] = useState(false);
+  const logsEndRef = useRef<HTMLDivElement>(null);
+
+  const fetchLogs = useCallback(async () => {
+    setLogsLoading(true);
+    try {
+      const { data } = await api.get<{ lines: string[]; totalLines: number; fileSize: number }>(
+        '/sms/device/logs', { params: { lines: 200 } }
+      );
+      setLogLines(data.lines);
+      setLogInfo({ totalLines: data.totalLines, fileSize: data.fileSize });
+      setTimeout(() => logsEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
+    } catch {
+      // Endpoint may not exist yet — silently handle
+      setLogLines(['Failed to fetch logs. The endpoint may not be available yet.']);
+    } finally {
+      setLogsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (logsOpen) fetchLogs();
+  }, [logsOpen, fetchLogs]);
+
+  useEffect(() => {
+    if (!logsOpen || !logsAutoRefresh) return;
+    const interval = setInterval(fetchLogs, 5000);
+    return () => clearInterval(interval);
+  }, [logsOpen, logsAutoRefresh, fetchLogs]);
+
+  const colorLogLine = (line: string) => {
+    if (/\bERROR\b/i.test(line)) return '#ff4d4f';
+    if (/\bWARN(ING)?\b/i.test(line)) return '#faad14';
+    return '#d9d9d9';
+  };
+
   if (loading) return <Spin size="large" style={{ display: 'block', margin: '100px auto' }} />;
 
   const activeCampaigns = campaigns.filter((c) => c.status === 'RUNNING');
 
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
+      {/* Quick Send */}
+      <Card title={<><SendOutlined /> Quick Send</>} size="small">
+        <Row gutter={16} align="bottom">
+          <Col xs={24} sm={8} md={6}>
+            <Text type="secondary" style={{ fontSize: 12 }}>Phone Number</Text>
+            <Input
+              value={quickPhone}
+              onChange={(e) => setQuickPhone(e.target.value)}
+              placeholder="+1 555 123 4567"
+              prefix={<PhoneOutlined />}
+              style={{ marginTop: 4 }}
+            />
+          </Col>
+          <Col xs={24} sm={12} md={14}>
+            <Text type="secondary" style={{ fontSize: 12 }}>Message</Text>
+            <TextArea
+              value={quickMessage}
+              onChange={(e) => setQuickMessage(e.target.value)}
+              placeholder="Type your message..."
+              rows={1}
+              maxLength={1600}
+              showCount
+              style={{ marginTop: 4 }}
+            />
+          </Col>
+          <Col xs={24} sm={4} md={4}>
+            <Button
+              type="primary"
+              icon={<SendOutlined />}
+              loading={quickSending}
+              onClick={handleQuickSend}
+              block
+            >
+              Send
+            </Button>
+          </Col>
+        </Row>
+      </Card>
+
       {/* Device Status */}
       <Card
         title={<><MobileOutlined /> Device Status</>}
-        extra={<Button icon={<SyncOutlined />} onClick={handleSync} size="small">Sync Now</Button>}
+        extra={
+          <Space>
+            <Button icon={<FileTextOutlined />} onClick={() => setLogsOpen(true)} size="small">View Phone Logs</Button>
+            <Button icon={<SyncOutlined />} onClick={handleSync} size="small">Sync Now</Button>
+          </Space>
+        }
       >
         {deviceStatus ? (
           <Descriptions column={{ xs: 1, sm: 2, md: 4 }}>
@@ -174,6 +284,51 @@ export default function SmsDashboardPage() {
           </Space>
         )}
       </Card>
+
+      {/* Logs Drawer */}
+      <Drawer
+        title="Phone Logs"
+        open={logsOpen}
+        onClose={() => { setLogsOpen(false); setLogsAutoRefresh(false); }}
+        width={720}
+        extra={
+          <Space>
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              {logInfo ? `${logInfo.totalLines} lines (${(logInfo.fileSize / 1024).toFixed(1)} KB)` : ''}
+            </Text>
+            <Switch
+              checkedChildren="Auto"
+              unCheckedChildren="Auto"
+              checked={logsAutoRefresh}
+              onChange={setLogsAutoRefresh}
+              size="small"
+            />
+            <Button size="small" icon={<SyncOutlined spin={logsLoading} />} onClick={fetchLogs}>
+              Refresh
+            </Button>
+          </Space>
+        }
+      >
+        <div
+          style={{
+            background: '#1a1a2e',
+            borderRadius: 6,
+            padding: 12,
+            height: 'calc(100vh - 160px)',
+            overflow: 'auto',
+            fontFamily: "'JetBrains Mono', 'Fira Code', 'Consolas', monospace",
+            fontSize: 12,
+            lineHeight: 1.6,
+          }}
+        >
+          {logLines.map((line, i) => (
+            <div key={i} style={{ color: colorLogLine(line), whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+              {line}
+            </div>
+          ))}
+          <div ref={logsEndRef} />
+        </div>
+      </Drawer>
     </Space>
   );
 }

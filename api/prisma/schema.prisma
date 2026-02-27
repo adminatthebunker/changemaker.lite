@@ -916,6 +916,12 @@ model SiteSettings {
   notifyVolunteerShiftReminder  Boolean  @default(true)
   notifyVolunteerShiftThankYou  Boolean  @default(true)
 
+  // SMS notification settings
+  smsShiftReminders         Boolean  @default(false) @map("sms_shift_reminders")
+  smsShiftReminderHours     Int      @default(24) @map("sms_shift_reminder_hours")
+  smsShiftSignupConfirm     Boolean  @default(false) @map("sms_shift_signup_confirm")
+  smsVolunteerWelcome       Boolean  @default(false) @map("sms_volunteer_welcome")
+
   // Re-engagement settings
   notifyVolunteerReengagement   Boolean  @default(false) @map("notify_volunteer_reengagement")
   reengagementInactiveDays      Int      @default(30) @map("reengagement_inactive_days")

@@ -5,9 +5,9 @@ import { prisma } from '../config/database';
 import { logger } from '../utils/logger';
 import { termuxClient } from './termux.client';
 
-interface SmsJobData {
-  recipientId: string;
-  campaignId: string;
+export interface SmsJobData {
+  recipientId: string;  // empty string for notification jobs
+  campaignId: string;   // empty string for notification jobs
   phone: string;
   message: string;
   attemptNumber: number;
@@ -34,17 +34,21 @@ class SmsQueueService {
       'sms-campaigns',
       async (job: Job<SmsJobData>) => {
         const { recipientId, campaignId, phone, message } = job.data;
-        logger.info(`Processing SMS job ${job.id} for campaign ${campaignId}, phone ${phone}`);
+        const isNotification = !campaignId;
 
-        // Check if campaign is still RUNNING (support pause)
-        const campaign = await prisma.smsCampaign.findUnique({
-          where: { id: campaignId },
-          select: { status: true },
-        });
+        logger.info(`Processing SMS job ${job.id}${isNotification ? ' (notification)' : ` for campaign ${campaignId}`}, phone ${phone}`);
 
-        if (!campaign || campaign.status !== 'RUNNING') {
-          logger.info(`Campaign ${campaignId} is ${campaign?.status || 'deleted'}, skipping SMS to ${phone}`);
-          return { skipped: true, reason: 'campaign_not_running' };
+        // For campaign jobs, check if campaign is still RUNNING (support pause)
+        if (!isNotification) {
+          const campaign = await prisma.smsCampaign.findUnique({
+            where: { id: campaignId },
+            select: { status: true },
+          });
+
+          if (!campaign || campaign.status !== 'RUNNING') {
+            logger.info(`Campaign ${campaignId} is ${campaign?.status || 'deleted'}, skipping SMS to ${phone}`);
+            return { skipped: true, reason: 'campaign_not_running' };
+          }
         }
 
         // Send SMS via Termux
@@ -52,15 +56,17 @@ class SmsQueueService {
 
         const status: SmsMessageStatus = result.success ? 'SENT' : 'FAILED';
 
-        // Update recipient status
-        await prisma.smsCampaignRecipient.update({
-          where: { id: recipientId },
-          data: {
-            status,
-            sentAt: result.success ? new Date() : undefined,
-            errorMessage: result.error || undefined,
-          },
-        });
+        // Update recipient status (campaign jobs only)
+        if (!isNotification && recipientId) {
+          await prisma.smsCampaignRecipient.update({
+            where: { id: recipientId },
+            data: {
+              status,
+              sentAt: result.success ? new Date() : undefined,
+              errorMessage: result.error || undefined,
+            },
+          });
+        }
 
         // Create SmsMessage record
         const smsMessage = await prisma.smsMessage.create({
@@ -70,64 +76,71 @@ class SmsQueueService {
             direction: 'OUTBOUND',
             status,
             connectionType: 'termux',
-            campaignId,
+            campaignId: campaignId || null,
           },
         });
 
-        // Create or update conversation
-        const conversation = await prisma.smsConversation.upsert({
-          where: { phone_campaignId: { phone, campaignId } },
-          create: {
-            phone,
-            campaignId,
-            totalMessages: 1,
-            lastMessageAt: new Date(),
-          },
-          update: {
-            totalMessages: { increment: 1 },
-            lastMessageAt: new Date(),
-          },
-        });
+        // Create or update conversation (campaign jobs use compound unique, notifications use phone-only)
+        if (!isNotification) {
+          const conversation = await prisma.smsConversation.upsert({
+            where: { phone_campaignId: { phone, campaignId } },
+            create: {
+              phone,
+              campaignId,
+              totalMessages: 1,
+              lastMessageAt: new Date(),
+            },
+            update: {
+              totalMessages: { increment: 1 },
+              lastMessageAt: new Date(),
+            },
+          });
 
-        // Link message to conversation
-        await prisma.smsMessage.update({
-          where: { id: smsMessage.id },
-          data: { conversationId: conversation.id },
-        });
+          // Link message to conversation
+          await prisma.smsMessage.update({
+            where: { id: smsMessage.id },
+            data: { conversationId: conversation.id },
+          });
 
-        // Record outbound SMS as ContactActivity if conversation has a contactId
-        if (conversation.contactId) {
-          try {
-            await prisma.contactActivity.create({
-              data: {
-                contactId: conversation.contactId,
-                type: 'SMS_SENT',
-                title: 'SMS sent',
-                description: message.length > 200 ? message.slice(0, 200) + '...' : message,
-                metadata: {
-                  phone,
-                  conversationId: conversation.id,
-                  campaignId,
+          // Record outbound SMS as ContactActivity if conversation has a contactId
+          if (conversation.contactId) {
+            try {
+              await prisma.contactActivity.create({
+                data: {
+                  contactId: conversation.contactId,
+                  type: 'SMS_SENT',
+                  title: 'SMS sent',
+                  description: message.length > 200 ? message.slice(0, 200) + '...' : message,
+                  metadata: {
+                    phone,
+                    conversationId: conversation.id,
+                    campaignId,
+                  },
                 },
-              },
-            });
-          } catch (err) {
-            logger.debug('Failed to record outbound SMS ContactActivity:', err);
+              });
+            } catch (err) {
+              logger.debug('Failed to record outbound SMS ContactActivity:', err);
+            }
           }
-        }
 
-        // Update campaign counters
-        if (result.success) {
-          await prisma.smsCampaign.update({
-            where: { id: campaignId },
-            data: { totalSent: { increment: 1 } },
-          });
+          // Update campaign counters
+          if (result.success) {
+            await prisma.smsCampaign.update({
+              where: { id: campaignId },
+              data: { totalSent: { increment: 1 } },
+            });
+          } else {
+            await prisma.smsCampaign.update({
+              where: { id: campaignId },
+              data: { totalFailed: { increment: 1 } },
+            });
+            throw new Error(`Failed to send SMS to ${phone}: ${result.error}`);
+          }
         } else {
-          await prisma.smsCampaign.update({
-            where: { id: campaignId },
-            data: { totalFailed: { increment: 1 } },
-          });
-          throw new Error(`Failed to send SMS to ${phone}: ${result.error}`);
+          // Notification job: just throw on failure for BullMQ retry
+          if (!result.success) {
+            throw new Error(`Failed to send notification SMS to ${phone}: ${result.error}`);
+          }
         }
 
         return { success: true, phone };

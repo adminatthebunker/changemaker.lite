@@ -91,6 +91,8 @@ export interface SmsConversation {
   contactName: string | null;
   campaignId: string | null;
   campaign?: { id: string; name: string } | null;
+  contactId: string | null;
+  contact?: { id: string; displayName: string } | null;
   status: SmsConversationStatus;
   totalMessages: number;
   totalResponses: number;

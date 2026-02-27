@@ -464,6 +464,9 @@ async function main() {
     console.warn('⚠️  No admin user found - skipping email template seeding');
   }
 
+  // Seed SMS notification templates
+  await seedSmsNotificationTemplates();
+
   // Seed pre-made gallery ads (all inactive by default — admin enables manually)
   await seedGalleryAds();
 
@@ -850,6 +853,56 @@ async function seedEmailTemplates(admin: { id: string; email: string }) {
   }
 
   console.log(`Email templates seeded: ${seededCount} created, ${skippedCount} skipped`);
+}
+
+/**
+ * Seed default SMS notification templates
+ */
+async function seedSmsNotificationTemplates() {
+  console.log('Seeding SMS notification templates...');
+
+  const templates = [
+    {
+      name: 'shift-reminder',
+      template: 'Hi {name}, reminder: {shiftTitle} is tomorrow at {shiftTime}. Location: {shiftLocation}',
+      description: 'Sent before a volunteer shift as a reminder',
+      category: 'notification',
+    },
+    {
+      name: 'shift-signup-confirm',
+      template: "Hi {name}, you're signed up for {shiftTitle} on {shiftDate} at {shiftTime}. See you there!",
+      description: 'Sent when a volunteer signs up for a shift',
+      category: 'notification',
+    },
+    {
+      name: 'volunteer-welcome',
+      template: 'Welcome to the team, {name}! Thanks for signing up as a volunteer.',
+      description: 'Sent when a new volunteer account is created',
+      category: 'notification',
+    },
+  ];
+
+  let seeded = 0;
+  let skipped = 0;
+
+  for (const t of templates) {
+    const existing = await prisma.smsMessageTemplate.findFirst({ where: { name: t.name } });
+    if (existing) {
+      skipped++;
+      continue;
+    }
+    await prisma.smsMessageTemplate.create({
+      data: {
+        name: t.name,
+        template: t.template,
+        description: t.description,
+        category: t.category,
+      },
+    });
+    seeded++;
+  }
+
+  console.log(`SMS notification templates seeded: ${seeded} created, ${skipped} skipped`);
 }
 
 /**

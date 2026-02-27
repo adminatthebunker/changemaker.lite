@@ -9,7 +9,7 @@ import {
   CopyOutlined, EyeOutlined, EyeInvisibleOutlined, ApiOutlined,
   WifiOutlined, LinkOutlined, ThunderboltOutlined, ReloadOutlined,
   AndroidOutlined, CloudServerOutlined, RocketOutlined, SendOutlined,
-  MessageOutlined,
+  MessageOutlined, WarningOutlined, KeyOutlined,
 } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import type { AppOutletContext } from '@/components/AppLayout';
@@ -70,6 +70,10 @@ export default function SmsSetupPage() {
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+
+  // Send Test SMS
+  const [testPhone, setTestPhone] = useState('');
+  const [testSending, setTestSending] = useState(false);
 
   useEffect(() => {
     setPageHeader({ title: 'SMS Setup' });
@@ -176,7 +180,7 @@ export default function SmsSetupPage() {
       });
       setTestResult(res.data);
       if (res.data.success) {
-        message.success('Connection successful!');
+        message.success('Connection successful — phone is reachable and key is valid!');
       } else {
         message.error(res.data.error || 'Connection failed');
       }
@@ -219,6 +223,34 @@ export default function SmsSetupPage() {
       message.error(msg);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSendTest = async () => {
+    if (!testPhone.trim()) {
+      message.warning('Enter a phone number to send a test SMS');
+      return;
+    }
+    setTestSending(true);
+    try {
+      const res = await api.post<{ status: string; termuxResult?: { success: boolean; error?: string } }>('/sms/messages/send', {
+        phone: testPhone.trim(),
+        message: 'Test SMS from Changemaker',
+      });
+      if (res.data.termuxResult?.success === false) {
+        const err = res.data.termuxResult.error || 'Unknown error';
+        if (err.includes('401') || err.includes('Authentication')) {
+          message.error('API key mismatch — the key saved here does not match the phone. Re-run setup or update the key on the phone.');
+        } else {
+          message.error(`SMS failed: ${err}`);
+        }
+      } else {
+        message.success('Test SMS sent!');
+      }
+    } catch {
+      message.error('Failed to send test SMS');
+    } finally {
+      setTestSending(false);
     }
   };
 
@@ -300,6 +332,24 @@ export default function SmsSetupPage() {
           {/* Step 0: Phone Preparation */}
           {currentStep === 0 && (
             <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+              {/* RCS Warning */}
+              <Alert
+                type="warning"
+                showIcon
+                message="Disable RCS / Chat Features"
+                description={
+                  <div>
+                    <Paragraph style={{ marginBottom: 4 }}>
+                      On the SMS phone, open <Text strong>Google Messages</Text> → <Text strong>Settings</Text> → <Text strong>Chat features</Text> → <Text strong>Turn off</Text>.
+                    </Paragraph>
+                    <Paragraph type="secondary" style={{ marginBottom: 0 }}>
+                      This ensures all messages use plain SMS. If RCS (Rich Communication Services) is enabled, some replies may be sent via
+                      data/Wi-Fi instead of the carrier SMS channel, which means the Termux server will never see them.
+                    </Paragraph>
+                  </div>
+                }
+              />
+
               {/* Part 1: Install F-Droid Apps */}
               <Alert
                 type="error"
@@ -328,12 +378,12 @@ export default function SmsSetupPage() {
                         <br /><Text type="secondary">Also from <Text strong>F-Droid</Text>. Must be same source as Termux.</Text>
                       </li>
                       <li>
-                        <Text strong>Termux:Boot</Text> (optional) — auto-start server on phone reboot
+                        <Text strong>Termux:Boot</Text> (recommended) — auto-start server on phone reboot
                         <br /><Text type="secondary">Also from <Text strong>F-Droid</Text>. Open once after install to register.</Text>
                       </li>
                       <li>
                         <Text strong>Tailscale</Text> (recommended) — VPN mesh for stable IP addressing
-                        <br /><Text type="secondary">Install from Play Store. Creates a persistent 100.x.x.x IP.</Text>
+                        <br /><Text type="secondary">Install from Play Store. Creates a persistent 100.x.x.x IP that works across networks.</Text>
                       </li>
                     </ol>
                   </div>
@@ -343,7 +393,8 @@ export default function SmsSetupPage() {
               {/* Part 2: Generate API Key */}
               <Divider>Step 2 — Generate API Key</Divider>
               <Paragraph>
-                Generate a shared secret key. The setup script on the phone will use this to authenticate with the server.
+                Generate a shared secret key. This key authenticates all communication between the server and the phone.
+                <Text strong> All phone API endpoints require this key</Text> — including health checks.
               </Paragraph>
 
               <Space>
@@ -417,7 +468,7 @@ export default function SmsSetupPage() {
                       </Paragraph>
                       <ul style={{ marginLeft: 20, lineHeight: 2 }}>
                         <li>Install Python, Flask, and termux-api</li>
-                        <li>Save the API key to ~/.bashrc</li>
+                        <li>Save the API key to ~/.bashrc and ~/.sms-api-key</li>
                         <li>Request SMS and Contacts permissions (tap <Text strong>Allow</Text>)</li>
                         <li>Set up Termux:Boot auto-start (if installed)</li>
                         <li>Start the server with the watchdog</li>
@@ -425,10 +476,28 @@ export default function SmsSetupPage() {
                       <Paragraph style={{ marginTop: 8 }}>
                         When done, note the <Text strong>Phone URL</Text> displayed (e.g. <Text code>http://100.x.x.x:5001</Text>) — you'll need it in the next step.
                       </Paragraph>
-                      <Divider style={{ margin: '12px 0' }} />
-                      <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-                        <Text strong>Also recommended:</Text> Disable battery optimization for Termux — Android Settings → Apps → Termux → Battery → Unrestricted.
+                    </div>
+                  }
+                />
+              )}
+
+              {/* Android hardening */}
+              {generatedKey && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  icon={<WarningOutlined />}
+                  message="Prevent Android from Killing the Server"
+                  description={
+                    <div>
+                      <Paragraph style={{ marginBottom: 4 }}>
+                        Android aggressively kills background processes. To keep the SMS server running:
                       </Paragraph>
+                      <ol style={{ marginLeft: 20, lineHeight: 2 }}>
+                        <li><Text strong>Disable battery optimization</Text> for Termux, Termux:API, and Tailscale — Android Settings → Apps → [App] → Battery → Unrestricted</li>
+                        <li><Text strong>Run wake lock</Text> in Termux: <Text code copyable>termux-wake-lock</Text></li>
+                        <li><Text strong>Lock Termux in recents</Text> — long-press the Termux card in the app switcher and tap the lock icon</li>
+                      </ol>
                     </div>
                   }
                 />
@@ -437,15 +506,19 @@ export default function SmsSetupPage() {
               {/* Already set up? */}
               {generatedKey && (
                 <Alert
-                  type="warning"
+                  type="info"
                   showIcon
+                  icon={<KeyOutlined />}
                   message="Already have the server running?"
                   description={
                     <div>
-                      <Paragraph style={{ marginBottom: 4 }}>If you've already set up the phone, you can update the server with:</Paragraph>
+                      <Paragraph style={{ marginBottom: 4 }}>If the server is already running but the API key needs updating, run this on the phone:</Paragraph>
                       <div style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6 }}>
-                        <CmdLine comment="Pull latest code and re-run setup" cmd={`cd ~/sms-server && git pull && bash android/setup.sh ${generatedKey}`} />
+                        <CmdLine comment="Update key, restart server" cmd={`export SMS_API_SECRET="${generatedKey}" && sed -i '/SMS_API_SECRET/d' ~/.bashrc && echo 'export SMS_API_SECRET="${generatedKey}"' >> ~/.bashrc && pkill -f termux-sms-api-server.py && sleep 2 && cd ~/sms-server/android && bash sms-watchdog.sh`} />
                       </div>
+                      <Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
+                        Or pull latest code and re-run full setup: <Text code copyable={{ text: `cd ~/sms-server && git pull && bash android/setup.sh ${generatedKey}` }}>cd ~/sms-server && git pull && bash android/setup.sh {generatedKey.substring(0, 8)}...</Text>
+                      </Paragraph>
                     </div>
                   }
                 />
@@ -576,7 +649,11 @@ export default function SmsSetupPage() {
                       prefix={<LinkOutlined />}
                     />
                   </Form.Item>
-                  <Form.Item label="Termux API Key" required>
+                  <Form.Item
+                    label="Termux API Key"
+                    required
+                    help="Must match the SMS_API_SECRET on the phone. If you generated a key in Step 1, it's pre-filled."
+                  >
                     <Input.Password
                       value={termuxApiKey}
                       onChange={e => setTermuxApiKey(e.target.value)}
@@ -622,6 +699,13 @@ export default function SmsSetupPage() {
                 )}
               </Descriptions>
 
+              <Alert
+                type="info"
+                showIcon
+                message="Connection test verifies both reachability and API key authentication"
+                description="The test calls the phone's health endpoint with your API key. If the key doesn't match what the phone has, the test will fail with an authentication error."
+              />
+
               <Space>
                 <Button
                   type="primary"
@@ -640,22 +724,50 @@ export default function SmsSetupPage() {
 
               {testResult && (
                 testResult.success ? (
-                  <Alert
-                    type="success"
-                    showIcon
-                    message="Connection Successful!"
-                    description={
-                      <div>
-                        {testResult.health && (
-                          <Descriptions column={{ xs: 1, sm: 2 }} size="small" bordered style={{ marginTop: 8 }}>
-                            <Descriptions.Item label="Status">{testResult.health.status}</Descriptions.Item>
-                            <Descriptions.Item label="Uptime">{Math.round(testResult.health.uptime / 60)}m</Descriptions.Item>
-                            <Descriptions.Item label="Messages Sent">{testResult.health.messages_sent}</Descriptions.Item>
-                          </Descriptions>
-                        )}
+                  <>
+                    <Alert
+                      type="success"
+                      showIcon
+                      message="Connection Successful — Phone Authenticated!"
+                      description={
+                        <div>
+                          <Paragraph type="secondary" style={{ marginBottom: 8 }}>
+                            The phone is reachable and the API key is valid.
+                          </Paragraph>
+                          {testResult.health && (
+                            <Descriptions column={{ xs: 1, sm: 2 }} size="small" bordered>
+                              <Descriptions.Item label="Status">{testResult.health.status}</Descriptions.Item>
+                              <Descriptions.Item label="Uptime">{Math.round(testResult.health.uptime / 60)}m</Descriptions.Item>
+                              <Descriptions.Item label="Messages Sent">{testResult.health.messages_sent}</Descriptions.Item>
+                            </Descriptions>
+                          )}
+                        </div>
+                      }
+                    />
+                    <Card size="small" title={<><SendOutlined /> Send Test SMS</>}>
+                      <Space>
+                        <Input
+                          value={testPhone}
+                          onChange={(e) => setTestPhone(e.target.value)}
+                          placeholder="+1 555 123 4567"
+                          prefix={<PhoneOutlined />}
+                          style={{ width: 220 }}
+                        />
+                        <Button
+                          type="primary"
+                          icon={<SendOutlined />}
+                          loading={testSending}
+                          onClick={handleSendTest}
+                          disabled={!testPhone.trim()}
+                        >
+                          Send Test SMS
+                        </Button>
+                      </Space>
+                      <div style={{ marginTop: 8 }}>
+                        <Text type="secondary">Sends "Test SMS from Changemaker" to the number above.</Text>
                       </div>
-                    }
-                  />
+                    </Card>
+                  </>
                 ) : (
                   <Alert
                     type="error"
@@ -664,9 +776,17 @@ export default function SmsSetupPage() {
                     description={
                       <div>
                         <Paragraph>{testResult.error}</Paragraph>
-                        <Paragraph type="secondary">
-                          Make sure the Termux SMS server is running on the phone and the URL/key are correct.
-                        </Paragraph>
+                        {testResult.error?.includes('401') || testResult.error?.includes('Authentication') ? (
+                          <Paragraph>
+                            <Text strong type="danger">API key mismatch.</Text>{' '}
+                            The key entered here does not match the phone's <Text code>SMS_API_SECRET</Text>.
+                            Go back to Step 1 and re-run the setup script with the generated key, or update the key on the phone:
+                          </Paragraph>
+                        ) : (
+                          <Paragraph type="secondary">
+                            Make sure the Termux SMS server is running on the phone, the URL is correct, and the phone is accessible on the network.
+                          </Paragraph>
+                        )}
                       </div>
                     }
                   />
@@ -730,7 +850,7 @@ export default function SmsSetupPage() {
             style={{ marginBottom: 16 }}
           />
 
-          <Space wrap>
+          <Space wrap style={{ marginBottom: 16 }}>
             <Button type="primary" icon={<PhoneOutlined />} onClick={() => navigate('/app/sms')}>
               SMS Dashboard
             </Button>
@@ -741,6 +861,28 @@ export default function SmsSetupPage() {
               Conversations
             </Button>
           </Space>
+
+          <Divider style={{ margin: '12px 0' }} />
+          <Text strong>Send Test SMS</Text>
+          <div style={{ marginTop: 8 }}>
+            <Space>
+              <Input
+                value={testPhone}
+                onChange={(e) => setTestPhone(e.target.value)}
+                placeholder="+1 555 123 4567"
+                prefix={<PhoneOutlined />}
+                style={{ width: 220 }}
+              />
+              <Button
+                icon={<SendOutlined />}
+                loading={testSending}
+                onClick={handleSendTest}
+                disabled={!testPhone.trim()}
+              >
+                Send Test SMS
+              </Button>
+            </Space>
+          </div>
         </Card>
       )}
 
@@ -750,15 +892,27 @@ export default function SmsSetupPage() {
           type="warning"
           showIcon
           message="Phone Disconnected"
-          description="The Termux API server is not responding. Make sure the SMS server is running on the phone and the phone is accessible."
+          description={
+            <div>
+              <Paragraph style={{ marginBottom: 8 }}>
+                The Termux API server is not responding. This can mean:
+              </Paragraph>
+              <ul style={{ marginLeft: 20, marginBottom: 8 }}>
+                <li><Text strong>Server not running</Text> — Android may have killed the Termux process. Restart it on the phone: <Text code>cd ~/sms-server/android && bash sms-watchdog.sh</Text></li>
+                <li><Text strong>API key mismatch</Text> — the key saved here doesn't match the phone's <Text code>SMS_API_SECRET</Text>. Click Reconfigure to generate a new key and update both sides.</li>
+                <li><Text strong>Network issue</Text> — the phone may not be reachable. Check Tailscale is connected on the phone.</li>
+              </ul>
+            </div>
+          }
           action={
-            <Button size="small" icon={<ReloadOutlined />} onClick={fetchStatus}>
-              Retry
-            </Button>
+            <Space direction="vertical" size="small">
+              <Button size="small" icon={<ReloadOutlined />} onClick={fetchStatus}>
+                Retry
+              </Button>
+            </Space>
           }
         />
       )}
     </Space>
   );
 }
-

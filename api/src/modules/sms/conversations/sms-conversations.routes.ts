@@ -80,4 +80,32 @@ router.post('/:id/reply', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// --- Bulk Actions ---
+
+// POST /api/sms/conversations/bulk-read — mark multiple conversations as read
+router.post('/bulk-read', async (req, res, next) => {
+  try {
+    const { ids } = req.body as { ids: string[] };
+    if (!Array.isArray(ids) || ids.length === 0) {
+      res.status(400).json({ error: 'ids array is required' });
+      return;
+    }
+    const result = await smsConversationsService.bulkMarkRead(ids);
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
+// POST /api/sms/conversations/bulk-close — close multiple conversations
+router.post('/bulk-close', async (req, res, next) => {
+  try {
+    const { ids } = req.body as { ids: string[] };
+    if (!Array.isArray(ids) || ids.length === 0) {
+      res.status(400).json({ error: 'ids array is required' });
+      return;
+    }
+    const result = await smsConversationsService.bulkClose(ids);
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
 export const smsConversationsRouter = router;

@@ -1167,6 +1167,11 @@ export interface SiteSettings {
   provisionVaultwardenTiming: 'lazy' | 'eager';
   provisionListmonk: boolean;
   provisionListmonkTiming: 'lazy' | 'eager';
+  // SMS notification settings
+  smsShiftReminders: boolean;
+  smsShiftReminderHours: number;
+  smsShiftSignupConfirm: boolean;
+  smsVolunteerWelcome: boolean;
   // Notification settings
   notifyAdminShiftSignup: boolean;
   notifyAdminResponseSubmitted: boolean;

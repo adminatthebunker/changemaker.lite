@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
 import { smsDeviceService } from './sms-device.service';
+import { termuxClient } from '../../../services/termux.client';
 
 const router = Router();
 
@@ -37,6 +38,19 @@ router.post('/sync', async (_req, res, next) => {
   try {
     const result = await smsDeviceService.triggerSync();
     res.json(result);
+  } catch (err) { next(err); }
+});
+
+// GET /api/sms/device/logs — tail phone API server logs
+router.get('/logs', async (req, res, next) => {
+  try {
+    const lines = Math.min(500, Math.max(1, Number(req.query.lines) || 100));
+    const logs = await termuxClient.getLogs(lines);
+    if (!logs) {
+      res.status(503).json({ error: 'Phone not connected or SMS not enabled' });
+      return;
+    }
+    res.json(logs);
   } catch (err) { next(err); }
 });
 

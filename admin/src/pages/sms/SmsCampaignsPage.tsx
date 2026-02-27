@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Table, Button, Modal, Form, Input, Select, InputNumber, Space, Tag, Progress, App, Typography, Popconfirm } from 'antd';
-import { PlusOutlined, PlayCircleOutlined, PauseCircleOutlined, CaretRightOutlined, DeleteOutlined } from '@ant-design/icons';
+import { Table, Button, Modal, Form, Input, Select, InputNumber, Space, Tag, Progress, App, Typography, Popconfirm, Divider, Alert } from 'antd';
+import { PlusOutlined, PlayCircleOutlined, PauseCircleOutlined, CaretRightOutlined, DeleteOutlined, EyeOutlined, SendOutlined, PhoneOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { api } from '@/lib/api';
 import type { SmsCampaign, SmsContactList, SmsPaginatedResponse } from '@/types/sms';
@@ -29,6 +29,11 @@ export default function SmsCampaignsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [contactLists, setContactLists] = useState<SmsContactList[]>([]);
   const [createForm] = Form.useForm();
+
+  // Preview & Test
+  const [testPreview, setTestPreview] = useState('');
+  const [testPhone, setTestPhone] = useState('');
+  const [testSending, setTestSending] = useState(false);
 
   useEffect(() => {
     setPageHeader({ title: 'SMS Campaigns', subtitle: 'Create and manage SMS campaigns' });
@@ -108,6 +113,31 @@ export default function SmsCampaignsPage() {
       message.success('Campaign deleted');
       fetchCampaigns();
     } catch { message.error('Delete failed — only DRAFT campaigns can be deleted'); }
+  };
+
+  const handlePreviewTest = () => {
+    const template = createForm.getFieldValue('messageTemplate') || '';
+    // Substitute placeholders with sample values
+    const preview = template
+      .replace(/\{name\}/g, 'Jane Doe')
+      .replace(/\{phone\}/g, '+1 555 000 0000');
+    setTestPreview(preview);
+  };
+
+  const handleSendTestCampaign = async () => {
+    if (!testPhone.trim() || !testPreview.trim()) {
+      message.warning('Enter a test phone number and ensure the message preview is visible');
+      return;
+    }
+    setTestSending(true);
+    try {
+      await api.post('/sms/messages/send', { phone: testPhone.trim(), message: testPreview });
+      message.success('Test message sent');
+    } catch {
+      message.error('Failed to send test message');
+    } finally {
+      setTestSending(false);
+    }
   };
 
   const columns: ColumnsType<SmsCampaign> = [
@@ -204,7 +234,7 @@ export default function SmsCampaignsPage() {
       <Modal
         title="New SMS Campaign"
         open={createOpen}
-        onCancel={() => setCreateOpen(false)}
+        onCancel={() => { setCreateOpen(false); setTestPreview(''); }}
         onOk={() => createForm.submit()}
         width={600}
       >
@@ -224,6 +254,54 @@ export default function SmsCampaignsPage() {
           <Form.Item name="messageTemplate" label="Message Template" rules={[{ required: true }]} extra="Use {name}, {phone} for substitution">
             <TextArea rows={4} maxLength={1600} showCount placeholder="Hi {name}, ..." />
           </Form.Item>
+
+          <Divider dashed style={{ margin: '12px 0' }} />
+          <Button icon={<EyeOutlined />} onClick={handlePreviewTest} style={{ marginBottom: 12 }}>
+            Preview & Test
+          </Button>
+
+          {testPreview && (
+            <Alert
+              type="info"
+              message="Message Preview"
+              description={
+                <div>
+                  <div style={{
+                    background: 'rgba(0,0,0,0.05)',
+                    padding: 12,
+                    borderRadius: 6,
+                    marginBottom: 12,
+                    whiteSpace: 'pre-wrap',
+                    fontFamily: 'monospace',
+                    fontSize: 13,
+                  }}>
+                    {testPreview}
+                  </div>
+                  <Space>
+                    <Input
+                      value={testPhone}
+                      onChange={(e) => setTestPhone(e.target.value)}
+                      placeholder="+1 555 123 4567"
+                      prefix={<PhoneOutlined />}
+                      style={{ width: 200 }}
+                    />
+                    <Button
+                      type="primary"
+                      size="small"
+                      icon={<SendOutlined />}
+                      loading={testSending}
+                      onClick={handleSendTestCampaign}
+                      disabled={!testPhone.trim()}
+                    >
+                      Send Test
+                    </Button>
+                  </Space>
+                </div>
+              }
+              style={{ marginBottom: 16 }}
+            />
+          )}
+
           <Form.Item name="delayBetweenMs" label="Delay Between Messages (ms)">
             <InputNumber min={1000} max={60000} step={500} style={{ width: '100%' }} />
           </Form.Item>
