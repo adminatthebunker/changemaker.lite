@@ -222,7 +222,11 @@ class TermuxClient {
     if (!this.enabled) return null;
 
     try {
-      return await this.request<TermuxBatteryStatus>('GET', '/api/device/battery');
+      // Flask endpoint returns { battery: { percentage, status, ... }, success: true }
+      const data = await this.request<{ battery?: TermuxBatteryStatus } & Partial<TermuxBatteryStatus>>(
+        'GET', '/api/device/battery',
+      );
+      return data.battery || data as unknown as TermuxBatteryStatus;
     } catch (err) {
       logger.warn('Termux getBattery failed:', err instanceof Error ? err.message : err);
       return null;

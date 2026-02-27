@@ -19,6 +19,23 @@ import type {
 
 const { Text, Paragraph } = Typography;
 
+/** A single terminal command line with copy button */
+function CmdLine({ cmd, comment }: { cmd: string; comment?: string }) {
+  return (
+    <div style={{ marginBottom: 6 }}>
+      {comment && <Text type="secondary" style={{ fontSize: 12 }}># {comment}</Text>}
+      {comment && <br />}
+      <Text
+        code
+        copyable={{ text: cmd, tooltips: ['Copy', 'Copied!'] }}
+        style={{ fontSize: 13, wordBreak: 'break-all' }}
+      >
+        {cmd}
+      </Text>
+    </div>
+  );
+}
+
 export default function SmsSetupPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
   const { message } = App.useApp();
@@ -283,29 +300,71 @@ export default function SmsSetupPage() {
           {/* Step 0: Phone Preparation */}
           {currentStep === 0 && (
             <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+              {/* Part 1: Install Apps */}
               <Alert
-                type="info"
+                type="error"
                 showIcon
                 icon={<AndroidOutlined />}
-                message="Prepare Your Android Phone"
+                message="Step 1 — Install Apps on Android"
                 description={
                   <div>
-                    <Paragraph>Follow these steps on your Android phone:</Paragraph>
-                    <ol style={{ marginLeft: 20, lineHeight: 2.2 }}>
-                      <li>Install <Text strong>Termux</Text> from F-Droid (not Play Store)</li>
-                      <li>Install <Text strong>Termux:API</Text> from F-Droid</li>
-                      <li>In Termux, run: <Text code copyable>pkg install python && pip install flask</Text></li>
-                      <li>Grant SMS permissions when prompted</li>
-                      <li>Install <Text strong>Tailscale</Text> from Play Store (optional, for stable IP)</li>
+                    <Paragraph>
+                      <Text strong style={{ fontSize: 14 }}>
+                        Both Termux and Termux:API MUST be installed from F-Droid — not the Play Store.
+                      </Text>
+                      <br />
+                      <Text type="secondary">
+                        The Play Store version of Termux is abandoned and incompatible with the API plugin.
+                        If you have Termux from the Play Store, uninstall it first and reinstall from F-Droid.
+                      </Text>
+                    </Paragraph>
+                    <ol style={{ marginLeft: 20, lineHeight: 2.4 }}>
+                      <li>
+                        <Text strong>Termux</Text> — terminal emulator for Android
+                        <br /><Text type="secondary">Install from <Text strong>F-Droid</Text> (f-droid.org). If already installed from Play Store, uninstall it first.</Text>
+                      </li>
+                      <li>
+                        <Text strong>Termux:API</Text> — gives Termux access to SMS, contacts, battery, GPS
+                        <br /><Text type="secondary">Also from <Text strong>F-Droid</Text>. Both apps must come from the same source or SMS commands won't work.</Text>
+                      </li>
+                      <li>
+                        <Text strong>Tailscale</Text> — VPN mesh for stable IP addressing (recommended)
+                        <br /><Text type="secondary">Install from Play Store. Creates a persistent 100.x.x.x IP so the server can always reach your phone.</Text>
+                      </li>
                     </ol>
                   </div>
                 }
               />
 
-              <Divider>API Key</Divider>
+              {/* Part 2: Termux Setup */}
+              <Alert
+                type="info"
+                showIcon
+                icon={<ApiOutlined />}
+                message="Step 2 — Set Up Termux"
+                description={
+                  <div>
+                    <Paragraph>Open Termux on the phone and run each command (tap the copy icon):</Paragraph>
+                    <div style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6 }}>
+                      <CmdLine comment="Update packages and install dependencies" cmd="pkg update && pkg install python git termux-api openssh -y" />
+                      <CmdLine comment="Install Flask (the SMS server framework)" cmd="pip install flask" />
+                      <CmdLine comment="Clone the SMS server from Gitea" cmd="git clone https://gitea.bnkops.com/admin/campaign_connector.git ~/sms-server" />
+                      <CmdLine comment="Grant SMS permission (tap Allow when prompted)" cmd="termux-sms-list" />
+                      <CmdLine comment="Grant Contacts permission (tap Allow when prompted)" cmd="termux-contact-list" />
+                    </div>
+                    <Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
+                      Tap <Text strong>Allow</Text> when Android asks for SMS and Contacts permissions.
+                      If you miss the prompt, go to Android Settings → Apps → Termux:API → Permissions.
+                    </Paragraph>
+                  </div>
+                }
+              />
+
+              {/* Part 3: API Key */}
+              <Divider>Step 3 — Generate & Set API Key</Divider>
               <Paragraph>
-                Generate an API key that both the server and phone will use for authentication.
-                You'll paste this key into the phone's Termux environment.
+                Generate a shared secret key. Both the server and phone use this to authenticate API requests.
+                Click the button below, then paste the key into Termux.
               </Paragraph>
 
               <Space>
@@ -352,14 +411,63 @@ export default function SmsSetupPage() {
                         </pre>
                       )}
 
-                      <Paragraph style={{ marginTop: 12, marginBottom: 0 }}>
-                        On the phone in Termux, set this as <Text code>SMS_API_SECRET</Text> environment variable
-                        before starting the SMS server.
+                      <Divider style={{ margin: '12px 0' }} />
+                      <Paragraph strong>Now run these in Termux on the phone:</Paragraph>
+                      <div style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6 }}>
+                        <CmdLine comment="Set the API key for this session" cmd={`export SMS_API_SECRET='${generatedKey}'`} />
+                        <CmdLine comment="Save permanently so it persists across restarts" cmd={`echo 'export SMS_API_SECRET="${generatedKey}"' >> ~/.bashrc`} />
+                      </div>
+                    </div>
+                  }
+                />
+              )}
+
+              {/* Part 4: Start the server */}
+              {generatedKey && (
+                <Alert
+                  type="info"
+                  showIcon
+                  icon={<RocketOutlined />}
+                  message="Step 4 — Start the SMS Server"
+                  description={
+                    <div>
+                      <Paragraph>With the API key set, start the Flask server:</Paragraph>
+                      <div style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6 }}>
+                        <CmdLine comment="Create logs dir and start the SMS API server" cmd="mkdir -p ~/logs && cd ~/sms-server/android && python termux-sms-api-server.py" />
+                      </div>
+                      <Paragraph style={{ marginTop: 8 }}>
+                        You should see output like: <Text code>Termux SMS API Server Starting</Text> with the device IP and port 5001.
+                      </Paragraph>
+                      <Divider style={{ margin: '12px 0' }} />
+                      <Paragraph strong>To keep it running permanently:</Paragraph>
+                      <div style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6 }}>
+                        <CmdLine comment="Run the watchdog (auto-restarts server if it crashes)" cmd="nohup bash ~/sms-server/android/sms-watchdog.sh >> ~/logs/sms-watchdog.log 2>&1 &" />
+                      </div>
+                      <Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
+                        For auto-start on phone reboot, install <Text strong>Termux:Boot</Text> from F-Droid.
+                        Also disable battery optimization: Android Settings → Apps → Termux → Battery → Unrestricted.
                       </Paragraph>
                     </div>
                   }
                 />
               )}
+
+              {/* Access methods info */}
+              <Alert
+                type="warning"
+                showIcon
+                message="Ways to Access the Phone"
+                description={
+                  <div>
+                    <Paragraph style={{ marginBottom: 4 }}>You can run these commands on the phone via:</Paragraph>
+                    <ul style={{ marginLeft: 20, lineHeight: 2 }}>
+                      <li><Text strong>Directly on phone</Text> — open the Termux app and type commands</li>
+                      <li><Text strong>SSH</Text> — run <Text code>sshd</Text> in Termux, then <Text code>ssh -p 8022 phone-ip</Text> from your computer</li>
+                      <li><Text strong>scrcpy</Text> — mirror the phone screen to your computer via USB or WiFi</li>
+                    </ul>
+                  </div>
+                }
+              />
 
               <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end' }}>
                 <Button type="primary" onClick={() => setCurrentStep(1)}>
