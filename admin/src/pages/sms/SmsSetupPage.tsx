@@ -447,11 +447,14 @@ export default function SmsSetupPage() {
                       <Divider style={{ margin: '12px 0' }} />
                       <Paragraph strong>Auto-start on phone reboot:</Paragraph>
                       <Paragraph type="secondary">
-                        Install <Text strong>Termux:Boot</Text> from F-Droid, then run these two commands:
+                        Install <Text strong>Termux:Boot</Text> from F-Droid, then run these commands one at a time:
                       </Paragraph>
                       <div style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6 }}>
-                        <CmdLine comment="Create the boot scripts directory" cmd="mkdir -p ~/.termux/boot" />
-                        <CmdLine comment="Create boot script that starts the watchdog on phone reboot" cmd={"printf '#!/data/data/com.termux/files/usr/bin/bash\\ntermux-wake-lock\\ncd ~/sms-server/android\\nnohup bash sms-watchdog.sh >> ~/logs/watchdog.log 2>&1 &\\n' > ~/.termux/boot/start-sms-server && chmod +x ~/.termux/boot/start-sms-server"} />
+                        <CmdLine comment="Create boot dir + first line of script" cmd="mkdir -p ~/.termux/boot && echo '#!/data/data/com.termux/files/usr/bin/bash' > ~/.termux/boot/start-sms-server" />
+                        <CmdLine cmd="echo 'termux-wake-lock' >> ~/.termux/boot/start-sms-server" />
+                        <CmdLine cmd="echo 'cd ~/sms-server/android' >> ~/.termux/boot/start-sms-server" />
+                        <CmdLine cmd="echo 'nohup bash sms-watchdog.sh >> ~/logs/watchdog.log 2>&1 &' >> ~/.termux/boot/start-sms-server" />
+                        <CmdLine comment="Make it executable" cmd="chmod +x ~/.termux/boot/start-sms-server" />
                       </div>
                       <Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
                         Also disable battery optimization: Android Settings → Apps → Termux → Battery → Unrestricted.
