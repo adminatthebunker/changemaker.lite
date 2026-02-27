@@ -433,6 +433,7 @@ export default function SmsSetupPage() {
                     <div>
                       <Paragraph>With the API key set, start the Flask server:</Paragraph>
                       <div style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6 }}>
+                        <CmdLine comment="Reload .bashrc so the API key is available" cmd="source ~/.bashrc" />
                         <CmdLine comment="Create logs dir and start the SMS API server" cmd="mkdir -p ~/logs && cd ~/sms-server/android && python termux-sms-api-server.py" />
                       </div>
                       <Paragraph style={{ marginTop: 8 }}>
@@ -443,8 +444,16 @@ export default function SmsSetupPage() {
                       <div style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6 }}>
                         <CmdLine comment="Run the watchdog (auto-restarts server if it crashes)" cmd="nohup bash ~/sms-server/android/sms-watchdog.sh >> ~/logs/sms-watchdog.log 2>&1 &" />
                       </div>
+                      <Divider style={{ margin: '12px 0' }} />
+                      <Paragraph strong>Auto-start on phone reboot:</Paragraph>
+                      <Paragraph type="secondary">
+                        Install <Text strong>Termux:Boot</Text> from F-Droid, then run these two commands:
+                      </Paragraph>
+                      <div style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6 }}>
+                        <CmdLine comment="Create the boot scripts directory" cmd="mkdir -p ~/.termux/boot" />
+                        <CmdLine comment="Create boot script that starts the watchdog on phone reboot" cmd={"printf '#!/data/data/com.termux/files/usr/bin/bash\\ntermux-wake-lock\\ncd ~/sms-server/android\\nnohup bash sms-watchdog.sh >> ~/logs/watchdog.log 2>&1 &\\n' > ~/.termux/boot/start-sms-server && chmod +x ~/.termux/boot/start-sms-server"} />
+                      </div>
                       <Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
-                        For auto-start on phone reboot, install <Text strong>Termux:Boot</Text> from F-Droid.
                         Also disable battery optimization: Android Settings → Apps → Termux → Battery → Unrestricted.
                       </Paragraph>
                     </div>
