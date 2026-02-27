@@ -77,6 +77,25 @@ services:
       - GANCIO_ADMIN_USER=${GANCIO_ADMIN_USER:-admin}
       - GANCIO_ADMIN_PASSWORD=${GANCIO_ADMIN_PASSWORD:-}
       - GANCIO_SYNC_ENABLED=${GANCIO_SYNC_ENABLED:-false}
+      # Jitsi Meet (video conferencing)
+      - ENABLE_MEET=${ENABLE_MEET:-false}
+      - JITSI_APP_ID=${JITSI_APP_ID:-changemaker}
+      - JITSI_APP_SECRET=${JITSI_APP_SECRET:-}
+      - JITSI_URL=${JITSI_URL:-http://jitsi-web-changemaker:80}
+      - JITSI_EMBED_PORT=${JITSI_EMBED_PORT:-8893}
+      # Monitoring embed ports (for iframe embedding without DNS/subdomain)
+      - GRAFANA_EMBED_PORT=${GRAFANA_EMBED_PORT:-8894}
+      - ALERTMANAGER_EMBED_PORT=${ALERTMANAGER_EMBED_PORT:-8895}
+      # SMS Campaigns (Termux Android Bridge)
+      - ENABLE_SMS=${ENABLE_SMS:-false}
+      - TERMUX_API_URL=${TERMUX_API_URL:-http://10.0.0.193:5001}
+      - TERMUX_API_KEY=${TERMUX_API_KEY:-}
+      - SMS_DELAY_BETWEEN_MS=${SMS_DELAY_BETWEEN_MS:-3000}
+      - SMS_MAX_RETRIES=${SMS_MAX_RETRIES:-3}
+      - SMS_RESPONSE_SYNC_INTERVAL_MS=${SMS_RESPONSE_SYNC_INTERVAL_MS:-30000}
+      - SMS_DEVICE_MONITOR_INTERVAL_MS=${SMS_DEVICE_MONITOR_INTERVAL_MS:-30000}
+      # Docker container status via socket proxy (read-only, containers endpoint only)
+      - DOCKER_PROXY_URL=http://docker-socket-proxy:2375
     volumes:
       - ./api:/app
       - /app/node_modules
@@ -84,7 +103,6 @@ services:
       - ./mkdocs:/mkdocs:rw
       - ./data:/data:ro
       - ./configs:/app/configs:ro
-      # Docker socket access removed for security — use docker-socket-proxy if container info needed
     deploy:
       resources:
         limits:
@@ -172,6 +190,8 @@ services:
       - VITE_API_URL=http://changemaker-v2-api:4000
       - VITE_MEDIA_API_URL=${VITE_MEDIA_API_URL:-http://changemaker-media-api:4100}
       - VITE_MKDOCS_URL=http://mkdocs-changemaker:8000
+      - VITE_DOMAIN=${DOMAIN:-cmlite.org}
+      - VITE_MKDOCS_SITE_PORT=${MKDOCS_SITE_SERVER_PORT:-4004}
     volumes:
       - ./admin:/app
       - /app/node_modules
@@ -222,6 +242,9 @@ services:
       - "8890:8890"   # Vaultwarden embed proxy
       - "8891:8891"   # Rocket.Chat embed proxy
       - "8892:8892"   # Gancio embed proxy
+      - "8893:8893"   # Jitsi Meet embed proxy
+      - "8894:8894"   # Grafana embed proxy
+      - "8895:8895"   # Alertmanager embed proxy
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/"]
       interval: 30s
@@ -452,6 +475,8 @@ services:
     volumes:
       - ./mkdocs:/docs:rw
       - ./assets/images:/docs/assets/images:rw
+      - ./scripts/mkdocs-build-trigger.py:/scripts/mkdocs-build-trigger.py:ro
+      - ./scripts/mkdocs-entrypoint.sh:/scripts/mkdocs-entrypoint.sh:ro
     user: "${USER_ID:-1000}:${GROUP_ID:-1000}"
     ports:
       - "${MKDOCS_PORT:-4003}:8000"
@@ -466,7 +491,7 @@ services:
       - API_PORT=${API_PORT:-4000}
       - GANCIO_URL=${GANCIO_URL:-http://gancio-changemaker:13120}
       - GANCIO_PORT=${GANCIO_PORT:-8092}
-    command: serve --dev-addr=0.0.0.0:8000 --watch-theme --livereload
+    entrypoint: ["/bin/sh", "/scripts/mkdocs-entrypoint.sh"]
     restart: unless-stopped
     networks:
       - changemaker-lite
@@ -749,6 +774,17 @@ services:
       - OVERWRITE_SETTING_Iframe_Integration_send_enable=true
       - OVERWRITE_SETTING_Iframe_Integration_receive_enable=true
       - OVERWRITE_SETTING_Iframe_Integration_receive_origin=http://app.${DOMAIN:-cmlite.org},https://app.${DOMAIN:-cmlite.org},http://localhost:${ADMIN_PORT:-3000}
+      # Jitsi integration (JWT-authenticated video calls)
+      - OVERWRITE_SETTING_Jitsi_Enabled=${ENABLE_MEET:-false}
+      - OVERWRITE_SETTING_Jitsi_Domain=meet.${DOMAIN:-cmlite.org}
+      - OVERWRITE_SETTING_Jitsi_URL_Room_Prefix=RocketChat
+      - OVERWRITE_SETTING_Jitsi_Enable_Channels=true
+      - OVERWRITE_SETTING_Jitsi_Open_New_Window=false
+      - OVERWRITE_SETTING_Jitsi_Enabled_TokenAuth=true
+      - OVERWRITE_SETTING_Jitsi_Application_ID=${JITSI_APP_ID:-changemaker}
+      - OVERWRITE_SETTING_Jitsi_Application_Secret=${JITSI_APP_SECRET:-}
+      # Conference Call provider (marketplace app-based system in RC 7.x)
+      - OVERWRITE_SETTING_VideoConf_Default_Provider=jitsi
     volumes:
       - rocketchat-uploads:/app/uploads
     networks:
@@ -843,6 +879,125 @@ services:
     networks:
       - changemaker-lite
 
+  # =========================================================================
+  # JITSI MEET (Self-hosted video conferencing with JWT auth)
+  # =========================================================================
+
+  # Jitsi Web — Frontend UI (served via nginx at meet.${DOMAIN})
+  jitsi-web:
+    image: jitsi/web:stable-9823
+    container_name: jitsi-web-changemaker
+    restart: unless-stopped
+    depends_on:
+      jitsi-prosody:
+        condition: service_healthy
+    environment:
+      - ENABLE_AUTH=1
+      - ENABLE_GUESTS=1
+      - AUTH_TYPE=jwt
+      - JWT_APP_ID=${JITSI_APP_ID:-changemaker}
+      - JWT_APP_SECRET=${JITSI_APP_SECRET:-}
+      - XMPP_DOMAIN=meet.jitsi
+      - XMPP_AUTH_DOMAIN=auth.meet.jitsi
+      - XMPP_MUC_DOMAIN=muc.meet.jitsi
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.meet.jitsi
+      - XMPP_BOSH_URL_BASE=http://jitsi-prosody-changemaker:5280
+      - XMPP_SERVER=jitsi-prosody-changemaker
+      - PUBLIC_URL=https://meet.${DOMAIN:-cmlite.org}
+      - TOKEN_AUTH_URL=https://app.${DOMAIN:-cmlite.org}/jitsi-auth/{room}
+      - TZ=UTC
+    volumes:
+      - jitsi-web-config:/config
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:80/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - changemaker-lite
+
+  # Jitsi Prosody — XMPP server + JWT validation
+  jitsi-prosody:
+    image: jitsi/prosody:stable-9823
+    container_name: jitsi-prosody-changemaker
+    restart: unless-stopped
+    environment:
+      - ENABLE_AUTH=1
+      - ENABLE_GUESTS=1
+      - AUTH_TYPE=jwt
+      - JWT_APP_ID=${JITSI_APP_ID:-changemaker}
+      - JWT_APP_SECRET=${JITSI_APP_SECRET:-}
+      - JWT_ACCEPTED_ISSUERS=${JITSI_APP_ID:-changemaker}
+      - JWT_ACCEPTED_AUDIENCES=${JITSI_APP_ID:-changemaker}
+      - XMPP_DOMAIN=meet.jitsi
+      - XMPP_AUTH_DOMAIN=auth.meet.jitsi
+      - XMPP_MUC_DOMAIN=muc.meet.jitsi
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.meet.jitsi
+      - XMPP_MUC_MODULES=token_verification,token_affiliation
+      - JICOFO_AUTH_PASSWORD=${JITSI_JICOFO_AUTH_PASSWORD:-}
+      - JVB_AUTH_PASSWORD=${JITSI_JVB_AUTH_PASSWORD:-}
+      - TZ=UTC
+    volumes:
+      - jitsi-prosody-config:/config
+      - jitsi-prosody-plugins:/prosody-plugins-custom
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:5280/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - changemaker-lite
+
+  # Jitsi Jicofo — Conference focus / room management
+  jitsi-jicofo:
+    image: jitsi/jicofo:stable-9823
+    container_name: jitsi-jicofo-changemaker
+    restart: unless-stopped
+    depends_on:
+      jitsi-prosody:
+        condition: service_healthy
+    environment:
+      - ENABLE_AUTH=1
+      - AUTH_TYPE=jwt
+      - XMPP_DOMAIN=meet.jitsi
+      - XMPP_AUTH_DOMAIN=auth.meet.jitsi
+      - XMPP_MUC_DOMAIN=muc.meet.jitsi
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.meet.jitsi
+      - XMPP_SERVER=jitsi-prosody-changemaker
+      - JICOFO_AUTH_PASSWORD=${JITSI_JICOFO_AUTH_PASSWORD:-}
+      - TZ=UTC
+    volumes:
+      - jitsi-jicofo-config:/config
+    networks:
+      - changemaker-lite
+
+  # Jitsi JVB — Video bridge (media relay for audio/video)
+  jitsi-jvb:
+    image: jitsi/jvb:stable-9823
+    container_name: jitsi-jvb-changemaker
+    restart: unless-stopped
+    depends_on:
+      jitsi-prosody:
+        condition: service_healthy
+    ports:
+      - "${JVB_PORT:-10000}:10000/udp"
+    environment:
+      - XMPP_DOMAIN=meet.jitsi
+      - XMPP_AUTH_DOMAIN=auth.meet.jitsi
+      - XMPP_MUC_DOMAIN=muc.meet.jitsi
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.meet.jitsi
+      - XMPP_SERVER=jitsi-prosody-changemaker
+      - JVB_AUTH_PASSWORD=${JITSI_JVB_AUTH_PASSWORD:-}
+      - JVB_ADVERTISE_IPS=${JVB_ADVERTISE_IP:-}
+      - JVB_PORT=${JVB_PORT:-10000}
+      - TZ=UTC
+    volumes:
+      - jitsi-jvb-config:/config
+    networks:
+      - changemaker-lite
+
   # MailHog — Email testing (dev)
   mailhog:
     image: mailhog/mailhog:latest
@@ -874,6 +1029,24 @@ services:
       - NEWT_SECRET=${PANGOLIN_NEWT_SECRET}
     depends_on:
       - nginx
+    networks:
+      - changemaker-lite
+
+  # Docker socket proxy — read-only access for container status monitoring
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: docker-socket-proxy
+    restart: unless-stopped
+    environment:
+      - CONTAINERS=1       # Allow container inspection
+      - POST=0             # Block all write operations
+      - IMAGES=0
+      - NETWORKS=0
+      - VOLUMES=0
+      - EXEC=0
+      - SWARM=0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
       - changemaker-lite
 
@@ -909,6 +1082,8 @@ services:
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_SERVER_ROOT_URL=${GRAFANA_ROOT_URL:-http://localhost:3001}
       - GF_SECURITY_ALLOW_EMBEDDING=true
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
     volumes:
       - grafana-data:/var/lib/grafana
       - ./configs/grafana:/etc/grafana/provisioning
@@ -1035,6 +1210,12 @@ volumes:
   mongodb-rocketchat-data:
   # Gancio
   gancio-data:
+  # Jitsi Meet
+  jitsi-web-config:
+  jitsi-prosody-config:
+  jitsi-prosody-plugins:
+  jitsi-jicofo-config:
+  jitsi-jvb-config:
   # Monitoring
   prometheus-data:
   grafana-data:

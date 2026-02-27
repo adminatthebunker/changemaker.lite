@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { ConfigProvider, Spin, Typography, theme, Button, Tooltip, message, Result, Grid } from 'antd';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeftOutlined, AimOutlined, FullscreenOutlined, FullscreenExitOutlined, CalendarOutlined, SendOutlined } from '@ant-design/icons';
+import { ConfigProvider, Spin, theme, Button, Tooltip, message, Result, Grid } from 'antd';
+import { useNavigate } from 'react-router-dom';
+import { AimOutlined, FullscreenOutlined, FullscreenExitOutlined } from '@ant-design/icons';
 import { MapContainer, TileLayer, CircleMarker, Popup, useMap, useMapEvents } from 'react-leaflet';
 import type { Map as LeafletMap } from 'leaflet';
 import axios from 'axios';
@@ -14,11 +14,14 @@ declare module 'leaflet' {
   }
 }
 import { useSettingsStore } from '@/stores/settings.store';
-import type { MapSettings, Location, PublicCut } from '@/types/api';
+import PublicNavBar from '@/components/PublicNavBar';
+import type { MapSettings, Location, PublicCut, MapEvent } from '@/types/api';
 import { groupLocations, getMarkerColor } from '@/components/map/mapUtils';
 import MapLegend from '@/components/map/MapLegend';
 import CutOverlays from '@/components/map/CutOverlays';
 import CutOverlayControls from '@/components/map/CutOverlayControls';
+import EventMarkers from '@/components/map/EventMarkers';
+import EventLayerToggle from '@/components/map/EventLayerToggle';
 import 'leaflet/dist/leaflet.css';
 
 type BoundsQuery = {
@@ -27,8 +30,6 @@ type BoundsQuery = {
   minLng: number;
   maxLng: number;
 };
-
-const HEADER_HEIGHT = 48;
 
 function FlyToPosition({ position }: { position: [number, number] }) {
   const map = useMap();
@@ -100,14 +101,16 @@ export default function MapPage() {
   const [visibleCutIds, setVisibleCutIds] = useState<Set<string>>(new Set());
   const [userPosition, setUserPosition] = useState<[number, number] | null>(null);
   const [flyTo, setFlyTo] = useState<[number, number] | null>(null);
+  const [events, setEvents] = useState<MapEvent[]>([]);
+  const [showEvents, setShowEvents] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const fetchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const abortControllerRef = useRef<AbortController | null>(null);
   const { settings: siteSettings } = useSettingsStore();
+  const navigate = useNavigate();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
-  const navigate = useNavigate();
 
   useEffect(() => {
     document.title = `Map | ${siteSettings?.organizationName || 'Changemaker'}`;
@@ -178,8 +181,10 @@ export default function MapPage() {
           setLoading(false);
           return;
         }
-        setCuts(cutsRes.data);
-        setVisibleCutIds(new Set(cutsRes.data.map((c) => c.id)));
+        if (settingsRes.data.publicShowCuts !== false) {
+          setCuts(cutsRes.data);
+          setVisibleCutIds(new Set(cutsRes.data.map((c) => c.id)));
+        }
       } catch {
         // Still render map with defaults
       } finally {
@@ -187,6 +192,11 @@ export default function MapPage() {
       }
     };
     fetchData();
+
+    // Fetch events separately (fire-and-forget, non-blocking)
+    axios.get<MapEvent[]>('/api/map/events/public')
+      .then((res) => setEvents(res.data))
+      .catch(() => { /* Events unavailable, map still works */ });
   }, []);
 
   // Clear user position after 30s
@@ -266,26 +276,7 @@ export default function MapPage() {
         }}
       >
         <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: siteSettings?.publicColorBgBase ?? '#0d1b2a' }}>
-          <div
-            style={{
-              height: HEADER_HEIGHT,
-              background: siteSettings?.publicHeaderGradient ?? 'linear-gradient(135deg, #005a9c 0%, #007acc 100%)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '0 16px',
-              flexShrink: 0,
-            }}
-          >
-            <Link to="/campaigns" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <ArrowLeftOutlined style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14 }} />
-              <Typography.Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }}>Back</Typography.Text>
-            </Link>
-            <Typography.Text strong style={{ fontSize: 16, color: '#fff' }}>
-              {siteSettings?.organizationName ?? 'Changemaker Lite'}
-            </Typography.Text>
-            <div />
-          </div>
+          <PublicNavBar activePath="/map" />
           <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <Result
               status="info"
@@ -320,38 +311,7 @@ export default function MapPage() {
       }}
     >
       <div ref={containerRef} style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: siteSettings?.publicColorBgBase ?? '#0d1b2a' }}>
-        {/* Thin header */}
-        <div
-          style={{
-            height: HEADER_HEIGHT,
-            background: siteSettings?.publicHeaderGradient ?? 'linear-gradient(135deg, #005a9c 0%, #007acc 100%)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0 16px',
-            flexShrink: 0,
-          }}
-        >
-          <Link to="/campaigns" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <ArrowLeftOutlined style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14 }} />
-            <Typography.Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }}>
-              Back
-            </Typography.Text>
-          </Link>
-          <Typography.Text strong style={{ fontSize: 16, color: '#fff' }}>
-            {siteSettings?.organizationName ?? 'Changemaker Lite'}
-          </Typography.Text>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Link to="/shifts" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <CalendarOutlined style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }} />
-              <Typography.Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }}>Shifts</Typography.Text>
-            </Link>
-            <Link to="/campaigns" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <SendOutlined style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }} />
-              <Typography.Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 13 }}>Campaigns</Typography.Text>
-            </Link>
-          </div>
-        </div>
+        <PublicNavBar activePath="/map" />
 
         {/* Full-viewport map */}
         {loading ? (
@@ -408,7 +368,9 @@ export default function MapPage() {
             >
               <FullscreenInvalidator />
               <CenterOnSettings settings={settings} />
-              <MapEventsHandler onMove={handleMapMove} />
+              {settings?.publicShowLocations !== false && (
+                <MapEventsHandler onMove={handleMapMove} />
+              )}
               {flyTo && <FlyToPosition position={flyTo} />}
               <TileLayer
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -416,7 +378,9 @@ export default function MapPage() {
               />
 
               {/* Cut overlays (render beneath markers) */}
-              <CutOverlays cuts={cuts} visibleCutIds={visibleCutIds} />
+              {settings?.publicShowCuts !== false && (
+                <CutOverlays cuts={cuts} visibleCutIds={visibleCutIds} />
+              )}
 
               {/* User position */}
               {userPosition && (
@@ -433,9 +397,17 @@ export default function MapPage() {
                 />
               )}
 
-              {groups.map((group, idx) => {
-                const color = getMarkerColor(group.dominantLevel);
+              {/* Gancio event markers */}
+              {settings?.publicShowEvents !== false && showEvents && events.length > 0 && (
+                <EventMarkers events={events} />
+              )}
+
+              {settings?.publicShowLocations !== false && groups.map((group, idx) => {
+                const color = settings?.publicShowSupportLevels !== false
+                  ? getMarkerColor(group.dominantLevel)
+                  : '#888';
                 const radius = group.isMultiUnit ? 10 : 7;
+                const showAddr = settings?.publicShowAddresses !== false;
 
                 return (
                   <CircleMarker
@@ -455,7 +427,7 @@ export default function MapPage() {
                         {group.isMultiUnit ? (
                           <>
                             <div style={{ fontWeight: 600, fontSize: 14, color: '#a02c8d' }}>
-                              {group.location.address || 'Multi-Unit Building'}
+                              {showAddr ? (group.location.address || 'Multi-Unit Building') : 'Multi-Unit Location'}
                             </div>
                             <div style={{ fontSize: 12, color: '#666', marginTop: 2 }}>
                               {group.location.addresses.length} units at this location
@@ -464,9 +436,9 @@ export default function MapPage() {
                         ) : (
                           <div>
                             <div style={{ fontWeight: 600, fontSize: 13 }}>
-                              {group.location.address || 'Location'}
+                              {showAddr ? (group.location.address || 'Location') : 'Location'}
                             </div>
-                            {group.location.addresses[0]?.unitNumber && (
+                            {showAddr && group.location.addresses[0]?.unitNumber && (
                               <div style={{ fontSize: 12, color: '#666' }}>Unit {group.location.addresses[0].unitNumber}</div>
                             )}
                           </div>
@@ -477,14 +449,26 @@ export default function MapPage() {
                 );
               })}
             </MapContainer>
-            <MapLegend variant="public" />
+            {settings?.publicShowLocations !== false && settings?.publicShowSupportLevels !== false && (
+              <MapLegend variant="public" />
+            )}
 
             {/* Cut overlay controls */}
-            {cuts.length > 0 && (
+            {settings?.publicShowCuts !== false && cuts.length > 0 && (
               <CutOverlayControls
                 cuts={cuts}
                 visibleCutIds={visibleCutIds}
                 onToggleCut={toggleCut}
+                variant="public"
+              />
+            )}
+
+            {/* Event layer toggle */}
+            {settings?.publicShowEvents !== false && events.length > 0 && (
+              <EventLayerToggle
+                showEvents={showEvents}
+                onToggle={setShowEvents}
+                eventCount={events.length}
                 variant="public"
               />
             )}

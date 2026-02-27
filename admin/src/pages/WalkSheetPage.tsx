@@ -8,7 +8,8 @@ import type { MapSettings } from '@/types/api';
 
 const { Title, Text } = Typography;
 
-const API_BASE = import.meta.env.VITE_API_URL || '';
+// Use relative URL — VITE_API_URL is a Docker-internal hostname the browser cannot resolve
+const API_BASE = '';
 
 export default function WalkSheetPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
   Card, Button, Form, Input, Space, Table, Tag, Typography, Spin, Alert, Descriptions, App,
-  Modal, Checkbox, Select, Popconfirm, Grid,
+  Drawer, Checkbox, Select, Popconfirm, Grid,
 } from 'antd';
 import {
   CloudServerOutlined, SyncOutlined, CheckCircleOutlined, CloseCircleOutlined,
@@ -77,7 +77,7 @@ export default function PangolinPage() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [setupResult, setSetupResult] = useState<Record<string, unknown> | null>(null);
-  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [editDrawerOpen, setEditDrawerOpen] = useState(false);
   const [editingResource, setEditingResource] = useState<PangolinResource | null>(null);
   const [editForm] = Form.useForm();
   const [newtStatus, setNewtStatus] = useState<PangolinNewtStatus | null>(null);
@@ -219,7 +219,7 @@ export default function PangolinPage() {
     try {
       await api.put(`/pangolin/resource/${editingResource.resourceId}`, values);
       message.success('Resource updated');
-      setEditModalVisible(false);
+      setEditDrawerOpen(false);
       setEditingResource(null);
       editForm.resetFields();
       fetchData();
@@ -255,8 +255,10 @@ export default function PangolinPage() {
   const isConfigured = status?.configured;
   const isHealthy = status?.healthy;
 
+  const drawerWidth = isMobile ? 0 : 600;
+
   return (
-    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+    <Space direction="vertical" size="large" style={{ width: '100%', marginRight: editDrawerOpen ? drawerWidth : 0, transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)' }}>
       {/* Status Card */}
       <Card title={<><CloudServerOutlined /> Pangolin Tunnel Status</>}>
         <Descriptions column={{ xs: 1, sm: 2 }} bordered size="small">
@@ -689,17 +691,29 @@ export default function PangolinPage() {
         </Card>
       )}
 
-      {/* Edit Resource Modal */}
-      <Modal
+      {/* Edit Resource Drawer */}
+      <Drawer
         title="Edit Resource"
-        open={editModalVisible}
-        onCancel={() => {
-          setEditModalVisible(false);
+        open={editDrawerOpen}
+        destroyOnHidden
+        mask={false}
+        width={isMobile ? '100%' : 600}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        onClose={() => {
+          setEditDrawerOpen(false);
           setEditingResource(null);
           editForm.resetFields();
         }}
-        footer={null}
-        width={isMobile ? '95vw' : 600}
+        extra={
+          <Space>
+            <Button onClick={() => { setEditDrawerOpen(false); setEditingResource(null); editForm.resetFields(); }}>
+              Cancel
+            </Button>
+            <Button type="primary" loading={actionLoading} onClick={() => editForm.submit()}>
+              Update
+            </Button>
+          </Space>
+        }
       >
         <Form form={editForm} layout="vertical" onFinish={handleUpdateResource}>
           <Form.Item label="Name" name="name" rules={[{ required: true }]}>
@@ -720,16 +734,8 @@ export default function PangolinPage() {
           <Form.Item name="blockAccess" valuePropName="checked">
             <Checkbox>Block Access</Checkbox>
           </Form.Item>
-          <Form.Item>
-            <Space>
-              <Button type="primary" htmlType="submit" loading={actionLoading}>
-                Update
-              </Button>
-              <Button onClick={() => setEditModalVisible(false)}>Cancel</Button>
-            </Space>
-          </Form.Item>
         </Form>
-      </Modal>
+      </Drawer>
     </Space>
   );
 }

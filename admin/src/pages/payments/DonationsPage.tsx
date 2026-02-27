@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Table, Card, Input, Typography, App, Tag, Button, Space, Modal } from 'antd';
+import { Table, Card, Input, Typography, App, Tag, Button, Space, Modal, Select } from 'antd';
 import { SearchOutlined, DownloadOutlined, RollbackOutlined } from '@ant-design/icons';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '@/lib/api';
-import type { Order, PaginationMeta, AppOutletContext } from '@/types/api';
+import type { Order, PaginationMeta, AppOutletContext, DonationPage } from '@/types/api';
 
 const { Text } = Typography;
 const { TextArea } = Input;
@@ -14,17 +14,27 @@ export default function DonationsPage() {
   const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
+  const [donationPageFilter, setDonationPageFilter] = useState<string | undefined>();
+  const [donationPageOptions, setDonationPageOptions] = useState<{ id: string; title: string }[]>([]);
   const [refundModalOpen, setRefundModalOpen] = useState(false);
   const [refundTarget, setRefundTarget] = useState<Order | null>(null);
   const [refundReason, setRefundReason] = useState('');
   const [refundLoading, setRefundLoading] = useState(false);
   const { message } = App.useApp();
 
+  // Fetch donation page options for filter
+  useEffect(() => {
+    api.get('/payments/admin/donation-pages', { params: { limit: 100 } })
+      .then(({ data }) => setDonationPageOptions(data.pages?.map((p: DonationPage) => ({ id: p.id, title: p.title })) || []))
+      .catch(() => {});
+  }, []);
+
   const fetchDonations = useCallback(async (page = 1) => {
     setLoading(true);
     try {
       const params: Record<string, string | number> = { page, limit: 20 };
       if (search) params.search = search;
+      if (donationPageFilter) params.donationPageId = donationPageFilter;
       const { data } = await api.get('/payments/admin/donations', { params });
       setDonations(data.donations);
       setPagination(data.pagination);
@@ -33,12 +43,12 @@ export default function DonationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, message]);
+  }, [search, donationPageFilter, message]);
 
   useEffect(() => { fetchDonations(); }, [fetchDonations]);
 
   useEffect(() => {
-    setPageHeader({ title: 'Donations' });
+    setPageHeader({ title: 'Donation Orders' });
     return () => setPageHeader(null);
   }, [setPageHeader]);
 
@@ -115,11 +125,22 @@ export default function DonationsPage() {
       render: (v: number) => <Text strong>${(v / 100).toFixed(2)}</Text>,
     },
     {
+      title: 'Donation Page',
+      key: 'donationPage',
+      render: (_: unknown, r: Order) => (
+        <Text type={r.donationPage ? undefined : 'secondary'}>
+          {r.donationPage?.title || 'General'}
+        </Text>
+      ),
+      responsive: ['md'] as ('md')[],
+    },
+    {
       title: 'Message',
       dataIndex: 'donorMessage',
       key: 'message',
       ellipsis: true,
       render: (v: string | null) => v || <Text type="secondary">-</Text>,
+      responsive: ['lg'] as ('lg')[],
     },
     {
       title: 'Status',
@@ -161,8 +182,20 @@ export default function DonationsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onPressEnter={() => fetchDonations(1)}
-            style={{ width: 300 }}
+            style={{ width: 250 }}
           />
+          <Select
+            placeholder="Donation Page"
+            allowClear
+            value={donationPageFilter}
+            onChange={(v) => setDonationPageFilter(v)}
+            style={{ width: 200 }}
+          >
+            <Select.Option value="general">General (no page)</Select.Option>
+            {donationPageOptions.map((p) => (
+              <Select.Option key={p.id} value={p.id}>{p.title}</Select.Option>
+            ))}
+          </Select>
           <Button icon={<DownloadOutlined />} onClick={handleExport}>
             Export CSV
           </Button>

@@ -126,47 +126,32 @@ export default function ObservabilityPage() {
     }
   }, [activeTab, status, config]);
 
-  // Set page header with tab switcher
+  // Set page header with tab switcher only
   useEffect(() => {
     setPageHeader({
       title: 'Observability',
       subtitle: 'System monitoring, metrics, and alerts',
       actions: (
-        <Space>
-          <Radio.Group
-            value={activeTab}
-            onChange={e => setActiveTab(e.target.value)}
-            buttonStyle="solid"
-          >
-            <Radio.Button value="overview">
-              <DashboardOutlined /> Overview
-            </Radio.Button>
-            <Radio.Button value="monitoring">
-              <LineChartOutlined /> Monitoring
-            </Radio.Button>
-            <Radio.Button value="alerts">
-              <AlertOutlined /> Alerts
-            </Radio.Button>
-          </Radio.Group>
-          <Button icon={<ReloadOutlined />} onClick={fetchAll} loading={loading}>
-            Refresh
-          </Button>
-          {status?.grafana.online && (
-            <Button
-              type="primary"
-              icon={<LinkOutlined />}
-              href={status.grafana.url}
-              target="_blank"
-            >
-              Open Grafana
-            </Button>
-          )}
-        </Space>
+        <Radio.Group
+          value={activeTab}
+          onChange={e => setActiveTab(e.target.value)}
+          buttonStyle="solid"
+        >
+          <Radio.Button value="overview">
+            <DashboardOutlined /> Overview
+          </Radio.Button>
+          <Radio.Button value="monitoring">
+            <LineChartOutlined /> Monitoring
+          </Radio.Button>
+          <Radio.Button value="alerts">
+            <AlertOutlined /> Alerts
+          </Radio.Button>
+        </Radio.Group>
       ),
     });
 
     return () => setPageHeader(null);
-  }, [setPageHeader, activeTab, fetchAll, status]);
+  }, [setPageHeader, activeTab]);
 
   const servicesOnline = status
     ? Object.values(status).filter((s: ServiceStatus) => s.online).length
@@ -286,7 +271,7 @@ export default function ObservabilityPage() {
               }}
               title="Grafana Dashboard"
               aria-label="Embedded Grafana application overview dashboard"
-              sandbox="allow-scripts allow-same-origin allow-forms"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
               referrerPolicy="strict-origin-when-cross-origin"
               loading="lazy"
             />
@@ -323,7 +308,7 @@ export default function ObservabilityPage() {
               }}
               title="Alertmanager"
               aria-label="Embedded Alertmanager alert management interface"
-              sandbox="allow-scripts allow-same-origin allow-forms"
+              sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
               referrerPolicy="strict-origin-when-cross-origin"
               loading="lazy"
             />
@@ -345,6 +330,23 @@ export default function ObservabilityPage() {
 
   return (
     <>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
+        <Space>
+          <Button icon={<ReloadOutlined />} onClick={fetchAll} loading={loading}>
+            Refresh
+          </Button>
+          {status?.grafana.online && (
+            <Button
+              type="primary"
+              icon={<LinkOutlined />}
+              href={status.grafana.url}
+              target="_blank"
+            >
+              Open Grafana
+            </Button>
+          )}
+        </Space>
+      </div>
       {activeTab === 'overview' && renderOverviewTab()}
       {activeTab === 'monitoring' && renderMonitoringTab()}
       {activeTab === 'alerts' && renderAlertsTab()}

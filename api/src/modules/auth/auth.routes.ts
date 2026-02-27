@@ -15,6 +15,7 @@ import { siteSettingsService } from '../settings/settings.service';
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
 import { createVerificationRateLimit, createResetRateLimit } from './auth.rate-limits';
+import { profileService } from '../people/profile.service';
 
 const router = Router();
 
@@ -240,6 +241,62 @@ router.post(
     try {
       await authService.logout(req.body.refreshToken);
       res.json({ message: 'Logged out' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// GET /api/auth/me/profile-token
+router.get(
+  '/me/profile-token',
+  authenticate,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = req.user!.id;
+
+      // Look up existing Contact linked to this user
+      let contact = await prisma.contact.findUnique({ where: { userId } });
+
+      // Auto-create Contact if none exists
+      if (!contact) {
+        const user = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { name: true, email: true },
+        });
+        if (!user) {
+          res.status(401).json({ error: { message: 'Invalid token', code: 'INVALID_TOKEN' } });
+          return;
+        }
+
+        try {
+          contact = await prisma.contact.create({
+            data: {
+              displayName: user.name || user.email,
+              firstName: user.name?.split(' ')[0] || null,
+              lastName: user.name?.split(' ').slice(1).join(' ') || null,
+              email: user.email,
+              userId,
+              primarySource: 'USER',
+            },
+          });
+        } catch (err: any) {
+          // Race condition: another request created the Contact — retry lookup
+          if (err.code === 'P2002') {
+            contact = await prisma.contact.findUnique({ where: { userId } });
+          }
+          if (!contact) throw err;
+        }
+      }
+
+      // Generate profile token if Contact doesn't have one
+      if (!contact.profileToken) {
+        const result = await profileService.generateProfileToken(contact.id);
+        res.json({ token: result.token });
+        return;
+      }
+
+      res.json({ token: contact.profileToken });
     } catch (err) {
       next(err);
     }

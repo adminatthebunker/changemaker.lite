@@ -1,7 +1,7 @@
 import { env } from '../config/env';
 import { logger } from '../utils/logger';
 import { listmonkClient } from './listmonk.client';
-import { listmonkSyncService } from './listmonk-sync.service';
+import { listmonkSyncService, SUPPORT_LEVEL_LIST_MAP } from './listmonk-sync.service';
 
 /**
  * Event-driven Listmonk sync — fire-and-forget subscriber upserts
@@ -241,6 +241,153 @@ class ListmonkEventSyncService {
       logger.debug(`Listmonk event sync: product purchased for ${data.email}`);
     } catch (err) {
       logger.debug('Listmonk event sync failed (onProductPurchased):', err);
+    }
+  }
+
+  /**
+   * Sync an address update (e.g. support level change from canvass visit) to Listmonk lists.
+   */
+  async onAddressUpdated(data: {
+    email: string;
+    name: string;
+    supportLevel?: string | null;
+    sign?: boolean;
+    address?: string | null;
+  }): Promise<void> {
+    if (!this.enabled) return;
+
+    try {
+      await listmonkSyncService.ensureInitialized();
+      const allContactsId = listmonkSyncService.getListId('All Contacts');
+      const locationsAllId = listmonkSyncService.getListId('Locations - All');
+      if (!allContactsId || !locationsAllId) return;
+
+      const listIds = [allContactsId, locationsAllId];
+
+      // Add support level list
+      if (data.supportLevel && SUPPORT_LEVEL_LIST_MAP[data.supportLevel]) {
+        const levelListId = listmonkSyncService.getListId(SUPPORT_LEVEL_LIST_MAP[data.supportLevel]);
+        if (levelListId) listIds.push(levelListId);
+      }
+
+      // Add sign list
+      if (data.sign) {
+        const signListId = listmonkSyncService.getListId('Has Campaign Sign');
+        if (signListId) listIds.push(signListId);
+      }
+
+      await listmonkClient.upsertSubscriber(
+        data.email,
+        data.name,
+        listIds,
+        {
+          source: 'canvass_visit',
+          address: data.address || null,
+          support_level: data.supportLevel || null,
+          sign: data.sign ?? false,
+          last_synced: new Date().toISOString(),
+        },
+      );
+      this.incrementCounter();
+      logger.debug(`Listmonk event sync: address updated for ${data.email}`);
+    } catch (err) {
+      logger.debug('Listmonk event sync failed (onAddressUpdated):', err);
+    }
+  }
+
+  /**
+   * Sync a re-engagement email send to Listmonk "All Contacts" + "Volunteers" lists.
+   */
+  async onReengagementSent(data: {
+    email: string;
+    name: string;
+  }): Promise<void> {
+    if (!this.enabled) return;
+
+    try {
+      await listmonkSyncService.ensureInitialized();
+      const allContactsId = listmonkSyncService.getListId('All Contacts');
+      const volunteersId = listmonkSyncService.getListId('Volunteers');
+      if (!allContactsId || !volunteersId) return;
+
+      await listmonkClient.upsertSubscriber(
+        data.email,
+        data.name,
+        [allContactsId, volunteersId],
+        {
+          source: 'reengagement',
+          last_reengagement_sent: new Date().toISOString(),
+          last_synced: new Date().toISOString(),
+        },
+      );
+      this.incrementCounter();
+      logger.debug(`Listmonk event sync: reengagement sent for ${data.email}`);
+    } catch (err) {
+      logger.debug('Listmonk event sync failed (onReengagementSent):', err);
+    }
+  }
+
+  /**
+   * Sync tag changes on a contact to Listmonk lists associated with CRM tags.
+   * For added tags: upsert subscriber to the corresponding Listmonk list.
+   * For removed tags: remove subscriber from the corresponding Listmonk list.
+   */
+  async onContactTagsChanged(data: {
+    email: string;
+    name: string;
+    addedTags: string[];
+    removedTags: string[];
+  }): Promise<void> {
+    if (!this.enabled) return;
+
+    try {
+      // Lazy import to avoid circular dependency
+      const { prisma } = await import('../config/database');
+
+      // Find CRM tags that have listmonkListId set
+      const allTagNames = [...data.addedTags, ...data.removedTags];
+      if (allTagNames.length === 0) return;
+
+      const crmTags = await prisma.crmTag.findMany({
+        where: { name: { in: allTagNames }, listmonkListId: { not: null } },
+      });
+      const tagMap = new Map(crmTags.map(t => [t.name, t.listmonkListId!]));
+
+      // Add to lists for added tags
+      const addListIds = data.addedTags
+        .map(t => tagMap.get(t))
+        .filter((id): id is number => id != null);
+      if (addListIds.length > 0) {
+        await listmonkClient.upsertSubscriber(
+          data.email,
+          data.name,
+          addListIds,
+          { source: 'crm_tag', last_synced: new Date().toISOString() },
+        );
+        this.incrementCounter();
+      }
+
+      // Remove from lists for removed tags
+      const removeListIds = data.removedTags
+        .map(t => tagMap.get(t))
+        .filter((id): id is number => id != null);
+      if (removeListIds.length > 0) {
+        const subscriber = await listmonkClient.findSubscriberByEmail(data.email);
+        if (subscriber) {
+          const currentListIds = subscriber.lists.map(l => l.id);
+          await listmonkClient.removeSubscriberFromLists(
+            subscriber.id,
+            removeListIds,
+            data.email,
+            currentListIds,
+          );
+          this.incrementCounter();
+        }
+      }
+
+      logger.debug(`Listmonk event sync: tags changed for ${data.email} (+${data.addedTags.length}/-${data.removedTags.length})`);
+    } catch (err) {
+      logger.debug('Listmonk event sync failed (onContactTagsChanged):', err);
     }
   }
 

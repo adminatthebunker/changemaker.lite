@@ -11,6 +11,12 @@ import { recordShiftSignup } from '../../../utils/metrics';
 import { rocketchatWebhookService } from '../../../services/rocketchat-webhook.service';
 import { listmonkEventSyncService } from '../../../services/listmonk-event-sync.service';
 import { gancioClient } from '../../../services/gancio.client';
+import { unifiedCalendarService } from '../../events/unified-calendar.service';
+import { groupService } from '../../social/group.service';
+import { achievementsService } from '../../social/achievements.service';
+import { generateSlug } from '../../../utils/slug';
+import { siteSettingsService } from '../../settings/settings.service';
+import crypto from 'crypto';
 import type {
   CreateShiftInput,
   UpdateShiftInput,
@@ -28,6 +34,14 @@ function generateReadablePassword(): string {
   const num = Math.floor(Math.random() * 90) + 10;
   return `${adj}${noun}${num}`;
 }
+
+const meetingSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  isActive: true,
+  jitsiRoom: true,
+} as const;
 
 export const shiftsService = {
   async findAll(filters: ListShiftsInput) {
@@ -64,6 +78,7 @@ export const shiftsService = {
         orderBy,
         include: {
           cut: { select: { id: true, name: true } },
+          meeting: { select: meetingSelect },
           _count: {
             select: {
               signups: { where: { status: SignupStatus.CONFIRMED } },
@@ -90,6 +105,7 @@ export const shiftsService = {
       where: { id },
       include: {
         cut: { select: { id: true, name: true } },
+        meeting: { select: meetingSelect },
         signups: {
           where: { status: SignupStatus.CONFIRMED },
           include: { user: { select: { id: true, email: true, name: true, phone: true } } },
@@ -147,6 +163,9 @@ export const shiftsService = {
       });
     }
 
+    // Bust unified calendar cache
+    unifiedCalendarService.bustCache().catch(() => {});
+
     return shift;
   },
 
@@ -190,6 +209,9 @@ export const shiftsService = {
       });
     }
 
+    // Bust unified calendar cache
+    unifiedCalendarService.bustCache().catch(() => {});
+
     return shift;
   },
 
@@ -206,7 +228,55 @@ export const shiftsService = {
       });
     }
 
+    // Delete associated meeting if exists
+    if (existing.meetingId) {
+      await prisma.meeting.delete({ where: { id: existing.meetingId } }).catch(() => {});
+    }
+
     await prisma.shift.delete({ where: { id } });
+
+    // Bust unified calendar cache
+    unifiedCalendarService.bustCache().catch(() => {});
+  },
+
+  async createMeetingForShift(shiftId: string, userId: string) {
+    const shift = await prisma.shift.findUnique({ where: { id: shiftId } });
+    if (!shift) throw new AppError(404, 'Shift not found', 'SHIFT_NOT_FOUND');
+    if (shift.meetingId) throw new AppError(400, 'Shift already has a meeting', 'MEETING_EXISTS');
+
+    const settings = await siteSettingsService.get();
+    if (!settings.enableMeet) throw new AppError(400, 'Video meetings are not enabled', 'MEET_DISABLED');
+
+    const meeting = await prisma.meeting.create({
+      data: {
+        slug: generateSlug(shift.title),
+        title: `${shift.title} — Video Briefing`,
+        jitsiRoom: crypto.randomUUID(),
+        createdByUserId: userId,
+      },
+    });
+
+    await prisma.shift.update({
+      where: { id: shiftId },
+      data: { meetingId: meeting.id },
+    });
+
+    return meeting;
+  },
+
+  async removeMeetingFromShift(shiftId: string) {
+    const shift = await prisma.shift.findUnique({ where: { id: shiftId } });
+    if (!shift) throw new AppError(404, 'Shift not found', 'SHIFT_NOT_FOUND');
+    if (!shift.meetingId) throw new AppError(400, 'Shift has no meeting', 'NO_MEETING');
+
+    const meetingId = shift.meetingId;
+    await prisma.shift.update({
+      where: { id: shiftId },
+      data: { meetingId: null },
+    });
+
+    // Delete the meeting record
+    await prisma.meeting.delete({ where: { id: meetingId } }).catch(() => {});
   },
 
   async getStats() {
@@ -301,6 +371,12 @@ export const shiftsService = {
       shiftDate: new Date(shift.date).toISOString().split('T')[0],
     }).catch(() => {});
 
+    // Social group sync (fire-and-forget)
+    groupService.syncShiftTeam(shiftId).catch(() => {});
+
+    // Achievement check (fire-and-forget)
+    if (user?.id) achievementsService.checkAndUnlock(user.id, ['shifts']).catch(() => {});
+
     return signup;
   },
 
@@ -327,6 +403,9 @@ export const shiftsService = {
         },
       }),
     ]);
+
+    // Social group sync (fire-and-forget)
+    groupService.syncShiftTeam(signup.shiftId).catch(() => {});
   },
 
   async publicSignup(shiftId: string, data: PublicSignupInput) {
@@ -516,6 +595,32 @@ export const shiftsService = {
       logger.error('Failed to schedule shift reminder:', err);
     }
 
+    // Notification: schedule post-shift thank-you (2h after end)
+    try {
+      if (await isNotificationEnabled('notifyVolunteerShiftThankYou')) {
+        const shiftEndDatetime = new Date(shift.date);
+        const [endH, endM] = shift.endTime.split(':').map(Number);
+        shiftEndDatetime.setHours(endH || 0, endM || 0, 0, 0);
+
+        const shiftDate = new Date(shift.date);
+        const dateStr = shiftDate.toLocaleDateString('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        const signupUrl = `${env.CORS_ORIGINS.split(',')[0].trim()}/shifts`;
+
+        await notificationQueueService.scheduleShiftThankYou({
+          type: 'volunteer-shift-thank-you',
+          volunteerEmail: data.email,
+          volunteerName: data.name,
+          shiftTitle: shift.title,
+          shiftDate: dateStr,
+          shiftTime: `${shift.startTime} — ${shift.endTime}`,
+          shiftLocation: shift.location || 'TBD',
+          signupUrl,
+        }, shiftEndDatetime);
+      }
+    } catch (err) {
+      logger.error('Failed to schedule shift thank-you:', err);
+    }
+
     recordShiftSignup();
 
     // Listmonk event sync
@@ -525,6 +630,12 @@ export const shiftsService = {
       shiftTitle: shift.title,
       shiftDate: new Date(shift.date).toISOString().split('T')[0],
     }).catch(() => {});
+
+    // Social group sync (fire-and-forget)
+    groupService.syncShiftTeam(shiftId).catch(() => {});
+
+    // Achievement check (fire-and-forget)
+    if (user?.id) achievementsService.checkAndUnlock(user.id, ['shifts']).catch(() => {});
 
     return { signup, isNewUser };
   },
@@ -582,6 +693,14 @@ export const shiftsService = {
         shiftDatetime.setHours(startH || 0, startM || 0, 0, 0);
         await notificationQueueService.cancelShiftReminder(userEmail, shiftDatetime);
       }
+
+      // Cancel the pending shift thank-you
+      if (shift) {
+        const shiftEndDatetime = new Date(shift.date);
+        const [endH, endM] = shift.endTime.split(':').map(Number);
+        shiftEndDatetime.setHours(endH || 0, endM || 0, 0, 0);
+        await notificationQueueService.cancelShiftThankYou(userEmail, shiftEndDatetime);
+      }
     } catch (err) {
       logger.error('Failed to enqueue cancellation notification:', err);
     }
@@ -619,6 +738,9 @@ export const shiftsService = {
     } catch (err) {
       logger.error('Failed to enqueue admin shift cancellation notification:', err);
     }
+
+    // Social group sync (fire-and-forget)
+    groupService.syncShiftTeam(shiftId).catch(() => {});
   },
 
   async getUpcomingForVolunteer(userId: string) {
@@ -642,6 +764,7 @@ export const shiftsService = {
         maxVolunteers: true,
         currentVolunteers: true,
         status: true,
+        meeting: { select: { id: true, slug: true, isActive: true } },
       },
       orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
     });
@@ -803,6 +926,32 @@ export const shiftsService = {
       logger.error('Failed to schedule shift reminder:', err);
     }
 
+    // Notification: schedule post-shift thank-you (2h after end)
+    try {
+      if (await isNotificationEnabled('notifyVolunteerShiftThankYou')) {
+        const shiftEndDatetime = new Date(shift.date);
+        const [endH, endM] = shift.endTime.split(':').map(Number);
+        shiftEndDatetime.setHours(endH || 0, endM || 0, 0, 0);
+
+        const shiftDate = new Date(shift.date);
+        const dateStr = shiftDate.toLocaleDateString('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        const signupUrl = `${env.CORS_ORIGINS.split(',')[0].trim()}/shifts`;
+
+        await notificationQueueService.scheduleShiftThankYou({
+          type: 'volunteer-shift-thank-you',
+          volunteerEmail: user.email,
+          volunteerName: user.name || user.email,
+          shiftTitle: shift.title,
+          shiftDate: dateStr,
+          shiftTime: `${shift.startTime} — ${shift.endTime}`,
+          shiftLocation: shift.location || 'TBD',
+          signupUrl,
+        }, shiftEndDatetime);
+      }
+    } catch (err) {
+      logger.error('Failed to schedule shift thank-you:', err);
+    }
+
     // Listmonk event sync
     listmonkEventSyncService.onShiftSignup({
       email: user.email,
@@ -810,6 +959,12 @@ export const shiftsService = {
       shiftTitle: shift.title,
       shiftDate: new Date(shift.date).toISOString().split('T')[0],
     }).catch(() => {});
+
+    // Social group sync (fire-and-forget)
+    groupService.syncShiftTeam(shiftId).catch(() => {});
+
+    // Achievement check (fire-and-forget)
+    achievementsService.checkAndUnlock(userId, ['shifts']).catch(() => {});
 
     return signup;
   },
@@ -865,6 +1020,14 @@ export const shiftsService = {
         shiftDatetime.setHours(startH || 0, startM || 0, 0, 0);
         await notificationQueueService.cancelShiftReminder(user.email, shiftDatetime);
       }
+
+      // Cancel the pending shift thank-you
+      if (shift) {
+        const shiftEndDatetime = new Date(shift.date);
+        const [endH, endM] = shift.endTime.split(':').map(Number);
+        shiftEndDatetime.setHours(endH || 0, endM || 0, 0, 0);
+        await notificationQueueService.cancelShiftThankYou(user.email, shiftEndDatetime);
+      }
     } catch (err) {
       logger.error('Failed to enqueue cancellation notification:', err);
     }
@@ -902,6 +1065,9 @@ export const shiftsService = {
     } catch (err) {
       logger.error('Failed to enqueue admin shift cancellation notification:', err);
     }
+
+    // Social group sync (fire-and-forget)
+    groupService.syncShiftTeam(shiftId).catch(() => {});
   },
 
   async getMySignups(userId: string) {
@@ -930,6 +1096,7 @@ export const shiftsService = {
             maxVolunteers: true,
             currentVolunteers: true,
             status: true,
+            meeting: { select: { id: true, slug: true, isActive: true } },
           },
         },
       },
@@ -957,6 +1124,7 @@ export const shiftsService = {
         maxVolunteers: true,
         currentVolunteers: true,
         status: true,
+        meeting: { select: { id: true, slug: true, isActive: true } },
       },
       orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
     });

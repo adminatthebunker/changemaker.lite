@@ -127,7 +127,7 @@ function MediaGalleryContent() {
   const fetchAds = async () => {
     try {
       const { data } = await axios.get<GalleryAd[]>('/api/gallery-ads', {
-        params: { page: currentPage },
+        params: { page: currentPage, placement: 'gallery' },
       });
       setAds(data);
     } catch {

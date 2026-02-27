@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 export const createInstanceSchema = z.object({
-  name: z.string().min(2).max(100),
+  name: z.string().min(2).max(100).regex(/^[a-zA-Z0-9 '_\-.]+$/, 'Name contains invalid characters'),
   slug: z.string().min(2).max(50).regex(/^[a-z0-9-]+$/, 'Slug must be lowercase alphanumeric with hyphens'),
-  domain: z.string().min(3).max(255),
+  domain: z.string().min(3).max(255).regex(/^[a-zA-Z0-9.\-]+$/, 'Domain must be a valid hostname'),
   adminEmail: z.string().email(),
   enableMedia: z.boolean().default(false),
   enableChat: z.boolean().default(false),
@@ -12,17 +12,25 @@ export const createInstanceSchema = z.object({
   enableMonitoring: z.boolean().default(false),
   enableDevTools: z.boolean().default(false),
   enablePayments: z.boolean().default(false),
-  smtpHost: z.string().optional(),
+  enableMeet: z.boolean().default(false),
+  enableSms: z.boolean().default(false),
+  enableSocial: z.boolean().default(false),
+  enablePeople: z.boolean().default(false),
+  jvbAdvertiseIp: z.string().ip({ version: 'v4' }).optional(),
+  smtpHost: z.string().regex(/^[a-zA-Z0-9.\-]+$/, 'SMTP host must be a valid hostname').optional(),
   smtpPort: z.coerce.number().optional(),
   smtpUser: z.string().optional(),
   smtpFrom: z.string().optional(),
   emailTestMode: z.boolean().default(true),
   enablePangolin: z.boolean().default(false),
+  pangolinEndpoint: z.string().url().optional(),
+  pangolinNewtId: z.string().optional(),
+  pangolinNewtSecret: z.string().optional(),
   notes: z.string().optional(),
 });
 
 export const updateInstanceSchema = z.object({
-  name: z.string().min(2).max(100).optional(),
+  name: z.string().min(2).max(100).regex(/^[a-zA-Z0-9 '_\-.]+$/, 'Name contains invalid characters').optional(),
   enableMedia: z.boolean().optional(),
   enableChat: z.boolean().optional(),
   enableGancio: z.boolean().optional(),
@@ -30,7 +38,12 @@ export const updateInstanceSchema = z.object({
   enableMonitoring: z.boolean().optional(),
   enableDevTools: z.boolean().optional(),
   enablePayments: z.boolean().optional(),
-  smtpHost: z.string().optional(),
+  enableMeet: z.boolean().optional(),
+  enableSms: z.boolean().optional(),
+  enableSocial: z.boolean().optional(),
+  enablePeople: z.boolean().optional(),
+  jvbAdvertiseIp: z.string().ip({ version: 'v4' }).nullable().optional(),
+  smtpHost: z.string().regex(/^[a-zA-Z0-9.\-]+$/, 'SMTP host must be a valid hostname').optional(),
   smtpPort: z.coerce.number().optional(),
   smtpUser: z.string().optional(),
   smtpFrom: z.string().optional(),
@@ -39,9 +52,9 @@ export const updateInstanceSchema = z.object({
 });
 
 export const registerInstanceSchema = z.object({
-  name: z.string().min(2).max(100),
+  name: z.string().min(2).max(100).regex(/^[a-zA-Z0-9 '_\-.]+$/, 'Name contains invalid characters'),
   slug: z.string().min(2).max(50).regex(/^[a-z0-9-]+$/, 'Slug must be lowercase alphanumeric with hyphens'),
-  domain: z.string().min(3).max(255),
+  domain: z.string().min(3).max(255).regex(/^[a-zA-Z0-9.\-]+$/, 'Domain must be a valid hostname'),
   basePath: z.string().min(1),
   composeProject: z.string().min(1),
   portConfig: z.object({
@@ -58,6 +71,10 @@ export const registerInstanceSchema = z.object({
   enableMonitoring: z.boolean().default(false),
   enableDevTools: z.boolean().default(false),
   enablePayments: z.boolean().default(false),
+  enableMeet: z.boolean().default(false),
+  enableSms: z.boolean().default(false),
+  enableSocial: z.boolean().default(false),
+  enablePeople: z.boolean().default(false),
   notes: z.string().optional(),
 });
 
@@ -69,6 +86,16 @@ export const reconfigureInstanceSchema = z.object({
   enableMonitoring: z.boolean().optional(),
   enableDevTools: z.boolean().optional(),
   enablePayments: z.boolean().optional(),
+  enableMeet: z.boolean().optional(),
+  enableSms: z.boolean().optional(),
+  enableSocial: z.boolean().optional(),
+  enablePeople: z.boolean().optional(),
+});
+
+export const configureTunnelSchema = z.object({
+  pangolinEndpoint: z.string().url(),
+  pangolinNewtId: z.string().min(1),
+  pangolinNewtSecret: z.string().min(1).optional(),
 });
 
 export const importInstancesSchema = z.object({
@@ -79,4 +106,5 @@ export type CreateInstanceInput = z.infer<typeof createInstanceSchema>;
 export type UpdateInstanceInput = z.infer<typeof updateInstanceSchema>;
 export type RegisterInstanceInput = z.infer<typeof registerInstanceSchema>;
 export type ReconfigureInstanceInput = z.infer<typeof reconfigureInstanceSchema>;
+export type ConfigureTunnelInput = z.infer<typeof configureTunnelSchema>;
 export type ImportInstancesInput = z.infer<typeof importInstancesSchema>;

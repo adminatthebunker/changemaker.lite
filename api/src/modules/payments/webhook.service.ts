@@ -226,13 +226,20 @@ export const webhookService = {
       ? session.payment_intent
       : (session.payment_intent as { id: string } | null)?.id || null;
 
+    // Link to donation page if metadata contains donationPageId (from page-specific checkout)
+    const donationPageId = session.metadata?.donationPageId || null;
+    const updateData: Record<string, unknown> = {
+      status: 'COMPLETED',
+      stripePaymentIntentId: paymentIntentId,
+      completedAt: new Date(),
+    };
+    if (donationPageId && !order.donationPageId) {
+      updateData.donationPageId = donationPageId;
+    }
+
     await prisma.order.update({
       where: { id: order.id },
-      data: {
-        status: 'COMPLETED',
-        stripePaymentIntentId: paymentIntentId,
-        completedAt: new Date(),
-      },
+      data: updateData as import('@prisma/client').Prisma.OrderUncheckedUpdateInput,
     });
 
     await this.createAuditLog('donation_completed', {

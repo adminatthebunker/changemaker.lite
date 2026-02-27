@@ -24,6 +24,7 @@ import {
 import { useAuthStore } from '@/stores/auth.store';
 import { hexToRgba } from '@/utils/color';
 import { mediaApi } from '@/lib/media-api';
+import { buildHomeUrl } from '@/lib/service-url';
 
 const { Text } = Typography;
 
@@ -166,7 +167,7 @@ export default function MediaSidebar() {
     <div
       style={{
         width: sidebarWidth,
-        height: '100vh',
+        height: 'calc(100vh - 56px)',
         background: token.colorBgContainer,
         borderRight: '1px solid rgba(255,255,255,0.06)',
         display: 'flex',
@@ -175,7 +176,7 @@ export default function MediaSidebar() {
         overflow: 'hidden',
         position: 'fixed',
         left: 0,
-        top: 0,
+        top: 56,
         zIndex: 100,
       }}
     >
@@ -232,7 +233,7 @@ export default function MediaSidebar() {
         <div style={{ padding: collapsed ? '8px 0' : '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
           <Tooltip title={collapsed ? 'Home' : ''} placement="right">
             <a
-              href={`//${window.location.hostname}:4004`}
+              href={buildHomeUrl()}
               target="_blank"
               rel="noopener noreferrer"
               style={{

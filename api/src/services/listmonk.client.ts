@@ -171,6 +171,72 @@ class ListmonkClient {
     return res.data;
   }
 
+  async updateList(
+    id: number,
+    data: { name?: string; tags?: string[] },
+  ): Promise<ListmonkList> {
+    this.assertEnabled();
+    const res = await this.request<{ data: ListmonkList }>('PUT', `/api/lists/${id}`, data);
+    return res.data;
+  }
+
+  async deleteList(id: number): Promise<void> {
+    this.assertEnabled();
+    await this.request<unknown>('DELETE', `/api/lists/${id}`);
+  }
+
+  async removeSubscriberFromLists(
+    subscriberId: number,
+    listIdsToRemove: number[],
+    currentEmail: string,
+    currentListIds: number[],
+  ): Promise<ListmonkSubscriber> {
+    this.assertEnabled();
+    const filteredIds = currentListIds.filter(id => !listIdsToRemove.includes(id));
+    return this.updateSubscriber(subscriberId, {
+      email: currentEmail,
+      lists: filteredIds,
+    });
+  }
+
+  /**
+   * Get campaigns with stats (for dashboard)
+   */
+  async getCampaigns(): Promise<Array<{
+    id: number;
+    name: string;
+    status: string;
+    sent: number;
+    views: number;
+    clicks: number;
+    started_at: string | null;
+    updated_at: string;
+  }>> {
+    try {
+      const res = await this.request<{ data: { results: Array<{
+        id: number;
+        name: string;
+        status: string;
+        stats: { sent: number; views: number; clicks: number };
+        started_at: string | null;
+        updated_at: string;
+      }> } }>('GET', '/api/campaigns?per_page=all&order_by=updated_at&order=desc');
+      return (res.data.results || []).map(c => ({
+        id: c.id,
+        name: c.name,
+        status: c.status,
+        sent: c.stats?.sent || 0,
+        views: c.stats?.views || 0,
+        clicks: c.stats?.clicks || 0,
+        started_at: c.started_at,
+        updated_at: c.updated_at,
+      }));
+    } catch (err) {
+      logger.warn('Failed to fetch Listmonk campaigns:', err instanceof Error ? err.message : err);
+      return [];
+    }
+  }
+
   async upsertSubscriber(
     email: string,
     name: string,

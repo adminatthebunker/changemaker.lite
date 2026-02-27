@@ -284,6 +284,81 @@ class RocketChatClient {
     }
   }
 
+  // --- Direct Messages ---
+
+  /**
+   * Create or get a DM room between two users (by username).
+   * RC im.create is idempotent — returns existing room if it already exists.
+   */
+  async createDM(usernames: string[]): Promise<{ roomId: string; usernames: string[] }> {
+    const data = await this.request<{
+      room: { _id: string; usernames: string[] };
+      success: boolean;
+    }>('POST', '/im.create', { usernames: usernames.join(',') });
+    return {
+      roomId: data.room._id,
+      usernames: data.room.usernames || usernames,
+    };
+  }
+
+  // --- Dashboard / Stats ---
+
+  /**
+   * Get server-wide statistics
+   */
+  async getStatistics(): Promise<{
+    totalUsers: number;
+    onlineUsers: number;
+    totalChannels: number;
+    totalMessages: number;
+  } | null> {
+    try {
+      const data = await this.request<{
+        statistics: {
+          totalUsers: number;
+          onlineUsers: number;
+          totalRooms: number;
+          totalChannels: number;
+          totalMessages: number;
+        };
+        success: boolean;
+      }>('GET', '/statistics');
+      return {
+        totalUsers: data.statistics.totalUsers,
+        onlineUsers: data.statistics.onlineUsers,
+        totalChannels: data.statistics.totalChannels,
+        totalMessages: data.statistics.totalMessages,
+      };
+    } catch (err) {
+      logger.warn('RC getStatistics failed:', err instanceof Error ? err.message : err);
+      return null;
+    }
+  }
+
+  /**
+   * List channels with message counts (for dashboard top channels)
+   */
+  async listChannels(limit = 10): Promise<Array<{
+    name: string;
+    msgs: number;
+    usersCount: number;
+  }>> {
+    try {
+      const data = await this.request<{
+        channels: Array<{
+          name: string;
+          msgs: number;
+          usersCount: number;
+        }>;
+        success: boolean;
+      }>('GET', `/channels.list?count=${limit}&sort=${encodeURIComponent('{"msgs":-1}')}`);
+      return data.channels || [];
+    } catch (err) {
+      logger.warn('RC listChannels failed:', err instanceof Error ? err.message : err);
+      return [];
+    }
+  }
+
   // --- Webhooks ---
 
   /**

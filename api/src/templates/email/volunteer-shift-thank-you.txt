@@ -1,0 +1,15 @@
+{{ORGANIZATION_NAME}} — Thank You for Volunteering
+
+Hi {{VOLUNTEER_NAME}},
+
+Thank you for volunteering at {{SHIFT_TITLE}}! Your time and effort make a real difference in our community.
+
+Shift: {{SHIFT_TITLE}}
+Date: {{SHIFT_DATE}}
+Time: {{SHIFT_TIME}}
+{{#if SHIFT_LOCATION}}Location: {{SHIFT_LOCATION}}{{/if}}
+
+We hope you had a great experience. Sign up for more shifts here:
+{{SIGNUP_URL}}
+
+Thank you for volunteering with {{ORGANIZATION_NAME}}!

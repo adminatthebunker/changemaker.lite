@@ -36,6 +36,8 @@ import {
   EyeOutlined,
   EyeInvisibleOutlined,
   CopyOutlined,
+  CloudOutlined,
+  DisconnectOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -95,6 +97,11 @@ export default function InstanceDetailPage() {
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [passwordForm] = Form.useForm();
+
+  // Tunnel state
+  const [tunnelForm] = Form.useForm();
+  const [tunnelSaving, setTunnelSaving] = useState(false);
+  const [tunnelRemoving, setTunnelRemoving] = useState(false);
 
   const fetchInstance = useCallback(async () => {
     try {
@@ -301,7 +308,7 @@ export default function InstanceDetailPage() {
     window.open(`/api/backups/${backupId}/download`, '_blank');
   };
 
-  // Initialize feature flags when instance loads
+  // Initialize feature flags and tunnel form when instance loads
   useEffect(() => {
     if (instance) {
       setFeatureFlags({
@@ -312,9 +319,18 @@ export default function InstanceDetailPage() {
         enableMonitoring: instance.enableMonitoring,
         enableDevTools: instance.enableDevTools,
         enablePayments: instance.enablePayments,
+        enableMeet: instance.enableMeet,
+        enableSms: instance.enableSms,
+        enableSocial: instance.enableSocial,
+        enablePeople: instance.enablePeople,
+      });
+      tunnelForm.setFieldsValue({
+        pangolinEndpoint: instance.pangolinEndpoint || '',
+        pangolinNewtId: instance.pangolinNewtId || '',
+        pangolinNewtSecret: '',
       });
     }
-  }, [instance]);
+  }, [instance, tunnelForm]);
 
   const handleReconfigure = async () => {
     setReconfiguring(true);
@@ -339,7 +355,11 @@ export default function InstanceDetailPage() {
     featureFlags.enableChat !== instance.enableChat ||
     featureFlags.enableMonitoring !== instance.enableMonitoring ||
     featureFlags.enableDevTools !== instance.enableDevTools ||
-    featureFlags.enablePayments !== instance.enablePayments
+    featureFlags.enablePayments !== instance.enablePayments ||
+    featureFlags.enableMeet !== instance.enableMeet ||
+    featureFlags.enableSms !== instance.enableSms ||
+    featureFlags.enableSocial !== instance.enableSocial ||
+    featureFlags.enablePeople !== instance.enablePeople
   ) : false;
 
   if (loading || !instance) {
@@ -421,6 +441,18 @@ export default function InstanceDetailPage() {
           </Tag>
           <Tag color={instance.enablePayments ? 'gold' : 'default'}>
             Payments {instance.enablePayments ? 'ON' : 'OFF'}
+          </Tag>
+          <Tag color={instance.enableMeet ? 'volcano' : 'default'}>
+            Jitsi Meet {instance.enableMeet ? 'ON' : 'OFF'}
+          </Tag>
+          <Tag color={instance.enableSms ? 'lime' : 'default'}>
+            SMS {instance.enableSms ? 'ON' : 'OFF'}
+          </Tag>
+          <Tag color={instance.enableSocial ? 'magenta' : 'default'}>
+            Social {instance.enableSocial ? 'ON' : 'OFF'}
+          </Tag>
+          <Tag color={instance.enablePeople ? 'red' : 'default'}>
+            People CRM {instance.enablePeople ? 'ON' : 'OFF'}
           </Tag>
         </Space>
       </Card>
@@ -763,6 +795,58 @@ export default function InstanceDetailPage() {
               disabled={isRegistered}
             />
           </div>
+          <Divider style={{ margin: '4px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>Video Conferencing (Jitsi Meet)</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Self-hosted video calls, Rocket.Chat integration (4 containers)</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enableMeet}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableMeet: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+          <Divider style={{ margin: '4px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>SMS Campaigns</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Termux-based SMS outreach (no additional containers)</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enableSms}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableSms: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+          <Divider style={{ margin: '4px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>Social Connections</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Volunteer social features, friend connections</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enableSocial}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableSocial: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+          <Divider style={{ margin: '4px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>People CRM</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Unified people management, contact linking</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enablePeople}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enablePeople: v }))}
+              disabled={isRegistered}
+            />
+          </div>
         </Space>
       </Card>
 
@@ -778,6 +862,10 @@ export default function InstanceDetailPage() {
                 enableMonitoring: instance.enableMonitoring,
                 enableDevTools: instance.enableDevTools,
                 enablePayments: instance.enablePayments,
+                enableMeet: instance.enableMeet,
+                enableSms: instance.enableSms,
+                enableSocial: instance.enableSocial,
+                enablePeople: instance.enablePeople,
               });
             }}
             disabled={!hasFeatureChanges}
@@ -804,22 +892,155 @@ export default function InstanceDetailPage() {
     </Space>
   );
 
+  const tunnelConfigured = !!(instance.pangolinEndpoint && instance.pangolinNewtId);
+  const canConfigureTunnel = !isRegistered && (instance.status === 'RUNNING' || instance.status === 'STOPPED');
+
+  const handleConfigureTunnel = async (values: { pangolinEndpoint: string; pangolinNewtId: string; pangolinNewtSecret?: string }) => {
+    setTunnelSaving(true);
+    try {
+      const payload: Record<string, string> = {
+        pangolinEndpoint: values.pangolinEndpoint,
+        pangolinNewtId: values.pangolinNewtId,
+      };
+      if (values.pangolinNewtSecret) {
+        payload.pangolinNewtSecret = values.pangolinNewtSecret;
+      }
+      await api.post(`/instances/${id}/tunnel`, payload);
+      message.success('Tunnel configured');
+      fetchInstance();
+      tunnelForm.setFieldValue('pangolinNewtSecret', '');
+    } catch (err: unknown) {
+      const resp = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error;
+      message.error(resp?.message || 'Failed to configure tunnel');
+    } finally {
+      setTunnelSaving(false);
+    }
+  };
+
+  const handleRemoveTunnel = async () => {
+    setTunnelRemoving(true);
+    try {
+      await api.delete(`/instances/${id}/tunnel`);
+      message.success('Tunnel removed');
+      fetchInstance();
+      tunnelForm.resetFields();
+    } catch (err: unknown) {
+      const resp = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error;
+      message.error(resp?.message || 'Failed to remove tunnel');
+    } finally {
+      setTunnelRemoving(false);
+    }
+  };
+
   const tunnelTab = (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <Descriptions bordered column={1}>
-        <Descriptions.Item label="Pangolin Site ID">
-          {instance.pangolinSiteId || <Typography.Text type="secondary">Not configured</Typography.Text>}
-        </Descriptions.Item>
-        <Descriptions.Item label="Newt ID">
-          {instance.pangolinNewtId || <Typography.Text type="secondary">Not configured</Typography.Text>}
-        </Descriptions.Item>
-      </Descriptions>
-      <Alert
-        message="Pangolin Integration (Phase 4)"
-        description="Automatic tunnel setup and management will be available in Phase 4."
-        type="info"
-        showIcon
-      />
+      {isRegistered && (
+        <Alert
+          message="Tunnel management is not available for external instances"
+          description="This instance was deployed outside the control panel. Manage its tunnel configuration directly."
+          type="info"
+          showIcon
+        />
+      )}
+
+      {!isRegistered && tunnelConfigured && (
+        <Alert
+          message={`Tunnel active — connected to ${instance.pangolinEndpoint}`}
+          type="success"
+          showIcon
+          icon={<CloudOutlined />}
+        />
+      )}
+
+      {!isRegistered && !tunnelConfigured && (
+        <Alert
+          message="No tunnel configured"
+          description="Enter your Pangolin Newt credentials below to enable tunnel access for this instance. You can get these from your Pangolin dashboard."
+          type="info"
+          showIcon
+        />
+      )}
+
+      {tunnelConfigured && (
+        <Card title="Current Configuration" size="small">
+          <Descriptions bordered column={1}>
+            <Descriptions.Item label="Pangolin Endpoint">
+              <Typography.Text copyable>{instance.pangolinEndpoint}</Typography.Text>
+            </Descriptions.Item>
+            <Descriptions.Item label="Newt ID">
+              <Typography.Text copyable>{instance.pangolinNewtId}</Typography.Text>
+            </Descriptions.Item>
+            <Descriptions.Item label="Newt Secret">
+              <Tag color="green">Configured</Tag>
+            </Descriptions.Item>
+          </Descriptions>
+        </Card>
+      )}
+
+      {canConfigureTunnel && (
+        <Card title={tunnelConfigured ? 'Update Tunnel' : 'Enable Tunnel'} size="small">
+          <Form
+            form={tunnelForm}
+            layout="vertical"
+            onFinish={handleConfigureTunnel}
+          >
+            <Form.Item
+              name="pangolinEndpoint"
+              label="Pangolin Endpoint"
+              rules={[
+                { required: true, message: 'Endpoint is required' },
+                { type: 'url', message: 'Must be a valid URL' },
+              ]}
+            >
+              <Input placeholder="https://pangolin.example.com" />
+            </Form.Item>
+            <Form.Item
+              name="pangolinNewtId"
+              label="Newt ID"
+              rules={[{ required: true, message: 'Newt ID is required' }]}
+            >
+              <Input placeholder="Newt ID from Pangolin dashboard" />
+            </Form.Item>
+            <Form.Item
+              name="pangolinNewtSecret"
+              label="Newt Secret"
+              rules={tunnelConfigured ? [] : [{ required: true, message: 'Secret is required for first-time setup' }]}
+              extra={tunnelConfigured ? 'Leave blank to keep the current secret' : undefined}
+            >
+              <Input.Password
+                placeholder={tunnelConfigured ? 'Leave blank to keep current' : 'Newt secret from Pangolin dashboard'}
+              />
+            </Form.Item>
+            <Form.Item style={{ marginBottom: 0 }}>
+              <Space>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  icon={<CloudOutlined />}
+                  loading={tunnelSaving}
+                >
+                  {tunnelConfigured ? 'Update Tunnel' : 'Enable Tunnel'}
+                </Button>
+                {tunnelConfigured && (
+                  <Popconfirm
+                    title="Remove tunnel?"
+                    description="This will remove the Newt container and all tunnel configuration."
+                    onConfirm={handleRemoveTunnel}
+                  >
+                    <Button
+                      danger
+                      icon={<DisconnectOutlined />}
+                      loading={tunnelRemoving}
+                    >
+                      Remove Tunnel
+                    </Button>
+                  </Popconfirm>
+                )}
+              </Space>
+            </Form.Item>
+          </Form>
+        </Card>
+      )}
     </Space>
   );
 
@@ -1055,9 +1276,15 @@ export default function InstanceDetailPage() {
           )}
           <Button
             icon={<LinkOutlined />}
+            onClick={() => window.open(`http://localhost:${ports.admin}`, '_blank')}
+          >
+            Open Local
+          </Button>
+          <Button
+            icon={<LinkOutlined />}
             onClick={() => window.open(`https://app.${instance.domain}`, '_blank')}
           >
-            Open Site
+            Open Tunnel
           </Button>
           <Button icon={<ReloadOutlined />} onClick={fetchInstance}>
             Refresh

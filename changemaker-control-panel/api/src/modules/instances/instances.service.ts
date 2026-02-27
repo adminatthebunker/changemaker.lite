@@ -9,7 +9,7 @@ import { generateSecrets } from '../../services/secret-generator';
 import { allocatePorts, releasePorts } from '../../services/port-allocator';
 import * as docker from '../../services/docker.service';
 import { provision } from './provisioner';
-import { CreateInstanceInput, UpdateInstanceInput, RegisterInstanceInput, ReconfigureInstanceInput } from './instances.schemas';
+import { CreateInstanceInput, UpdateInstanceInput, RegisterInstanceInput, ReconfigureInstanceInput, ConfigureTunnelInput } from './instances.schemas';
 import { buildTemplateContext, renderAllTemplates, clearTemplateCache } from '../../services/template-engine';
 import { logger } from '../../utils/logger';
 import path from 'path';
@@ -19,7 +19,7 @@ import path from 'path';
 export async function listInstances() {
   return prisma.instance.findMany({
     orderBy: { createdAt: 'desc' },
-    omit: { encryptedSecrets: true },
+    omit: { encryptedSecrets: true, pangolinNewtSecret: true },
     include: {
       portAllocations: true,
       _count: { select: { healthChecks: true, backups: true } },
@@ -30,7 +30,7 @@ export async function listInstances() {
 export async function getInstance(id: string) {
   const instance = await prisma.instance.findUnique({
     where: { id },
-    omit: { encryptedSecrets: true },
+    omit: { encryptedSecrets: true, pangolinNewtSecret: true },
     include: {
       portAllocations: true,
       healthChecks: { orderBy: { checkedAt: 'desc' }, take: 10 },
@@ -82,7 +82,15 @@ export async function createInstance(input: CreateInstanceInput, userId: string,
       enableMonitoring: input.enableMonitoring,
       enableDevTools: input.enableDevTools,
       enablePayments: input.enablePayments,
+      enableMeet: input.enableMeet,
+      enableSms: input.enableSms,
+      enableSocial: input.enableSocial,
+      enablePeople: input.enablePeople,
+      jvbAdvertiseIp: input.jvbAdvertiseIp,
       adminEmail: input.adminEmail,
+      pangolinEndpoint: input.enablePangolin ? input.pangolinEndpoint : null,
+      pangolinNewtId: input.enablePangolin ? input.pangolinNewtId : null,
+      pangolinNewtSecret: input.enablePangolin ? input.pangolinNewtSecret : null,
       smtpHost: input.smtpHost,
       smtpPort: input.smtpPort,
       smtpUser: input.smtpUser,
@@ -172,6 +180,10 @@ export async function registerInstance(input: RegisterInstanceInput, userId: str
       enableMonitoring: input.enableMonitoring,
       enableDevTools: input.enableDevTools,
       enablePayments: input.enablePayments,
+      enableMeet: input.enableMeet,
+      enableSms: input.enableSms,
+      enableSocial: input.enableSocial,
+      enablePeople: input.enablePeople,
       adminEmail: input.adminEmail,
       notes: input.notes,
     },
@@ -599,6 +611,164 @@ export async function reconfigureInstance(
       instanceId: id,
       action: AuditAction.INSTANCE_UPDATE,
       details: { event: 'reconfigure', features } as unknown as Prisma.InputJsonValue,
+      ipAddress,
+    },
+  });
+
+  return updated;
+}
+
+// ─── Tunnel Management ──────────────────────────────────────────────
+
+export async function configureTunnel(
+  id: string,
+  input: ConfigureTunnelInput,
+  userId: string,
+  ipAddress?: string
+) {
+  const instance = await prisma.instance.findUnique({ where: { id } });
+  if (!instance) {
+    throw new AppError(404, 'Instance not found', 'NOT_FOUND');
+  }
+  if (instance.isRegistered) {
+    throw new AppError(400, 'Cannot configure tunnel on an external instance', 'NOT_MANAGED');
+  }
+  if (!instance.encryptedSecrets) {
+    throw new AppError(400, 'Instance has no secrets — cannot configure tunnel', 'NOT_MANAGED');
+  }
+  if (instance.status !== 'RUNNING' && instance.status !== 'STOPPED') {
+    throw new AppError(400, `Cannot configure tunnel in ${instance.status} state`, 'INVALID_STATE');
+  }
+
+  // If secret not provided, keep existing; throw if both are null (first-time setup)
+  const newtSecret = input.pangolinNewtSecret || instance.pangolinNewtSecret;
+  if (!newtSecret) {
+    throw new AppError(400, 'Newt secret is required for first-time tunnel setup', 'VALIDATION_ERROR');
+  }
+
+  // Update DB
+  const updated = await prisma.instance.update({
+    where: { id },
+    data: {
+      pangolinEndpoint: input.pangolinEndpoint,
+      pangolinNewtId: input.pangolinNewtId,
+      pangolinNewtSecret: newtSecret,
+      statusMessage: 'Configuring tunnel...',
+    },
+  });
+
+  // Re-render templates
+  clearTemplateCache();
+  const secrets = decryptJson<Record<string, string>>(instance.encryptedSecrets);
+  const context = buildTemplateContext(updated, secrets);
+  await renderAllTemplates(context, instance.basePath);
+
+  // If running, bring up the newt container
+  if (instance.status === 'RUNNING') {
+    try {
+      await docker.composeUp(instance.basePath, instance.composeProject, ['newt']);
+      await prisma.instance.update({
+        where: { id },
+        data: { statusMessage: 'Tunnel configured and Newt started' },
+      });
+    } catch (err) {
+      const errorMsg = (err as Error).message;
+      await prisma.instance.update({
+        where: { id },
+        data: { statusMessage: `Tunnel configured but Newt failed: ${errorMsg}` },
+      });
+      throw new AppError(500, `Tunnel configured but Newt failed to start: ${errorMsg}`, 'DOCKER_ERROR');
+    }
+  } else {
+    await prisma.instance.update({
+      where: { id },
+      data: { statusMessage: 'Tunnel configured — start instance to apply' },
+    });
+  }
+
+  // Audit log
+  await prisma.auditLog.create({
+    data: {
+      userId,
+      instanceId: id,
+      action: AuditAction.PANGOLIN_SETUP,
+      details: {
+        event: 'tunnel_configure',
+        endpoint: input.pangolinEndpoint,
+        newtId: input.pangolinNewtId,
+      } as unknown as Prisma.InputJsonValue,
+      ipAddress,
+    },
+  });
+
+  return updated;
+}
+
+export async function removeTunnel(
+  id: string,
+  userId: string,
+  ipAddress?: string
+) {
+  const instance = await prisma.instance.findUnique({ where: { id } });
+  if (!instance) {
+    throw new AppError(404, 'Instance not found', 'NOT_FOUND');
+  }
+  if (instance.isRegistered) {
+    throw new AppError(400, 'Cannot modify tunnel on an external instance', 'NOT_MANAGED');
+  }
+  if (!instance.encryptedSecrets) {
+    throw new AppError(400, 'Instance has no secrets — cannot modify tunnel', 'NOT_MANAGED');
+  }
+  if (instance.status !== 'RUNNING' && instance.status !== 'STOPPED') {
+    throw new AppError(400, `Cannot remove tunnel in ${instance.status} state`, 'INVALID_STATE');
+  }
+
+  // Null out all Pangolin fields
+  const updated = await prisma.instance.update({
+    where: { id },
+    data: {
+      pangolinEndpoint: null,
+      pangolinNewtId: null,
+      pangolinNewtSecret: null,
+      statusMessage: 'Removing tunnel...',
+    },
+  });
+
+  // Re-render templates (enablePangolin will compute to false, removing newt block)
+  clearTemplateCache();
+  const secrets = decryptJson<Record<string, string>>(instance.encryptedSecrets);
+  const context = buildTemplateContext(updated, secrets);
+  await renderAllTemplates(context, instance.basePath);
+
+  // If running, full compose up with --remove-orphans removes the orphaned newt container
+  if (instance.status === 'RUNNING') {
+    try {
+      await docker.composeUp(instance.basePath, instance.composeProject);
+      await prisma.instance.update({
+        where: { id },
+        data: { statusMessage: 'Tunnel removed' },
+      });
+    } catch (err) {
+      const errorMsg = (err as Error).message;
+      await prisma.instance.update({
+        where: { id },
+        data: { statusMessage: `Tunnel removed but Docker update failed: ${errorMsg}` },
+      });
+    }
+  } else {
+    await prisma.instance.update({
+      where: { id },
+      data: { statusMessage: 'Tunnel removed — start instance to apply' },
+    });
+  }
+
+  // Audit log
+  await prisma.auditLog.create({
+    data: {
+      userId,
+      instanceId: id,
+      action: AuditAction.PANGOLIN_SETUP,
+      details: { event: 'tunnel_remove' } as unknown as Prisma.InputJsonValue,
       ipAddress,
     },
   });

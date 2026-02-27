@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Table,
   Button,
@@ -112,14 +112,14 @@ export default function LocationsPage() {
   const searchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [confidenceFilter, setConfidenceFilter] = useState<'high' | 'medium' | 'low' | 'none' | undefined>();
 
-  // Modals/Drawers
-  const [createModalOpen, setCreateModalOpen] = useState(false);
+  // Drawers
+  const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
   const [editingLocation, setEditingLocation] = useState<Location | null>(null);
   const [locationHistory, setLocationHistory] = useState<LocationHistory[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyPagination, setHistoryPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
-  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importDrawerOpen, setImportDrawerOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [geocodingMissing, setGeocodingMissing] = useState(false);
   const [importFormat, setImportFormat] = useState<'standard' | 'nar' | 'server' | 'area'>('standard');
@@ -146,7 +146,7 @@ export default function LocationsPage() {
   const narPollRef = useRef<ReturnType<typeof setInterval>>(undefined);
 
   // Bulk Re-Geocoding state
-  const [bulkGeocodeModalOpen, setBulkGeocodeModalOpen] = useState(false);
+  const [bulkGeocodeDrawerOpen, setBulkGeocodeDrawerOpen] = useState(false);
   const [bulkGeocoding, setBulkGeocoding] = useState(false);
   const [bulkGeocodeStatus, setBulkGeocodeStatus] = useState<any>(null);
   const bulkGeocodePollRef = useRef<ReturnType<typeof setInterval>>(undefined);
@@ -376,7 +376,7 @@ export default function LocationsPage() {
       );
       await api.post('/map/locations', cleaned);
       message.success('Location created');
-      setCreateModalOpen(false);
+      setCreateDrawerOpen(false);
       createForm.resetFields();
       fetchLocations({ page: 1 });
       fetchStats();
@@ -483,7 +483,7 @@ export default function LocationsPage() {
           ),
         });
       }
-      setImportModalOpen(false);
+      setImportDrawerOpen(false);
       fetchLocations({ page: 1 });
       fetchStats();
     } catch (err: unknown) {
@@ -674,7 +674,7 @@ export default function LocationsPage() {
         longitude: Math.round(lng * 100000) / 100000,
       });
     }
-    setCreateModalOpen(true);
+    setCreateDrawerOpen(true);
   };
 
   const handleMoveLocation = async (id: string, lat: number, lng: number) => {
@@ -980,53 +980,17 @@ export default function LocationsPage() {
 
   const { setPageHeader } = useOutletContext<AppOutletContext>();
 
-  const headerActions = useMemo(() => (
-    <Space wrap>
-      <Button icon={<ScissorOutlined />} onClick={() => navigate('/app/map/cuts')}>
-        Cuts
-      </Button>
-      <Button icon={<EyeOutlined />} onClick={() => navigate('/map')}>
-        Public Map
-      </Button>
-      <Button icon={<SettingOutlined />} onClick={() => navigate('/app/map/settings')}>
-        Settings
-      </Button>
-      <Button icon={<DownloadOutlined />} onClick={handleExportCsv}>
-        Export CSV
-      </Button>
-      <Button icon={<UploadOutlined />} onClick={() => setImportModalOpen(true)}>
-        Import CSV
-      </Button>
-      <Button
-        icon={<AimOutlined />}
-        onClick={handleGeocodeMissing}
-        loading={geocodingMissing}
-      >
-        Geocode Missing
-      </Button>
-      <Button
-        icon={<TableOutlined />}
-        onClick={() => setBulkGeocodeModalOpen(true)}
-      >
-        Bulk Re-Geocode
-      </Button>
-      <Button
-        type="primary"
-        icon={<PlusOutlined />}
-        onClick={() => setCreateModalOpen(true)}
-      >
-        Add Location
-      </Button>
-    </Space>
-  ), [navigate, handleExportCsv, handleGeocodeMissing, geocodingMissing]);
-
   useEffect(() => {
-    setPageHeader({ title: 'Map Locations', actions: headerActions });
+    setPageHeader({ title: 'Map Locations' });
     return () => setPageHeader(null);
-  }, [setPageHeader, headerActions]);
+  }, [setPageHeader]);
+
+  const anyDrawerOpen = createDrawerOpen || editDrawerOpen || importDrawerOpen || bulkGeocodeDrawerOpen;
+  const activeDrawerWidth = isMobile ? 0 : (createDrawerOpen ? 600 : editDrawerOpen ? 700 : importDrawerOpen ? 700 : bulkGeocodeDrawerOpen ? 600 : 0);
 
   return (
     <>
+      <div style={{ marginRight: anyDrawerOpen ? activeDrawerWidth : 0, transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)' }}>
       {/* Stats cards */}
       {stats && (
         <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
@@ -1144,6 +1108,22 @@ export default function LocationsPage() {
         </Row>
       )}
 
+      {/* Action bar */}
+      <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
+        <Space wrap>
+          <Button icon={<ScissorOutlined />} onClick={() => navigate('/app/map/cuts')}>Cuts</Button>
+          <Button icon={<EyeOutlined />} onClick={() => navigate('/map')}>Public Map</Button>
+          <Button icon={<SettingOutlined />} onClick={() => navigate('/app/map/settings')}>Settings</Button>
+        </Space>
+        <Space wrap>
+          <Button icon={<DownloadOutlined />} onClick={handleExportCsv}>Export CSV</Button>
+          <Button icon={<UploadOutlined />} onClick={() => setImportDrawerOpen(true)}>Import CSV</Button>
+          <Button icon={<AimOutlined />} onClick={handleGeocodeMissing} loading={geocodingMissing}>Geocode Missing</Button>
+          <Button icon={<TableOutlined />} onClick={() => setBulkGeocodeDrawerOpen(true)}>Bulk Re-Geocode</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateDrawerOpen(true)}>Add Location</Button>
+        </Space>
+      </Row>
+
       <Tabs
         activeKey={activeTab}
         onChange={setActiveTab}
@@ -1219,7 +1199,7 @@ export default function LocationsPage() {
                     ? 'No locations match your filters.'
                     : <div style={{ padding: 16 }}>
                         <div style={{ marginBottom: 8, color: 'rgba(255,255,255,0.45)' }}>No locations yet.</div>
-                        <Button type="primary" icon={<UploadOutlined />} onClick={() => setImportModalOpen(true)}>Import CSV</Button>
+                        <Button type="primary" icon={<UploadOutlined />} onClick={() => setImportDrawerOpen(true)}>Import CSV</Button>
                       </div>
                   }}
                 />
@@ -1244,30 +1224,47 @@ export default function LocationsPage() {
           },
         ]}
       />
+      </div>
 
-      {/* Create Modal */}
-      <Modal
+      {/* Create Drawer */}
+      <Drawer
         title="Add Location"
-        open={createModalOpen}
+        open={createDrawerOpen}
         destroyOnHidden
-        width={isMobile ? '95vw' : 600}
-        onCancel={() => {
-          setCreateModalOpen(false);
+        mask={false}
+        width={isMobile ? '100%' : 600}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        onClose={() => {
+          setCreateDrawerOpen(false);
           createForm.resetFields();
         }}
-        onOk={() => createForm.submit()}
-        okText="Create"
+        extra={
+          <Space>
+            <Button onClick={() => {
+              setCreateDrawerOpen(false);
+              createForm.resetFields();
+            }}>
+              Cancel
+            </Button>
+            <Button type="primary" onClick={() => createForm.submit()}>
+              Create
+            </Button>
+          </Space>
+        }
       >
         <Form form={createForm} onFinish={handleCreate} layout="vertical">
           {locationFormFields(createForm)}
         </Form>
-      </Modal>
+      </Drawer>
 
       {/* Edit Drawer */}
       <Drawer
         title="Edit Location"
         open={editDrawerOpen}
+        mask={false}
+        destroyOnHidden
         width={isMobile ? '100%' : 700}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
         onClose={() => {
           setEditDrawerOpen(false);
           setEditingLocation(null);
@@ -1276,9 +1273,18 @@ export default function LocationsPage() {
           editForm.resetFields();
         }}
         extra={
-          <Button type="primary" onClick={() => editForm.submit()}>
-            Save
-          </Button>
+          <Space>
+            <Button onClick={() => {
+              setEditDrawerOpen(false);
+              setEditingLocation(null);
+              editForm.resetFields();
+            }}>
+              Cancel
+            </Button>
+            <Button type="primary" onClick={() => editForm.submit()}>
+              Save
+            </Button>
+          </Space>
         }
       >
         <Tabs
@@ -1371,14 +1377,16 @@ export default function LocationsPage() {
         />
       </Drawer>
 
-      {/* Import CSV / Bulk Import Modal */}
-      <Modal
+      {/* Import CSV / Bulk Import Drawer */}
+      <Drawer
         title="Import Locations"
-        open={importModalOpen}
+        open={importDrawerOpen}
         destroyOnHidden
-        width={importFormat === 'area' ? 700 : 620}
-        onCancel={() => {
-          setImportModalOpen(false);
+        mask={false}
+        width={isMobile ? '100%' : 700}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        onClose={() => {
+          setImportDrawerOpen(false);
           setBulkImportResult(null);
           setNarImportResult(null);
           setNarProgress(null);
@@ -1395,7 +1403,14 @@ export default function LocationsPage() {
           setNarFilterPostalPrefix('');
           setNarFilterCutId(undefined);
         }}
-        footer={null}
+        extra={
+          <Button onClick={() => {
+            setImportDrawerOpen(false);
+            setImportFormat('standard');
+          }}>
+            Close
+          </Button>
+        }
       >
         <Radio.Group
           value={importFormat}
@@ -1421,7 +1436,7 @@ export default function LocationsPage() {
           <AreaImportWizard
             cuts={cuts}
             onComplete={() => {
-              setImportModalOpen(false);
+              setImportDrawerOpen(false);
               setImportFormat('standard');
               fetchLocations();
               fetchStats();
@@ -1840,21 +1855,34 @@ export default function LocationsPage() {
             )}
           </>
         )}
-      </Modal>
+      </Drawer>
 
-      {/* Bulk Re-Geocode Modal */}
-      <Modal
+      {/* Bulk Re-Geocode Drawer */}
+      <Drawer
         title="Bulk Re-Geocode Locations"
-        open={bulkGeocodeModalOpen}
-        onCancel={() => {
-          setBulkGeocodeModalOpen(false);
+        open={bulkGeocodeDrawerOpen}
+        destroyOnHidden
+        mask={false}
+        width={isMobile ? '100%' : 600}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        onClose={() => {
+          setBulkGeocodeDrawerOpen(false);
           setBulkGeocoding(false);
           setBulkGeocodeStatus(null);
           stopBulkGeocodePolling();
           bulkGeocodeForm.resetFields();
         }}
-        footer={null}
-        width={isMobile ? '95vw' : 600}
+        extra={
+          <Button onClick={() => {
+            setBulkGeocodeDrawerOpen(false);
+            setBulkGeocoding(false);
+            setBulkGeocodeStatus(null);
+            stopBulkGeocodePolling();
+            bulkGeocodeForm.resetFields();
+          }}>
+            Close
+          </Button>
+        }
       >
         {!bulkGeocoding && !bulkGeocodeStatus ? (
           <Form
@@ -1980,7 +2008,7 @@ export default function LocationsPage() {
               size="large"
               style={{ marginTop: 16 }}
               onClick={() => {
-                setBulkGeocodeModalOpen(false);
+                setBulkGeocodeDrawerOpen(false);
                 setBulkGeocoding(false);
                 setBulkGeocodeStatus(null);
                 stopBulkGeocodePolling();
@@ -1991,7 +2019,7 @@ export default function LocationsPage() {
             </Button>
           </>
         ) : null}
-      </Modal>
+      </Drawer>
     </>
   );
 }

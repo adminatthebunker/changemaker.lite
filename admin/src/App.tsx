@@ -38,23 +38,32 @@ import ExcalidrawPage from '@/pages/ExcalidrawPage';
 import VaultwardenPage from '@/pages/VaultwardenPage';
 import RocketChatPage from '@/pages/RocketChatPage';
 import GancioPage from '@/pages/GancioPage';
+import JitsiMeetPage from '@/pages/JitsiMeetPage';
 import SettingsPage from '@/pages/SettingsPage';
+import NavigationSettingsPage from '@/pages/NavigationSettingsPage';
 import PangolinPage from '@/pages/PangolinPage';
 import ObservabilityPage from '@/pages/ObservabilityPage';
 import DocsAnalyticsPage from '@/pages/DocsAnalyticsPage';
+import DocsCommentsPage from '@/pages/DocsCommentsPage';
 import PaymentsDashboardPage from '@/pages/payments/PaymentsDashboardPage';
 import SubscribersPage from '@/pages/payments/SubscribersPage';
 import PaymentProductsPage from '@/pages/payments/ProductsPage';
 import PaymentDonationsPage from '@/pages/payments/DonationsPage';
+import DonationPagesPage from '@/pages/payments/DonationPagesPage';
+import PlansPage from '@/pages/payments/PlansPage';
 import PaymentSettingsPage from '@/pages/payments/PaymentSettingsPage';
 import LibraryPage from '@/pages/media/LibraryPage';
 import AnalyticsDashboardPage from '@/pages/media/AnalyticsDashboardPage';
 import MediaJobsPage from '@/pages/media/MediaJobsPage';
 import CommentModerationPage from '@/pages/media/CommentModerationPage';
 import GalleryAdsPage from '@/pages/media/GalleryAdsPage';
+import AdAnalyticsDashboardPage from '@/pages/media/AdAnalyticsDashboardPage';
 import CampaignModerationPage from '@/pages/influence/CampaignModerationPage';
 import CampaignEffectivenessPage from '@/pages/influence/CampaignEffectivenessPage';
 import PublicLandingPage from '@/pages/public/LandingPage';
+import PagesIndexPage from '@/pages/public/PagesIndexPage';
+import EventsPage from '@/pages/public/EventsPage';
+import HomePage from '@/pages/public/HomePage';
 import CampaignsListPage from '@/pages/public/CampaignsListPage';
 import CampaignPage from '@/pages/public/CampaignPage';
 import CreateCampaignPage from '@/pages/public/CreateCampaignPage';
@@ -73,21 +82,44 @@ import MySettingsPage from '@/pages/public/MySettingsPage';
 import VolunteerChatPage from '@/pages/volunteer/VolunteerChatPage';
 import PricingPage from '@/pages/public/PricingPage';
 import ShopPage from '@/pages/public/ShopPage';
+import ProductDetailPage from '@/pages/public/ProductDetailPage';
+import PlanDetailPage from '@/pages/public/PlanDetailPage';
 import DonatePage from '@/pages/public/DonatePage';
+import DonationPagesListPage from '@/pages/public/DonationPagesListPage';
 import PaymentSuccessPage from '@/pages/public/PaymentSuccessPage';
 import MyActivityPage from '@/pages/volunteer/MyActivityPage';
 import VolunteerShiftsPage from '@/pages/volunteer/VolunteerShiftsPage';
 import MyRoutesPage from '@/pages/volunteer/MyRoutesPage';
 import VolunteerMapPage from '@/pages/volunteer/VolunteerMapPage';
+import FriendsPage from '@/pages/volunteer/FriendsPage';
+import SocialProfilePage from '@/pages/volunteer/SocialProfilePage';
+import NotificationsPage from '@/pages/volunteer/NotificationsPage';
+import SocialFeedPage from '@/pages/volunteer/SocialFeedPage';
+import DiscoverPage from '@/pages/volunteer/DiscoverPage';
+import GroupDetailPage from '@/pages/volunteer/GroupDetailPage';
+import AchievementsPage from '@/pages/volunteer/AchievementsPage';
 import { ADMIN_ROLES } from '@/types/api';
 import { isAdmin } from '@/utils/roles';
 import QuickJoinPage from '@/pages/public/QuickJoinPage';
 import VerifyEmailPage from '@/pages/VerifyEmailPage';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
+import SmsDashboardPage from '@/pages/sms/SmsDashboardPage';
+import SmsContactsPage from '@/pages/sms/SmsContactsPage';
+import SmsCampaignsPage from '@/pages/sms/SmsCampaignsPage';
+import SmsConversationsPage from '@/pages/sms/SmsConversationsPage';
+import SmsSetupPage from '@/pages/sms/SmsSetupPage';
+import PeoplePage from '@/pages/PeoplePage';
+import ContactProfilePage from '@/pages/public/ContactProfilePage';
+import SocialDashboardPage from '@/pages/social/SocialDashboardPage';
+import SocialGraphPage from '@/pages/social/SocialGraphPage';
+import SocialModerationPage from '@/pages/social/SocialModerationPage';
+import MeetingJoinPage from '@/pages/public/MeetingJoinPage';
+import JitsiAuthPage from '@/pages/JitsiAuthPage';
+import CommandPalette from '@/components/command-palette/CommandPalette';
 
 function RoleAwareRedirect() {
   const { user, isAuthenticated } = useAuthStore();
-  if (!isAuthenticated) return <Navigate to="/campaigns" replace />;
+  if (!isAuthenticated) return <Navigate to="/home" replace />;
   if (user && isAdmin(user)) return <Navigate to="/app" replace />;
   return <Navigate to="/volunteer" replace />;
 }
@@ -151,7 +183,13 @@ export default function App() {
     >
       <AntApp>
         <BrowserRouter>
+          <CommandPalette />
           <Routes>
+            {/* Public homepage */}
+            <Route path="/home" element={<PublicLayout />}>
+              <Route index element={<HomePage />} />
+            </Route>
+
             {/* Public pages (no auth, dark blue theme) — feature-gated */}
             <Route path="/campaigns" element={<FeatureGate feature="enableInfluence"><PublicLayout /></FeatureGate>}>
               <Route index element={<CampaignsListPage />} />
@@ -182,20 +220,39 @@ export default function App() {
               <Route index element={<PublicShiftsPage />} />
             </Route>
             <Route path="/map" element={<FeatureGate feature="enableMap"><MapPage /></FeatureGate>} />
+            <Route path="/events" element={<FeatureGate feature="enableEvents"><PublicLayout /></FeatureGate>}>
+              <Route index element={<EventsPage />} />
+            </Route>
+            {/* Public meeting join page — feature-gated */}
+            <Route path="/meet/:slug" element={<FeatureGate feature="enableMeet"><PublicLayout /></FeatureGate>}>
+              <Route index element={<MeetingJoinPage />} />
+            </Route>
+
+            <Route path="/pages" element={<FeatureGate feature="enableLandingPages"><PublicLayout /></FeatureGate>}>
+              <Route index element={<PagesIndexPage />} />
+            </Route>
             <Route path="/p/:slug" element={<FeatureGate feature="enableLandingPages"><PublicLandingPage /></FeatureGate>} />
 
             {/* Public Payment pages (PublicLayout, dark blue theme) — feature-gated */}
             <Route path="/pricing" element={<FeatureGate feature="enablePayments"><PublicLayout /></FeatureGate>}>
               <Route index element={<PricingPage />} />
+              <Route path=":slug" element={<PlanDetailPage />} />
             </Route>
             <Route path="/shop" element={<FeatureGate feature="enablePayments"><PublicLayout /></FeatureGate>}>
               <Route index element={<ShopPage />} />
+              <Route path=":slug" element={<ProductDetailPage />} />
             </Route>
             <Route path="/donate" element={<FeatureGate feature="enablePayments"><PublicLayout /></FeatureGate>}>
-              <Route index element={<DonatePage />} />
+              <Route index element={<DonationPagesListPage />} />
+              <Route path=":slug" element={<DonatePage />} />
             </Route>
             <Route path="/payments/success" element={<FeatureGate feature="enablePayments"><PublicLayout /></FeatureGate>}>
               <Route index element={<PaymentSuccessPage />} />
+            </Route>
+
+            {/* Self-service contact profile (no auth, token-based access) */}
+            <Route path="/profile/:token" element={<PublicLayout />}>
+              <Route index element={<ContactProfilePage />} />
             </Route>
 
             {/* Public Media Gallery (purple theme) — feature-gated */}
@@ -240,6 +297,14 @@ export default function App() {
               <Route path="/volunteer/activity" element={<MyActivityPage />} />
               <Route path="/volunteer/shifts" element={<VolunteerShiftsPage />} />
               <Route path="/volunteer/routes" element={<MyRoutesPage />} />
+              <Route path="/volunteer/feed" element={<SocialFeedPage />} />
+              <Route path="/volunteer/friends" element={<FriendsPage />} />
+              <Route path="/volunteer/discover" element={<DiscoverPage />} />
+              <Route path="/volunteer/profile/:userId" element={<SocialProfilePage />} />
+              <Route path="/volunteer/profile" element={<SocialProfilePage />} />
+              <Route path="/volunteer/notifications" element={<NotificationsPage />} />
+              <Route path="/volunteer/groups/:id" element={<GroupDetailPage />} />
+              <Route path="/volunteer/achievements" element={<AchievementsPage />} />
               <Route path="/volunteer/chat" element={<VolunteerChatPage />} />
             </Route>
 
@@ -251,6 +316,7 @@ export default function App() {
 
             <Route path="/join" element={<QuickJoinPage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/jitsi-auth/:room" element={<JitsiAuthPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route
@@ -263,10 +329,48 @@ export default function App() {
             >
               <Route index element={<DashboardPage />} />
               <Route
+                path="people"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <PeoplePage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="users"
                 element={
                   <ProtectedRoute requiredRoles={ADMIN_ROLES}>
                     <UsersPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="social"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <FeatureGate feature="enableSocial">
+                      <SocialDashboardPage />
+                    </FeatureGate>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="social/graph"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <FeatureGate feature="enableSocial">
+                      <SocialGraphPage />
+                    </FeatureGate>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="social/moderation"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <FeatureGate feature="enableSocial">
+                      <SocialModerationPage />
+                    </FeatureGate>
                   </ProtectedRoute>
                 }
               />
@@ -367,6 +471,22 @@ export default function App() {
                 }
               />
               <Route
+                path="docs/comments"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <DocsCommentsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="navigation"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <NavigationSettingsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="code"
                 element={
                   <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
@@ -443,6 +563,55 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
                     <GancioPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="services/jitsi"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <JitsiMeetPage />
+                  </ProtectedRoute>
+                }
+              />
+              {/* SMS Campaign Routes */}
+              <Route
+                path="sms/setup"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <SmsSetupPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="sms"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <SmsDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="sms/contacts"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <SmsContactsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="sms/campaigns"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <SmsCampaignsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="sms/conversations"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <SmsConversationsPage />
                   </ProtectedRoute>
                 }
               />
@@ -567,7 +736,15 @@ export default function App() {
                 }
               />
               <Route
-                path="media/gallery-ads"
+                path="payments/ads/analytics"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <AdAnalyticsDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="payments/ads"
                 element={
                   <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
                     <GalleryAdsPage />
@@ -579,6 +756,14 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
                     <PaymentsDashboardPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="payments/plans"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <PlansPage />
                   </ProtectedRoute>
                 }
               />
@@ -603,6 +788,14 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
                     <PaymentDonationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="payments/donation-pages"
+                element={
+                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                    <DonationPagesPage />
                   </ProtectedRoute>
                 }
               />

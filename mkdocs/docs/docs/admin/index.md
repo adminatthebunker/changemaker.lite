@@ -1,22 +1,89 @@
 ---
-title: Administration
-description: Admin guide for managing users, settings, and platform operations.
+title: Admin Guide
+description: Day-to-day administration of users, campaigns, content, maps, media, and platform services.
 icon: material/shield-account
 ---
 
-# Administration
+# Admin Guide
 
-This section covers day-to-day administration of the Changemaker Lite platform.
+The admin panel at `/app` is your command center for managing the entire platform. Use the sidebar to navigate between modules, or press **Ctrl+K** to open the command palette for quick access to any page, setting, or action.
 
-!!! warning "Under Construction"
-    Detailed admin documentation is being written. Check back soon.
+---
 
-## Topics
+## Sections
 
-- **User Management** — create, edit, and deactivate user accounts
-- **Roles & Permissions** — SUPER_ADMIN, INFLUENCE_ADMIN, MAP_ADMIN, USER, TEMP
-- **Site Settings** — configure site name, contact info, and feature flags
-- **Email Templates** — manage reusable email templates
-- **Newsletter Sync** — Listmonk integration for subscriber management
-- **Email Queue** — monitor and manage the BullMQ advocacy email queue
-- **Landing Pages** — create and publish pages with the GrapesJS editor
+<div class="grid cards" markdown>
+
+-   :material-view-dashboard:{ .lg .middle } **[Dashboard](dashboard.md)**
+
+    ---
+
+    Live overview of platform activity, upcoming shifts, email stats, and service health.
+
+-   :material-account-group:{ .lg .middle } **[People & Access](people-access.md)**
+
+    ---
+
+    User management, roles, the People CRM, and contact merging.
+
+-   :material-email-fast:{ .lg .middle } **[Advocacy](advocacy/index.md)**
+
+    ---
+
+    Campaigns, response moderation, representative lookup, and email queue monitoring.
+
+-   :material-bullhorn:{ .lg .middle } **[Broadcast](broadcast/index.md)**
+
+    ---
+
+    Newsletter sync, email templates, and SMS campaigns.
+
+-   :material-web:{ .lg .middle } **[Web Content](web/index.md)**
+
+    ---
+
+    Landing pages, homepage, navigation menu, and documentation management.
+
+-   :material-map-marker-multiple:{ .lg .middle } **[Map & Canvassing](map/index.md)**
+
+    ---
+
+    Locations, areas, shifts, canvassing dashboard, data quality, and map settings.
+
+-   :material-play-box-multiple:{ .lg .middle } **[Media](media/index.md)**
+
+    ---
+
+    Video/photo library, analytics, playlists, comment moderation, and gallery ads.
+
+-   :material-credit-card:{ .lg .middle } **[Payments](payments/index.md)**
+
+    ---
+
+    Products, donations, subscription plans, and Stripe configuration.
+
+-   :material-server-network:{ .lg .middle } **[Services](services/index.md)**
+
+    ---
+
+    Tunnel management, monitoring, and third-party integrations.
+
+-   :material-cog:{ .lg .middle } **[Settings](settings.md)**
+
+    ---
+
+    Organization branding, theme colors, email config, feature toggles, and notifications.
+
+</div>
+
+---
+
+## Roles Reference
+
+| Role | Access Level |
+|------|-------------|
+| `SUPER_ADMIN` | Full platform access |
+| `INFLUENCE_ADMIN` | Campaigns, responses, email queue |
+| `MAP_ADMIN` | Locations, areas, shifts, canvassing |
+| `USER` | Volunteer portal only |
+| `TEMP` | Limited volunteer access (auto-created) |

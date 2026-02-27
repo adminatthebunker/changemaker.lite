@@ -3,6 +3,9 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { AppError } from '../../middleware/error-handler';
 import { getPrimaryRole } from '../../utils/roles';
+import { userProvisioningService } from '../../services/user-provisioning/provisioning.service';
+import { logger } from '../../utils/logger';
+import type { CMUser } from '../../services/user-provisioning/provisioner.interface';
 import type { CreateUserInput, UpdateUserInput, ListUsersInput } from './users.schemas';
 
 const userSelect = {
@@ -101,6 +104,23 @@ export const usersService = {
       select: userSelect,
     });
 
+    // Fire-and-forget: auto-link to existing Contact with matching email
+    prisma.contact.findFirst({
+      where: { email: { equals: data.email, mode: 'insensitive' }, userId: null, mergedIntoId: null },
+    }).then(async (existingContact) => {
+      if (existingContact) {
+        await prisma.contact.update({ where: { id: existingContact.id }, data: { userId: user.id } });
+        logger.info(`Auto-linked contact ${existingContact.id} to new user ${user.id}`);
+      }
+    }).catch(err => {
+      logger.warn('Auto-link contact on user creation failed:', err);
+    });
+
+    // Fire-and-forget: provision to eager services
+    userProvisioningService.onUserCreated(toCMUser(user)).catch(err => {
+      logger.warn('User provisioning hook (create) failed:', err);
+    });
+
     return user;
   },
 
@@ -151,6 +171,11 @@ export const usersService = {
       await prisma.refreshToken.deleteMany({ where: { userId: id } });
     }
 
+    // Fire-and-forget: sync changes to provisioned services
+    userProvisioningService.onUserUpdated(toCMUser(user), data).catch(err => {
+      logger.warn('User provisioning hook (update) failed:', err);
+    });
+
     return user;
   },
 
@@ -160,6 +185,28 @@ export const usersService = {
       throw new AppError(404, 'User not found', 'USER_NOT_FOUND');
     }
 
+    // Fire-and-forget: deactivate in provisioned services BEFORE deleting
+    const cmUser = toCMUser(existing as any);
+    userProvisioningService.onUserDeactivated(cmUser).catch(err => {
+      logger.warn('User provisioning hook (delete) failed:', err);
+    });
+
     await prisma.user.delete({ where: { id } });
   },
 };
+
+/** Convert a Prisma User (or select result) to the CMUser shape needed by provisioners */
+function toCMUser(user: {
+  id: string; email: string; name: string | null; role: string;
+  roles: unknown; status: string; permissions: unknown;
+}): CMUser {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    roles: user.roles,
+    status: user.status,
+    permissions: user.permissions as Record<string, unknown> | null,
+  };
+}

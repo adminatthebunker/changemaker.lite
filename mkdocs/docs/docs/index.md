@@ -28,7 +28,7 @@ Welcome to the Changemaker Lite documentation. Whether you're a campaign volunte
 
     Campaigns, email advocacy, response walls, map locations, landing pages, and media.
 
-    [:octicons-arrow-right-24: Feature Guides](features/index.md)
+    [:octicons-arrow-right-24: Feature Guides](getting-started/features.md)
 
 -   :material-shield-account:{ .lg .middle } **Administration**
 

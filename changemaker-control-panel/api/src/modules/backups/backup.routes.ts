@@ -12,7 +12,7 @@ router.use(authenticate);
 // ─── Cross-Instance Backup Endpoints ────────────────────────────────
 
 // List all backups (cross-instance)
-router.get('/', async (req: Request, res: Response) => {
+router.get('/', requireRole('SUPER_ADMIN', 'OPERATOR'), async (req: Request, res: Response) => {
   const { instanceId, page, limit } = req.query;
   const pageNum = Math.max(1, parseInt(page as string, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(limit as string, 10) || 50));

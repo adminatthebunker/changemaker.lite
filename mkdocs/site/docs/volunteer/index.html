@@ -7,7 +7,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Guide for volunteers using the canvassing and shift signup features.">
+        <meta name="description" content="Getting started as a volunteer — shifts, canvassing, social connections, and achievements.">
       
       
         <meta name="author" content="Bunker Operations">
@@ -16,17 +16,17 @@
         <link rel="canonical" href="https://bnkserve.org/docs/volunteer/">
       
       
-        <link rel="prev" href="../admin/">
+        <link rel="prev" href="../user-guide/profile/">
       
       
-        <link rel="next" href="../deployment/">
+        <link rel="next" href="canvassing/">
       
       
         
       
       
       <link rel="icon" href="../../assets/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.2">
     
     
       
@@ -60,7 +60,11 @@
     
       <link rel="stylesheet" href="../../stylesheets/home.css">
     
+      <link rel="stylesheet" href="../../stylesheets/docs-comments.css">
+    
       <link rel="stylesheet" href="../../assets/css/video-player.css">
+    
+      <link rel="stylesheet" href="../../assets/css/image-gallery.css">
     
       <link rel="stylesheet" href="../../assets/css/payment-widgets.css">
     
@@ -134,7 +138,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Volunteer Guide - Changemaker Lite" />
-<meta property="og:description" content="Guide for volunteers using the canvassing and shift signup features." />
+<meta property="og:description" content="Getting started as a volunteer — shifts, canvassing, social connections, and achievements." />
 <meta property="og:image" content="https://bnkserve.org/assets/images/social/docs/volunteer/index.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -142,7 +146,7 @@
 <meta property="og:url" content="https://bnkserve.org/docs/volunteer/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="Volunteer Guide - Changemaker Lite" />
-<meta property="twitter:description" content="Guide for volunteers using the canvassing and shift signup features." />
+<meta property="twitter:description" content="Getting started as a volunteer — shifts, canvassing, social connections, and achievements." />
 <meta property="twitter:image" content="https://bnkserve.org/assets/images/social/docs/volunteer/index.png" />
 </head>
   
@@ -179,43 +183,63 @@
               </button>
             
             
-<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
 <nav class="cm-header-nav" role="navigation" aria-label="Application">
-  <div class="cm-header-nav__inner">
-    <a href="#" data-path="/campaigns" class="cm-header-nav__link">
-      <span class="material-icons">campaign</span>
-      <span class="cm-header-nav__label">Campaigns</span>
-    </a>
-    <a href="#" data-path="/map" class="cm-header-nav__link">
-      <span class="material-icons">map</span>
-      <span class="cm-header-nav__label">Map</span>
-    </a>
-    <a href="#" data-path="/shifts" class="cm-header-nav__link">
-      <span class="material-icons">groups</span>
-      <span class="cm-header-nav__label">Volunteer</span>
-    </a>
-    <a href="#" data-path="/gallery" class="cm-header-nav__link">
-      <span class="material-icons">play_circle</span>
-      <span class="cm-header-nav__label">Gallery</span>
-    </a>
-    <a href="#" data-path="/responses" class="cm-header-nav__link">
-      <span class="material-icons">forum</span>
-      <span class="cm-header-nav__label">Responses</span>
-    </a>
-    <a href="#" data-path="/donate" class="cm-header-nav__link">
-      <span class="material-icons">favorite</span>
-      <span class="cm-header-nav__label">Donate</span>
-    </a>
-    <a href="#" data-path="/login" class="cm-header-nav__link">
-      <span class="material-icons">login</span>
-      <span class="cm-header-nav__label">Sign In</span>
+  <div class="cm-header-nav__brand">
+    <a href="#" data-path="/home" class="cm-header-nav__brand-link">
+      <span class="cm-header-nav__brand-text">Changemaker Lite</span>
     </a>
   </div>
+  <div class="cm-header-nav__links">
+    <div class="cm-header-nav__links-inner">
+      <a href="#" data-path="/" class="cm-header-nav__link" data-nav-id="home" target="_blank" rel="noopener noreferrer"><span class="material-icons-outlined">home</span><span class="cm-header-nav__label">Home</span></a>
+      <a href="#" data-path="/campaigns" class="cm-header-nav__link" data-nav-id="campaigns"><span class="material-icons-outlined">send</span><span class="cm-header-nav__label">Campaigns</span></a>
+      <a href="#" data-path="/map" class="cm-header-nav__link" data-nav-id="map"><span class="material-icons-outlined">place</span><span class="cm-header-nav__label">Map</span></a>
+      <a href="#" data-path="/shifts" class="cm-header-nav__link" data-nav-id="shifts"><span class="material-icons-outlined">event</span><span class="cm-header-nav__label">Shifts</span></a>
+      <a href="#" data-path="/events" class="cm-header-nav__link" data-nav-id="events" target="_blank" rel="noopener noreferrer"><span class="material-icons-outlined">event</span><span class="cm-header-nav__label">Events</span></a>
+      <a href="#" data-path="/gallery" class="cm-header-nav__link" data-nav-id="gallery"><span class="material-icons-outlined">play_circle</span><span class="cm-header-nav__label">Gallery</span></a>
+      <a href="#" data-path="/pricing" class="cm-header-nav__link" data-nav-id="pricing"><span class="material-icons-outlined">attach_money</span><span class="cm-header-nav__label">Pricing</span></a>
+      <a href="#" data-path="/shop" class="cm-header-nav__link" data-nav-id="shop"><span class="material-icons-outlined">shopping_bag</span><span class="cm-header-nav__label">Shop</span></a>
+      <a href="#" data-path="/donate" class="cm-header-nav__link" data-nav-id="donate"><span class="material-icons-outlined">favorite_border</span><span class="cm-header-nav__label">Donate</span></a>
+      <a href="/" class="cm-header-nav__link" data-nav-id="landing"><span class="material-icons-outlined">language</span><span class="cm-header-nav__label">Website</span></a>
+      <a href="/docs/" class="cm-header-nav__link" data-nav-id="docs"><span class="material-icons-outlined">menu_book</span><span class="cm-header-nav__label">Docs</span></a>
+      <a href="#" data-path="/app" class="cm-header-nav__link">
+        <span class="material-icons-outlined">dashboard</span>
+        <span class="cm-header-nav__label">Admin</span>
+      </a>
+    </div>
+    <button class="cm-header-nav__hamburger" aria-label="Open navigation menu">
+      <span class="material-icons-outlined">menu</span>
+    </button>
+  </div>
 </nav>
+<div class="cm-header-nav__mobile-drawer" id="cm-mobile-drawer">
+  <div class="cm-header-nav__mobile-header">
+    <span class="cm-header-nav__brand-text">Changemaker Lite</span>
+    <button class="cm-header-nav__mobile-close" aria-label="Close navigation menu">
+      <span class="material-icons-outlined">close</span>
+    </button>
+  </div>
+  <div class="cm-header-nav__mobile-links">
+    <a href="#" data-path="/" class="cm-header-nav__mobile-link" data-nav-id="home" target="_blank" rel="noopener noreferrer"><span class="material-icons-outlined">home</span><span>Home</span></a>
+    <a href="#" data-path="/campaigns" class="cm-header-nav__mobile-link" data-nav-id="campaigns"><span class="material-icons-outlined">send</span><span>Campaigns</span></a>
+    <a href="#" data-path="/map" class="cm-header-nav__mobile-link" data-nav-id="map"><span class="material-icons-outlined">place</span><span>Map</span></a>
+    <a href="#" data-path="/shifts" class="cm-header-nav__mobile-link" data-nav-id="shifts"><span class="material-icons-outlined">event</span><span>Shifts</span></a>
+    <a href="#" data-path="/events" class="cm-header-nav__mobile-link" data-nav-id="events" target="_blank" rel="noopener noreferrer"><span class="material-icons-outlined">event</span><span>Events</span></a>
+    <a href="#" data-path="/gallery" class="cm-header-nav__mobile-link" data-nav-id="gallery"><span class="material-icons-outlined">play_circle</span><span>Gallery</span></a>
+    <a href="#" data-path="/pricing" class="cm-header-nav__mobile-link" data-nav-id="pricing"><span class="material-icons-outlined">attach_money</span><span>Pricing</span></a>
+    <a href="#" data-path="/shop" class="cm-header-nav__mobile-link" data-nav-id="shop"><span class="material-icons-outlined">shopping_bag</span><span>Shop</span></a>
+    <a href="#" data-path="/donate" class="cm-header-nav__mobile-link" data-nav-id="donate"><span class="material-icons-outlined">favorite_border</span><span>Donate</span></a>
+    <a href="/" class="cm-header-nav__mobile-link" data-nav-id="landing"><span class="material-icons-outlined">language</span><span>Website</span></a>
+    <a href="/docs/" class="cm-header-nav__mobile-link" data-nav-id="docs"><span class="material-icons-outlined">menu_book</span><span>Docs</span></a>
+    <a href="#" data-path="/app" class="cm-header-nav__mobile-link">
+      <span class="material-icons-outlined">dashboard</span>
+      <span>Admin</span>
+    </a>
+  </div>
+</div>
+<div class="cm-header-nav__mobile-overlay" id="cm-mobile-overlay"></div>
 <script>
-// Resolve nav link hrefs based on the current browser hostname.
-// localhost → http://localhost:{ADMIN_PORT}
-// subdomain.example.org → {proto}://app.example.org
 (function() {
   var h = location.hostname;
   var base;
@@ -227,76 +251,188 @@
     else { parts.unshift('app'); }
     base = location.protocol + '//' + parts.join('.');
   }
-  var links = document.querySelectorAll('.cm-header-nav__link[data-path]');
+  var links = document.querySelectorAll('[data-path]');
   for (var i = 0; i < links.length; i++) {
     links[i].setAttribute('href', base + links[i].getAttribute('data-path'));
   }
+  // Highlight active nav link based on current path
+  var path = location.pathname;
+  var activeLink = null;
+  if (path.indexOf('/docs') === 0) activeLink = 'docs';
+  document.querySelectorAll('.cm-header-nav__link[data-nav-id], .cm-header-nav__mobile-link[data-nav-id]').forEach(function(el) {
+    if (el.getAttribute('data-nav-id') === activeLink) {
+      el.classList.add('cm-header-nav__link--active');
+    }
+  });
+  // Hamburger toggle
+  var hamburger = document.querySelector('.cm-header-nav__hamburger');
+  var drawer = document.getElementById('cm-mobile-drawer');
+  var overlay = document.getElementById('cm-mobile-overlay');
+  var closeBtn = document.querySelector('.cm-header-nav__mobile-close');
+  function openDrawer() { drawer.classList.add('open'); overlay.classList.add('open'); }
+  function closeDrawer() { drawer.classList.remove('open'); overlay.classList.remove('open'); }
+  if (hamburger) hamburger.addEventListener('click', openDrawer);
+  if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
+  if (overlay) overlay.addEventListener('click', closeDrawer);
 })();
 </script>
 <style>
-/* Override MkDocs Material announce bar container */
 .md-banner {
-  background: #6f42c1 !important;
+  background: linear-gradient(135deg, #005a9c 0%, #007acc 100%) !important;
   color: #ffffff !important;
+  padding: 0 !important;
 }
-/* Hide the dismiss (X) button that Material adds for announce.dismiss */
 .md-banner__button {
   display: none !important;
 }
 .cm-header-nav {
-  background: #6f42c1;
-  min-height: 40px;
+  background: linear-gradient(135deg, #005a9c 0%, #007acc 100%);
+  height: 56px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   padding: 0 24px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   z-index: 10;
+  box-sizing: border-box;
 }
-.cm-header-nav__inner {
+.cm-header-nav a {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+.cm-header-nav__brand-link {
   display: flex;
   align-items: center;
-  gap: 6px;
-  max-width: 1400px;
-  width: 100%;
-  justify-content: center;
-  flex-wrap: nowrap;
-  overflow-x: auto;
+  gap: 10px;
+  text-decoration: none !important;
+  color: #fff !important;
+}
+.cm-header-nav__brand-text {
+  font-size: 18px;
+  font-weight: 600;
+  color: #fff !important;
+}
+.cm-header-nav__links {
+  display: flex;
+  align-items: center;
+}
+.cm-header-nav__links-inner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 .cm-header-nav__link {
+  color: rgba(255, 255, 255, 0.85) !important;
+  text-decoration: none !important;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 16px;
-  color: #ffffff;
-  text-decoration: none;
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.12);
-  transition: background 0.15s, transform 0.1s;
+  font-size: 14px;
+  transition: color 0.2s, border-color 0.2s;
   white-space: nowrap;
-  line-height: 1;
+  padding-bottom: 2px;
+  border-bottom: 2px solid transparent;
 }
 .cm-header-nav__link:hover {
-  background: rgba(255,255,255,0.15);
-  color: #ffffff;
-  text-decoration: none;
-  transform: translateY(-1px);
+  color: #fff !important;
+  text-decoration: none !important;
 }
-.cm-header-nav__link:active {
-  transform: translateY(0);
+.cm-header-nav__link--active,
+.cm-header-nav__link--active:hover {
+  color: #fff !important;
+  font-weight: 600;
+  border-bottom-color: #fff;
 }
-.cm-header-nav__link .material-icons {
+.cm-header-nav__link .material-icons-outlined {
   font-size: 16px;
-  opacity: 0.9;
+}
+.cm-header-nav__hamburger {
+  display: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px 8px;
+  color: #fff;
+}
+.cm-header-nav__hamburger .material-icons-outlined {
+  font-size: 24px;
+}
+/* Mobile drawer */
+.cm-header-nav__mobile-drawer {
+  position: fixed;
+  top: 0;
+  right: -280px;
+  width: 280px;
+  height: 100vh;
+  background: #0d1b2a;
+  z-index: 10001;
+  transition: right 0.3s ease;
+  display: flex;
+  flex-direction: column;
+}
+.cm-header-nav__mobile-drawer.open {
+  right: 0;
+}
+.cm-header-nav__mobile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  background: #1b2838;
+}
+.cm-header-nav__mobile-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: rgba(255,255,255,0.85);
+  padding: 4px;
+}
+.cm-header-nav__mobile-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 0;
+}
+.cm-header-nav__mobile-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 24px;
+  color: rgba(255,255,255,0.85) !important;
+  text-decoration: none !important;
+  font-size: 15px;
+  border-radius: 4px;
+}
+.cm-header-nav__mobile-link:hover {
+  background: rgba(255,255,255,0.1);
+  color: #fff !important;
+  text-decoration: none !important;
+}
+.cm-header-nav__mobile-link--active {
+  color: #fff !important;
+  font-weight: 600;
+  background: rgba(255,255,255,0.1);
+}
+.cm-header-nav__mobile-link .material-icons-outlined {
+  font-size: 18px;
+}
+.cm-header-nav__mobile-overlay {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 10000;
+}
+.cm-header-nav__mobile-overlay.open {
+  display: block;
 }
 @media (max-width: 768px) {
-  .cm-header-nav { padding: 0 8px; }
-  .cm-header-nav__label { display: none; }
-  .cm-header-nav__link { padding: 8px 10px; }
-  .cm-header-nav__inner { gap: 4px; }
+  .cm-header-nav { padding: 0 16px; }
+  .cm-header-nav__links-inner { display: none; }
+  .cm-header-nav__hamburger { display: block; }
 }
 </style>
 
@@ -617,6 +753,8 @@
       
         
       
+        
+      
     
     
     
@@ -691,6 +829,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -749,62 +893,24 @@
           
         
       
-    
-    
-    
-      
-      
-    
-    
-      
-        
         
       
-    
-    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+        
       
         
-  
-  
-  
-    <a href="../features/" class="md-nav__link">
-      
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Feature Guides
-  
-
-    
-  </span>
-  
-  
-
-      
-        <span class="md-nav__icon md-icon"></span>
-      
-    </a>
-  
-
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
       
         
-          
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
         
       
     
@@ -832,7 +938,81 @@
   <span class="md-ellipsis">
     
   
-    Administration
+    Admin Guide
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../user-guide/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guide
   
 
     
@@ -865,6 +1045,14 @@
       
         
           
+        
+      
+        
+      
+        
+      
+        
+      
         
       
     
@@ -903,6 +1091,11 @@
 
             </a>
             
+              
+              <label class="md-nav__link md-nav__link--active" for="__nav_2_5" id="__nav_2_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
           </div>
         
         <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="true">
@@ -916,6 +1109,126 @@
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
             
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="canvassing/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 15a3 3 0 0 1 3 3 3 3 0 0 1-3 3 2.99 2.99 0 0 1-2.83-2H14v-2h1.17c.41-1.17 1.52-2 2.83-2m0 2a1 1 0 0 0-1 1 1 1 0 0 0 1 1 1 1 0 0 0 1-1 1 1 0 0 0-1-1m0-9a1.43 1.43 0 0 0 1.43-1.43 1.43 1.43 0 1 0-2.86 0A1.43 1.43 0 0 0 18 8m0-5.43a4 4 0 0 1 4 4C22 9.56 18 14 18 14s-4-4.44-4-7.43a4 4 0 0 1 4-4M8.83 17H10v2H8.83A2.99 2.99 0 0 1 6 21a3 3 0 0 1-3-3c0-1.31.83-2.42 2-2.83V14h2v1.17c.85.3 1.53.98 1.83 1.83M6 17a1 1 0 0 0-1 1 1 1 0 0 0 1 1 1 1 0 0 0 1-1 1 1 0 0 0-1-1M6 3a3 3 0 0 1 3 3c0 1.31-.83 2.42-2 2.83V10H5V8.83A2.99 2.99 0 0 1 3 6a3 3 0 0 1 3-3m0 2a1 1 0 0 0-1 1 1 1 0 0 0 1 1 1 1 0 0 0 1-1 1 1 0 0 0-1-1m5 14v-2h2v2zm-4-6H5v-2h2z"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+    Canvassing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="shifts/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 19H5V8h14m0-5h-1V1h-2v2H8V1H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2m-2.47 8.06L15.47 10l-4.88 4.88-2.12-2.12-1.06 1.06L10.59 17z"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+    Shifts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="social/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M15 14c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4m0-2a4 4 0 0 0 4-4 4 4 0 0 0-4-4 4 4 0 0 0-4 4 4 4 0 0 0 4 4M5 15l-.6-.5C2.4 12.6 1 11.4 1 9.9c0-1.2 1-2.2 2.2-2.2.7 0 1.4.3 1.8.8.4-.5 1.1-.8 1.8-.8C8 7.7 9 8.6 9 9.9c0 1.5-1.4 2.7-3.4 4.6z"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+    Social
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="achievements/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 2c-.9 0-2 1-2 2H8c0-1-1.1-2-2-2H2v9c0 1 1 2 2 2h2.2c.4 2 1.7 3.7 4.8 4v2.08C8 19.54 8 22 8 22h8s0-2.46-3-2.92V17c3.1-.3 4.4-2 4.8-4H20c1 0 2-1 2-2V2zM6 11H4V4h2zm14 0h-2V4h2z"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+    Achievements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
               
             
           </ul>
@@ -1216,6 +1529,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../phil/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Philosophy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -1345,10 +1686,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#3-open-the-volunteer-portal" class="md-nav__link">
+  <a href="#3-explore-the-volunteer-portal" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Open the Volunteer Portal
+        3. Explore the Volunteer Portal
       
     </span>
   </a>
@@ -1361,82 +1702,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#the-volunteer-map" class="md-nav__link">
+  <a href="#in-this-section" class="md-nav__link">
     <span class="md-ellipsis">
       
-        The Volunteer Map
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="The Volunteer Map">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#what-you-see" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        What You See
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#recording-a-visit" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Recording a Visit
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#tips-for-canvassing" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Tips for Canvassing
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#your-shifts" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Your Shifts
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#activity-log" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Activity Log
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#routes" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Routes
+        In This Section
       
     </span>
   </a>
@@ -1565,80 +1834,42 @@
 
 
 <h1 id="volunteer-guide">Volunteer Guide<a class="headerlink" href="#volunteer-guide" title="Permanent link">&para;</a></h1>
-<p>Welcome! This guide walks you through everything you need to know as a campaign volunteer — from signing up for your first shift to canvassing door-to-door with the GPS map.</p>
+<p>Welcome! This guide walks you through everything you need as a campaign volunteer.</p>
 <hr />
 <h2 id="getting-started">Getting Started<a class="headerlink" href="#getting-started" title="Permanent link">&para;</a></h2>
 <h3 id="1-sign-up-for-a-shift">1. Sign Up for a Shift<a class="headerlink" href="#1-sign-up-for-a-shift" title="Permanent link">&para;</a></h3>
-<p>Visit the <strong>Shifts</strong> page (your organizer will share the link, or find it at <code>/shifts</code>). Browse available time slots, pick one that works for you, and fill in your name and email. You'll receive a confirmation email with your login credentials.</p>
+<p>Visit the <strong>Shifts</strong> page (your organizer will share the link, or find it at <code>/shifts</code>). Browse available time slots, pick one that works, and fill in your name and email. You'll receive a confirmation email with login credentials.</p>
 <h3 id="2-log-in">2. Log In<a class="headerlink" href="#2-log-in" title="Permanent link">&para;</a></h3>
-<p>Go to the login page and sign in with the email and password from your confirmation. If you already have an account, just sign in normally.</p>
-<h3 id="3-open-the-volunteer-portal">3. Open the Volunteer Portal<a class="headerlink" href="#3-open-the-volunteer-portal" title="Permanent link">&para;</a></h3>
-<p>After logging in, you'll land on the <strong>volunteer map</strong> — a full-screen view of your assigned canvassing area. This is your home base.</p>
-<hr />
-<h2 id="the-volunteer-map">The Volunteer Map<a class="headerlink" href="#the-volunteer-map" title="Permanent link">&para;</a></h2>
-<p>The volunteer map is your main tool for canvassing. It shows all the addresses in your assigned area and tracks your position with GPS.</p>
-<h3 id="what-you-see">What You See<a class="headerlink" href="#what-you-see" title="Permanent link">&para;</a></h3>
+<p>Sign in with the email and password from your confirmation at the login page.</p>
+<h3 id="3-explore-the-volunteer-portal">3. Explore the Volunteer Portal<a class="headerlink" href="#3-explore-the-volunteer-portal" title="Permanent link">&para;</a></h3>
+<p>After logging in, you'll land on the volunteer portal. Use the bottom navigation to access:</p>
 <ul>
-<li><strong>Colored markers</strong> — each marker is an address. Colors indicate the outcome of the last visit (green = supportive, red = opposed, grey = not yet visited, etc.)</li>
-<li><strong>Clusters</strong> — when zoomed out, markers group together and show the number of addresses in that area. Tap a cluster to zoom in.</li>
-<li><strong>Blue dot</strong> — your current GPS position</li>
-<li><strong>Walking route</strong> — a suggested path through the addresses (dotted line)</li>
-</ul>
-<h3 id="recording-a-visit">Recording a Visit<a class="headerlink" href="#recording-a-visit" title="Permanent link">&para;</a></h3>
-<ol>
-<li><strong>Tap a marker</strong> to select an address</li>
-<li>A <strong>bottom panel</strong> slides up showing the address details</li>
-<li>Tap <strong>Record Visit</strong> to log what happened:<ul>
-<li><strong>Not Home</strong> — nobody answered</li>
-<li><strong>Supportive</strong> — positive interaction</li>
-<li><strong>Opposed</strong> — not supportive</li>
-<li><strong>Undecided</strong> — hasn't made up their mind</li>
-<li><strong>Moved</strong> — no longer lives there</li>
-<li><strong>Refused</strong> — declined to talk</li>
-</ul>
-</li>
-<li>Optionally add a <strong>note</strong> about the visit</li>
-<li>Tap <strong>Save</strong> — the marker color updates immediately</li>
-</ol>
-<h3 id="tips-for-canvassing">Tips for Canvassing<a class="headerlink" href="#tips-for-canvassing" title="Permanent link">&para;</a></h3>
-<ul>
-<li><strong>Start a session</strong> before you begin knocking on doors — this tracks your route and time</li>
-<li><strong>End your session</strong> when you're done for the day</li>
-<li>The map works offline for basic viewing, but you need a connection to save visits</li>
-<li>If GPS is inaccurate, you can manually tap the correct marker on the map</li>
+<li><strong>Map</strong> — your canvassing area with GPS tracking</li>
+<li><strong>Shifts</strong> — your upcoming and past shifts</li>
+<li><strong>Friends</strong> — social connections with other volunteers</li>
+<li><strong>Achievements</strong> — badges and leaderboards</li>
 </ul>
 <hr />
-<h2 id="your-shifts">Your Shifts<a class="headerlink" href="#your-shifts" title="Permanent link">&para;</a></h2>
-<p>Visit <strong>Shifts</strong> in the bottom navigation to see your upcoming and past shifts. Each shift shows:</p>
+<h2 id="in-this-section">In This Section<a class="headerlink" href="#in-this-section" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Date and time</li>
-<li>Assigned area (if linked)</li>
-<li>A button to open the canvass map for that area</li>
+<li><strong><a href="canvassing/">Canvassing</a></strong> — the GPS-guided canvass map, recording visits, and walking routes</li>
+<li><strong><a href="shifts/">Shifts</a></strong> — viewing your assigned shifts, activity log, and route history</li>
+<li><strong><a href="social/">Social</a></strong> — friend connections, activity feed, groups, profiles, and privacy settings</li>
+<li><strong><a href="achievements/">Achievements</a></strong> — unlockable badges, progress tracking, and competitive leaderboards</li>
 </ul>
-<hr />
-<h2 id="activity-log">Activity Log<a class="headerlink" href="#activity-log" title="Permanent link">&para;</a></h2>
-<p>The <strong>Activity</strong> tab shows your complete visit history:</p>
-<ul>
-<li><strong>Outcome breakdown</strong> — pie chart of your visit outcomes</li>
-<li><strong>Visit list</strong> — each visit with address, outcome, time, and any notes</li>
-<li><strong>Stats</strong> — total visits, addresses covered, and sessions completed</li>
-</ul>
-<hr />
-<h2 id="routes">Routes<a class="headerlink" href="#routes" title="Permanent link">&para;</a></h2>
-<p>The <strong>Routes</strong> tab shows your past canvassing routes on a map. This helps you see which areas you've covered and plan your next outing.</p>
 <hr />
 <h2 id="browsing-public-pages">Browsing Public Pages<a class="headerlink" href="#browsing-public-pages" title="Permanent link">&para;</a></h2>
-<p>Tap your name/avatar in the header and select <strong>Browse Site</strong> to visit the public pages — campaigns, the public map, and shift signups. This is useful for sharing links with friends or checking campaign progress.</p>
+<p>Tap your name/avatar in the header and select <strong>Browse Site</strong> to visit the public pages — campaigns, the public map, and shift signups.</p>
 <hr />
 <h2 id="faq">FAQ<a class="headerlink" href="#faq" title="Permanent link">&para;</a></h2>
 <p><strong>Q: I can't find my assigned area on the map.</strong>
-A: Make sure your shift has an area assigned. Check with your organizer if nothing appears.</p>
+A: Make sure your shift has an area assigned. Check with your organizer.</p>
 <p><strong>Q: My GPS isn't working.</strong>
-A: Make sure you've allowed location access in your browser. Try moving to a window or stepping outside for better signal.</p>
-<p><strong>Q: I accidentally recorded the wrong outcome.</strong>
-A: Visit the same address again and record the correct outcome. The most recent visit is what counts.</p>
+A: Allow location access in your browser. Try moving near a window for better signal.</p>
+<p><strong>Q: I recorded the wrong outcome.</strong>
+A: Visit the same address again and record the correct outcome. The most recent visit counts.</p>
 <p><strong>Q: How do I sign up for more shifts?</strong>
-A: Visit the public shifts page (ask your organizer for the link, or go to <code>/shifts</code>).</p>
+A: Visit the public shifts page at <code>/shifts</code>.</p>
 
 
 
@@ -1679,7 +1910,7 @@ A: Visit the public shifts page (ask your organizer for the link, or go to <code
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../admin/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Administration">
+          <a href="../user-guide/profile/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Your Profile">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -1689,20 +1920,20 @@ A: Visit the public shifts page (ask your organizer for the link, or go to <code
                 Previous
               </span>
               <div class="md-ellipsis">
-                Administration
+                Your Profile
               </div>
             </div>
           </a>
         
         
           
-          <a href="../deployment/" class="md-footer__link md-footer__link--next" aria-label="Next: Deployment">
+          <a href="canvassing/" class="md-footer__link md-footer__link--next" aria-label="Next: Canvassing">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Deployment
+                Canvassing
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -1775,7 +2006,15 @@ A: Visit the public shifts page (ask your organizer for the link, or go to <code
       
         <script src="../../assets/js/video-player.js"></script>
       
+        <script src="../../assets/js/image-gallery.js"></script>
+      
+        <script src="../../assets/js/gancio-events.js"></script>
+      
         <script src="../../assets/js/payment-widgets.js"></script>
+      
+        <script src="../../javascripts/ad-widgets.js"></script>
+      
+        <script src="../../javascripts/docs-comments.js"></script>
       
     
   </body>

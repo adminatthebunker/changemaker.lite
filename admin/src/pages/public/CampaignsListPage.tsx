@@ -36,16 +36,20 @@ import {
   EditOutlined,
   EnvironmentOutlined,
   BankOutlined,
-  CalendarOutlined,
+  ScheduleOutlined,
   PlayCircleOutlined,
 } from '@ant-design/icons';
 import axios from 'axios';
 import { useSettingsStore } from '@/stores/settings.store';
 import { useAuthStore } from '@/stores/auth.store';
+import { usePageAds } from '@/hooks/usePageAds';
+import AdBanner from '@/components/AdBanner';
 import AuthModal from '@/components/AuthModal';
 import type { Campaign, GovernmentLevel, Representative, RepresentativeLookupResponse } from '@/types/api';
 import { GOVERNMENT_LEVEL_COLORS, GOVERNMENT_LEVEL_LABELS } from '@/types/api';
 import { groupRepsByLevel, GOVERNMENT_LEVEL_DISPLAY_COLORS } from '@/utils/representatives';
+import { isTrending, isNew } from '@/utils/badges';
+import { usePostalCode } from '@/hooks/usePostalCode';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -60,14 +64,16 @@ export default function CampaignsListPage() {
   const { isAuthenticated } = useAuthStore();
   const navigate = useNavigate();
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const campaignListAds = usePageAds('campaigns_list');
 
   // Derive colors from theme tokens (set by PublicLayout from settings)
   const colorPrimary = token.colorPrimary;
   const colorBgContainer = token.colorBgContainer;
   const headerGradient = siteSettings?.publicHeaderGradient ?? `linear-gradient(135deg, ${colorPrimary} 0%, ${token.colorPrimaryBgHover} 100%)`;
 
-  // Rep lookup state
-  const [postalCode, setPostalCode] = useState('');
+  // Rep lookup state — persisted across pages
+  const { postalCode, setPostalCode } = usePostalCode();
+  const [postalCodeInput, setPostalCodeInput] = useState(postalCode);
   const [lookupLoading, setLookupLoading] = useState(false);
   const [representatives, setRepresentatives] = useState<Representative[] | null>(null);
   const [lookupLocation, setLookupLocation] = useState<{ city: string | null; province: string | null } | null>(null);
@@ -97,18 +103,20 @@ export default function CampaignsListPage() {
   };
 
   const handleLookup = async () => {
-    if (!postalCode.trim()) {
+    if (!postalCodeInput.trim()) {
       message.warning('Please enter your postal code');
       return;
     }
     setLookupLoading(true);
     try {
-      const code = postalCode.replace(/\s/g, '').toUpperCase();
+      const code = postalCodeInput.replace(/\s/g, '').toUpperCase();
       const { data } = await axios.get<RepresentativeLookupResponse>(
         `/api/representatives/by-postal/${code}`
       );
       setRepresentatives(data.representatives);
       setLookupLocation(data.location);
+      // Persist postal code on successful lookup
+      setPostalCode(code);
     } catch {
       message.error('Could not look up representatives for this postal code');
     } finally {
@@ -117,7 +125,7 @@ export default function CampaignsListPage() {
   };
 
   const navigateToCampaign = (slug: string) => {
-    const pc = postalCode.replace(/\s/g, '').toUpperCase();
+    const pc = postalCodeInput.replace(/\s/g, '').toUpperCase();
     navigate(`/campaign/${slug}?postalCode=${pc}`);
   };
 
@@ -266,8 +274,8 @@ export default function CampaignsListPage() {
           <div style={{ display: 'flex', gap: 12, flexDirection: !screens.sm ? 'column' : 'row' }}>
             <Input
               placeholder="e.g. T5K 2M5"
-              value={postalCode}
-              onChange={(e) => setPostalCode(e.target.value)}
+              value={postalCodeInput}
+              onChange={(e) => setPostalCodeInput(e.target.value)}
               onPressEnter={handleLookup}
               size="large"
               aria-label="Postal code"
@@ -405,6 +413,8 @@ export default function CampaignsListPage() {
         </div>
       ))}
 
+      <AdBanner ads={campaignListAds} placement="campaigns_list" />
+
       {/* Campaigns Grid */}
       <Title level={3} style={{ color: 'rgba(255,255,255,0.85)', textAlign: 'center', marginBottom: 8 }}>
         Active Campaigns
@@ -480,12 +490,14 @@ export default function CampaignsListPage() {
                         {campaign.description}
                       </Paragraph>
                     )}
-                    <div style={{ marginBottom: 8 }}>
+                    <div style={{ marginBottom: 8, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                       {campaign.targetGovernmentLevels.map((l: GovernmentLevel) => (
                         <Tag key={l} color={GOVERNMENT_LEVEL_COLORS[l]} style={{ fontSize: 11 }}>
                           {GOVERNMENT_LEVEL_LABELS[l]}
                         </Tag>
                       ))}
+                      {isTrending(campaign) && <Tag color="volcano" style={{ fontSize: 11 }}>Trending</Tag>}
+                      {isNew(campaign.createdAt) && <Tag color="cyan" style={{ fontSize: 11 }}>New</Tag>}
                     </div>
                     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
                       {campaign.showEmailCount && (
@@ -521,7 +533,7 @@ export default function CampaignsListPage() {
       {(() => {
         const links = [
           { to: '/map', icon: <EnvironmentOutlined />, label: 'Interactive Map', desc: 'Explore locations on the map', show: siteSettings?.enableMap !== false },
-          { to: '/shifts', icon: <CalendarOutlined />, label: 'Volunteer Shifts', desc: 'Sign up for upcoming events', show: siteSettings?.enableMap !== false },
+          { to: '/shifts', icon: <ScheduleOutlined />, label: 'Volunteer Shifts', desc: 'Sign up for upcoming events', show: siteSettings?.enableMap !== false },
           { to: '/gallery', icon: <PlayCircleOutlined />, label: 'Media Gallery', desc: 'Watch videos and media', show: siteSettings?.enableMediaFeatures !== false },
         ].filter(l => l.show);
         if (links.length === 0) return null;

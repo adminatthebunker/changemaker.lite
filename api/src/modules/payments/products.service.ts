@@ -4,15 +4,50 @@ import { env } from '../../config/env';
 import type { Prisma, OrderStatus, ProductType } from '@prisma/client';
 import { logger } from '../../utils/logger';
 
+/** Resolve media IDs to public-facing URLs on a product */
+function resolveMediaUrls<T extends { imageUrl: string | null; photoId: number | null; videoId: number | null; galleryPhotoIds: unknown }>(product: T) {
+  const photoIds = Array.isArray(product.galleryPhotoIds) ? product.galleryPhotoIds as number[] : null;
+
+  return {
+    ...product,
+    // Prefer gallery photo over external URL
+    resolvedImageUrl: product.photoId
+      ? `/media/public/photos/${product.photoId}/image?size=medium`
+      : product.imageUrl ?? null,
+    thumbnailUrl: product.photoId
+      ? `/media/public/photos/${product.photoId}/thumbnail`
+      : null,
+    // Promotional video
+    videoThumbnailUrl: product.videoId
+      ? `/media/videos/${product.videoId}/thumbnail`
+      : null,
+    videoStreamUrl: product.videoId
+      ? `/media/videos/${product.videoId}/stream`
+      : null,
+    // Gallery photo array
+    galleryImages: photoIds
+      ? photoIds.map((id: number) => ({
+          photoId: id,
+          thumbnailUrl: `/media/public/photos/${id}/thumbnail`,
+          imageUrl: `/media/public/photos/${id}/image?size=medium`,
+        }))
+      : null,
+  };
+}
+
 /** Map product type to gallery ad defaults */
-function productAdDefaults(product: { title: string; description: string | null; type: ProductType; slug: string; imageUrl: string | null; priceCAD: number }) {
+function productAdDefaults(product: { title: string; description: string | null; type: ProductType; slug: string; imageUrl: string | null; photoId: number | null; priceCAD: number }) {
   const priceStr = `$${(product.priceCAD / 100).toFixed(2)}`;
+  // Prefer gallery photo URL for ad image
+  const imagePath = product.photoId
+    ? `/media/public/photos/${product.photoId}/image?size=medium`
+    : product.imageUrl ?? null;
   const base = {
     title: product.title,
     subtitle: product.description
       ? product.description.slice(0, 120) + (product.description.length > 120 ? '...' : '')
       : null,
-    imagePath: product.imageUrl ?? null,
+    imagePath,
     variant: 'standard',
     visibility: 'everyone',
     isActive: false, // admin enables manually
@@ -57,10 +92,11 @@ export const productsService = {
   async listActive(type?: string) {
     const where: Prisma.ProductWhereInput = { isActive: true };
     if (type) where.type = type as Prisma.EnumProductTypeFilter['equals'];
-    return prisma.product.findMany({
+    const products = await prisma.product.findMany({
       where,
       orderBy: { createdAt: 'desc' },
     });
+    return products.map(resolveMediaUrls);
   },
 
   /** List all products (admin) */
@@ -86,13 +122,21 @@ export const productsService = {
     ]);
 
     return {
-      products,
+      products: products.map(resolveMediaUrls),
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   },
 
   async getById(id: string) {
-    return prisma.product.findUnique({ where: { id } });
+    const product = await prisma.product.findUnique({ where: { id } });
+    return product ? resolveMediaUrls(product) : null;
+  },
+
+  /** Get a single active product by slug (public detail page) */
+  async getBySlug(slug: string) {
+    const product = await prisma.product.findUnique({ where: { slug } });
+    if (!product || !product.isActive) return null;
+    return resolveMediaUrls(product);
   },
 
   async create(data: Prisma.ProductUncheckedCreateInput) {
@@ -113,7 +157,7 @@ export const productsService = {
       logger.warn(`Failed to auto-create gallery ad for product ${product.id}: ${err}`);
     }
 
-    return product;
+    return resolveMediaUrls(product);
   },
 
   async update(id: string, data: Prisma.ProductUncheckedUpdateInput) {
@@ -127,7 +171,13 @@ export const productsService = {
         const desc = typeof data.description === 'string' ? data.description : null;
         updates.subtitle = desc ? desc.slice(0, 120) + (desc.length > 120 ? '...' : '') : null;
       }
-      if (data.imageUrl !== undefined) updates.imagePath = data.imageUrl as string | null;
+      // Prefer photoId URL for ad image, fall back to imageUrl
+      if (data.photoId !== undefined || data.imageUrl !== undefined) {
+        const pid = data.photoId !== undefined ? data.photoId as number | null : product.photoId;
+        updates.imagePath = pid
+          ? `/media/public/photos/${pid}/image?size=medium`
+          : (data.imageUrl !== undefined ? data.imageUrl as string | null : product.imageUrl);
+      }
       if (data.isActive === false) updates.isActive = false;
       if (data.slug !== undefined) {
         // Update link URL for non-donation products
@@ -150,7 +200,7 @@ export const productsService = {
       logger.warn(`Failed to sync gallery ad for product ${id}: ${err}`);
     }
 
-    return product;
+    return resolveMediaUrls(product);
   },
 
   async delete(id: string) {

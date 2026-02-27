@@ -140,7 +140,8 @@ docker compose --profile monitoring up -d
 
 ## Next Steps
 
-- [Environment Variables](environment-variables.md) — complete `.env` reference with every configurable option
-- [Feature Guides](../features/index.md) — explore campaigns, map, and media
+- [Environment Variables](environment-variables.md) — complete `.env` reference
+- [First Steps](first-steps.md) — create your first campaign and add locations
+- [Features at a Glance](features.md) — visual overview of every module
+- [Admin Guide](../admin/index.md) — full administration reference
 - [Deployment](../deployment/index.md) — production setup with SSL and tunneling
-- [Architecture](../architecture/index.md) — understand the system design

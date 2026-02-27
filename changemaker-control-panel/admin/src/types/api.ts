@@ -17,8 +17,14 @@ export interface Instance {
   enableMonitoring: boolean;
   enableDevTools: boolean;
   enablePayments: boolean;
+  enableMeet: boolean;
+  enableSms: boolean;
+  enableSocial: boolean;
+  enablePeople: boolean;
+  jvbAdvertiseIp?: string;
   isRegistered: boolean;
   adminEmail: string;
+  pangolinEndpoint?: string;
   pangolinSiteId?: string;
   pangolinNewtId?: string;
   smtpHost?: string;
@@ -85,6 +91,10 @@ export interface DiscoveredInstance {
   enableMonitoring: boolean;
   enableDevTools: boolean;
   enablePayments: boolean;
+  enableMeet: boolean;
+  enableSms: boolean;
+  enableSocial: boolean;
+  enablePeople: boolean;
   emailTestMode: boolean;
   source: 'parent' | 'docker';
   isRunning: boolean;

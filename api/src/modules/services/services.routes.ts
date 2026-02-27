@@ -17,7 +17,7 @@ router.get(
   '/status',
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
-      const [nocodbOnline, n8nOnline, giteaOnline, mailhogOnline, miniqrOnline, excalidrawOnline, homepageOnline, vaultwardenOnline, rocketchatOnline, gancioOnline] = await Promise.all([
+      const [nocodbOnline, n8nOnline, giteaOnline, mailhogOnline, miniqrOnline, excalidrawOnline, homepageOnline, vaultwardenOnline, rocketchatOnline, gancioOnline, jitsiOnline] = await Promise.all([
         isServiceOnline(env.NOCODB_URL),
         isServiceOnline(env.N8N_URL),
         isServiceOnline(env.GITEA_URL),
@@ -28,6 +28,7 @@ router.get(
         isServiceOnline(env.VAULTWARDEN_URL),
         isServiceOnline(`${env.ROCKETCHAT_URL}/api/info`),
         isServiceOnline(env.GANCIO_URL),
+        isServiceOnline(env.JITSI_URL),
       ]);
 
       // Update Prometheus gauges
@@ -41,6 +42,7 @@ router.get(
       setServiceUp('vaultwarden', vaultwardenOnline);
       setServiceUp('rocketchat', rocketchatOnline);
       setServiceUp('gancio', gancioOnline);
+      setServiceUp('jitsi', jitsiOnline);
 
       res.json({
         nocodb: { online: nocodbOnline, url: env.NOCODB_URL },
@@ -53,6 +55,7 @@ router.get(
         vaultwarden: { online: vaultwardenOnline, url: env.VAULTWARDEN_URL },
         rocketchat: { online: rocketchatOnline, url: env.ROCKETCHAT_URL },
         gancio: { online: gancioOnline, url: env.GANCIO_URL },
+        jitsi: { online: jitsiOnline, url: env.JITSI_URL },
       });
     } catch (err) {
       logger.error('Failed to check services status', err);
@@ -89,10 +92,10 @@ router.get(
       mkdocsPort: env.MKDOCS_PORT,
       mkdocsSubdomain: 'docs',
       // Grafana (metrics visualization)
-      grafanaPort: 3001,
+      grafanaPort: env.GRAFANA_EMBED_PORT,
       grafanaSubdomain: 'grafana',
       // Alertmanager (alert routing)
-      alertmanagerPort: 9093,
+      alertmanagerPort: env.ALERTMANAGER_EMBED_PORT,
       alertmanagerSubdomain: 'alertmanager',
       // Homepage (service dashboard)
       homepagePort: env.HOMEPAGE_EMBED_PORT,
@@ -106,6 +109,9 @@ router.get(
       // Gancio (event management)
       gancioPort: env.GANCIO_EMBED_PORT,
       gancioSubdomain: 'events',
+      // Jitsi Meet (video conferencing)
+      jitsiPort: env.JITSI_EMBED_PORT,
+      jitsiSubdomain: 'meet',
     });
   },
 );

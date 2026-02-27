@@ -29,9 +29,22 @@ export const createPlanSchema = z.object({
   tier: z.number().int().min(0).optional(),
   displayOrder: z.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
+  coverPhoto: z.string().max(1000).nullable().optional(),
+  coverVideoId: z.number().int().positive().nullable().optional(),
+  richDescription: z.string().max(50000).nullable().optional(),
+  ctaText: z.string().max(200).nullable().optional(),
+  ctaSubtext: z.string().max(500).nullable().optional(),
+  highlightPlan: z.boolean().optional(),
 });
 
 export const updatePlanSchema = createPlanSchema.partial();
+
+export const listPlansSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  search: z.string().optional(),
+  isActive: z.enum(['true', 'false']).optional(),
+});
 
 // --- Subscribe ---
 
@@ -50,6 +63,9 @@ export const createProductSchema = z.object({
   type: z.enum(['DIGITAL', 'EVENT', 'DONATION']),
   isActive: z.boolean().optional(),
   imageUrl: z.string().url().nullable().optional().or(z.literal('')),
+  photoId: z.number().int().positive().nullable().optional(),
+  videoId: z.number().int().positive().nullable().optional(),
+  galleryPhotoIds: z.array(z.number().int().positive()).nullable().optional(),
   downloadUrl: z.string().max(1000).nullable().optional(),
   metadata: z.record(z.unknown()).nullable().optional(),
   maxPurchases: z.number().int().min(1).nullable().optional(),

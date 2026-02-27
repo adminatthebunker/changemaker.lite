@@ -5,6 +5,9 @@ import type { MenuProps } from 'antd';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import VolunteerFooterNav from '@/components/VolunteerFooterNav';
+import NotificationBell from '@/components/social/NotificationBell';
+import { buildHomeUrl } from '@/lib/service-url';
+import { useSSE } from '@/hooks/useSSE';
 
 const { Header, Content, Footer } = Layout;
 
@@ -12,6 +15,9 @@ export default function VolunteerLayout() {
   const navigate = useNavigate();
   const { user, logout } = useAuthStore();
   const { settings } = useSettingsStore();
+
+  // Initialize SSE connection for real-time notifications + online presence
+  useSSE();
 
   const orgName = settings?.organizationName ?? 'Changemaker Lite';
 
@@ -21,7 +27,7 @@ export default function VolunteerLayout() {
   };
 
   const userMenuItems: MenuProps['items'] = [
-    { key: 'home', icon: <HomeOutlined />, label: 'Home', onClick: () => window.open(`//${window.location.hostname}:4004`, '_blank') },
+    { key: 'home', icon: <HomeOutlined />, label: 'Home', onClick: () => window.open(buildHomeUrl(), '_blank') },
     { key: 'browse', icon: <GlobalOutlined />, label: 'Browse Site', onClick: () => navigate('/campaigns') },
     { type: 'divider' },
     { key: 'logout', icon: <LogoutOutlined />, label: 'Logout', onClick: handleLogout },
@@ -56,6 +62,7 @@ export default function VolunteerLayout() {
           <Typography.Text strong style={{ fontSize: 16, color: '#fff', flex: 1 }}>
             {orgName}
           </Typography.Text>
+          {settings?.enableSocial && <NotificationBell />}
           <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
             <Button type="text" size="small" icon={<UserOutlined style={{ color: '#fff' }} />}>
               <Typography.Text style={{ marginLeft: 4, color: '#fff', fontSize: 13 }}>

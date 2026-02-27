@@ -12,6 +12,7 @@ import { getAdminEmailsByRole, isNotificationEnabled } from '../../../services/n
 import { env } from '../../../config/env';
 import { rocketchatWebhookService } from '../../../services/rocketchat-webhook.service';
 import { listmonkEventSyncService } from '../../../services/listmonk-event-sync.service';
+import { achievementsService } from '../../social/achievements.service';
 import type {
   RecordVisitInput,
   BulkRecordVisitInput,
@@ -631,13 +632,29 @@ export const canvassService = {
         updateData.notes = address.notes ? `${prefix}\n${address.notes}` : prefix;
       }
 
-      await prisma.address.update({
+      const updatedAddress = await prisma.address.update({
         where: { id: data.addressId },
         data: updateData,
+        include: { location: { select: { address: true } } },
       });
+
+      // Sync support level change to Listmonk (fire-and-forget)
+      if (updatedAddress.email) {
+        const name = [updatedAddress.firstName, updatedAddress.lastName].filter(Boolean).join(' ');
+        listmonkEventSyncService.onAddressUpdated({
+          email: updatedAddress.email,
+          name,
+          supportLevel: updatedAddress.supportLevel,
+          sign: updatedAddress.sign,
+          address: updatedAddress.location.address,
+        }).catch(() => {});
+      }
     }
 
     recordCanvassVisit(data.outcome);
+
+    // Achievement check (fire-and-forget)
+    achievementsService.checkAndUnlock(userId, ['canvass']).catch(() => {});
 
     // Notification: sign request alert for admins
     if (data.signRequested) {

@@ -98,11 +98,50 @@ async function main() {
         smtpActiveProvider: isMailhog ? 'mailhog' : 'production',
         emailTestMode: env.EMAIL_TEST_MODE === 'true',
         testEmailRecipient: env.TEST_EMAIL_RECIPIENT,
+        navConfig: {
+          items: [
+            { id: 'home', label: 'Home', path: '/', icon: 'HomeOutlined', enabled: true, order: 0, type: 'builtin', external: true },
+            { id: 'campaigns', label: 'Campaigns', path: '/campaigns', icon: 'SendOutlined', enabled: true, order: 1, type: 'builtin', featureFlag: 'enableInfluence' },
+            { id: 'map', label: 'Map', path: '/map', icon: 'EnvironmentOutlined', enabled: true, order: 2, type: 'builtin', featureFlag: 'enableMap' },
+            { id: 'shifts', label: 'Shifts', path: '/shifts', icon: 'CalendarOutlined', enabled: true, order: 3, type: 'builtin', featureFlag: 'enableMap' },
+            { id: 'events', label: 'Events', path: '/events', icon: 'CalendarOutlined', enabled: true, order: 4, type: 'builtin', featureFlag: 'enableEvents', external: true },
+            { id: 'gallery', label: 'Gallery', path: '/gallery', icon: 'PlayCircleOutlined', enabled: true, order: 5, type: 'builtin', featureFlag: 'enableMediaFeatures' },
+            { id: 'pricing', label: 'Pricing', path: '/pricing', icon: 'DollarOutlined', enabled: true, order: 6, type: 'builtin', featureFlag: 'enablePayments' },
+            { id: 'shop', label: 'Shop', path: '/shop', icon: 'ShoppingOutlined', enabled: true, order: 7, type: 'builtin', featureFlag: 'enablePayments' },
+            { id: 'donate', label: 'Donate', path: '/donate', icon: 'HeartOutlined', enabled: true, order: 8, type: 'builtin', featureFlag: 'enablePayments' },
+            { id: 'landing', label: 'Website', path: '$landing', icon: 'GlobalOutlined', enabled: false, order: 9, type: 'builtin', external: true },
+            { id: 'docs', label: 'Docs', path: '$docs', icon: 'BookOutlined', enabled: false, order: 10, type: 'builtin', external: true },
+          ],
+        },
       },
     });
-    console.log('Created SiteSettings with SMTP config from .env');
+    console.log('Created SiteSettings with SMTP config + navConfig from .env');
   } else {
     console.log('SiteSettings already exists, skipping SMTP seeding');
+
+    // Seed navConfig if null (existing installations)
+    if (!existingSettings.navConfig) {
+      const defaultNavConfig = {
+        items: [
+          { id: 'home', label: 'Home', path: '/', icon: 'HomeOutlined', enabled: true, order: 0, type: 'builtin', external: true },
+          { id: 'campaigns', label: 'Campaigns', path: '/campaigns', icon: 'SendOutlined', enabled: true, order: 1, type: 'builtin', featureFlag: 'enableInfluence' },
+          { id: 'map', label: 'Map', path: '/map', icon: 'EnvironmentOutlined', enabled: true, order: 2, type: 'builtin', featureFlag: 'enableMap' },
+          { id: 'shifts', label: 'Shifts', path: '/shifts', icon: 'CalendarOutlined', enabled: true, order: 3, type: 'builtin', featureFlag: 'enableMap' },
+          { id: 'events', label: 'Events', path: '/events', icon: 'CalendarOutlined', enabled: true, order: 4, type: 'builtin', featureFlag: 'enableEvents', external: true },
+          { id: 'gallery', label: 'Gallery', path: '/gallery', icon: 'PlayCircleOutlined', enabled: true, order: 5, type: 'builtin', featureFlag: 'enableMediaFeatures' },
+          { id: 'pricing', label: 'Pricing', path: '/pricing', icon: 'DollarOutlined', enabled: true, order: 6, type: 'builtin', featureFlag: 'enablePayments' },
+          { id: 'shop', label: 'Shop', path: '/shop', icon: 'ShoppingOutlined', enabled: true, order: 7, type: 'builtin', featureFlag: 'enablePayments' },
+          { id: 'donate', label: 'Donate', path: '/donate', icon: 'HeartOutlined', enabled: true, order: 8, type: 'builtin', featureFlag: 'enablePayments' },
+          { id: 'landing', label: 'Website', path: '$landing', icon: 'GlobalOutlined', enabled: false, order: 9, type: 'builtin', external: true },
+          { id: 'docs', label: 'Docs', path: '$docs', icon: 'BookOutlined', enabled: false, order: 10, type: 'builtin', external: true },
+        ],
+      };
+      await prisma.siteSettings.update({
+        where: { id: existingSettings.id },
+        data: { navConfig: defaultNavConfig },
+      });
+      console.log('Seeded default navConfig on existing SiteSettings');
+    }
   }
 
   // Create default page blocks for landing page builder
@@ -343,6 +382,67 @@ async function main() {
         theme: 'dark',
         tags: '',
         title: 'Upcoming Events',
+      },
+    },
+    {
+      id: 'default-photo',
+      type: 'photo',
+      label: 'Photo',
+      category: 'Media',
+      sortOrder: 14,
+      schema: {
+        photoId: { type: 'number', label: 'Photo ID', required: true },
+        size: { type: 'select', label: 'Size', options: ['thumb', 'medium', 'large'], default: 'large' },
+        caption: { type: 'string', label: 'Caption' },
+        linkToGallery: { type: 'boolean', label: 'Link to Gallery', default: true },
+        alignment: { type: 'select', label: 'Alignment', options: ['left', 'center', 'right'], default: 'center' },
+        maxWidth: { type: 'string', label: 'Max Width', default: '100%' },
+      },
+      defaults: {
+        photoId: null,
+        size: 'large',
+        caption: '',
+        linkToGallery: true,
+        alignment: 'center',
+        maxWidth: '100%',
+      },
+    },
+    {
+      id: 'default-photo-card',
+      type: 'photo-card',
+      label: 'Photo Card',
+      category: 'Media',
+      sortOrder: 15,
+      schema: {
+        photoId: { type: 'number', label: 'Photo ID', required: true },
+        title: { type: 'string', label: 'Title' },
+        description: { type: 'string', label: 'Description' },
+        showMetadata: { type: 'boolean', label: 'Show Metadata (format, dimensions)', default: true },
+      },
+      defaults: {
+        photoId: null,
+        title: '',
+        description: '',
+        showMetadata: true,
+      },
+    },
+    {
+      id: 'default-photo-album',
+      type: 'photo-album',
+      label: 'Photo Album',
+      category: 'Media',
+      sortOrder: 16,
+      schema: {
+        albumId: { type: 'number', label: 'Album ID', required: true },
+        columns: { type: 'select', label: 'Columns', options: ['2', '3', '4'], default: '3' },
+        maxPhotos: { type: 'number', label: 'Max Photos', default: 12 },
+        showTitle: { type: 'boolean', label: 'Show Album Title', default: true },
+      },
+      defaults: {
+        albumId: null,
+        columns: '3',
+        maxPhotos: 12,
+        showTitle: true,
       },
     },
   ];
@@ -648,6 +748,38 @@ async function seedEmailTemplates(admin: { id: string; email: string }) {
         { key: 'SIGNUP_URL', label: 'Signup URL', description: 'URL to browse available shifts', isRequired: true, isConditional: false, sampleValue: 'https://app.cmlite.org/shifts', sortOrder: 5 },
       ],
     },
+    {
+      key: 'volunteer-shift-thank-you',
+      name: 'Volunteer: Post-Shift Thank You',
+      description: 'Thank-you email sent to a volunteer 2 hours after their shift ends',
+      category: EmailTemplateCategory.MAP,
+      subjectLine: 'Thank you for volunteering — {{SHIFT_TITLE}}',
+      isSystem: true,
+      variables: [
+        { key: 'ORGANIZATION_NAME', label: 'Organization Name', description: 'Name of the organization', isRequired: true, isConditional: false, sampleValue: 'Changemaker Lite', sortOrder: 0 },
+        { key: 'VOLUNTEER_NAME', label: 'Volunteer Name', description: 'Name of the volunteer', isRequired: true, isConditional: false, sampleValue: 'Jane Doe', sortOrder: 1 },
+        { key: 'SHIFT_TITLE', label: 'Shift Title', description: 'Title of the shift', isRequired: true, isConditional: false, sampleValue: 'Weekend Canvassing - Downtown', sortOrder: 2 },
+        { key: 'SHIFT_DATE', label: 'Shift Date', description: 'Date of the shift', isRequired: true, isConditional: false, sampleValue: 'Saturday, February 22, 2026', sortOrder: 3 },
+        { key: 'SHIFT_TIME', label: 'Shift Time', description: 'Time range of the shift', isRequired: true, isConditional: false, sampleValue: '10:00 AM — 2:00 PM', sortOrder: 4 },
+        { key: 'SHIFT_LOCATION', label: 'Shift Location', description: 'Meeting location for the shift', isRequired: false, isConditional: true, sampleValue: 'City Hall', sortOrder: 5 },
+        { key: 'SIGNUP_URL', label: 'Signup URL', description: 'URL to browse upcoming shifts', isRequired: true, isConditional: false, sampleValue: 'https://app.cmlite.org/shifts', sortOrder: 6 },
+      ],
+    },
+    {
+      key: 'volunteer-reengagement',
+      name: 'Volunteer: Re-Engagement',
+      description: 'Re-engagement email sent to volunteers who have been inactive for a configurable period',
+      category: EmailTemplateCategory.MAP,
+      subjectLine: 'We miss you — {{ORGANIZATION_NAME}}',
+      isSystem: true,
+      variables: [
+        { key: 'ORGANIZATION_NAME', label: 'Organization Name', description: 'Name of the organization', isRequired: true, isConditional: false, sampleValue: 'Changemaker Lite', sortOrder: 0 },
+        { key: 'VOLUNTEER_NAME', label: 'Volunteer Name', description: 'Name of the volunteer', isRequired: true, isConditional: false, sampleValue: 'Jane Doe', sortOrder: 1 },
+        { key: 'LAST_ACTIVITY_DATE', label: 'Last Activity Date', description: 'Date of the volunteer\'s last activity', isRequired: true, isConditional: false, sampleValue: 'January 15, 2026', sortOrder: 2 },
+        { key: 'LAST_ACTIVITY_TYPE', label: 'Last Activity Type', description: 'Type of the volunteer\'s last activity', isRequired: true, isConditional: false, sampleValue: 'Shift Signup', sortOrder: 3 },
+        { key: 'SIGNUP_URL', label: 'Signup URL', description: 'URL to browse upcoming shifts', isRequired: true, isConditional: false, sampleValue: 'https://app.cmlite.org/shifts', sortOrder: 4 },
+      ],
+    },
   ];
 
   let seededCount = 0;
@@ -741,6 +873,7 @@ async function seedGalleryAds() {
       iconEmoji: null,
       bgColor: null,
       imagePath: null,
+      placements: ['gallery', 'docs'],
     },
     {
       type: 'payment_subscribe',
@@ -756,6 +889,7 @@ async function seedGalleryAds() {
       iconEmoji: null,
       bgColor: null,
       imagePath: null,
+      placements: ['gallery', 'pricing', 'landing_page', 'docs'],
     },
     {
       type: 'payment_donate',
@@ -771,6 +905,7 @@ async function seedGalleryAds() {
       iconEmoji: null,
       bgColor: null,
       imagePath: null,
+      placements: ['gallery', 'donate', 'landing_page', 'docs'],
     },
     {
       type: 'payment_shop',
@@ -786,6 +921,7 @@ async function seedGalleryAds() {
       iconEmoji: null,
       bgColor: null,
       imagePath: null,
+      placements: ['gallery', 'shop', 'landing_page'],
     },
     {
       type: 'system',
@@ -801,6 +937,7 @@ async function seedGalleryAds() {
       iconEmoji: null,
       bgColor: null,
       imagePath: null,
+      placements: ['gallery', 'campaigns_list', 'shifts', 'landing_page', 'docs'],
     },
     {
       type: 'system',
@@ -816,6 +953,7 @@ async function seedGalleryAds() {
       iconEmoji: null,
       bgColor: null,
       imagePath: null,
+      placements: ['gallery', 'shifts', 'campaigns_list', 'landing_page'],
     },
   ];
 

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Card, Typography, Segmented, Button, Spin, Flex } from 'antd';
 import {
-  CalendarOutlined,
+  ScheduleOutlined,
   MailOutlined,
   CompassOutlined,
   UserAddOutlined,
@@ -18,7 +18,7 @@ dayjs.extend(relativeTime);
 const { Text } = Typography;
 
 const TYPE_CONFIG: Record<ActivityItem['type'], { color: string; icon: React.ReactNode }> = {
-  shift_signup: { color: '#eb2f96', icon: <CalendarOutlined style={{ fontSize: 13 }} /> },
+  shift_signup: { color: '#eb2f96', icon: <ScheduleOutlined style={{ fontSize: 13 }} /> },
   response_submitted: { color: '#faad14', icon: <MessageOutlined style={{ fontSize: 13 }} /> },
   canvass_completed: { color: '#52c41a', icon: <CompassOutlined style={{ fontSize: 13 }} /> },
   email_sent: { color: '#1890ff', icon: <MailOutlined style={{ fontSize: 13 }} /> },

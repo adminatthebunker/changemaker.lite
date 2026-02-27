@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useNavigate } from 'react-router-dom';
 import {
   Table,
   Button,
@@ -18,6 +18,14 @@ import {
   Modal,
   Badge,
   Grid,
+  Divider,
+  Tooltip,
+  Spin,
+  Collapse,
+  Switch,
+  Segmented,
+  Alert,
+  Typography,
 } from 'antd';
 import {
   PlusOutlined,
@@ -26,6 +34,13 @@ import {
   SearchOutlined,
   CheckOutlined,
   CloseOutlined,
+  CloudSyncOutlined,
+  SyncOutlined,
+  LinkOutlined,
+  DisconnectOutlined,
+  SettingOutlined,
+  UserAddOutlined,
+  ContactsOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
@@ -40,7 +55,15 @@ import type {
   CreateUserPayload,
   UpdateUserPayload,
   AppOutletContext,
+  ServiceProvisioningStatus,
+  ProvisioningStatusResponse,
+  ProvisionAllResult,
+  SiteSettings,
+  LinkedContactResponse,
+  Contact,
+  SupportLevel,
 } from '@/types/api';
+import { SUPPORT_LEVEL_LABELS, SUPPORT_LEVEL_COLORS, CONTACT_SOURCE_LABELS, CONTACT_SOURCE_COLORS } from '@/types/api';
 
 
 const roleColors: Record<UserRole, string> = {
@@ -95,6 +118,13 @@ export default function UsersPage() {
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectingUser, setRejectingUser] = useState<User | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [provisioningStatuses, setProvisioningStatuses] = useState<ServiceProvisioningStatus[]>([]);
+  const [provisioningLoading, setProvisioningLoading] = useState(false);
+  const [provisionAllLoading, setProvisionAllLoading] = useState(false);
+  const [provSettings, setProvSettings] = useState<Partial<SiteSettings>>({});
+  const navigate = useNavigate();
+  const [linkedContact, setLinkedContact] = useState<Contact | null>(null);
+  const [linkedContactLoading, setLinkedContactLoading] = useState(false);
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
 
@@ -232,6 +262,95 @@ export default function UsersPage() {
     }
   };
 
+  const fetchProvisioningStatus = useCallback(async (userId: string) => {
+    setProvisioningLoading(true);
+    try {
+      const { data } = await api.get<ProvisioningStatusResponse>(`/users/${userId}/provisioning`);
+      setProvisioningStatuses(data.services);
+    } catch {
+      setProvisioningStatuses([]);
+    } finally {
+      setProvisioningLoading(false);
+    }
+  }, []);
+
+  const fetchProvSettings = useCallback(async () => {
+    try {
+      const { data } = await api.get<SiteSettings>('/settings');
+      setProvSettings(data);
+    } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => { fetchProvSettings(); }, [fetchProvSettings]);
+
+  const fetchLinkedContact = useCallback(async (userId: string) => {
+    setLinkedContactLoading(true);
+    try {
+      const { data } = await api.get<LinkedContactResponse>(`/users/${userId}/contact`);
+      setLinkedContact(data.contact);
+    } catch {
+      setLinkedContact(null);
+    } finally {
+      setLinkedContactLoading(false);
+    }
+  }, []);
+
+  const updateProvSetting = async (field: string, value: unknown) => {
+    try {
+      await api.put('/settings', { [field]: value });
+      setProvSettings(prev => ({ ...prev, [field]: value }));
+    } catch {
+      message.error('Failed to update setting');
+    }
+  };
+
+  const handleProvision = async (userId: string, serviceKey: string) => {
+    try {
+      await api.post(`/users/${userId}/provisioning/${serviceKey}`);
+      message.success(`Provisioned to ${serviceKey}`);
+      fetchProvisioningStatus(userId);
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { error?: { message?: string } } } })
+        ?.response?.data?.error?.message || 'Provisioning failed';
+      message.error(msg);
+    }
+  };
+
+  const handleDeprovision = async (userId: string, serviceKey: string) => {
+    try {
+      await api.delete(`/users/${userId}/provisioning/${serviceKey}`);
+      message.success(`Deprovisioned from ${serviceKey}`);
+      fetchProvisioningStatus(userId);
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { error?: { message?: string } } } })
+        ?.response?.data?.error?.message || 'Deprovisioning failed';
+      message.error(msg);
+    }
+  };
+
+  const handleProvisionAll = async (userId: string) => {
+    setProvisionAllLoading(true);
+    try {
+      const { data } = await api.post<ProvisionAllResult>(`/users/${userId}/provisioning/provision-all`);
+      const succeeded = data.results.filter(r => r.success);
+      const failed = data.results.filter(r => !r.success);
+      if (failed.length === 0 && succeeded.length > 0) {
+        message.success(`Provisioned to ${succeeded.map(r => r.displayName).join(', ')}`);
+      } else if (succeeded.length > 0 && failed.length > 0) {
+        message.warning(`Provisioned to ${succeeded.map(r => r.displayName).join(', ')}. Failed: ${failed.map(r => `${r.displayName} (${r.error})`).join(', ')}`);
+      } else if (failed.length > 0) {
+        message.error(`Provisioning failed: ${failed.map(r => `${r.displayName} (${r.error})`).join(', ')}`);
+      } else {
+        message.info('No services to provision');
+      }
+      fetchProvisioningStatus(userId);
+    } catch {
+      message.error('Provision all failed');
+    } finally {
+      setProvisionAllLoading(false);
+    }
+  };
+
   const openEdit = (user: User) => {
     setEditingUser(user);
     const roles = getUserRoles(user);
@@ -246,6 +365,8 @@ export default function UsersPage() {
       expiresAtDate: user.expiresAt ? dayjs(user.expiresAt) : null,
     });
     setEditDrawerOpen(true);
+    fetchProvisioningStatus(user.id);
+    fetchLinkedContact(user.id);
   };
 
   // Count pending approval users
@@ -354,7 +475,7 @@ export default function UsersPage() {
       <div
         style={{
           marginRight: isMobile ? 0 : activeDrawerWidth,
-          transition: 'margin-right 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+          transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)',
         }}
       >
         <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
@@ -406,6 +527,159 @@ export default function UsersPage() {
           </Col>
         </Row>
 
+        <Collapse
+          size="small"
+          style={{ marginBottom: 16 }}
+          items={[{
+            key: 'provisioning',
+            label: (
+              <Space size={6}>
+                <SettingOutlined />
+                <span>User Provisioning</span>
+                {provSettings.enableUserProvisioning && <Tag color="green" style={{ margin: 0, fontSize: 10 }}>Active</Tag>}
+              </Space>
+            ),
+            children: (
+              <div style={{ maxWidth: 560 }}>
+                <Alert
+                  type="info"
+                  message="Lazy = provision on first access. Eager = provision immediately on user creation."
+                  showIcon
+                  style={{ marginBottom: 16 }}
+                />
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                  <div>
+                    <div style={{ fontWeight: 500 }}>Enable User Provisioning</div>
+                    <div style={{ fontSize: 12, color: '#888' }}>Master toggle for automatic provisioning</div>
+                  </div>
+                  <Switch
+                    checked={!!provSettings.enableUserProvisioning}
+                    onChange={(v) => updateProvSetting('enableUserProvisioning', v)}
+                  />
+                </div>
+                <Divider orientation="left" style={{ fontSize: 13, margin: '12px 0' }}>Gitea</Divider>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <div>
+                    <div style={{ fontWeight: 500, fontSize: 13 }}>Provision to Gitea</div>
+                    <div style={{ fontSize: 11, color: '#888' }}>Create Gitea accounts (requires admin API token)</div>
+                  </div>
+                  <Switch
+                    size="small"
+                    checked={!!provSettings.provisionGitea}
+                    onChange={(v) => updateProvSetting('provisionGitea', v)}
+                  />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                  <span style={{ fontSize: 12, color: '#888' }}>Timing:</span>
+                  <Segmented
+                    size="small"
+                    value={provSettings.provisionGiteaTiming || 'lazy'}
+                    options={[{ value: 'lazy', label: 'Lazy' }, { value: 'eager', label: 'Eager' }]}
+                    onChange={(v) => updateProvSetting('provisionGiteaTiming', v)}
+                  />
+                </div>
+                <Divider orientation="left" style={{ fontSize: 13, margin: '12px 0' }}>Vaultwarden</Divider>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <div>
+                    <div style={{ fontWeight: 500, fontSize: 13 }}>Provision to Vaultwarden</div>
+                    <div style={{ fontSize: 11, color: '#888' }}>Invite emails (users set own master password)</div>
+                  </div>
+                  <Switch
+                    size="small"
+                    checked={!!provSettings.provisionVaultwarden}
+                    onChange={(v) => updateProvSetting('provisionVaultwarden', v)}
+                  />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                  <span style={{ fontSize: 12, color: '#888' }}>Timing:</span>
+                  <Segmented
+                    size="small"
+                    value={provSettings.provisionVaultwardenTiming || 'lazy'}
+                    options={[{ value: 'lazy', label: 'Lazy' }, { value: 'eager', label: 'Eager' }]}
+                    onChange={(v) => updateProvSetting('provisionVaultwardenTiming', v)}
+                  />
+                </div>
+                <Divider orientation="left" style={{ fontSize: 13, margin: '12px 0' }}>Listmonk</Divider>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                  <div>
+                    <div style={{ fontWeight: 500, fontSize: 13 }}>Provision to Listmonk</div>
+                    <div style={{ fontSize: 11, color: '#888' }}>Add users as subscribers to newsletter lists</div>
+                  </div>
+                  <Switch
+                    size="small"
+                    checked={!!provSettings.provisionListmonk}
+                    onChange={(v) => updateProvSetting('provisionListmonk', v)}
+                  />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                  <span style={{ fontSize: 12, color: '#888' }}>Timing:</span>
+                  <Segmented
+                    size="small"
+                    value={provSettings.provisionListmonkTiming || 'eager'}
+                    options={[{ value: 'lazy', label: 'Lazy' }, { value: 'eager', label: 'Eager' }]}
+                    onChange={(v) => updateProvSetting('provisionListmonkTiming', v)}
+                  />
+                </div>
+                <Divider orientation="left" style={{ fontSize: 13, margin: '12px 0' }}>Rocket.Chat</Divider>
+                <Alert
+                  type="warning"
+                  message="Rocket.Chat provisioning is always lazy (SSO on first access). Controlled by the 'Enable Team Chat' toggle in Settings."
+                  style={{ marginBottom: 0 }}
+                />
+              </div>
+            ),
+          }, {
+            key: 'registration',
+            label: (
+              <Space size={6}>
+                <UserAddOutlined />
+                <span>Registration</span>
+                {provSettings.enablePublicRegistration && <Tag color="green" style={{ margin: 0, fontSize: 10 }}>Open</Tag>}
+              </Space>
+            ),
+            children: (
+              <div style={{ maxWidth: 560 }}>
+                <Alert
+                  type="info"
+                  message="Controls the self-registration flow for new users on the login page."
+                  showIcon
+                  style={{ marginBottom: 16 }}
+                />
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                  <div>
+                    <div style={{ fontWeight: 500 }}>Enable Public Registration</div>
+                    <div style={{ fontSize: 12, color: '#888' }}>Allow new users to register on the login page</div>
+                  </div>
+                  <Switch
+                    checked={!!provSettings.enablePublicRegistration}
+                    onChange={(v) => updateProvSetting('enablePublicRegistration', v)}
+                  />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                  <div>
+                    <div style={{ fontWeight: 500 }}>Require Email Verification</div>
+                    <div style={{ fontSize: 12, color: '#888' }}>Must verify email before accessing the system (requires SMTP)</div>
+                  </div>
+                  <Switch
+                    checked={!!provSettings.enableEmailVerification}
+                    onChange={(v) => updateProvSetting('enableEmailVerification', v)}
+                  />
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div>
+                    <div style={{ fontWeight: 500 }}>Auto-Approve Verified Users</div>
+                    <div style={{ fontSize: 12, color: '#888' }}>When disabled, an admin must manually approve each verified user</div>
+                  </div>
+                  <Switch
+                    checked={!!provSettings.autoApproveVerifiedUsers}
+                    onChange={(v) => updateProvSetting('autoApproveVerifiedUsers', v)}
+                  />
+                </div>
+              </div>
+            ),
+          }]}
+        />
+
         <Table<User>
           columns={columns}
           dataSource={users}
@@ -430,15 +704,15 @@ export default function UsersPage() {
         open={createDrawerOpen}
         placement="right"
         width={isMobile ? '100%' : 520}
-        mask={isMobile}
-        destroyOnClose
-        {...(!isMobile && { rootStyle: { top: 64, height: 'calc(100vh - 64px)' } })}
+        mask={false}
+        destroyOnHidden
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
         onClose={() => {
           setCreateDrawerOpen(false);
           createForm.resetFields();
         }}
-        footer={
-          <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        extra={
+          <Space>
             <Button onClick={() => {
               setCreateDrawerOpen(false);
               createForm.resetFields();
@@ -520,16 +794,16 @@ export default function UsersPage() {
         open={editDrawerOpen}
         placement="right"
         width={isMobile ? '100%' : 520}
-        mask={isMobile}
-        destroyOnClose
-        {...(!isMobile && { rootStyle: { top: 64, height: 'calc(100vh - 64px)' } })}
+        mask={false}
+        destroyOnHidden
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
         onClose={() => {
           setEditDrawerOpen(false);
           setEditingUser(null);
           editForm.resetFields();
         }}
-        footer={
-          <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        extra={
+          <Space>
             <Button onClick={() => {
               setEditDrawerOpen(false);
               setEditingUser(null);
@@ -601,6 +875,188 @@ export default function UsersPage() {
             </Row>
           )}
         </Form>
+
+        {editingUser && (
+          <>
+            {/* Linked Contact Panel */}
+            <Divider style={{ margin: '16px 0 12px' }}>
+              <Space size={4}>
+                <ContactsOutlined />
+                Linked Contact
+              </Space>
+            </Divider>
+
+            {linkedContactLoading ? (
+              <div style={{ textAlign: 'center', padding: 8 }}><Spin size="small" /></div>
+            ) : linkedContact ? (
+              <div
+                style={{
+                  padding: '10px 12px',
+                  background: 'rgba(255,255,255,0.04)',
+                  borderRadius: 6,
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  marginBottom: 8,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <Typography.Text strong style={{ fontSize: 14 }}>{linkedContact.displayName}</Typography.Text>
+                  <Button size="small" type="link" onClick={() => navigate('/app/people')}>
+                    View in People
+                  </Button>
+                </div>
+                <Space size={4} wrap style={{ marginBottom: 4 }}>
+                  <Tag color={CONTACT_SOURCE_COLORS[linkedContact.primarySource]} style={{ margin: 0, fontSize: 11 }}>
+                    {CONTACT_SOURCE_LABELS[linkedContact.primarySource]}
+                  </Tag>
+                  {linkedContact.supportLevel && (
+                    <Tag
+                      color={SUPPORT_LEVEL_COLORS[linkedContact.supportLevel as SupportLevel]}
+                      style={{ margin: 0, fontSize: 11 }}
+                    >
+                      {SUPPORT_LEVEL_LABELS[linkedContact.supportLevel as SupportLevel]}
+                    </Tag>
+                  )}
+                  {linkedContact.tags?.map((t) => (
+                    <Tag key={t} style={{ margin: 0, fontSize: 11 }}>{t}</Tag>
+                  ))}
+                </Space>
+                {linkedContact.email && linkedContact.email !== editingUser.email && (
+                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>
+                    Contact email: {linkedContact.email}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div style={{ color: '#888', fontSize: 13, textAlign: 'center', padding: 8 }}>
+                No linked contact
+              </div>
+            )}
+
+            <Divider style={{ margin: '16px 0 12px' }}>
+              <Space size={4}>
+                <CloudSyncOutlined />
+                Service Accounts
+              </Space>
+            </Divider>
+
+            {!provisioningLoading && provisioningStatuses.some(s => s.status === 'not_provisioned' || s.status === 'error') && (
+              <div style={{ marginBottom: 8 }}>
+                <Button
+                  type="primary"
+                  size="small"
+                  icon={<CloudSyncOutlined />}
+                  loading={provisionAllLoading}
+                  onClick={() => handleProvisionAll(editingUser.id)}
+                  block
+                >
+                  Provision All Services
+                </Button>
+              </div>
+            )}
+
+            {provisioningLoading ? (
+              <div style={{ textAlign: 'center', padding: 16 }}><Spin size="small" /></div>
+            ) : provisioningStatuses.length === 0 ? (
+              <div style={{ color: '#888', fontSize: 13, textAlign: 'center', padding: 8 }}>
+                No provisioning services configured
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {provisioningStatuses.map((svc) => {
+                  const provisionStatusMap = new Map([
+                    ['synced', { color: 'green', label: 'Synced' }],
+                    ['pending', { color: 'processing', label: 'Pending' }],
+                    ['error', { color: 'red', label: 'Error' }],
+                    ['not_provisioned', { color: 'default', label: 'Not Provisioned' }],
+                    ['invited', { color: 'purple', label: 'Invited' }],
+                  ]);
+                  const cfg = provisionStatusMap.get(svc.status) || { color: 'default', label: 'Unknown' };
+
+                  return (
+                    <div
+                      key={svc.serviceKey}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '6px 10px',
+                        background: 'rgba(255,255,255,0.04)',
+                        borderRadius: 6,
+                        border: '1px solid rgba(255,255,255,0.08)',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 500, fontSize: 13 }}>{svc.displayName}</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                          <Tag color={cfg.color} style={{ margin: 0, fontSize: 11 }}>{cfg.label}</Tag>
+                          {svc.serviceUserId && (
+                            <span style={{ fontSize: 11, color: '#888' }}>
+                              ID: {svc.serviceUserId}
+                            </span>
+                          )}
+                          {svc.details?.username != null && (
+                            <span style={{ fontSize: 11, color: '#888' }}>
+                              @{String(svc.details.username)}
+                            </span>
+                          )}
+                        </div>
+                        {svc.lastError && (
+                          <Tooltip title={svc.lastError}>
+                            <span style={{ fontSize: 11, color: '#ff4d4f', cursor: 'help' }}>
+                              {svc.lastError.slice(0, 40)}{svc.lastError.length > 40 ? '...' : ''}
+                            </span>
+                          </Tooltip>
+                        )}
+                      </div>
+                      <Space size={4}>
+                        {(svc.status === 'not_provisioned' || svc.status === 'error') && (
+                          <Tooltip title="Provision">
+                            <Button
+                              type="text"
+                              size="small"
+                              icon={<LinkOutlined />}
+                              onClick={() => handleProvision(editingUser.id, svc.serviceKey)}
+                            />
+                          </Tooltip>
+                        )}
+                        {svc.status === 'synced' && (
+                          <>
+                            <Tooltip title="Re-sync">
+                              <Button
+                                type="text"
+                                size="small"
+                                icon={<SyncOutlined />}
+                                onClick={() => handleProvision(editingUser.id, svc.serviceKey)}
+                              />
+                            </Tooltip>
+                            <Popconfirm
+                              title={`Deprovision from ${svc.displayName}?`}
+                              onConfirm={() => handleDeprovision(editingUser.id, svc.serviceKey)}
+                            >
+                              <Tooltip title="Deprovision">
+                                <Button type="text" size="small" danger icon={<DisconnectOutlined />} />
+                              </Tooltip>
+                            </Popconfirm>
+                          </>
+                        )}
+                        {svc.status === 'invited' && (
+                          <Tooltip title="Re-invite">
+                            <Button
+                              type="text"
+                              size="small"
+                              icon={<SyncOutlined />}
+                              onClick={() => handleProvision(editingUser.id, svc.serviceKey)}
+                            />
+                          </Tooltip>
+                        )}
+                      </Space>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
       </Drawer>
 
       {/* Reject Modal */}

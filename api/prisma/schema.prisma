@@ -116,6 +116,7 @@ model User {
   privacySettings          PrivacySettings?       @relation("PrivacySettings")
   closeFriends             CloseFriend[]          @relation("CloseFriends")
   closeFriendOf            CloseFriend[]          @relation("CloseFriendOf")
+  socialGroupMemberships   SocialGroupMember[]    @relation("SocialGroupMember")
   uploads                  UserUpload[]           @relation("UserUploads")
   uploadReviews            UserUpload[]           @relation("UserUploadReviewer")
   uploadInvites            UploadInvite[]         @relation("UploadInviteCreator")
@@ -139,6 +140,20 @@ model User {
   photosUploaded           Photo[]                @relation("PhotoUploader")
   albumsCreated            PhotoAlbum[]           @relation("AlbumCreator")
   photoComments            PhotoComment[]         @relation("PhotoCommentUser")
+
+  // SMS campaign relations
+  smsContactListsCreated   SmsContactList[]       @relation("SmsContactListCreator")
+  smsCampaignsCreated      SmsCampaign[]          @relation("SmsCampaignCreator")
+  smsTemplatesCreated      SmsMessageTemplate[]   @relation("SmsTemplateCreator")
+
+  // Donation pages
+  donationPagesCreated     DonationPage[]         @relation("DonationPageCreator")
+
+  // Meetings (Jitsi)
+  meetingsCreated          Meeting[]              @relation("MeetingCreator")
+
+  // People CRM
+  contact                  Contact?               @relation("UserContact")
 
   @@map("users")
 }
@@ -228,6 +243,7 @@ model Campaign {
   responses              RepresentativeResponse[]
   customRecipients       CustomRecipient[]
   calls                  Call[]
+  smsCampaigns           SmsCampaign[]          @relation("SmsCampaigns")
 
   @@index([moderationStatus])
   @@index([isUserGenerated])
@@ -578,6 +594,7 @@ model Address {
 
   // Relations
   canvassVisits       CanvassVisit[]
+  contactAddresses    ContactAddress[]
 
   @@index([locationId])
   @@index([locationId, id])
@@ -656,6 +673,10 @@ model Shift {
 
   // Gancio event sync
   gancioEventId    Int?
+
+  // Video briefing meeting
+  meetingId        String?     @unique
+  meeting          Meeting?    @relation("ShiftMeeting", fields: [meetingId], references: [id], onDelete: SetNull)
 
   createdBy        String?
   createdAt        DateTime    @default(now())
@@ -793,7 +814,13 @@ model MapSettings {
   qrCode2Label     String?
   qrCode3Url       String?
   qrCode3Label     String?
-  publicMapEnabled Boolean  @default(true)
+  publicMapEnabled       Boolean  @default(true)
+  publicShowLocations    Boolean  @default(true)
+  publicShowSupportLevels Boolean @default(true)
+  publicShowCuts         Boolean  @default(true)
+  publicShowEvents       Boolean  @default(true)
+  publicShowAddresses    Boolean  @default(true)
+  publicShowSignInfo     Boolean  @default(true)
   createdBy        String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -827,6 +854,7 @@ model SiteSettings {
   // Text
   footerText             String   @default("Powered by Changemaker Lite")
   loginSubtitle          String   @default("Admin")
+  homepageTagline        String?  @map("homepage_tagline")
 
   // Email branding
   emailFromName          String   @default("Changemaker Lite")
@@ -856,6 +884,27 @@ model SiteSettings {
   enableGalleryAds       Boolean  @default(false) @map("enable_gallery_ads")
   enableChat             Boolean  @default(false) @map("enable_chat")
   enableEvents           Boolean  @default(false) @map("enable_events")
+  enableDocsComments     Boolean  @default(false) @map("enable_docs_comments")
+  enableSms              Boolean  @default(false) @map("enable_sms")
+  enablePeople           Boolean  @default(false) @map("enable_people")
+  enableSocial           Boolean  @default(false) @map("enable_social")
+  enableMeet             Boolean  @default(false) @map("enable_meet")
+  autoSyncPeopleToMap    Boolean  @default(false) @map("auto_sync_people_to_map")
+
+  // SMS connection config (overrides env vars when non-empty)
+  smsTermuxApiUrl        String   @default("") @map("sms_termux_api_url")
+  smsTermuxApiKey        String   @default("") @map("sms_termux_api_key")       // Encrypted at rest
+  smsTailscaleApiKey     String   @default("") @map("sms_tailscale_api_key")    // Encrypted at rest
+  smsTailscaleTailnet    String   @default("") @map("sms_tailscale_tailnet")
+  smsTailscaleDeviceId   String   @default("") @map("sms_tailscale_device_id")
+  smsTailscaleDeviceName String   @default("") @map("sms_tailscale_device_name")
+
+  // Gitea Docs Comments (overrides env vars when set; empty = use env fallback)
+  giteaApiToken          String   @default("")   // Encrypted at rest — Personal Access Token
+  giteaCommentsRepoOwner String   @default("")
+  giteaCommentsRepoName  String   @default("docs-comments")
+  giteaOauthClientId     String   @default("")
+  giteaOauthClientSecret String   @default("")   // Encrypted at rest
 
   // Notification settings
   notifyAdminShiftSignup        Boolean  @default(true)
@@ -865,6 +914,24 @@ model SiteSettings {
   notifyVolunteerSessionSummary Boolean  @default(true)
   notifyVolunteerCancellation   Boolean  @default(true)
   notifyVolunteerShiftReminder  Boolean  @default(true)
+  notifyVolunteerShiftThankYou  Boolean  @default(true)
+
+  // Re-engagement settings
+  notifyVolunteerReengagement   Boolean  @default(false) @map("notify_volunteer_reengagement")
+  reengagementInactiveDays      Int      @default(30) @map("reengagement_inactive_days")
+  reengagementCooldownDays      Int      @default(30) @map("reengagement_cooldown_days")
+
+  // Navigation configuration (JSON: { items: NavItem[] })
+  navConfig              Json?    @map("nav_config")
+
+  // User Provisioning (centralized user management across services)
+  enableUserProvisioning    Boolean  @default(false) @map("enable_user_provisioning")
+  provisionGitea            Boolean  @default(false) @map("provision_gitea")
+  provisionGiteaTiming      String   @default("lazy") @map("provision_gitea_timing")       // 'lazy' | 'eager'
+  provisionVaultwarden      Boolean  @default(false) @map("provision_vaultwarden")
+  provisionVaultwardenTiming String  @default("lazy") @map("provision_vaultwarden_timing")  // 'lazy' | 'eager'
+  provisionListmonk         Boolean  @default(true)  @map("provision_listmonk")
+  provisionListmonkTiming   String   @default("eager") @map("provision_listmonk_timing")   // 'lazy' | 'eager'
 
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
@@ -1006,6 +1073,7 @@ model LandingPage {
   mkdocsHideToc    Boolean          @default(true)
   mkdocsSkipExport Boolean          @default(false)
   published        Boolean          @default(false)
+  listed           Boolean          @default(false)
   seoTitle     String?
   seoDescription String? @db.Text
   seoImage     String?
@@ -1381,6 +1449,7 @@ enum NotificationType {
   upload_rejected
   achievement
   system
+  group_call
 }
 
 // ============================================================================
@@ -2086,6 +2155,7 @@ model Ad {
   clickCount       Int?           @default(0) @map("click_count")
   startDate        DateTime?      @map("start_date")
   endDate          DateTime?      @map("end_date")
+  placements       Json?          @default("[]")
   productId        String?        @unique @map("product_id")
   createdAt        DateTime       @default(now()) @map("created_at")
   updatedAt        DateTime?      @map("updated_at")
@@ -2294,6 +2364,43 @@ model CloseFriend {
   @@unique([userId, closeFriendId], map: "idx_close_friends_unique")
   @@index([userId], map: "idx_close_friends_user")
   @@map("close_friends")
+}
+
+// ============================================================================
+// SOCIAL GROUPS
+// ============================================================================
+
+enum SocialGroupType {
+  SHIFT_TEAM
+  CAMPAIGN_TEAM
+  CUSTOM
+}
+
+model SocialGroup {
+  id          String             @id @default(cuid())
+  name        String
+  type        SocialGroupType
+  referenceId String?            @map("reference_id")
+  meetingId   String?            @unique @map("meeting_id")
+  meeting     Meeting?           @relation("GroupMeeting", fields: [meetingId], references: [id], onDelete: SetNull)
+  createdAt   DateTime           @default(now()) @map("created_at")
+  members     SocialGroupMember[]
+
+  @@unique([type, referenceId], map: "idx_social_groups_type_ref")
+  @@map("social_groups")
+}
+
+model SocialGroupMember {
+  id       String      @id @default(cuid())
+  groupId  String      @map("group_id")
+  group    SocialGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId   String      @map("user_id")
+  user     User        @relation("SocialGroupMember", fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime    @default(now()) @map("joined_at")
+
+  @@unique([groupId, userId], map: "idx_social_group_members_unique")
+  @@index([userId], map: "idx_social_group_members_user")
+  @@map("social_group_members")
 }
 
 // ============================================================================
@@ -3121,6 +3228,15 @@ model SubscriptionPlan {
   tier                Int      @default(0)
   displayOrder        Int      @default(0) @map("display_order")
 
+  // Page content fields
+  slug              String?  @unique
+  coverPhoto        String?  @map("cover_photo")
+  coverVideoId      Int?     @map("cover_video_id")
+  richDescription   String?  @db.Text @map("rich_description")
+  ctaText           String?  @map("cta_text")
+  ctaSubtext        String?  @map("cta_subtext")
+  highlightPlan     Boolean  @default(false) @map("highlight_plan")
+
   // Relations
   subscriptions UserSubscription[]
 
@@ -3237,6 +3353,9 @@ model Product {
   stripePriceId    String?     @map("stripe_price_id")
   isActive         Boolean     @default(true) @map("is_active")
   imageUrl         String?     @map("image_url")
+  photoId          Int?        @map("photo_id")
+  videoId          Int?        @map("video_id")
+  galleryPhotoIds  Json?       @map("gallery_photo_ids")
   downloadUrl      String?     @map("download_url")
   metadata         Json?
   maxPurchases     Int?        @map("max_purchases")
@@ -3276,14 +3395,59 @@ model Order {
   updatedAt                 DateTime    @updatedAt @map("updated_at")
 
   // Relations
-  user                      User?       @relation("UserOrders", fields: [userId], references: [id])
-  product                   Product?    @relation(fields: [productId], references: [id])
+  user                      User?           @relation("UserOrders", fields: [userId], references: [id])
+  product                   Product?        @relation(fields: [productId], references: [id])
+  donationPageId            String?         @map("donation_page_id")
+  donationPage              DonationPage?   @relation("DonationPageOrders", fields: [donationPageId], references: [id], onDelete: SetNull)
 
   @@index([userId], map: "idx_orders_user")
   @@index([productId], map: "idx_orders_product")
   @@index([status], map: "idx_orders_status")
   @@index([type], map: "idx_orders_type")
+  @@index([donationPageId], map: "idx_orders_donation_page")
   @@map("orders")
+}
+
+enum DonationPageStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+model DonationPage {
+  id                String              @id @default(cuid())
+  slug              String              @unique
+  title             String
+  description       String?             @db.Text
+  status            DonationPageStatus  @default(DRAFT)
+
+  // Donation config (per-page, mirrors PaymentSettings fields)
+  suggestedAmounts  Json                @default("[1000, 2500, 5000, 10000]")
+  minimumAmount     Int                 @default(500)       @map("minimum_amount")
+  thankYouMessage   String              @default("Thank you for your support!") @db.Text @map("thank_you_message")
+
+  // Media
+  coverPhoto        String?             @map("cover_photo")
+  coverVideoId      Int?                @map("cover_video_id")
+
+  // Display options
+  highlightPage     Boolean             @default(false) @map("highlight_page")
+  showDonorCount    Boolean             @default(true)  @map("show_donor_count")
+  showTotalRaised   Boolean             @default(false) @map("show_total_raised")
+  goalAmount        Int?                @map("goal_amount")
+
+  // Creator tracking
+  createdByUserId   String?             @map("created_by_user_id")
+  createdByUser     User?               @relation("DonationPageCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  orders            Order[]             @relation("DonationPageOrders")
+
+  @@index([status])
+  @@map("donation_pages")
 }
 
 model PaymentSettings {
@@ -3333,19 +3497,21 @@ model Notification {
 }
 
 model NotificationPreferences {
-  id                      Int      @id @default(autoincrement())
-  userId                  String   @unique @map("user_id")
-  enableFriendRequests    Boolean  @default(true) @map("enable_friend_requests")
-  enableComments          Boolean  @default(true) @map("enable_comments")
-  enableUploadApprovals   Boolean  @default(true) @map("enable_upload_approvals")
-  enableAchievements      Boolean  @default(true) @map("enable_achievements")
-  enableSystemUpdates     Boolean  @default(true) @map("enable_system_updates")
-  emailNotifications      Boolean  @default(false) @map("email_notifications")
-  createdAt               DateTime @default(now()) @map("created_at")
+  id                      Int       @id @default(autoincrement())
+  userId                  String    @unique @map("user_id")
+  enableFriendRequests    Boolean   @default(true) @map("enable_friend_requests")
+  enableComments          Boolean   @default(true) @map("enable_comments")
+  enableUploadApprovals   Boolean   @default(true) @map("enable_upload_approvals")
+  enableAchievements      Boolean   @default(true) @map("enable_achievements")
+  enableSystemUpdates     Boolean   @default(true) @map("enable_system_updates")
+  emailNotifications      Boolean   @default(false) @map("email_notifications")
+  digestFrequency         String    @default("none") @map("digest_frequency") // "none" | "daily" | "weekly"
+  lastDigestSentAt        DateTime? @map("last_digest_sent_at")
+  createdAt               DateTime  @default(now()) @map("created_at")
   updatedAt               DateTime? @map("updated_at")
 
   // Relations
-  user                    User     @relation("NotificationPreferences", fields: [userId], references: [id])
+  user                    User      @relation("NotificationPreferences", fields: [userId], references: [id])
 
   @@index([userId], map: "idx_notification_preferences_user")
   @@map("notification_preferences")
@@ -3669,4 +3835,456 @@ model PhotoReaction {
   @@unique([photoId, sessionId, reactionType], map: "idx_photo_reactions_unique")
   @@index([photoId], map: "idx_photo_reactions_photo")
   @@map("photo_reactions")
+}
+
+// ============================================================================
+// DOCS COMMENTS (Gitea Issues-backed)
+// ============================================================================
+
+enum DocsCommentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model DocsComment {
+  id                String             @id @default(cuid())
+  pagePath          String
+  giteaIssueNumber  Int
+  giteaCommentId    BigInt
+  authorName        String
+  authorEmail       String?
+  status            DocsCommentStatus  @default(PENDING)
+  reviewedAt        DateTime?
+  reviewedBy        String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([pagePath, status])
+  @@index([status, createdAt])
+  @@index([giteaCommentId])
+  @@map("docs_comments")
+}
+
+// ============================================================================
+// SMS CAMPAIGNS
+// ============================================================================
+
+enum SmsContactListStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum SmsCampaignStatus {
+  DRAFT
+  RUNNING
+  PAUSED
+  COMPLETED
+  FAILED
+}
+
+enum SmsMessageDirection {
+  OUTBOUND
+  INBOUND
+}
+
+enum SmsMessageStatus {
+  PENDING
+  SENT
+  FAILED
+  DELIVERED
+}
+
+enum SmsResponseType {
+  POSITIVE
+  NEGATIVE
+  QUESTION
+  OPT_OUT
+  NEUTRAL
+}
+
+enum SmsConversationStatus {
+  ACTIVE
+  OPTED_OUT
+  CLOSED
+}
+
+model SmsContactList {
+  id               String               @id @default(cuid())
+  name             String
+  originalFilename String?
+  totalContacts    Int                  @default(0)
+  status           SmsContactListStatus @default(ACTIVE)
+  createdByUserId  String?
+  createdByUser    User?                @relation("SmsContactListCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  entries          SmsContactListEntry[]
+  campaigns        SmsCampaign[]
+
+  @@map("sms_contact_lists")
+}
+
+model SmsContactListEntry {
+  id           String         @id @default(cuid())
+  listId       String
+  list         SmsContactList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  phone        String
+  name         String?
+  email        String?
+  customFields Json?          // Arbitrary key-value pairs from CSV columns
+  createdAt    DateTime       @default(now())
+
+  @@unique([listId, phone])
+  @@index([listId])
+  @@index([phone])
+  @@map("sms_contact_list_entries")
+}
+
+model SmsCampaign {
+  id                  String           @id @default(cuid())
+  name                String
+  messageTemplate     String           @db.Text
+  status              SmsCampaignStatus @default(DRAFT)
+  totalRecipients     Int              @default(0)
+  totalSent           Int              @default(0)
+  totalFailed         Int              @default(0)
+  totalResponded      Int              @default(0)
+  delayBetweenMs      Int              @default(3000)
+  startedAt           DateTime?
+  completedAt         DateTime?
+
+  // Relations
+  contactListId       String
+  contactList         SmsContactList   @relation(fields: [contactListId], references: [id])
+  advocacyCampaignId  String?
+  advocacyCampaign    Campaign?        @relation("SmsCampaigns", fields: [advocacyCampaignId], references: [id], onDelete: SetNull)
+  createdByUserId     String?
+  createdByUser       User?            @relation("SmsCampaignCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  recipients          SmsCampaignRecipient[]
+  messages            SmsMessage[]
+  conversations       SmsConversation[]
+
+  @@index([status])
+  @@index([contactListId])
+  @@index([advocacyCampaignId])
+  @@map("sms_campaigns")
+}
+
+model SmsCampaignRecipient {
+  id           String           @id @default(cuid())
+  campaignId   String
+  campaign     SmsCampaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  phone        String
+  name         String?
+  status       SmsMessageStatus @default(PENDING)
+  sentAt       DateTime?
+  errorMessage String?
+  createdAt    DateTime         @default(now())
+
+  @@index([campaignId, status])
+  @@index([phone])
+  @@map("sms_campaign_recipients")
+}
+
+model SmsMessage {
+  id             String              @id @default(cuid())
+  phone          String
+  message        String              @db.Text
+  direction      SmsMessageDirection
+  status         SmsMessageStatus    @default(PENDING)
+  connectionType String?             // e.g. "termux"
+
+  // Campaign context (nullable for ad-hoc messages)
+  campaignId     String?
+  campaign       SmsCampaign?        @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  conversationId String?
+  conversation   SmsConversation?    @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  // Response classification (for inbound messages)
+  responseType   SmsResponseType?
+  isRead         Boolean             @default(false)
+  sentAt         DateTime            @default(now())
+
+  @@index([phone])
+  @@index([campaignId])
+  @@index([conversationId])
+  @@index([direction, sentAt])
+  @@map("sms_messages")
+}
+
+model SmsConversation {
+  id             String                 @id @default(cuid())
+  phone          String
+  contactName    String?
+  campaignId     String?
+  campaign       SmsCampaign?           @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  contactId      String?
+  contact        Contact?               @relation("ContactSmsConversations", fields: [contactId], references: [id], onDelete: SetNull)
+  status         SmsConversationStatus  @default(ACTIVE)
+  totalMessages  Int                    @default(0)
+  totalResponses Int                    @default(0)
+  unreadCount    Int                    @default(0)
+  lastMessageAt  DateTime?
+  lastResponseAt DateTime?
+  notes          String?                @db.Text
+  tags           Json?                  // String array
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  messages       SmsMessage[]
+
+  @@unique([phone, campaignId])
+  @@index([status])
+  @@index([lastMessageAt])
+  @@index([contactId])
+  @@map("sms_conversations")
+}
+
+model SmsMessageTemplate {
+  id              String   @id @default(cuid())
+  name            String
+  template        String   @db.Text
+  description     String?
+  category        String?
+  isFavorite      Boolean  @default(false)
+  usageCount      Int      @default(0)
+  createdByUserId String?
+  createdByUser   User?    @relation("SmsTemplateCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("sms_message_templates")
+}
+
+model SmsDeviceStatus {
+  id             String   @id @default(cuid())
+  isConnected    Boolean  @default(false)
+  connectionType String?
+  batteryLevel   Int?
+  batteryStatus  String?
+  totalSent      Int      @default(0)
+  lastCheckedAt  DateTime @default(now())
+
+  @@map("sms_device_status")
+}
+
+// ============================================================================
+// PEOPLE CRM
+// ============================================================================
+
+enum ContactSource {
+  USER
+  ADDRESS_OCCUPANT
+  CAMPAIGN_SENDER
+  SHIFT_SIGNUP
+  SMS_CONTACT
+  DONATION
+  MANUAL
+}
+
+enum ConnectionType {
+  HOUSEHOLD
+  FAMILY
+  COLLEAGUE
+  REFERRED_BY
+  CUSTOM
+}
+
+enum ContactActivityType {
+  EMAIL_SENT
+  RESPONSE_SUBMITTED
+  SHIFT_SIGNUP
+  CANVASS_VISIT
+  DONATION
+  PURCHASE
+  SMS_SENT
+  SMS_RECEIVED
+  VIDEO_VIEW
+  NOTE_ADDED
+  CONTACT_MERGED
+  PROFILE_SELF_EDIT
+  PROFILE_PHOTO_UPDATED
+  USER_LOGIN
+}
+
+model Contact {
+  id              String        @id @default(cuid())
+  displayName     String
+  firstName       String?
+  lastName        String?
+  email           String?
+  phone           String?
+
+  // CRM data
+  tags            Json          @default("[]") // String array
+  notes           String?       @db.Text
+  supportLevel    SupportLevel?
+  signRequested   Boolean       @default(false)
+
+  // Consent
+  emailOptOut     Boolean       @default(false)
+  smsOptOut       Boolean       @default(false)
+  doNotContact    Boolean       @default(false)
+
+  // Self-service profile
+  profileToken          String?       @unique  // Random hex token for public access
+  profileTokenExpiresAt DateTime?              // null = never expires
+  profilePasswordHash   String?                // bcrypt hash; null = no password
+  coverPhotoPath        String?                // Path to processed cover photo on disk
+  lastSelfEditAt        DateTime?              // Track last self-service edit
+
+  // Source tracking
+  primarySource   ContactSource @default(MANUAL)
+
+  // Links to existing models
+  userId          String?       @unique
+  user            User?         @relation("UserContact", fields: [userId], references: [id], onDelete: SetNull)
+
+  // Merge support
+  mergedIntoId    String?
+  mergedInto      Contact?      @relation("ContactMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedContacts  Contact[]     @relation("ContactMerge")
+
+  // Audit
+  createdByUserId String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  // Relations
+  addresses          ContactAddress[]
+  emails             ContactEmail[]
+  phones             ContactPhone[]
+  connectionsFrom    ContactConnection[] @relation("ConnectionFrom")
+  connectionsTo      ContactConnection[] @relation("ConnectionTo")
+  activities         ContactActivity[]
+  smsConversations   SmsConversation[]   @relation("ContactSmsConversations")
+
+  @@index([email])
+  @@index([phone])
+  @@index([displayName])
+  @@index([primarySource])
+  @@index([mergedIntoId])
+  @@map("contacts")
+}
+
+model CrmTag {
+  id              String    @id @default(cuid())
+  name            String    @unique
+  slug            String    @unique
+  description     String?
+  color           String?   // Hex, e.g. "#1890ff"
+  listmonkListId  Int?      // Corresponding Listmonk list ID
+  contactCount    Int       @default(0) // Denormalized count
+  createdByUserId String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([name])
+  @@map("crm_tags")
+}
+
+model ContactAddress {
+  id         String   @id @default(cuid())
+  contactId  String
+  contact    Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  addressId  String
+  address    Address  @relation(fields: [addressId], references: [id], onDelete: Cascade)
+  isPrimary  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@unique([contactId, addressId])
+  @@index([addressId])
+  @@map("contact_addresses")
+}
+
+model ContactEmail {
+  id         String   @id @default(cuid())
+  contactId  String
+  contact    Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  email      String
+  label      String?  // "Personal", "Work", "Campaign", etc.
+  isPrimary  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@unique([contactId, email])
+  @@index([email])
+  @@index([contactId])
+  @@map("contact_emails")
+}
+
+model ContactPhone {
+  id         String   @id @default(cuid())
+  contactId  String
+  contact    Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  phone      String
+  label      String?  // "Mobile", "Home", "Work", etc.
+  isPrimary  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@unique([contactId, phone])
+  @@index([phone])
+  @@index([contactId])
+  @@map("contact_phones")
+}
+
+model ContactConnection {
+  id              String         @id @default(cuid())
+  fromContactId   String
+  fromContact     Contact        @relation("ConnectionFrom", fields: [fromContactId], references: [id], onDelete: Cascade)
+  toContactId     String
+  toContact       Contact        @relation("ConnectionTo", fields: [toContactId], references: [id], onDelete: Cascade)
+  type            ConnectionType
+  label           String?
+  notes           String?        @db.Text
+  isBidirectional Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+
+  @@unique([fromContactId, toContactId, type])
+  @@index([toContactId])
+  @@map("contact_connections")
+}
+
+model ContactActivity {
+  id          String              @id @default(cuid())
+  contactId   String
+  contact     Contact             @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  type        ContactActivityType
+  title       String
+  description String?             @db.Text
+  metadata    Json?
+  occurredAt  DateTime            @default(now())
+  createdAt   DateTime            @default(now())
+
+  @@index([contactId, occurredAt(sort: Desc)])
+  @@map("contact_activities")
+}
+
+// ============================================================================
+// MEETINGS (JITSI)
+// ============================================================================
+
+model Meeting {
+  id              String    @id @default(cuid())
+  slug            String    @unique
+  title           String
+  description     String?
+  jitsiRoom       String    @unique @map("jitsi_room")
+  isActive        Boolean   @default(true) @map("is_active")
+  createdByUserId String    @map("created_by_user_id")
+  createdBy       User      @relation("MeetingCreator", fields: [createdByUserId], references: [id])
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  startTime       DateTime? @map("start_time")
+  endTime         DateTime? @map("end_time")
+
+  // Reverse relations (one-to-one)
+  shift           Shift?       @relation("ShiftMeeting")
+  group           SocialGroup? @relation("GroupMeeting")
+
+  @@map("meetings")
 }

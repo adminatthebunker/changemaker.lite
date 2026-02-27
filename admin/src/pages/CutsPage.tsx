@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Table,
   Button,
@@ -6,7 +6,6 @@ import {
   Select,
   Tag,
   Space,
-  Modal,
   Form,
   Switch,
   Popconfirm,
@@ -67,13 +66,13 @@ export default function CutsPage() {
   const [activeTab, setActiveTab] = useState('table');
 
   // Create modal
-  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
   const [pendingGeojson, setPendingGeojson] = useState<string | null>(null);
   const [pendingBounds, setPendingBounds] = useState<string | null>(null);
   const [createForm] = Form.useForm();
 
   // Import modal
-  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importDrawerOpen, setImportDrawerOpen] = useState(false);
   const [importing, setImporting] = useState(false);
 
   // Edit drawer
@@ -127,7 +126,7 @@ export default function CutsPage() {
         bounds: pendingBounds,
       });
       message.success('Cut created');
-      setCreateModalOpen(false);
+      setCreateDrawerOpen(false);
       createForm.resetFields();
       setPendingGeojson(null);
       setPendingBounds(null);
@@ -198,7 +197,7 @@ export default function CutsPage() {
       if (data.failed > 0) {
         message.warning(`${data.failed} features failed to import`);
       }
-      setImportModalOpen(false);
+      setImportDrawerOpen(false);
       fetchCuts({ page: 1 });
     } catch {
       message.error('Import failed');
@@ -239,7 +238,7 @@ export default function CutsPage() {
     setPendingBounds(bounds);
     createForm.resetFields();
     createForm.setFieldsValue({ color: '#3388ff', opacity: 0.3 });
-    setCreateModalOpen(true);
+    setCreateDrawerOpen(true);
   };
 
   const columns: ColumnsType<Cut> = [
@@ -402,120 +401,125 @@ export default function CutsPage() {
 
   const { setPageHeader } = useOutletContext<AppOutletContext>();
 
-  const headerActions = useMemo(() => (
-    <Space>
-      <Segmented
-        value={activeTab}
-        onChange={(val) => setActiveTab(val as string)}
-        options={[
-          { value: 'table', icon: <TableOutlined />, label: 'Table' },
-          { value: 'map', icon: <EnvironmentOutlined />, label: 'Map' },
-        ]}
-        size="middle"
-      />
-      <Button icon={<ExportOutlined />} onClick={handleExportAll}>
-        Export GeoJSON
-      </Button>
-      <Button icon={<ImportOutlined />} onClick={() => setImportModalOpen(true)}>
-        Import GeoJSON
-      </Button>
-      <Button
-        type="primary"
-        icon={<PlusOutlined />}
-        onClick={() => setActiveTab('map')}
-      >
-        Draw New Cut
-      </Button>
-    </Space>
-  ), [activeTab]);
-
   useEffect(() => {
     setPageHeader({
       title: 'Cuts',
-      actions: headerActions,
       fullBleed: activeTab === 'map'
     });
     return () => setPageHeader(null);
-  }, [setPageHeader, headerActions, activeTab]);
+  }, [setPageHeader, activeTab]);
+
+  const anyDrawerOpen = createDrawerOpen || importDrawerOpen || editDrawerOpen;
+  const activeDrawerWidth = isMobile ? 0 : (createDrawerOpen ? 500 : importDrawerOpen ? 500 : editDrawerOpen ? 480 : 0);
 
   return (
     <>
-      {activeTab === 'table' ? (
-        <>
-          <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-            <Col xs={24} sm={12} md={8}>
-              <Input
-                placeholder="Search name or description"
-                prefix={<SearchOutlined />}
-                value={search}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                allowClear
-              />
-            </Col>
-            <Col xs={12} sm={6} md={4}>
-              <Select
-                placeholder="Category"
-                options={categoryOptions}
-                value={categoryFilter}
-                onChange={setCategoryFilter}
-                allowClear
-                style={{ width: '100%' }}
-              />
-            </Col>
-          </Row>
-
-          <Table<Cut>
-            columns={columns}
-            dataSource={cuts}
-            rowKey="id"
-            loading={loading}
-            scroll={{ x: 'max-content' }}
-            pagination={{
-              current: pagination.page,
-              pageSize: pagination.limit,
-              total: pagination.total,
-              showSizeChanger: true,
-              showTotal: (total) => `${total} cuts`,
-            }}
-            onChange={handleTableChange}
-            onRow={(record) => ({
-              onClick: () => openEdit(record),
-              style: { cursor: 'pointer' },
-            })}
+      <div style={{ marginRight: anyDrawerOpen ? activeDrawerWidth : 0, transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)' }}>
+        {/* Action bar */}
+        <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
+          <Segmented
+            value={activeTab}
+            onChange={(val) => setActiveTab(val as string)}
+            options={[
+              { value: 'table', icon: <TableOutlined />, label: 'Table' },
+              { value: 'map', icon: <EnvironmentOutlined />, label: 'Map' },
+            ]}
+            size="middle"
           />
-        </>
-      ) : isMobile ? (
-        <Result
-          status="warning"
-          title="Desktop Required"
-          subTitle="Cut drawing requires a mouse for precise polygon editing. Please use a desktop browser for the map editor. The table view above is fully usable on mobile."
-          extra={
-            <Button type="primary" onClick={() => setActiveTab('table')}>
-              Switch to Table
-            </Button>
-          }
-        />
-      ) : (
-        <CutEditorMap
-          cuts={cuts}
-          onFinishDraw={handleFinishDraw}
-        />
-      )}
+          <Space>
+            <Button icon={<ExportOutlined />} onClick={handleExportAll}>Export GeoJSON</Button>
+            <Button icon={<ImportOutlined />} onClick={() => setImportDrawerOpen(true)}>Import GeoJSON</Button>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setActiveTab('map')}>Draw New Cut</Button>
+          </Space>
+        </Row>
 
-      {/* Create Modal */}
-      <Modal
+        {activeTab === 'table' ? (
+          <>
+            <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+              <Col xs={24} sm={12} md={8}>
+                <Input
+                  placeholder="Search name or description"
+                  prefix={<SearchOutlined />}
+                  value={search}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                  allowClear
+                />
+              </Col>
+              <Col xs={12} sm={6} md={4}>
+                <Select
+                  placeholder="Category"
+                  options={categoryOptions}
+                  value={categoryFilter}
+                  onChange={setCategoryFilter}
+                  allowClear
+                  style={{ width: '100%' }}
+                />
+              </Col>
+            </Row>
+
+            <Table<Cut>
+              columns={columns}
+              dataSource={cuts}
+              rowKey="id"
+              loading={loading}
+              scroll={{ x: 'max-content' }}
+              pagination={{
+                current: pagination.page,
+                pageSize: pagination.limit,
+                total: pagination.total,
+                showSizeChanger: true,
+                showTotal: (total) => `${total} cuts`,
+              }}
+              onChange={handleTableChange}
+              onRow={(record) => ({
+                onClick: () => openEdit(record),
+                style: { cursor: 'pointer' },
+              })}
+            />
+          </>
+        ) : isMobile ? (
+          <Result
+            status="warning"
+            title="Desktop Required"
+            subTitle="Cut drawing requires a mouse for precise polygon editing. Please use a desktop browser for the map editor. The table view above is fully usable on mobile."
+            extra={
+              <Button type="primary" onClick={() => setActiveTab('table')}>
+                Switch to Table
+              </Button>
+            }
+          />
+        ) : (
+          <CutEditorMap
+            cuts={cuts}
+            onFinishDraw={handleFinishDraw}
+          />
+        )}
+      </div>
+
+      {/* Create Drawer */}
+      <Drawer
         title="Create Cut"
-        open={createModalOpen}
+        open={createDrawerOpen}
         destroyOnHidden
-        width={isMobile ? '95vw' : 500}
-        onCancel={() => {
-          setCreateModalOpen(false);
+        mask={false}
+        width={isMobile ? '100%' : 500}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        onClose={() => {
+          setCreateDrawerOpen(false);
           createForm.resetFields();
           setPendingGeojson(null);
           setPendingBounds(null);
         }}
-        onOk={() => createForm.submit()}
-        okText="Create"
+        extra={
+          <Space>
+            <Button onClick={() => { setCreateDrawerOpen(false); createForm.resetFields(); setPendingGeojson(null); setPendingBounds(null); }}>
+              Cancel
+            </Button>
+            <Button type="primary" onClick={() => createForm.submit()}>
+              Create
+            </Button>
+          </Space>
+        }
       >
         <Form
           form={createForm}
@@ -525,16 +529,22 @@ export default function CutsPage() {
         >
           {cutFormFields}
         </Form>
-      </Modal>
+      </Drawer>
 
-      {/* Import GeoJSON Modal */}
-      <Modal
+      {/* Import GeoJSON Drawer */}
+      <Drawer
         title="Import GeoJSON"
-        open={importModalOpen}
+        open={importDrawerOpen}
         destroyOnHidden
-        width={isMobile ? '95vw' : 500}
-        onCancel={() => setImportModalOpen(false)}
-        footer={null}
+        mask={false}
+        width={isMobile ? '100%' : 500}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        onClose={() => setImportDrawerOpen(false)}
+        extra={
+          <Button onClick={() => setImportDrawerOpen(false)}>
+            Close
+          </Button>
+        }
       >
         <Typography.Paragraph type="secondary">
           Upload a GeoJSON file containing Polygon or MultiPolygon features.
@@ -553,22 +563,30 @@ export default function CutsPage() {
           </p>
           <p>{importing ? 'Importing...' : 'Click or drag a .geojson file here'}</p>
         </Upload.Dragger>
-      </Modal>
+      </Drawer>
 
       {/* Edit Drawer */}
       <Drawer
         title="Edit Cut"
         open={editDrawerOpen}
+        destroyOnHidden
+        mask={false}
         width={isMobile ? '100%' : 480}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
         onClose={() => {
           setEditDrawerOpen(false);
           setEditingCut(null);
           editForm.resetFields();
         }}
         extra={
-          <Button type="primary" onClick={() => editForm.submit()}>
-            Save
-          </Button>
+          <Space>
+            <Button onClick={() => { setEditDrawerOpen(false); setEditingCut(null); editForm.resetFields(); }}>
+              Cancel
+            </Button>
+            <Button type="primary" onClick={() => editForm.submit()}>
+              Save
+            </Button>
+          </Space>
         }
       >
         <Form form={editForm} onFinish={handleEdit} layout="vertical">

@@ -6,7 +6,7 @@ const router = Router();
 
 router.use(authenticate);
 
-router.get('/', async (_req: Request, res: Response) => {
+router.get('/', requireRole('SUPER_ADMIN', 'OPERATOR'), async (_req: Request, res: Response) => {
   const settings = await prisma.ccpSetting.findMany();
   const map: Record<string, unknown> = {};
   for (const s of settings) {

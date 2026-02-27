@@ -26,12 +26,14 @@ import {
   ArrowRightOutlined,
   RocketOutlined,
   ShareAltOutlined,
-  CalendarOutlined,
+  ScheduleOutlined,
   PlayCircleOutlined,
 } from '@ant-design/icons';
 import axios from 'axios';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
+import { usePageAds } from '@/hooks/usePageAds';
+import AdBanner from '@/components/AdBanner';
 import type {
   Campaign,
   Representative,
@@ -39,7 +41,10 @@ import type {
 } from '@/types/api';
 import { GOVERNMENT_LEVEL_COLORS, GOVERNMENT_LEVEL_LABELS } from '@/types/api';
 import { mapRepSetToLevel } from '@/utils/representatives';
+import { usePostalCode } from '@/hooks/usePostalCode';
+import RelatedContent from '@/components/public/RelatedContent';
 import { VideoPlayer } from '@/components/media/VideoPlayer';
+import FriendsCampaignBadge from '@/components/social/FriendsCampaignBadge';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -55,6 +60,7 @@ export default function CampaignPage() {
   const { token } = theme.useToken();
   const { isAuthenticated } = useAuthStore();
   const { settings: siteSettings } = useSettingsStore();
+  const campaignAds = usePageAds('campaign_detail');
 
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [loading, setLoading] = useState(true);
@@ -63,8 +69,9 @@ export default function CampaignPage() {
   // Step tracking
   const [currentStep, setCurrentStep] = useState<Step>('info');
 
-  // Step 1: User info (pre-fill from query param)
-  const [postalCode, setPostalCode] = useState(searchParams.get('postalCode') || '');
+  // Step 1: User info (pre-fill from query param, then localStorage)
+  const { postalCode: savedPostalCode, setPostalCode: persistPostalCode } = usePostalCode();
+  const [postalCode, setPostalCode] = useState(searchParams.get('postalCode') || savedPostalCode || '');
   const [userName, setUserName] = useState('');
   const [userEmail, setUserEmail] = useState('');
 
@@ -78,6 +85,7 @@ export default function CampaignPage() {
   const [editSubject, setEditSubject] = useState('');
   const [editBody, setEditBody] = useState('');
   const [linkCopied, setLinkCopied] = useState(false);
+  const [relatedData, setRelatedData] = useState<{ campaigns: any[]; shifts: any[] }>({ campaigns: [], shifts: [] });
 
   useEffect(() => {
     if (campaign) {
@@ -87,6 +95,14 @@ export default function CampaignPage() {
 
   useEffect(() => {
     fetchCampaign();
+  }, [slug]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Fetch related content
+  useEffect(() => {
+    if (!slug) return;
+    axios.get(`${apiBase}/campaigns/${slug}/related`)
+      .then(({ data }) => setRelatedData(data))
+      .catch(() => {});
   }, [slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchCampaign = async () => {
@@ -156,6 +172,8 @@ export default function CampaignPage() {
       });
       message.success(`Email sent to ${rep.name}`);
       setSentTo((prev) => new Set(prev).add(rep.email!));
+      // Persist postal code for cross-page reuse
+      if (postalCode) persistPostalCode(postalCode);
     } catch {
       message.error('Failed to send email');
     } finally {
@@ -260,6 +278,9 @@ export default function CampaignPage() {
             {linkCopied ? 'Copied!' : 'Copy Link'}
           </Button>
         </div>
+
+        {/* Friends who participated */}
+        {campaign?.id && <FriendsCampaignBadge campaignId={campaign.id} />}
       </div>
 
       {/* Cover Video */}
@@ -287,6 +308,8 @@ export default function CampaignPage() {
           <Text style={{ fontSize: 16, color: 'rgba(255,255,255,0.85)' }}>{campaign.callToAction}</Text>
         </Card>
       )}
+
+      <AdBanner ads={campaignAds} placement="campaign_detail" />
 
       {/* Step Indicator */}
       <div
@@ -620,7 +643,7 @@ export default function CampaignPage() {
             )}
             {siteSettings?.enableMap !== false && (
               <Link to="/shifts">
-                <Button icon={<CalendarOutlined />} style={{ borderColor: '#52c41a', color: '#52c41a' }}>
+                <Button icon={<ScheduleOutlined />} style={{ borderColor: '#52c41a', color: '#52c41a' }}>
                   Volunteer for a Shift
                 </Button>
               </Link>
@@ -683,6 +706,9 @@ export default function CampaignPage() {
           </Link>
         </div>
       )}
+
+      {/* Related Content */}
+      <RelatedContent campaigns={relatedData.campaigns} shifts={relatedData.shifts} />
     </div>
   );
 }

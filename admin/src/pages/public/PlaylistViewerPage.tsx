@@ -23,6 +23,7 @@ import VideoPlayer, { VideoPlayerRef } from '@/components/media/VideoPlayer';
 import PlaylistSidebarPanel from '@/components/media/PlaylistSidebarPanel';
 import ReactionButtons from '@/components/media/ReactionButtons';
 import CommentSection from '@/components/media/CommentSection';
+import PublicNavBar from '@/components/PublicNavBar';
 import { mediaPublicApi } from '@/lib/media-public-api';
 import { mediaApi } from '@/lib/media-api';
 import type { PlaylistDetail } from '@/types/media';
@@ -173,9 +174,12 @@ export default function PlaylistViewerPage() {
 
   if (loading) {
     return (
-      <div style={{ textAlign: 'center', padding: 100 }}>
-        <Spin size="large" />
-      </div>
+      <>
+        <PublicNavBar activePath="/gallery" />
+        <div style={{ textAlign: 'center', padding: 100 }}>
+          <Spin size="large" />
+        </div>
+      </>
     );
   }
 
@@ -189,6 +193,7 @@ export default function PlaylistViewerPage() {
         color: themeToken.colorText,
       }}
     >
+      <PublicNavBar activePath="/gallery" />
       {/* Top bar */}
       <div
         style={{

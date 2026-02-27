@@ -28,6 +28,8 @@ def on_config(config: Dict[str, Any]) -> Dict[str, Any]:
     admin_port = os.environ.get('ADMIN_PORT', '3000')
     admin_url = os.environ.get('ADMIN_URL', '')
     base_domain = os.environ.get('BASE_DOMAIN', '')
+    gancio_url = os.environ.get('GANCIO_URL', 'http://localhost:8092')
+    gancio_port = os.environ.get('GANCIO_PORT', '8092')
 
     if base_domain and not base_domain.startswith('http'):
         base_domain = f'https://{base_domain}'
@@ -42,6 +44,10 @@ def on_config(config: Dict[str, Any]) -> Dict[str, Any]:
     # Resolve media API URL — must be browser-accessible (not Docker hostname)
     if is_docker_hostname(media_api_url):
         media_api_url = f'http://localhost:{media_api_port}'
+
+    # Resolve Gancio URL — must be browser-accessible
+    if is_docker_hostname(gancio_url):
+        gancio_url = f'http://localhost:{gancio_port}'
 
     # Resolve payment API URL — must be browser-accessible
     if api_url and not is_docker_hostname(api_url):
@@ -69,6 +75,7 @@ def on_config(config: Dict[str, Any]) -> Dict[str, Any]:
   window.PUBLIC_URL = '{public_url}';
   window.PAYMENT_API_URL = '{payment_api_url}';
   window.APP_URL = '{app_url}';
+  window.GANCIO_URL = '{gancio_url}';
   window.VIDEO_PLAYER_DEBUG = {str(os.environ.get('VIDEO_PLAYER_DEBUG', 'false')).lower()};
 
   console.log('[EnvConfig] Loaded from environment:', {{
@@ -76,6 +83,7 @@ def on_config(config: Dict[str, Any]) -> Dict[str, Any]:
     publicUrl: window.PUBLIC_URL,
     paymentApiUrl: window.PAYMENT_API_URL,
     appUrl: window.APP_URL,
+    gancioUrl: window.GANCIO_URL,
     debug: window.VIDEO_PLAYER_DEBUG
   }});
 }})();
@@ -109,6 +117,7 @@ def on_config(config: Dict[str, Any]) -> Dict[str, Any]:
         logger.info(f"  PUBLIC_URL: {public_url}")
         logger.info(f"  PAYMENT_API_URL: {payment_api_url}")
         logger.info(f"  APP_URL: {app_url}")
+        logger.info(f"  GANCIO_URL: {gancio_url}")
     else:
         logger.info(f"✓ Env config unchanged, skipping write")
 

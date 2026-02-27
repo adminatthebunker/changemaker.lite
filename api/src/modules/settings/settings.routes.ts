@@ -6,6 +6,11 @@ import { validate } from '../../middleware/validate';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
 import { emailService } from '../../services/email.service';
+import { giteaClient } from '../../services/gitea.client';
+import { gancioSettingsSyncService } from '../../services/gancio-settings-sync.service';
+import { headerBuilderService } from '../docs/header-builder.service';
+import { mkdocsConfigService } from '../docs/mkdocs-config.service';
+import { logger } from '../../utils/logger';
 
 const router = Router();
 
@@ -97,6 +102,48 @@ router.put(
       const hasSmtpChanges = smtpFields.some((f) => f in req.body);
       if (hasSmtpChanges) {
         await emailService.rebuildTransporter();
+      }
+
+      // If Gitea-related fields were updated, invalidate the config cache
+      const giteaFields = ['enableDocsComments', 'giteaApiToken', 'giteaCommentsRepoOwner', 'giteaCommentsRepoName', 'giteaOauthClientId', 'giteaOauthClientSecret'];
+      if (giteaFields.some((f) => f in req.body)) {
+        giteaClient.clearConfigCache();
+      }
+
+      // If Gancio-relevant fields were updated, sync to Gancio (fire-and-forget)
+      if (gancioSettingsSyncService.hasGancioChanges(req.body)) {
+        gancioSettingsSyncService.syncChanged(req.body).catch(() => {});
+      }
+
+      // If navConfig or theme colors changed, trigger MkDocs header rebuild + docs build
+      const headerTriggerFields = ['navConfig', 'publicHeaderGradient', 'publicColorBgBase', 'publicColorBgContainer'];
+      if (headerTriggerFields.some((f) => f in req.body)) {
+        if ('navConfig' in req.body) {
+          gancioSettingsSyncService.syncAll().catch(() => {});
+        }
+        // Regenerate MkDocs header from navConfig, then trigger a docs build
+        const navItems = (settings.navConfig as Record<string, unknown> | null)?.items as unknown[] | undefined;
+        if (navItems?.length) {
+          headerBuilderService.regenerateFromNavConfig(
+            navItems as any[],
+            {
+              publicHeaderGradient: settings.publicHeaderGradient ?? undefined,
+              publicColorBgBase: settings.publicColorBgBase ?? undefined,
+              publicColorBgContainer: settings.publicColorBgContainer ?? undefined,
+            },
+          ).then(() => {
+            // Fire-and-forget docs build so the static site picks up the new header
+            mkdocsConfigService.triggerBuild()
+              .then((result) => {
+                if (result.success) {
+                  logger.info(`MkDocs rebuild after header change completed in ${result.duration}ms`);
+                } else {
+                  logger.warn(`MkDocs rebuild after header change failed: ${result.output}`);
+                }
+              })
+              .catch(() => {});
+          }).catch(() => {});
+        }
       }
 
       res.json(settings);

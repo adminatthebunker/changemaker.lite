@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Card, Statistic, Row, Col, Button, Space, Tag, message, Popconfirm } from 'antd';
 import {
   PauseCircleOutlined,
@@ -64,49 +64,51 @@ export default function EmailQueuePage() {
 
   const { setPageHeader } = useOutletContext<AppOutletContext>();
 
-  const headerActions = useMemo(() => (
-    <Space>
-      {stats && (
-        <Tag color={stats.paused ? 'orange' : 'green'}>
-          {stats.paused ? 'PAUSED' : 'RUNNING'}
-        </Tag>
-      )}
-      <Button icon={<ReloadOutlined />} onClick={fetchStats} loading={loading}>
-        Refresh
-      </Button>
-      <Popconfirm
-        title={stats?.paused ? 'Resume email queue?' : 'Pause email queue?'}
-        onConfirm={handlePauseResume}
-      >
-        <Button
-          icon={stats?.paused ? <PlayCircleOutlined /> : <PauseCircleOutlined />}
-          loading={actionLoading}
-        >
-          {stats?.paused ? 'Resume' : 'Pause'}
-        </Button>
-      </Popconfirm>
-      <Popconfirm
-        title="Clean completed jobs?"
-        description="This permanently deletes job records."
-        onConfirm={handleClean}
-      >
-        <Button
-          icon={<DeleteOutlined />}
-          loading={actionLoading}
-        >
-          Clean Old Jobs
-        </Button>
-      </Popconfirm>
-    </Space>
-  ), [stats, loading, actionLoading, fetchStats, handlePauseResume, handleClean]);
-
   useEffect(() => {
-    setPageHeader({ title: 'Email Queue', actions: headerActions });
+    setPageHeader({ title: 'Email Queue' });
     return () => setPageHeader(null);
-  }, [setPageHeader, headerActions]);
+  }, [setPageHeader]);
 
   return (
     <>
+      <Row style={{ marginBottom: 16 }} align="middle">
+        <Col flex="auto">
+          <Space wrap>
+            {stats && (
+              <Tag color={stats.paused ? 'orange' : 'green'} style={{ marginInlineEnd: 0 }}>
+                {stats.paused ? 'PAUSED' : 'RUNNING'}
+              </Tag>
+            )}
+            <Button icon={<ReloadOutlined />} onClick={fetchStats} loading={loading}>
+              Refresh
+            </Button>
+            <Popconfirm
+              title={stats?.paused ? 'Resume email queue?' : 'Pause email queue?'}
+              onConfirm={handlePauseResume}
+            >
+              <Button
+                icon={stats?.paused ? <PlayCircleOutlined /> : <PauseCircleOutlined />}
+                loading={actionLoading}
+              >
+                {stats?.paused ? 'Resume' : 'Pause'}
+              </Button>
+            </Popconfirm>
+            <Popconfirm
+              title="Clean completed jobs?"
+              description="This permanently deletes job records."
+              onConfirm={handleClean}
+            >
+              <Button
+                icon={<DeleteOutlined />}
+                loading={actionLoading}
+              >
+                Clean Old Jobs
+              </Button>
+            </Popconfirm>
+          </Space>
+        </Col>
+      </Row>
+
       <Row gutter={[16, 16]}>
         <Col xs={12} sm={6}>
           <Card>

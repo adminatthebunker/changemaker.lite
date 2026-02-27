@@ -1,11 +1,11 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Table,
   Button,
   Input,
   Tag,
   Space,
-  Modal,
+  Drawer,
   Popconfirm,
   message,
   Row,
@@ -50,7 +50,7 @@ export default function RepresentativesPage() {
   const [lookupLoading, setLookupLoading] = useState(false);
 
   const [stats, setStats] = useState<CacheStats | null>(null);
-  const [detailModalOpen, setDetailModalOpen] = useState(false);
+  const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const [selectedRep, setSelectedRep] = useState<Representative | null>(null);
@@ -166,7 +166,7 @@ export default function RepresentativesPage() {
 
   const openDetail = (rep: Representative) => {
     setSelectedRep(rep);
-    setDetailModalOpen(true);
+    setDetailDrawerOpen(true);
   };
 
   const columns: ColumnsType<Representative> = [
@@ -237,124 +237,133 @@ export default function RepresentativesPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
   const navigate = useNavigate();
 
-  const headerActions = useMemo(() => (
-    <Space>
-      <Button
-        icon={<SendOutlined />}
-        onClick={() => navigate('/app/campaigns')}
-      >
-        Campaigns
-      </Button>
-      <Input
-        placeholder="Postal code (e.g. T2P1N3)"
-        value={lookupInput}
-        onChange={(e) => setLookupInput(e.target.value)}
-        onPressEnter={handleLookup}
-        style={{ width: 180 }}
-      />
-      <Button
-        type="primary"
-        icon={<ReloadOutlined />}
-        loading={lookupLoading}
-        onClick={handleLookup}
-      >
-        Lookup / Refresh
-      </Button>
-    </Space>
-  ), [lookupInput, lookupLoading, handleLookup, navigate]);
-
   useEffect(() => {
-    setPageHeader({ title: 'Representatives Cache', actions: headerActions });
+    setPageHeader({ title: 'Representatives Cache' });
     return () => setPageHeader(null);
-  }, [setPageHeader, headerActions]);
+  }, [setPageHeader]);
+
+  const drawerWidth = isMobile ? 0 : 640;
 
   return (
     <>
-      {stats && (
-        <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
-          <Col xs={24} sm={8}>
-            <Card size="small">
-              <Statistic title="Cached Representatives" value={stats.totalRepresentatives} />
-            </Card>
-          </Col>
-          <Col xs={24} sm={8}>
-            <Card size="small">
-              <Statistic title="Postal Codes with Reps" value={stats.postalCodesWithRepresentatives} />
-            </Card>
-          </Col>
-          <Col xs={24} sm={8}>
-            <Card size="small">
-              <Statistic title="Postal Codes with Geo Data" value={stats.totalPostalCodes} />
-            </Card>
+      <div style={{ marginRight: detailDrawerOpen ? drawerWidth : 0, transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)' }}>
+        {stats && (
+          <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+            <Col xs={24} sm={8}>
+              <Card size="small">
+                <Statistic title="Cached Representatives" value={stats.totalRepresentatives} />
+              </Card>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Card size="small">
+                <Statistic title="Postal Codes with Reps" value={stats.postalCodesWithRepresentatives} />
+              </Card>
+            </Col>
+            <Col xs={24} sm={8}>
+              <Card size="small">
+                <Statistic title="Postal Codes with Geo Data" value={stats.totalPostalCodes} />
+              </Card>
+            </Col>
+          </Row>
+        )}
+
+        <Row gutter={[12, 12]} style={{ marginBottom: 16 }} align="middle">
+          <Col flex="auto">
+            <Space wrap>
+              <Button
+                icon={<SendOutlined />}
+                onClick={() => navigate('/app/campaigns')}
+              >
+                Campaigns
+              </Button>
+              <Input
+                placeholder="Postal code (e.g. T2P1N3)"
+                value={lookupInput}
+                onChange={(e) => setLookupInput(e.target.value)}
+                onPressEnter={handleLookup}
+                style={{ width: 200 }}
+              />
+              <Button
+                type="primary"
+                icon={<ReloadOutlined />}
+                loading={lookupLoading}
+                onClick={handleLookup}
+              >
+                Lookup / Refresh
+              </Button>
+            </Space>
           </Col>
         </Row>
-      )}
 
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        <Col xs={24} sm={12} md={8}>
-          <Input
-            placeholder="Search name, email, or district"
-            prefix={<SearchOutlined />}
-            value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            allowClear
-          />
-        </Col>
-        <Col xs={12} sm={7} md={4}>
-          <Input
-            placeholder="Filter by postal code"
-            value={postalCodeFilter}
-            onChange={(e) => handlePostalCodeFilterChange(e.target.value)}
-            allowClear
-          />
-        </Col>
-      </Row>
+        <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+          <Col xs={24} sm={12} md={8}>
+            <Input
+              placeholder="Search name, email, or district"
+              prefix={<SearchOutlined />}
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              allowClear
+            />
+          </Col>
+          <Col xs={12} sm={7} md={4}>
+            <Input
+              placeholder="Filter by postal code"
+              value={postalCodeFilter}
+              onChange={(e) => handlePostalCodeFilterChange(e.target.value)}
+              allowClear
+            />
+          </Col>
+        </Row>
 
-      <Table<Representative>
-        columns={columns}
-        dataSource={representatives}
-        rowKey={(r) => r.id || `${r.postalCode}-${r.name}-${r.electedOffice}`}
-        loading={loading}
-        pagination={{
-          current: pagination.page,
-          pageSize: pagination.limit,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total) => `${total} representatives`,
-        }}
-        onChange={handleTableChange}
-        scroll={{ x: 'max-content' }}
-        locale={{ emptyText: 'No cached representatives. Use the lookup above to fetch and cache results.' }}
-      />
+        <Table<Representative>
+          columns={columns}
+          dataSource={representatives}
+          rowKey={(r) => r.id || `${r.postalCode}-${r.name}-${r.electedOffice}`}
+          loading={loading}
+          pagination={{
+            current: pagination.page,
+            pageSize: pagination.limit,
+            total: pagination.total,
+            showSizeChanger: true,
+            showTotal: (total) => `${total} representatives`,
+          }}
+          onChange={handleTableChange}
+          scroll={{ x: 'max-content' }}
+          locale={{ emptyText: 'No cached representatives. Use the lookup above to fetch and cache results.' }}
+        />
+      </div>
 
-      {/* Detail Modal */}
-      <Modal
+      {/* Detail Drawer */}
+      <Drawer
         title="Representative Details"
-        open={detailModalOpen}
-        onCancel={() => {
-          setDetailModalOpen(false);
+        open={detailDrawerOpen}
+        destroyOnHidden
+        mask={false}
+        width={isMobile ? '100%' : 640}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        onClose={() => {
+          setDetailDrawerOpen(false);
           setSelectedRep(null);
         }}
-        footer={
-          selectedRep?.postalCode ? (
-            <Space>
+        extra={
+          <Space>
+            {selectedRep?.postalCode && (
               <Popconfirm
                 title={`Clear all cached reps for ${selectedRep.postalCode}?`}
                 onConfirm={() => {
                   handleClearPostalCode(selectedRep.postalCode);
-                  setDetailModalOpen(false);
+                  setDetailDrawerOpen(false);
                   setSelectedRep(null);
                 }}
               >
-                <Button danger>Clear Postal Code Cache</Button>
+                <Button danger>Clear Cache</Button>
               </Popconfirm>
-              <Button onClick={() => { setDetailModalOpen(false); setSelectedRep(null); }}>
-                Close
-              </Button>
-            </Space>
-          ) : null
+            )}
+            <Button onClick={() => { setDetailDrawerOpen(false); setSelectedRep(null); }}>
+              Close
+            </Button>
+          </Space>
         }
-        width={isMobile ? '95vw' : 640}
       >
         {selectedRep && (
           <Descriptions column={1} bordered size="small">
@@ -393,7 +402,7 @@ export default function RepresentativesPage() {
             </Descriptions.Item>
           </Descriptions>
         )}
-      </Modal>
+      </Drawer>
     </>
   );
 }

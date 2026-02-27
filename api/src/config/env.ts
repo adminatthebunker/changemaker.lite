@@ -109,6 +109,7 @@ const envSchema = z.object({
 
   // Vaultwarden (password manager)
   VAULTWARDEN_URL: z.string().default('http://vaultwarden-changemaker:80'),
+  VAULTWARDEN_ADMIN_TOKEN: z.string().default(''),
   VAULTWARDEN_EMBED_PORT: z.coerce.number().default(8890),
 
   // Rocket.Chat (team chat)
@@ -125,6 +126,13 @@ const envSchema = z.object({
   GANCIO_ADMIN_USER: z.string().default('admin'),
   GANCIO_ADMIN_PASSWORD: z.string().default(''),
   GANCIO_SYNC_ENABLED: z.string().default('false'),
+
+  // Jitsi Meet (video conferencing)
+  ENABLE_MEET: z.string().default('false'),
+  JITSI_APP_ID: z.string().default('changemaker'),
+  JITSI_APP_SECRET: z.string().default(''),
+  JITSI_URL: z.string().default('http://jitsi-web-changemaker:80'),
+  JITSI_EMBED_PORT: z.coerce.number().default(8893),
 
   // Pangolin (tunnel / reverse proxy)
   PANGOLIN_API_URL: z.string()
@@ -159,6 +167,23 @@ const envSchema = z.object({
   MEDIA_UPLOADS: z.string().default('/media/uploads'),
   MAX_UPLOAD_SIZE_GB: z.coerce.number().default(10),
 
+  // Gitea Docs Comments
+  GITEA_COMMENTS_ENABLED: z.string().default('false'),
+  GITEA_API_TOKEN: z.string().default(''),
+  GITEA_COMMENTS_REPO_OWNER: z.string().default(''),
+  GITEA_COMMENTS_REPO_NAME: z.string().default('docs-comments'),
+  GITEA_OAUTH_CLIENT_ID: z.string().default(''),
+  GITEA_OAUTH_CLIENT_SECRET: z.string().default(''),
+
+  // SMS Campaigns (Termux Android bridge)
+  ENABLE_SMS: z.string().default('false'),
+  TERMUX_API_URL: z.string().default('http://10.0.0.193:5001'),
+  TERMUX_API_KEY: z.string().default(''),
+  SMS_DELAY_BETWEEN_MS: z.coerce.number().default(3000),
+  SMS_MAX_RETRIES: z.coerce.number().default(3),
+  SMS_RESPONSE_SYNC_INTERVAL_MS: z.coerce.number().default(30000),
+  SMS_DEVICE_MONITOR_INTERVAL_MS: z.coerce.number().default(30000),
+
   // Docs / Code Server
   CODE_SERVER_URL: z.string().default('http://code-server-changemaker:8080'),
   CODE_SERVER_PORT: z.coerce.number().default(8888),
@@ -175,8 +200,10 @@ const envSchema = z.object({
   PROMETHEUS_PORT: z.coerce.number().default(9090),
   GRAFANA_URL: z.string().default('http://grafana-changemaker:3000'),
   GRAFANA_PORT: z.coerce.number().default(3005),
+  GRAFANA_EMBED_PORT: z.coerce.number().default(8894),
   ALERTMANAGER_URL: z.string().default('http://alertmanager-changemaker:9093'),
   ALERTMANAGER_PORT: z.coerce.number().default(9093),
+  ALERTMANAGER_EMBED_PORT: z.coerce.number().default(8895),
   CADVISOR_URL: z.string().default('http://cadvisor-changemaker:8080'),
   CADVISOR_PORT: z.coerce.number().default(8086),
   NODE_EXPORTER_URL: z.string().default('http://node-exporter-changemaker:9100'),

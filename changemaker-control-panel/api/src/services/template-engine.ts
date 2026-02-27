@@ -58,6 +58,11 @@ export interface TemplateContext {
     giteaAdminPassword: string;
     n8nEncryptionKey: string;
     gancioAdminPassword: string;
+    vaultwardenAdminToken: string;
+    jitsiAppSecret: string;
+    jitsiJicofoAuthPassword: string;
+    jitsiJvbAuthPassword: string;
+    rocketchatAdminPassword: string;
   };
 
   // Feature flags
@@ -68,6 +73,19 @@ export interface TemplateContext {
   enableMonitoring: boolean;
   enableDevTools: boolean;
   enablePayments: boolean;
+  enableMeet: boolean;
+  enableSms: boolean;
+  enableSocial: boolean;
+  enablePeople: boolean;
+  jvbAdvertiseIp: string;
+  enablePangolin: boolean;
+
+  // Pangolin tunnel
+  pangolin: {
+    endpoint: string;
+    newtId: string;
+    newtSecret: string;
+  };
 
   // SMTP
   smtpHost: string;
@@ -94,6 +112,14 @@ export interface InstanceForTemplate {
   enableMonitoring: boolean;
   enableDevTools: boolean;
   enablePayments: boolean;
+  enableMeet: boolean;
+  enableSms: boolean;
+  enableSocial: boolean;
+  enablePeople: boolean;
+  jvbAdvertiseIp: string | null;
+  pangolinEndpoint: string | null;
+  pangolinNewtId: string | null;
+  pangolinNewtSecret: string | null;
   smtpHost: string | null;
   smtpPort: number | null;
   smtpUser: string | null;
@@ -139,6 +165,11 @@ export function buildTemplateContext(
       giteaAdminPassword: secrets.giteaAdminPassword,
       n8nEncryptionKey: secrets.n8nEncryptionKey,
       gancioAdminPassword: secrets.gancioAdminPassword,
+      vaultwardenAdminToken: secrets.vaultwardenAdminToken,
+      jitsiAppSecret: secrets.jitsiAppSecret || '',
+      jitsiJicofoAuthPassword: secrets.jitsiJicofoAuthPassword || '',
+      jitsiJvbAuthPassword: secrets.jitsiJvbAuthPassword || '',
+      rocketchatAdminPassword: secrets.rocketchatAdminPassword || '',
     },
     enableMedia: instance.enableMedia,
     enableChat: instance.enableChat,
@@ -147,6 +178,17 @@ export function buildTemplateContext(
     enableMonitoring: instance.enableMonitoring,
     enableDevTools: instance.enableDevTools,
     enablePayments: instance.enablePayments,
+    enableMeet: instance.enableMeet,
+    enableSms: instance.enableSms,
+    enableSocial: instance.enableSocial,
+    enablePeople: instance.enablePeople,
+    jvbAdvertiseIp: instance.jvbAdvertiseIp || '',
+    enablePangolin: !!(instance.pangolinEndpoint && instance.pangolinNewtId && instance.pangolinNewtSecret),
+    pangolin: {
+      endpoint: instance.pangolinEndpoint || '',
+      newtId: instance.pangolinNewtId || '',
+      newtSecret: instance.pangolinNewtSecret || '',
+    },
     smtpHost: instance.smtpHost || '',
     smtpPort: instance.smtpPort || 587,
     smtpUser: instance.smtpUser || '',
@@ -177,6 +219,10 @@ export async function renderTemplate(templateName: string, context: TemplateCont
 }
 
 export async function renderAllTemplates(context: TemplateContext, outputDir: string): Promise<void> {
+  // Always read fresh templates from disk — provisioning is infrequent and
+  // templates may have changed since the API last cached them.
+  clearTemplateCache();
+
   const templatesDir = path.resolve(__dirname, '../..', 'templates');
 
   const templateFiles = [

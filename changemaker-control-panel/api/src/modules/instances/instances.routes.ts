@@ -4,7 +4,7 @@ import rateLimit from 'express-rate-limit';
 import { prisma } from '../../lib/prisma';
 import { authenticate, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
-import { createInstanceSchema, updateInstanceSchema, registerInstanceSchema, reconfigureInstanceSchema, importInstancesSchema } from './instances.schemas';
+import { createInstanceSchema, updateInstanceSchema, registerInstanceSchema, reconfigureInstanceSchema, configureTunnelSchema, importInstancesSchema } from './instances.schemas';
 import * as instancesService from './instances.service';
 import * as healthService from '../../services/health.service';
 import * as backupService from '../../services/backup.service';
@@ -68,7 +68,7 @@ router.post(
 
 // ─── CRUD Endpoints ──────────────────────────────────────────────────
 
-router.get('/', async (_req: Request, res: Response) => {
+router.get('/', requireRole('SUPER_ADMIN', 'OPERATOR'), async (_req: Request, res: Response) => {
   const instances = await instancesService.listInstances();
   res.json({ data: instances });
 });
@@ -84,7 +84,7 @@ router.post(
   }
 );
 
-router.get('/:id', async (req: Request, res: Response) => {
+router.get('/:id', requireRole('SUPER_ADMIN', 'OPERATOR'), async (req: Request, res: Response) => {
   const instance = await instancesService.getInstance(req.params.id as string);
   res.json({ data: instance });
 });
@@ -136,12 +136,13 @@ router.get(
       data: {
         userId: req.user!.id,
         instanceId: req.params.id as string,
-        action: AuditAction.INSTANCE_UPDATE,
-        details: { type: 'secrets_viewed' },
+        action: AuditAction.SECRETS_VIEWED,
+        details: { instanceId: req.params.id as string },
         ipAddress: req.ip,
       },
     });
 
+    res.set('Cache-Control', 'no-store');
     res.json({ data: secrets });
   }
 );
@@ -156,6 +157,36 @@ router.post(
     const result = await instancesService.reconfigureInstance(
       req.params.id as string,
       req.body,
+      req.user!.id,
+      req.ip
+    );
+    res.json({ data: result });
+  }
+);
+
+// ─── Tunnel Management ──────────────────────────────────────────────
+
+router.post(
+  '/:id/tunnel',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  validate(configureTunnelSchema),
+  async (req: Request, res: Response) => {
+    const result = await instancesService.configureTunnel(
+      req.params.id as string,
+      req.body,
+      req.user!.id,
+      req.ip
+    );
+    res.json({ data: result });
+  }
+);
+
+router.delete(
+  '/:id/tunnel',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (req: Request, res: Response) => {
+    const result = await instancesService.removeTunnel(
+      req.params.id as string,
       req.user!.id,
       req.ip
     );
@@ -211,6 +242,7 @@ router.post(
 
 router.get(
   '/:id/services',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
   async (req: Request, res: Response) => {
     const services = await instancesService.getInstanceServices(req.params.id as string);
     res.json({ data: services });
@@ -246,6 +278,7 @@ router.post(
 
 router.get(
   '/:id/health-history',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
   async (req: Request, res: Response) => {
     const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string, 10) || 20));
@@ -267,6 +300,7 @@ router.post(
 
 router.get(
   '/:id/backups',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
   async (req: Request, res: Response) => {
     const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string, 10) || 50));

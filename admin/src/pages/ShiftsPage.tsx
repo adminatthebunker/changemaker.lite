@@ -32,17 +32,20 @@ import {
   EditOutlined,
   DeleteOutlined,
   SearchOutlined,
-  CalendarOutlined,
+  ScheduleOutlined,
   MailOutlined,
   CheckCircleOutlined,
   ClockCircleOutlined,
   StopOutlined,
   TeamOutlined,
+  VideoCameraOutlined,
+  LinkOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
+import { useSettingsStore } from '@/stores/settings.store';
 import type { AppOutletContext } from '@/components/AppLayout';
 import type {
   Shift,
@@ -79,6 +82,8 @@ const DAYS_OF_WEEK = [
 ];
 
 export default function ShiftsPage() {
+  const { settings: siteSettings } = useSettingsStore();
+  const showMeet = siteSettings?.enableMeet !== false;
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
@@ -506,6 +511,17 @@ export default function ShiftsPage() {
       render: (isPublic: boolean) =>
         isPublic ? <CheckCircleOutlined style={{ color: '#52c41a' }} /> : null,
     },
+    ...(showMeet ? [{
+      title: '',
+      key: 'meeting',
+      width: 36,
+      render: (_: unknown, record: Shift) =>
+        record.meeting?.isActive ? (
+          <Tooltip title="Video briefing linked">
+            <VideoCameraOutlined style={{ color: '#1890ff' }} />
+          </Tooltip>
+        ) : null,
+    }] : []),
     {
       title: 'Actions',
       key: 'actions',
@@ -774,25 +790,13 @@ export default function ShiftsPage() {
   const navigate = useNavigate();
 
   const headerActions = useMemo(() => (
-    <Space>
-      <Button
-        icon={<TeamOutlined />}
-        onClick={() => navigate('/app/map/canvass')}
-      >
-        Canvass Dashboard
-      </Button>
-      <Button
-        type="primary"
-        icon={<PlusOutlined />}
-        onClick={() => {
-          createForm.resetFields();
-          setCreateDrawerOpen(true);
-        }}
-      >
-        Create Shift
-      </Button>
-    </Space>
-  ), [createForm, navigate]);
+    <Button
+      icon={<TeamOutlined />}
+      onClick={() => navigate('/app/map/canvass')}
+    >
+      Canvass Dashboard
+    </Button>
+  ), [navigate]);
 
   useEffect(() => {
     setPageHeader({ title: 'Shifts', actions: headerActions });
@@ -815,7 +819,7 @@ export default function ShiftsPage() {
       <div
         style={{
           marginRight: isMobile ? 0 : activeDrawerWidth,
-          transition: 'margin-right 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+          transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)',
         }}
       >
         {/* Stats Row */}
@@ -823,7 +827,7 @@ export default function ShiftsPage() {
         <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
           <Col xs={12} sm={4}>
             <Card size="small">
-              <Statistic title="Total" value={stats.total} prefix={<CalendarOutlined />} />
+              <Statistic title="Total" value={stats.total} prefix={<ScheduleOutlined />} />
             </Card>
           </Col>
           <Col xs={12} sm={4}>
@@ -956,20 +960,20 @@ export default function ShiftsPage() {
 
       {/* Create Drawer */}
       <Drawer
-        mask={isMobile}
+        mask={false}
         title={createMode === 'single' ? 'Create Shift' : 'Create Shift Series'}
         open={createDrawerOpen}
         placement="right"
         width={isMobile ? '100%' : (createMode === 'series' ? 700 : 600)}
-        destroyOnClose
-        {...(!isMobile && { rootStyle: { top: 64, height: 'calc(100vh - 64px)' } })}
+        destroyOnHidden
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
         onClose={() => {
           setCreateDrawerOpen(false);
           createForm.resetFields();
           setCreateMode('single'); // Reset to single mode
         }}
-        footer={
-          <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        extra={
+          <Space>
             <Button onClick={() => {
               setCreateDrawerOpen(false);
               createForm.resetFields();
@@ -997,22 +1001,108 @@ export default function ShiftsPage() {
         title="Edit Shift"
         open={editDrawerOpen}
         width={isMobile ? '100%' : 520}
-        mask={isMobile}
-        {...(!isMobile && { rootStyle: { top: 64, height: 'calc(100vh - 64px)' } })}
+        mask={false}
+        destroyOnHidden
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
         onClose={() => {
           setEditDrawerOpen(false);
           setEditingShift(null);
           editForm.resetFields();
         }}
         extra={
-          <Button type="primary" onClick={() => editForm.submit()}>
-            Save
-          </Button>
+          <Space>
+            <Button onClick={() => {
+              setEditDrawerOpen(false);
+              setEditingShift(null);
+              editForm.resetFields();
+            }}>
+              Cancel
+            </Button>
+            <Button type="primary" onClick={() => editForm.submit()}>
+              Save
+            </Button>
+          </Space>
         }
       >
         <Form form={editForm} onFinish={handleEdit} layout="vertical">
           {shiftFormFields(true)}
         </Form>
+
+        {/* Video Briefing Section */}
+        {showMeet && editingShift && (
+          <div style={{
+            marginTop: 16,
+            padding: 16,
+            background: 'rgba(255,255,255,0.04)',
+            borderRadius: 8,
+            border: '1px solid rgba(255,255,255,0.08)',
+          }}>
+            <Text strong style={{ fontSize: 13, display: 'block', marginBottom: 8 }}>
+              <VideoCameraOutlined style={{ marginRight: 6 }} />
+              Video Briefing
+            </Text>
+            {editingShift.meeting ? (
+              <div>
+                <div style={{ marginBottom: 8 }}>
+                  <Text type="secondary" style={{ fontSize: 12 }}>Meeting: </Text>
+                  <Text style={{ fontSize: 13 }}>{editingShift.meeting.title}</Text>
+                  <Tag
+                    color={editingShift.meeting.isActive ? 'green' : 'default'}
+                    style={{ marginLeft: 8, fontSize: 11 }}
+                  >
+                    {editingShift.meeting.isActive ? 'Active' : 'Ended'}
+                  </Tag>
+                </div>
+                <Space>
+                  <Button
+                    size="small"
+                    icon={<LinkOutlined />}
+                    onClick={() => {
+                      const link = `${window.location.origin}/meet/${editingShift.meeting!.slug}`;
+                      navigator.clipboard.writeText(link);
+                      message.success('Guest link copied');
+                    }}
+                  >
+                    Copy Link
+                  </Button>
+                  <Popconfirm
+                    title="Remove video briefing?"
+                    description="The meeting will be deleted."
+                    onConfirm={async () => {
+                      try {
+                        await api.delete(`/map/shifts/${editingShift.id}/meeting`);
+                        message.success('Video briefing removed');
+                        fetchShifts();
+                        setEditingShift({ ...editingShift, meeting: null, meetingId: null });
+                      } catch {
+                        message.error('Failed to remove video briefing');
+                      }
+                    }}
+                  >
+                    <Button size="small" danger>Remove</Button>
+                  </Popconfirm>
+                </Space>
+              </div>
+            ) : (
+              <Button
+                size="small"
+                icon={<VideoCameraOutlined />}
+                onClick={async () => {
+                  try {
+                    const { data } = await api.post(`/map/shifts/${editingShift.id}/meeting`);
+                    message.success('Video briefing created');
+                    fetchShifts();
+                    setEditingShift({ ...editingShift, meeting: data, meetingId: data.id });
+                  } catch (err: any) {
+                    message.error(err.response?.data?.error?.message || 'Failed to create video briefing');
+                  }
+                }}
+              >
+                Add Video Briefing
+              </Button>
+            )}
+          </div>
+        )}
       </Drawer>
 
       {/* Signups Drawer */}
@@ -1025,8 +1115,9 @@ export default function ShiftsPage() {
         }
         open={signupsDrawerOpen}
         width={isMobile ? '100%' : 640}
-        mask={isMobile}
-        {...(!isMobile && { rootStyle: { top: 64, height: 'calc(100vh - 64px)' } })}
+        mask={false}
+        destroyOnHidden
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
         onClose={() => {
           setSignupsDrawerOpen(false);
           setSignupsShift(null);

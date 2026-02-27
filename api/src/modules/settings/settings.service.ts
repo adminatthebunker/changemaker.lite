@@ -5,10 +5,10 @@ import { encrypt, decrypt } from '../../utils/crypto';
 import { env } from '../../config/env';
 
 // Fields to strip from public responses
-const SENSITIVE_FIELDS = ['smtpHost', 'smtpPort', 'smtpUser', 'smtpPass', 'smtpFromAddress', 'testEmailRecipient'] as const;
+const SENSITIVE_FIELDS = ['smtpHost', 'smtpPort', 'smtpUser', 'smtpPass', 'smtpFromAddress', 'testEmailRecipient', 'giteaApiToken', 'giteaOauthClientSecret', 'smsTermuxApiUrl', 'smsTermuxApiKey', 'smsTailscaleApiKey'] as const;
 
 // Fields that are encrypted at rest in the database
-const ENCRYPTED_FIELDS = ['smtpPass'] as const;
+const ENCRYPTED_FIELDS = ['smtpPass', 'giteaApiToken', 'giteaOauthClientSecret', 'smsTermuxApiKey', 'smsTailscaleApiKey'] as const;
 
 /** Decrypt encrypted fields on a settings object (mutates in place) */
 function decryptSettings(settings: SiteSettings): SiteSettings {

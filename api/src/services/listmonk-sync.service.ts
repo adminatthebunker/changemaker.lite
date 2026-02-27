@@ -21,7 +21,7 @@ const LIST_DEFINITIONS: Array<{ name: string; tags: string[] }> = [
   { name: 'Donors', tags: ['v2', 'payments'] },
 ];
 
-const SUPPORT_LEVEL_LIST_MAP: Record<string, string> = {
+export const SUPPORT_LEVEL_LIST_MAP: Record<string, string> = {
   LEVEL_1: 'Support Level 1 (Strong)',
   LEVEL_2: 'Support Level 2 (Likely)',
   LEVEL_3: 'Support Level 3 (Unsure)',
@@ -228,14 +228,75 @@ class ListmonkSyncService {
     return result;
   }
 
-  async syncAll(): Promise<{ participants: BulkSyncResult; locations: BulkSyncResult; users: BulkSyncResult }> {
+  async syncCrmTags(): Promise<BulkSyncResult> {
+    await this.ensureInitialized();
+    const result: BulkSyncResult = { total: 0, success: 0, failed: 0, errors: [] };
+
+    // Find all CRM tags that have a Listmonk list linked
+    const crmTags = await prisma.crmTag.findMany({
+      where: { listmonkListId: { not: null } },
+    });
+
+    for (const tag of crmTags) {
+      try {
+        // Find all contacts with this tag using raw SQL (JSONB query)
+        const contacts = await prisma.$queryRaw<{ email: string; displayName: string }[]>`
+          SELECT email, "displayName"
+          FROM contacts
+          WHERE "mergedIntoId" IS NULL
+            AND email IS NOT NULL
+            AND tags @> ${JSON.stringify([tag.name])}::jsonb
+        `;
+
+        result.total += contacts.length;
+
+        for (const contact of contacts) {
+          try {
+            await listmonkClient.upsertSubscriber(
+              contact.email,
+              contact.displayName || '',
+              [tag.listmonkListId!],
+              { source: 'crm_tag', tag_name: tag.name, last_synced: new Date().toISOString() },
+            );
+            result.success++;
+          } catch (err) {
+            result.failed++;
+            const msg = `Failed to sync tag "${tag.name}" for ${contact.email}: ${err instanceof Error ? err.message : String(err)}`;
+            result.errors.push(msg);
+            logger.warn(msg);
+          }
+        }
+
+        // Update denormalized count
+        const countResult = await prisma.$queryRaw<{ count: bigint }[]>`
+          SELECT COUNT(*) as count
+          FROM contacts
+          WHERE "mergedIntoId" IS NULL
+            AND tags @> ${JSON.stringify([tag.name])}::jsonb
+        `;
+        await prisma.crmTag.update({
+          where: { id: tag.id },
+          data: { contactCount: Number(countResult[0]?.count ?? 0) },
+        });
+      } catch (err) {
+        const msg = `Failed to sync CRM tag "${tag.name}": ${err instanceof Error ? err.message : String(err)}`;
+        result.errors.push(msg);
+        logger.warn(msg);
+      }
+    }
+
+    return result;
+  }
+
+  async syncAll(): Promise<{ participants: BulkSyncResult; locations: BulkSyncResult; users: BulkSyncResult; crmTags: BulkSyncResult }> {
     this.lastError = null;
     try {
       const participants = await this.syncCampaignParticipants();
       const locations = await this.syncLocations();
       const users = await this.syncUsers();
+      const crmTags = await this.syncCrmTags();
       this.lastSyncAt = new Date();
-      return { participants, locations, users };
+      return { participants, locations, users, crmTags };
     } catch (err) {
       this.lastError = err instanceof Error ? err.message : String(err);
       throw err;

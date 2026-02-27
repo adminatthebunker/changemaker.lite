@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { getPublishableKey } from '../../services/stripe.client';
 import { paymentSettingsService } from './payment-settings.service';
 import { subscriptionsService } from './subscriptions.service';
+import { plansService } from './plans.service';
 import { productsService } from './products.service';
 import { donationsService } from './donations.service';
 import { authenticate } from '../../middleware/auth.middleware';
@@ -37,8 +38,19 @@ router.get('/config', async (_req: Request, res: Response, next: NextFunction) =
 // GET /api/payments/plans — list active subscription plans
 router.get('/plans', async (_req: Request, res: Response, next: NextFunction) => {
   try {
-    const plans = await subscriptionsService.listActivePlans();
+    const plans = await plansService.listActivePlans();
     res.json(plans);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/payments/plans/:slug — public plan detail by slug
+router.get('/plans/:slug', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const slug = req.params.slug as string;
+    const plan = await plansService.findBySlugPublic(slug);
+    res.json(plan);
   } catch (err) {
     next(err);
   }
@@ -50,6 +62,21 @@ router.get('/products', async (req: Request, res: Response, next: NextFunction) 
     const type = req.query.type as string | undefined;
     const products = await productsService.listActive(type);
     res.json(products);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/payments/products/:slug — single active product by slug (detail page)
+router.get('/products/:slug', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const slug = req.params.slug as string;
+    const product = await productsService.getBySlug(slug);
+    if (!product) {
+      res.status(404).json({ error: { message: 'Product not found', code: 'NOT_FOUND' } });
+      return;
+    }
+    res.json(product);
   } catch (err) {
     next(err);
   }

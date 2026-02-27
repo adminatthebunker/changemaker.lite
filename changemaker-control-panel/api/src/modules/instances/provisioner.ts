@@ -1,5 +1,5 @@
 import { InstanceStatus, AuditAction } from '@prisma/client';
-import { exec as execCb } from 'child_process';
+import { execFile as execFileCb } from 'child_process';
 import { promisify } from 'util';
 import fs from 'fs/promises';
 import path from 'path';
@@ -9,7 +9,7 @@ import { decryptJson } from '../../utils/encryption';
 import { renderAllTemplates, buildTemplateContext } from '../../services/template-engine';
 import * as docker from '../../services/docker.service';
 import { logger } from '../../utils/logger';
-const exec = promisify(execCb);
+const execFile = promisify(execFileCb);
 
 /**
  * Directories/files to exclude when copying CML source to instance directory.
@@ -73,11 +73,8 @@ export async function provision(instanceId: string): Promise<void> {
     await updateStatus(instanceId, InstanceStatus.PROVISIONING, stepMsg('Copying CML source'));
     logger.info(`[provisioner] ${instance.slug}: Copying from ${env.CML_SOURCE_PATH} to ${basePath}`);
 
-    const excludeFlags = COPY_EXCLUDES.map((e) => `--exclude='${e}'`).join(' ');
-    await exec(
-      `rsync -a ${excludeFlags} ${env.CML_SOURCE_PATH}/ ${basePath}/`,
-      { timeout: 120_000 }
-    );
+    const rsyncArgs = ['-a', ...COPY_EXCLUDES.flatMap((e) => ['--exclude', e]), `${env.CML_SOURCE_PATH}/`, `${basePath}/`];
+    await execFile('rsync', rsyncArgs, { timeout: 120_000 });
 
     // ── Step 2b: Create media directories ──────────────────────────
     // Media API volume mounts use ./media as the read-only base with

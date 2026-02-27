@@ -12,7 +12,7 @@ export const headerNavItemSchema = z.object({
 });
 
 export const headerStyleSchema = z.object({
-  backgroundColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Must be a hex color'),
+  backgroundColor: z.string().max(500),
   textColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Must be a hex color'),
   hoverColor: z.string().max(100),
   height: z.string().regex(/^\d+px$/, 'Must be in px format'),

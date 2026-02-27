@@ -41,24 +41,10 @@ export default function DataQualityDashboardPage() {
     return () => clearInterval(interval);
   }, [loadStats]);
 
-  // Page header with refresh button
   useEffect(() => {
-    setPageHeader({
-      title: 'Data Quality Dashboard',
-      actions: (
-        <Button
-          icon={<ReloadOutlined />}
-          onClick={() => {
-            setLoading(true);
-            loadStats();
-          }}
-        >
-          Refresh
-        </Button>
-      ),
-    });
+    setPageHeader({ title: 'Data Quality Dashboard' });
     return () => setPageHeader(null);
-  }, [setPageHeader, loadStats]);
+  }, [setPageHeader]);
 
   if (loading) {
     return <div style={{ textAlign: 'center', padding: 48 }}><Spin size="large" /></div>;
@@ -68,6 +54,18 @@ export default function DataQualityDashboardPage() {
 
   return (
     <div style={{ padding: screens.md ? 24 : 16 }}>
+      <div style={{ marginBottom: 16 }}>
+        <Button
+          icon={<ReloadOutlined />}
+          onClick={() => {
+            setLoading(true);
+            loadStats();
+          }}
+        >
+          Refresh
+        </Button>
+      </div>
+
       {/* Overview Cards */}
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         <Col xs={24} sm={12} md={6}>

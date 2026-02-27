@@ -7,6 +7,7 @@ import {
   Tag,
   Space,
   Modal,
+  Drawer,
   Form,
   Popconfirm,
   message,
@@ -31,7 +32,7 @@ import {
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useLocation } from 'react-router-dom';
 import { api } from '@/lib/api';
 import { useMkDocsBuild } from '@/hooks/useMkDocsBuild';
 import LandingPageEditor from '@/components/landing-pages/LandingPageEditor';
@@ -48,6 +49,7 @@ const publishedOptions = [
 export default function LandingPagesPage() {
   const { building, confirmAndBuild, isSuperAdmin } = useMkDocsBuild();
   const { setPageHeader } = useOutletContext<AppOutletContext>();
+  const location = useLocation();
   const [pages, setPages] = useState<LandingPage[]>([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
@@ -59,8 +61,8 @@ export default function LandingPagesPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const searchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [publishedFilter, setPublishedFilter] = useState<'true' | 'false' | undefined>();
-  const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [settingsModalOpen, setSettingsModalOpen] = useState(false);
+  const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
+  const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false);
   const [editingPage, setEditingPage] = useState<LandingPage | null>(null);
   const [editingPageId, setEditingPageId] = useState<string | null>(null);
   const [qrPage, setQrPage] = useState<LandingPage | null>(null);
@@ -77,6 +79,14 @@ export default function LandingPagesPage() {
   useEffect(() => {
     return () => clearTimeout(searchTimerRef.current);
   }, []);
+
+  // Handle navigation state from command palette — auto-open editor for a page
+  useEffect(() => {
+    const editPageId = (location.state as { editPageId?: string } | null)?.editPageId;
+    if (!editPageId) return;
+    setEditingPageId(editPageId);
+    window.history.replaceState({}, '');
+  }, [location.state]);
 
   const fetchPages = useCallback(async (params?: LandingPagesListParams) => {
     setLoading(true);
@@ -116,7 +126,7 @@ export default function LandingPagesPage() {
     try {
       const { data } = await api.post<LandingPage>('/pages', values);
       message.success('Page created');
-      setCreateModalOpen(false);
+      setCreateDrawerOpen(false);
       createForm.resetFields();
       setEditingPageId(data.id);
     } catch (err: unknown) {
@@ -167,7 +177,7 @@ export default function LandingPagesPage() {
     try {
       await api.put(`/pages/${editingPage.id}`, values);
       message.success('Page settings updated');
-      setSettingsModalOpen(false);
+      setSettingsDrawerOpen(false);
       setEditingPage(null);
       settingsForm.resetFields();
       fetchPages();
@@ -231,6 +241,7 @@ export default function LandingPagesPage() {
     settingsForm.setFieldsValue({
       title: page.title,
       description: page.description,
+      listed: (page as any).listed ?? false,
       mkdocsPath: page.mkdocsPath,
       mkdocsExportMode: page.mkdocsExportMode,
       mkdocsHideNav: page.mkdocsHideNav,
@@ -240,7 +251,7 @@ export default function LandingPagesPage() {
       seoDescription: page.seoDescription,
       seoImage: page.seoImage,
     });
-    setSettingsModalOpen(true);
+    setSettingsDrawerOpen(true);
   };
 
   const columns: ColumnsType<LandingPage> = [
@@ -270,8 +281,11 @@ export default function LandingPagesPage() {
       title: 'Status',
       dataIndex: 'published',
       key: 'published',
-      render: (published: boolean) => (
-        <Tag color={published ? 'green' : 'default'}>{published ? 'Published' : 'Draft'}</Tag>
+      render: (published: boolean, record: LandingPage) => (
+        <Space size={4}>
+          <Tag color={published ? 'green' : 'default'}>{published ? 'Published' : 'Draft'}</Tag>
+          {(record as any).listed && <Tag color="blue">Listed</Tag>}
+        </Space>
       ),
     },
     {
@@ -399,95 +413,111 @@ export default function LandingPagesPage() {
     );
   }
 
+  const anyDrawerOpen = createDrawerOpen || settingsDrawerOpen;
+  const activeDrawerWidth = isMobile ? 0 : (createDrawerOpen ? 520 : settingsDrawerOpen ? 560 : 0);
+
   return (
     <>
-      <Row justify="end" align="middle" style={{ marginBottom: 16 }}>
-        <Col>
-          <Space>
-            {isSuperAdmin && (
+      <div style={{ marginRight: anyDrawerOpen ? activeDrawerWidth : 0, transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)' }}>
+        <Row justify="end" align="middle" style={{ marginBottom: 16 }}>
+          <Col>
+            <Space>
+              {isSuperAdmin && (
+                <Button
+                  icon={<BuildOutlined />}
+                  loading={building}
+                  onClick={confirmAndBuild}
+                >
+                  Build Site
+                </Button>
+              )}
               <Button
-                icon={<BuildOutlined />}
-                loading={building}
-                onClick={confirmAndBuild}
+                icon={<SyncOutlined spin={syncing} />}
+                loading={syncing}
+                onClick={handleSyncOverrides}
               >
-                Build Site
+                Sync Overrides
               </Button>
-            )}
-            <Button
-              icon={<SyncOutlined spin={syncing} />}
-              loading={syncing}
-              onClick={handleSyncOverrides}
-            >
-              Sync Overrides
-            </Button>
-            <Button
-              icon={<SyncOutlined spin={validating} />}
-              loading={validating}
-              onClick={handleValidateExports}
-              title="Validate MkDocs export files and repair if missing"
-            >
-              Validate Exports
-            </Button>
-            <Button
-              type="primary"
-              icon={<PlusOutlined />}
-              onClick={() => setCreateModalOpen(true)}
-            >
-              Create Page
-            </Button>
-          </Space>
-        </Col>
-      </Row>
+              <Button
+                icon={<SyncOutlined spin={validating} />}
+                loading={validating}
+                onClick={handleValidateExports}
+                title="Validate MkDocs export files and repair if missing"
+              >
+                Validate Exports
+              </Button>
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => setCreateDrawerOpen(true)}
+              >
+                Create Page
+              </Button>
+            </Space>
+          </Col>
+        </Row>
 
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        <Col xs={24} sm={12} md={8}>
-          <Input
-            placeholder="Search by title or description"
-            prefix={<SearchOutlined />}
-            value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            allowClear
-          />
-        </Col>
-        <Col xs={12} sm={7} md={4}>
-          <Select
-            placeholder="Status"
-            options={publishedOptions}
-            value={publishedFilter}
-            onChange={setPublishedFilter}
-            allowClear
-            style={{ width: '100%' }}
-          />
-        </Col>
-      </Row>
+        <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+          <Col xs={24} sm={12} md={8}>
+            <Input
+              placeholder="Search by title or description"
+              prefix={<SearchOutlined />}
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              allowClear
+            />
+          </Col>
+          <Col xs={12} sm={7} md={4}>
+            <Select
+              placeholder="Status"
+              options={publishedOptions}
+              value={publishedFilter}
+              onChange={setPublishedFilter}
+              allowClear
+              style={{ width: '100%' }}
+            />
+          </Col>
+        </Row>
 
-      <Table<LandingPage>
-        columns={columns}
-        dataSource={pages}
-        rowKey="id"
-        loading={loading}
-        pagination={{
-          current: pagination.page,
-          pageSize: pagination.limit,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total) => `${total} pages`,
-        }}
-        onChange={handleTableChange}
-        locale={{ emptyText: 'No landing pages yet. Create your first page to get started.' }}
-      />
+        <Table<LandingPage>
+          columns={columns}
+          dataSource={pages}
+          rowKey="id"
+          loading={loading}
+          pagination={{
+            current: pagination.page,
+            pageSize: pagination.limit,
+            total: pagination.total,
+            showSizeChanger: true,
+            showTotal: (total) => `${total} pages`,
+          }}
+          onChange={handleTableChange}
+          locale={{ emptyText: 'No landing pages yet. Create your first page to get started.' }}
+        />
+      </div>
 
-      {/* Create Modal */}
-      <Modal
+      {/* Create Drawer */}
+      <Drawer
         title="Create Landing Page"
-        open={createModalOpen}
+        open={createDrawerOpen}
         destroyOnHidden
-        onCancel={() => {
-          setCreateModalOpen(false);
+        mask={false}
+        width={isMobile ? '100%' : 520}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        onClose={() => {
+          setCreateDrawerOpen(false);
           createForm.resetFields();
         }}
-        onOk={() => createForm.submit()}
-        okText="Create & Edit"
+        extra={
+          <Space>
+            <Button onClick={() => { setCreateDrawerOpen(false); createForm.resetFields(); }}>
+              Cancel
+            </Button>
+            <Button type="primary" onClick={() => createForm.submit()}>
+              Create & Edit
+            </Button>
+          </Space>
+        }
       >
         <Form form={createForm} onFinish={handleCreate} layout="vertical" initialValues={{ editorMode: 'VISUAL' }}>
           <Form.Item
@@ -507,7 +537,7 @@ export default function LandingPagesPage() {
             </Radio.Group>
           </Form.Item>
         </Form>
-      </Modal>
+      </Drawer>
 
       {/* QR Code Modal */}
       {qrPage && (
@@ -519,19 +549,29 @@ export default function LandingPagesPage() {
         />
       )}
 
-      {/* Settings Modal */}
-      <Modal
+      {/* Settings Drawer */}
+      <Drawer
         title="Page Settings"
-        open={settingsModalOpen}
+        open={settingsDrawerOpen}
         destroyOnHidden
-        width={isMobile ? '95vw' : 560}
-        onCancel={() => {
-          setSettingsModalOpen(false);
+        mask={false}
+        width={isMobile ? '100%' : 560}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        onClose={() => {
+          setSettingsDrawerOpen(false);
           setEditingPage(null);
           settingsForm.resetFields();
         }}
-        onOk={() => settingsForm.submit()}
-        okText="Save"
+        extra={
+          <Space>
+            <Button onClick={() => { setSettingsDrawerOpen(false); setEditingPage(null); settingsForm.resetFields(); }}>
+              Cancel
+            </Button>
+            <Button type="primary" onClick={() => settingsForm.submit()}>
+              Save
+            </Button>
+          </Space>
+        }
       >
         <Form form={settingsForm} onFinish={handleSettingsSave} layout="vertical">
           <Form.Item
@@ -552,6 +592,14 @@ export default function LandingPagesPage() {
           </Form.Item>
           <Form.Item name="seoImage" label="SEO Image URL">
             <Input placeholder="https://..." />
+          </Form.Item>
+
+          <Form.Item
+            name="listed"
+            valuePropName="checked"
+            help="Show this page in the public /pages directory when published."
+          >
+            <Checkbox>List in Pages Index</Checkbox>
           </Form.Item>
 
           <Divider>MkDocs Integration</Divider>
@@ -599,7 +647,7 @@ export default function LandingPagesPage() {
             }
           </Form.Item>
         </Form>
-      </Modal>
+      </Drawer>
     </>
   );
 }

@@ -5,6 +5,7 @@ import type { CreateAdInput, UpdateAdInput, ListAdsInput } from './gallery-ads.s
 interface ActiveAdsContext {
   isAuthenticated: boolean;
   hasActiveSubscription: boolean;
+  placement?: string;
 }
 
 class GalleryAdsService {
@@ -62,6 +63,7 @@ class GalleryAdsService {
         frequency: data.frequency,
         startDate: data.startDate ? new Date(data.startDate) : null,
         endDate: data.endDate ? new Date(data.endDate) : null,
+        placements: data.placements ?? [],
         isSystemAd: false,
       },
     });
@@ -95,6 +97,7 @@ class GalleryAdsService {
     if (data.frequency !== undefined) updateData.frequency = data.frequency;
     if (data.startDate !== undefined) updateData.startDate = data.startDate ? new Date(data.startDate) : null;
     if (data.endDate !== undefined) updateData.endDate = data.endDate ? new Date(data.endDate) : null;
+    if (data.placements !== undefined) updateData.placements = data.placements;
 
     updateData.updatedAt = new Date();
 
@@ -163,6 +166,14 @@ class GalleryAdsService {
       // Payment-type ads only if payments enabled
       if (['payment_subscribe', 'payment_donate', 'payment_shop'].includes(ad.type)) {
         if (!settings.enablePayments) return false;
+      }
+
+      // Placement filter: empty placements array = show on all pages
+      if (context.placement) {
+        const adPlacements = (ad.placements as string[]) || [];
+        if (adPlacements.length > 0 && !adPlacements.includes(context.placement)) {
+          return false;
+        }
       }
 
       return true;
@@ -291,6 +302,128 @@ class GalleryAdsService {
         uniqueSessions: uniqueSessions.length,
         ctr,
       },
+    };
+  }
+  /**
+   * Admin: aggregate analytics across all ads.
+   * Returns daily breakdown, totals, top ads, and per-placement stats.
+   */
+  async getAggregateAnalytics(days: number = 30) {
+    const since = new Date(Date.now() - days * 86400000);
+
+    const [dailyImpressions, dailyClicks, uniqueSessions, topAdsRaw] = await Promise.all([
+      prisma.$queryRaw<{ date: string; count: bigint }[]>`
+        SELECT DATE("created_at") as date, COUNT(*) as count
+        FROM ad_impressions
+        WHERE created_at >= ${since}
+        GROUP BY DATE("created_at")
+        ORDER BY date
+      `,
+      prisma.$queryRaw<{ date: string; count: bigint }[]>`
+        SELECT DATE("created_at") as date, COUNT(*) as count
+        FROM ad_clicks
+        WHERE created_at >= ${since}
+        GROUP BY DATE("created_at")
+        ORDER BY date
+      `,
+      prisma.adImpression.findMany({
+        where: { createdAt: { gte: since }, sessionId: { not: null } },
+        distinct: ['sessionId'],
+        select: { sessionId: true },
+      }),
+      prisma.$queryRaw<{ id: number; title: string; type: string; impressions: bigint; clicks: bigint }[]>`
+        SELECT a.id, a.title, a.type,
+          a.impression_count as impressions,
+          a.click_count as clicks
+        FROM ads a
+        ORDER BY a.impression_count DESC
+        LIMIT 10
+      `,
+    ]);
+
+    // Merge daily impressions + clicks into a single array
+    const dateMap = new Map<string, { impressions: number; clicks: number }>();
+
+    for (const row of dailyImpressions) {
+      const dateStr = new Date(row.date).toISOString().split('T')[0];
+      const entry = dateMap.get(dateStr) || { impressions: 0, clicks: 0 };
+      entry.impressions = Number(row.count);
+      dateMap.set(dateStr, entry);
+    }
+
+    for (const row of dailyClicks) {
+      const dateStr = new Date(row.date).toISOString().split('T')[0];
+      const entry = dateMap.get(dateStr) || { impressions: 0, clicks: 0 };
+      entry.clicks = Number(row.count);
+      dateMap.set(dateStr, entry);
+    }
+
+    const daily = Array.from(dateMap.entries())
+      .map(([date, counts]) => ({ date, ...counts }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    // Totals from daily sums
+    const totalImpressions = daily.reduce((sum, d) => sum + d.impressions, 0);
+    const totalClicks = daily.reduce((sum, d) => sum + d.clicks, 0);
+    const ctr = totalImpressions > 0 ? Number(((totalClicks / totalImpressions) * 100).toFixed(1)) : 0;
+
+    // Top ads with CTR
+    const topAds = topAdsRaw.map((row) => {
+      const imp = Number(row.impressions);
+      const clk = Number(row.clicks);
+      return {
+        id: row.id,
+        title: row.title,
+        type: row.type,
+        impressions: imp,
+        clicks: clk,
+        ctr: imp > 0 ? Number(((clk / imp) * 100).toFixed(1)) : 0,
+      };
+    });
+
+    // Placement breakdown: fetch active ads with placements
+    const activeAds = await prisma.ad.findMany({
+      where: { isActive: true },
+      select: { placements: true, impressionCount: true, clickCount: true },
+    });
+
+    const placementMap = new Map<string, { adCount: number; impressions: number; clicks: number }>();
+    const placementLabels: Record<string, string> = {
+      gallery: 'Gallery',
+      campaigns_list: 'Campaigns List',
+      campaign_detail: 'Campaign Detail',
+      shifts: 'Shifts',
+      shop: 'Shop',
+      donate: 'Donate',
+      pricing: 'Pricing',
+      landing_page: 'Landing Pages',
+      docs: 'Documentation',
+    };
+
+    for (const ad of activeAds) {
+      const placements = (ad.placements as string[]) || [];
+      // Ads with no placements target all pages
+      const keys = placements.length > 0 ? placements : Object.keys(placementLabels);
+      for (const key of keys) {
+        const entry = placementMap.get(key) || { adCount: 0, impressions: 0, clicks: 0 };
+        entry.adCount++;
+        entry.impressions += ad.impressionCount ?? 0;
+        entry.clicks += ad.clickCount ?? 0;
+        placementMap.set(key, entry);
+      }
+    }
+
+    const byPlacement = Array.from(placementMap.entries()).map(([placement, stats]) => ({
+      placement,
+      label: placementLabels[placement] || placement,
+      ...stats,
+    }));
+
+    return {
+      daily,
+      totals: { impressions: totalImpressions, clicks: totalClicks, uniqueSessions: uniqueSessions.length, ctr },
+      topAds,
+      byPlacement,
     };
   }
 }

@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Card, Button, Row, Col, Typography, Tag, Switch, Space, Spin, App } from 'antd';
-import { CheckOutlined, CrownOutlined } from '@ant-design/icons';
+import { CheckOutlined, CrownOutlined, ArrowRightOutlined } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
+import { usePageAds } from '@/hooks/usePageAds';
+import AdBanner from '@/components/AdBanner';
 import type { SubscriptionPlan } from '@/types/api';
 import { api } from '@/lib/api';
 
@@ -19,6 +22,8 @@ export default function PricingPage() {
   const { isAuthenticated } = useAuthStore();
   const { message } = App.useApp();
   const { settings: siteSettings } = useSettingsStore();
+  const navigate = useNavigate();
+  const pricingAds = usePageAds('pricing');
 
   useEffect(() => {
     document.title = `Pricing | ${siteSettings?.organizationName || 'Changemaker'}`;
@@ -147,11 +152,24 @@ export default function PricingPage() {
                     {isAuthenticated ? 'Subscribe' : 'Sign In to Subscribe'}
                   </Button>
                 )}
+                {plan.slug && (
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<ArrowRightOutlined />}
+                    onClick={() => navigate(`/pricing/${plan.slug}`)}
+                    style={{ marginTop: 8 }}
+                  >
+                    Learn more
+                  </Button>
+                )}
               </Card>
             </Col>
           );
         })}
       </Row>
+
+      <AdBanner ads={pricingAds} placement="pricing" />
     </div>
   );
 }

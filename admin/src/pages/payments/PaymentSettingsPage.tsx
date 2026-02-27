@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Tabs, Card, Form, Input, InputNumber, Button, Switch, Space, Typography, App, Table, Tag, Popconfirm, Modal } from 'antd';
-import { SyncOutlined, PlusOutlined, DeleteOutlined, CheckCircleOutlined } from '@ant-design/icons';
+import { useState, useEffect } from 'react';
+import { Tabs, Card, Form, Input, InputNumber, Button, Switch, Space, Typography, App, Alert } from 'antd';
+import { CheckCircleOutlined } from '@ant-design/icons';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '@/lib/api';
-import type { PaymentSettings, SubscriptionPlan, AppOutletContext } from '@/types/api';
+import type { PaymentSettings, AppOutletContext } from '@/types/api';
 
 const { Text } = Typography;
 
@@ -61,16 +61,50 @@ function StripeSettingsTab() {
 
   return (
     <Form form={form} layout="vertical" style={{ maxWidth: 600 }}>
-      <Form.Item name="stripeSecretKey" label="Secret Key">
+      <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
+        Connect your Stripe account to accept payments. You can find your API keys in the{' '}
+        <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener noreferrer">
+          Stripe Dashboard → Developers → API keys
+        </a>.
+      </Text>
+      <Form.Item
+        name="stripeSecretKey"
+        label="Secret Key"
+        extra="Found in Stripe Dashboard → Developers → API keys. Starts with sk_test_ (test mode) or sk_live_ (production). Keep this secret — never expose it in frontend code."
+      >
         <Input.Password placeholder={settings?.stripeSecretKey || 'sk_test_...'} />
       </Form.Item>
-      <Form.Item name="stripePublishableKey" label="Publishable Key">
+      <Form.Item
+        name="stripePublishableKey"
+        label="Publishable Key"
+        extra="Found in the same API keys page. Starts with pk_test_ or pk_live_. This key is safe to include in frontend code."
+      >
         <Input placeholder="pk_test_..." />
       </Form.Item>
-      <Form.Item name="stripeWebhookSecret" label="Webhook Secret">
+      <Form.Item
+        name="stripeWebhookSecret"
+        label="Webhook Secret"
+        extra={
+          <span>
+            Verifies that incoming Stripe events are authentic. To set up:
+            go to Stripe Dashboard → Developers → Webhooks → Add endpoint,
+            set the URL to <code>https://&lt;your-api-domain&gt;/api/payments/webhook</code>,
+            and subscribe to these events: <code>checkout.session.completed</code>,{' '}
+            <code>invoice.paid</code>, <code>invoice.payment_failed</code>,{' '}
+            <code>customer.subscription.updated</code>, <code>customer.subscription.deleted</code>,{' '}
+            <code>charge.refunded</code>.
+            The signing secret (starts with whsec_) is shown after creating the endpoint.
+            Optional for basic one-time payments, but required for subscriptions, recurring billing, and refund tracking.
+          </span>
+        }
+      >
         <Input.Password placeholder={settings?.stripeWebhookSecret || 'whsec_...'} />
       </Form.Item>
-      <Form.Item name="defaultCurrency" label="Default Currency">
+      <Form.Item
+        name="defaultCurrency"
+        label="Default Currency"
+        extra="ISO 4217 currency code in lowercase (e.g. cad, usd, eur)."
+      >
         <Input placeholder="cad" style={{ width: 100 }} />
       </Form.Item>
       <Space>
@@ -78,155 +112,6 @@ function StripeSettingsTab() {
         <Button icon={<CheckCircleOutlined />} onClick={handleTest} loading={testing}>Test Connection</Button>
       </Space>
     </Form>
-  );
-}
-
-function PlansTab() {
-  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingPlan, setEditingPlan] = useState<SubscriptionPlan | null>(null);
-  const [form] = Form.useForm();
-  const { message } = App.useApp();
-
-  const fetchPlans = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data } = await api.get('/payments/admin/plans');
-      setPlans(data);
-    } catch {
-      message.error('Failed to load plans');
-    } finally {
-      setLoading(false);
-    }
-  }, [message]);
-
-  useEffect(() => { fetchPlans(); }, [fetchPlans]);
-
-  const handleSubmit = async () => {
-    try {
-      const values = await form.validateFields();
-      values.priceCAD = Math.round(values.priceCAD * 100);
-      if (values.yearlyPriceCAD) values.yearlyPriceCAD = Math.round(values.yearlyPriceCAD * 100);
-      if (editingPlan) {
-        await api.put(`/payments/admin/plans/${editingPlan.id}`, values);
-        message.success('Plan updated');
-      } else {
-        await api.post('/payments/admin/plans', values);
-        message.success('Plan created');
-      }
-      setModalOpen(false);
-      form.resetFields();
-      setEditingPlan(null);
-      fetchPlans();
-    } catch {
-      message.error('Failed to save plan');
-    }
-  };
-
-  const handleSync = async (id: number) => {
-    try {
-      await api.post(`/payments/admin/plans/${id}/sync-stripe`);
-      message.success('Plan synced to Stripe');
-      fetchPlans();
-    } catch {
-      message.error('Failed to sync to Stripe');
-    }
-  };
-
-  const handleDelete = async (id: number) => {
-    try {
-      await api.delete(`/payments/admin/plans/${id}`);
-      message.success('Plan deleted');
-      fetchPlans();
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || 'Failed to delete plan';
-      message.error(msg);
-    }
-  };
-
-  const columns = [
-    { title: 'Name', dataIndex: 'name', key: 'name' },
-    { title: 'Monthly', dataIndex: 'priceCAD', key: 'price', render: (v: number) => `$${(v / 100).toFixed(2)}/mo` },
-    { title: 'Yearly', dataIndex: 'yearlyPriceCAD', key: 'yearly', render: (v: number | null) => v ? `$${(v / 100).toFixed(2)}/yr` : '-' },
-    { title: 'Tier', dataIndex: 'tier', key: 'tier' },
-    { title: 'Order', dataIndex: 'displayOrder', key: 'order' },
-    {
-      title: 'Stripe',
-      key: 'stripe',
-      render: (_: unknown, r: SubscriptionPlan) => r.stripeProductId ? <Tag color="green">Synced</Tag> : <Tag>Not synced</Tag>,
-    },
-    {
-      title: 'Active',
-      dataIndex: 'isActive',
-      key: 'active',
-      render: (v: boolean) => <Tag color={v ? 'green' : 'red'}>{v ? 'Yes' : 'No'}</Tag>,
-    },
-    {
-      title: 'Actions',
-      key: 'actions',
-      render: (_: unknown, r: SubscriptionPlan) => (
-        <Space>
-          <Button size="small" onClick={() => {
-            setEditingPlan(r);
-            form.setFieldsValue({ ...r, priceCAD: r.priceCAD / 100, yearlyPriceCAD: r.yearlyPriceCAD ? r.yearlyPriceCAD / 100 : null });
-            setModalOpen(true);
-          }}>
-            Edit
-          </Button>
-          <Button size="small" icon={<SyncOutlined />} onClick={() => handleSync(r.id)} title="Sync to Stripe" />
-          <Popconfirm title="Delete this plan?" onConfirm={() => handleDelete(r.id)}>
-            <Button size="small" danger icon={<DeleteOutlined />} />
-          </Popconfirm>
-        </Space>
-      ),
-    },
-  ];
-
-  return (
-    <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-        <Text type="secondary">Create subscription plans and sync them to Stripe</Text>
-        <Button icon={<PlusOutlined />} onClick={() => { setEditingPlan(null); form.resetFields(); setModalOpen(true); }}>
-          Add Plan
-        </Button>
-      </div>
-      <Table dataSource={plans} columns={columns} rowKey="id" loading={loading} pagination={false} />
-
-      <Modal
-        title={editingPlan ? 'Edit Plan' : 'Create Plan'}
-        open={modalOpen}
-        onOk={handleSubmit}
-        onCancel={() => { setModalOpen(false); setEditingPlan(null); form.resetFields(); }}
-      >
-        <Form form={form} layout="vertical" initialValues={{ durationDays: 30, tier: 0, displayOrder: 0, isActive: true }}>
-          <Form.Item name="name" label="Plan Name" rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="priceCAD" label="Monthly Price (CAD)" rules={[{ required: true }]}>
-            <InputNumber min={0} step={0.01} prefix="$" style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="yearlyPriceCAD" label="Yearly Price (CAD, optional)">
-            <InputNumber min={0} step={0.01} prefix="$" style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="durationDays" label="Duration (days)" rules={[{ required: true }]}>
-            <InputNumber min={1} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="description" label="Description">
-            <Input.TextArea rows={2} />
-          </Form.Item>
-          <Form.Item name="tier" label="Tier (0=free, 1=basic, 2=premium...)">
-            <InputNumber min={0} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="displayOrder" label="Display Order">
-            <InputNumber min={0} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="isActive" label="Active" valuePropName="checked">
-            <Switch />
-          </Form.Item>
-        </Form>
-      </Modal>
-    </>
   );
 }
 
@@ -278,6 +163,12 @@ function DonationSettingsTab() {
 
   return (
     <Form form={form} layout="vertical" style={{ maxWidth: 600 }}>
+      <Alert
+        type="info"
+        showIcon
+        message="These are default donation settings. Create individual donation pages with per-page configuration under Payments → Donation Pages."
+        style={{ marginBottom: 16 }}
+      />
       <Form.Item name="enableDonations" label="Enable Donations" valuePropName="checked">
         <Switch />
       </Form.Item>
@@ -315,7 +206,6 @@ export default function PaymentSettingsPage() {
         <Tabs
           items={[
             { key: 'stripe', label: 'Stripe', children: <StripeSettingsTab /> },
-            { key: 'plans', label: 'Plans', children: <PlansTab /> },
             { key: 'donations', label: 'Donations', children: <DonationSettingsTab /> },
           ]}
         />

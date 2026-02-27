@@ -12,6 +12,8 @@ import { validate } from '../../../middleware/validate';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
 import { shiftSignupRateLimit } from '../../../middleware/rate-limit';
+import { prisma } from '../../../config/database';
+import { redis } from '../../../config/redis';
 
 const MAP_ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN];
 
@@ -156,6 +158,34 @@ adminRouter.delete(
   }
 );
 
+// POST /api/map/shifts/:id/meeting — create and link a video briefing meeting
+adminRouter.post(
+  '/:id/meeting',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id as string;
+      const meeting = await shiftsService.createMeetingForShift(id, req.user!.id);
+      res.status(201).json(meeting);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// DELETE /api/map/shifts/:id/meeting — remove video briefing from shift
+adminRouter.delete(
+  '/:id/meeting',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id as string;
+      await shiftsService.removeMeetingFromShift(id);
+      res.status(204).send();
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 // POST /api/map/shifts/:id/email-details — email all volunteers
 adminRouter.post(
   '/:id/email-details',
@@ -255,6 +285,49 @@ publicRouter.post(
       const id = req.params.id as string;
       const result = await shiftsService.publicSignup(id, req.body);
       res.status(201).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// GET /api/map/shifts/public/related — related active campaigns
+publicRouter.get(
+  '/public/related',
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const cacheKey = 'shifts:related:campaigns';
+      try {
+        const cached = await redis.get(cacheKey);
+        if (cached) { res.json(JSON.parse(cached)); return; }
+      } catch { /* cache miss */ }
+
+      const campaigns = await prisma.campaign.findMany({
+        where: { status: 'ACTIVE' },
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          description: true,
+          _count: { select: { emails: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 3,
+      });
+
+      const result = {
+        campaigns: campaigns.map(c => ({
+          id: c.id,
+          slug: c.slug,
+          title: c.title,
+          description: c.description?.slice(0, 150) ?? null,
+          emailCount: c._count.emails,
+        })),
+      };
+
+      try { await redis.setex(cacheKey, 300, JSON.stringify(result)); } catch { /* non-critical */ }
+
+      res.json(result);
     } catch (err) {
       next(err);
     }

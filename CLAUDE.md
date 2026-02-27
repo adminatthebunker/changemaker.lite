@@ -18,6 +18,7 @@ Changemaker Lite is a self-hosted political campaign platform built with Docker 
 - ✅ Observability Dashboard
 - ✅ **Drizzle to Prisma Migration Complete** (Media API consolidated to single-ORM, Feb 2026)
 - ✅ **Automated Pangolin Setup** (One-command tunnel deployment, Feb 2026)
+- ✅ **Migration Drift Fixed** (Baseline catch-up migration, 14 migrations cover full schema, Feb 2026)
 - 🚧 Phase 15 (Testing + Polish) - Next
 
 ---
@@ -598,7 +599,22 @@ cd api && npx tsc --noEmit && cd ../admin && npx tsc --noEmit
 - **Prisma** (main API): Use `UncheckedCreateInput`/`UncheckedUpdateInput` for foreign keys, `Prisma.InputJsonValue` for JSON arrays
 - **Drizzle** (media API): Separate schema file, push with `npx drizzle-kit push`, no migrations generated
 
+### Prisma Migration Workflow
+- **Always use `prisma migrate dev`** for schema changes (not `prisma db push`) — `db push` applies changes directly but doesn't create migration files, causing drift
+- **Migration history:** 14 migrations in `api/prisma/migrations/` fully cover the schema (baseline catch-up applied Feb 2026)
+- **Fixing drift:** If `db push` was used and migrations are out of sync:
+  1. Drop any stray indexes/objects in DB not in schema: `DROP INDEX IF EXISTS <name>;`
+  2. Create a temp shadow DB: `docker compose exec -T v2-postgres createdb -U changemaker prisma_shadow_diff`
+  3. Generate catch-up SQL: `docker compose exec -T api npx prisma migrate diff --from-migrations ./prisma/migrations --to-schema-datamodel ./prisma/schema.prisma --shadow-database-url "postgresql://..." --script`
+  4. Save to `api/prisma/migrations/<timestamp>_<name>/migration.sql`
+  5. Mark as applied: `docker compose exec -T api npx prisma migrate resolve --applied <migration_name>`
+  6. Verify: `docker compose exec -T api npx prisma migrate status` → "Database schema is up to date!"
+  7. Clean up: `docker compose exec -T v2-postgres dropdb -U changemaker prisma_shadow_diff`
+- **Gotcha:** `--from-migrations` replays all migration files on a shadow DB. If a migration references tables created by `db push` (no migration file), it will fail. Fix: temporarily move the dependent migration aside, generate the catch-up (which includes the missing tables), then remove the old migration
+- **Production deploys:** Use `prisma migrate deploy` (not `migrate dev`) — it applies pending migrations without creating a shadow DB
+
 ### V2-Specific Gotchas
+- **Prisma migrations:** Never use `db push` on the v2 branch — always use `migrate dev` to keep migration history in sync. The baseline catch-up migration (`20260224100000_baseline_catchup`) covers all schema changes from Feb 18–24 that were previously applied via `db push`
 - Fastify media API on port 4100, separate from Express on 4000 (same DB, different ORM)
 - Volunteer page naming: `VolunteerShiftsPage.tsx` (not "MyAssignmentsPage")
 - Tracking module: `api/src/modules/map/tracking/` (volunteer + admin routes)
@@ -744,6 +760,7 @@ V1 code archived in `influence/`, `map/`, and `docker-compose.v1.yml`. Two indep
 
 ### Database
 - `api/prisma/schema.prisma` — Main schema (30+ Prisma models)
+- `api/prisma/migrations/` — 14 migration files (fully cover schema as of Feb 2026)
 - `api/drizzle.config.ts` — Drizzle config for media tables
 - `api/prisma/seed.ts` — Database seeding
 

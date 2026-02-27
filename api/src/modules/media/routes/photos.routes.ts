@@ -1,8 +1,49 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import jwt from 'jsonwebtoken';
+import { UserRole, UserStatus } from '@prisma/client';
 import { prisma } from '../../../config/database';
+import { env } from '../../../config/env';
 import { requireAdminRole } from '../middleware/auth';
 import { logger } from '../../../utils/logger';
+import { hasAnyRole, ADMIN_ROLES } from '../../../utils/roles';
 import { unlink } from 'fs/promises';
+
+/**
+ * Check if the request is from an authenticated admin user.
+ * Supports JWT from Authorization header or ?token= query parameter
+ * (needed for <img src> which can't send headers).
+ */
+async function isAdminRequest(request: FastifyRequest): Promise<boolean> {
+  try {
+    let token: string | undefined;
+    const authHeader = request.headers.authorization;
+    if (authHeader?.startsWith('Bearer ')) {
+      token = authHeader.substring(7);
+    } else {
+      const query = request.query as Record<string, string | undefined>;
+      token = query.token;
+    }
+
+    if (!token) return false;
+
+    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET) as {
+      id: string;
+      role: UserRole;
+      roles?: UserRole[];
+    };
+
+    if (!hasAnyRole(payload, ADMIN_ROLES)) return false;
+
+    const user = await prisma.user.findUnique({
+      where: { id: payload.id },
+      select: { status: true },
+    });
+
+    return user?.status === UserStatus.ACTIVE;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Admin photo CRUD routes (prefix: /api/photos)
@@ -138,14 +179,22 @@ export async function photosRoutes(fastify: FastifyInstance) {
     }
   );
 
-  // GET /api/photos/:id/thumbnail - Serve thumbnail image (admin)
+  // GET /api/photos/:id/thumbnail - Serve thumbnail image
+  // Public endpoint with admin bypass for unpublished photos (matches video thumbnail pattern)
   fastify.get<{ Params: { id: string } }>(
     '/:id/thumbnail',
-    { preHandler: requireAdminRole },
     async (request, reply) => {
       const id = parseInt(request.params.id as string);
-      const photo = await prisma.photo.findUnique({
-        where: { id },
+      if (isNaN(id)) {
+        return reply.code(400).send({ message: 'Invalid photo ID' });
+      }
+
+      // Admin bypass: skip publication filter for authenticated admin users
+      const admin = await isAdminRequest(request);
+      const photo = await prisma.photo.findFirst({
+        where: admin
+          ? { id }
+          : { id, isPublished: true, isLocked: false },
         select: { thumbnailPath: true },
       });
 
@@ -154,6 +203,7 @@ export async function photosRoutes(fastify: FastifyInstance) {
       }
 
       if (photo.thumbnailPath.includes('..')) {
+        logger.warn(`Path traversal attempt detected: ${photo.thumbnailPath}`);
         return reply.code(403).send({ message: 'Access denied' });
       }
 

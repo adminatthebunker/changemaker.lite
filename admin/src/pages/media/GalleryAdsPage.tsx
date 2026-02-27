@@ -35,14 +35,18 @@ import {
   ThunderboltOutlined,
   PercentageOutlined,
   BarChartOutlined,
+  PictureOutlined,
+  CloseCircleOutlined,
 } from '@ant-design/icons';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
 import type { AppOutletContext } from '@/types/api';
-import type { GalleryAd, AdType, AdVisibility } from '@/types/gallery-ads';
-import { AD_TYPE_LABELS, AD_TYPE_COLORS, AD_VISIBILITY_LABELS, AD_VISIBILITY_COLORS } from '@/types/gallery-ads';
+import type { GalleryAd, AdType, AdVisibility, AdPlacement } from '@/types/gallery-ads';
+import { AD_TYPE_LABELS, AD_TYPE_COLORS, AD_VISIBILITY_LABELS, AD_VISIBILITY_COLORS, AD_PLACEMENT_LABELS } from '@/types/gallery-ads';
 import FeatureGate from '@/components/FeatureGate';
 import GalleryAdCard from '@/components/media/GalleryAdCard';
+import PhotoPickerModal from '@/components/media/PhotoPickerModal';
+import type { Photo } from '@/components/media/PhotoPickerModal';
 import dayjs from 'dayjs';
 
 const { Text } = Typography;
@@ -77,6 +81,10 @@ export default function GalleryAdsPage() {
   const [saving, setSaving] = useState(false);
   const [form] = Form.useForm();
 
+  // Photo picker state
+  const [photoPickerOpen, setPhotoPickerOpen] = useState(false);
+  const watchedImagePath = Form.useWatch('imagePath', form);
+
   // Preview state
   const [previewAd, setPreviewAd] = useState<GalleryAd | null>(null);
 
@@ -86,14 +94,7 @@ export default function GalleryAdsPage() {
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
 
   useEffect(() => {
-    setPageHeader({
-      title: 'Gallery Ads',
-      actions: (
-        <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
-          Create Ad
-        </Button>
-      ),
-    });
+    setPageHeader({ title: 'Gallery Ads' });
     return () => setPageHeader(null);
   }, [setPageHeader]);
 
@@ -137,6 +138,7 @@ export default function GalleryAdsPage() {
       frequency: 6,
       position: 0,
       isActive: false,
+      placements: [],
     });
     setDrawerOpen(true);
   };
@@ -145,6 +147,7 @@ export default function GalleryAdsPage() {
     setEditingAd(ad);
     form.setFieldsValue({
       ...ad,
+      placements: ad.placements || [],
       schedule: ad.startDate && ad.endDate
         ? [dayjs(ad.startDate), dayjs(ad.endDate)]
         : undefined,
@@ -159,6 +162,7 @@ export default function GalleryAdsPage() {
       ...ad,
       title: `${ad.title} (Copy)`,
       isActive: false,
+      placements: ad.placements || [],
       schedule: ad.startDate && ad.endDate
         ? [dayjs(ad.startDate), dayjs(ad.endDate)]
         : undefined,
@@ -273,6 +277,25 @@ export default function GalleryAdsPage() {
       ),
     },
     {
+      title: 'Placements',
+      dataIndex: 'placements',
+      key: 'placements',
+      width: 160,
+      render: (placements: AdPlacement[]) => {
+        if (!placements || placements.length === 0) {
+          return <Tag>All Pages</Tag>;
+        }
+        return (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+            {placements.slice(0, 3).map((p) => (
+              <Tag key={p} style={{ fontSize: 11 }}>{AD_PLACEMENT_LABELS[p] || p}</Tag>
+            ))}
+            {placements.length > 3 && <Tag style={{ fontSize: 11 }}>+{placements.length - 3}</Tag>}
+          </div>
+        );
+      },
+    },
+    {
       title: 'Frequency',
       dataIndex: 'frequency',
       key: 'frequency',
@@ -339,6 +362,15 @@ export default function GalleryAdsPage() {
 
   return (
     <FeatureGate feature="enableGalleryAds">
+      <div style={{ marginBottom: 16, display: 'flex', gap: 8 }}>
+        <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
+          Create Ad
+        </Button>
+        <Button icon={<BarChartOutlined />} onClick={() => navigate('/app/payments/ads/analytics')}>
+          Analytics
+        </Button>
+      </div>
+
       <Row gutter={16} style={{ marginBottom: 24 }}>
         <Col xs={12} sm={6}>
           <Card size="small">
@@ -441,9 +473,39 @@ export default function GalleryAdsPage() {
             <Input placeholder="e.g. megaphone icon or emoji" maxLength={10} />
           </Form.Item>
 
-          <Form.Item name="imagePath" label="Image URL">
-            <Input placeholder="https://..." />
+          <Form.Item name="imagePath" label="Image">
+            <Input
+              readOnly
+              placeholder="Select an image..."
+              addonAfter={
+                <Space size={4}>
+                  <PictureOutlined
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => setPhotoPickerOpen(true)}
+                    title="Browse photos"
+                  />
+                  {watchedImagePath && (
+                    <CloseCircleOutlined
+                      style={{ cursor: 'pointer', color: '#ff4d4f' }}
+                      onClick={() => form.setFieldsValue({ imagePath: null })}
+                      title="Clear image"
+                    />
+                  )}
+                </Space>
+              }
+              onClick={() => setPhotoPickerOpen(true)}
+              style={{ cursor: 'pointer' }}
+            />
           </Form.Item>
+          {watchedImagePath && (
+            <div style={{ marginBottom: 16, textAlign: 'center' }}>
+              <img
+                src={watchedImagePath}
+                alt="Ad image preview"
+                style={{ maxHeight: 160, maxWidth: '100%', borderRadius: 8, objectFit: 'cover' }}
+              />
+            </div>
+          )}
 
           <Form.Item name="visibility" label="Visibility">
             <Select
@@ -453,6 +515,22 @@ export default function GalleryAdsPage() {
                 { label: 'Logged-In Only', value: 'authenticated' },
                 { label: 'Non-Subscribers', value: 'non_subscriber' },
               ]}
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="placements"
+            label="Placements"
+            extra="Leave empty to show on all pages"
+          >
+            <Select
+              mode="multiple"
+              placeholder="All pages"
+              options={Object.entries(AD_PLACEMENT_LABELS).map(([value, label]) => ({
+                label,
+                value,
+              }))}
+              allowClear
             />
           </Form.Item>
 
@@ -505,6 +583,18 @@ export default function GalleryAdsPage() {
           </ConfigProvider>
         )}
       </Modal>
+
+      {/* Photo Picker Modal */}
+      <PhotoPickerModal
+        open={photoPickerOpen}
+        onClose={() => setPhotoPickerOpen(false)}
+        onSelect={(photo: Photo) => {
+          const url = photo.thumbnailUrl || `/media/photos/${photo.id}/thumbnail`;
+          form.setFieldsValue({ imagePath: url });
+        }}
+        mode="single"
+        title="Select Ad Image"
+      />
 
       {/* Analytics Drawer */}
       <Drawer

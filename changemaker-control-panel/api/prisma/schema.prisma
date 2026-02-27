@@ -84,13 +84,19 @@ model Instance {
   enableMonitoring Boolean       @default(false) @map("enable_monitoring")
   enableDevTools  Boolean        @default(false) @map("enable_dev_tools")
   enablePayments  Boolean        @default(false) @map("enable_payments")
+  enableMeet      Boolean        @default(false) @map("enable_meet")
+  enableSms       Boolean        @default(false) @map("enable_sms")
+  enableSocial    Boolean        @default(false) @map("enable_social")
+  enablePeople    Boolean        @default(false) @map("enable_people")
+  jvbAdvertiseIp  String?        @map("jvb_advertise_ip")
 
   // Admin config
   adminEmail      String         @map("admin_email")
 
   // Pangolin tunnel
-  pangolinSiteId  String?        @map("pangolin_site_id")
-  pangolinNewtId  String?        @map("pangolin_newt_id")
+  pangolinEndpoint   String?     @map("pangolin_endpoint")
+  pangolinSiteId     String?     @map("pangolin_site_id")
+  pangolinNewtId     String?     @map("pangolin_newt_id")
   pangolinNewtSecret String?     @map("pangolin_newt_secret")
 
   // SMTP
@@ -192,6 +198,7 @@ enum AuditAction {
   INSTANCE_STOP
   INSTANCE_RESTART
   INSTANCE_UPGRADE
+  SECRETS_VIEWED
   BACKUP_CREATE
   BACKUP_DELETE
   PANGOLIN_SETUP

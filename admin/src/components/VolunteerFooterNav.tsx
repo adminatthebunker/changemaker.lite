@@ -3,17 +3,18 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { theme } from 'antd';
 import {
   EnvironmentOutlined,
-  CalendarOutlined,
+  ScheduleOutlined,
   HistoryOutlined,
   NodeIndexOutlined,
   MessageOutlined,
+  TeamOutlined,
   MenuOutlined,
 } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
 
 const BASE_NAV_ITEMS = [
   { key: '/volunteer', icon: EnvironmentOutlined, label: 'Map' },
-  { key: '/volunteer/shifts', icon: CalendarOutlined, label: 'Shifts' },
+  { key: '/volunteer/shifts', icon: ScheduleOutlined, label: 'Shifts' },
   { key: '/volunteer/activity', icon: HistoryOutlined, label: 'Activity' },
   { key: '/volunteer/routes', icon: NodeIndexOutlined, label: 'Routes' },
 ];
@@ -32,11 +33,14 @@ export default function VolunteerFooterNav({ style, onMenuOpen, menuActive = fal
 
   const NAV_ITEMS = useMemo(() => {
     const items = [...BASE_NAV_ITEMS];
+    if (settings?.enableSocial) {
+      items.push({ key: '/volunteer/feed', icon: TeamOutlined, label: 'Social' });
+    }
     if (settings?.enableChat) {
       items.push({ key: '/volunteer/chat', icon: MessageOutlined, label: 'Chat' });
     }
     return items;
-  }, [settings?.enableChat]);
+  }, [settings?.enableChat, settings?.enableSocial]);
 
   const activeKey = (() => {
     const path = location.pathname;

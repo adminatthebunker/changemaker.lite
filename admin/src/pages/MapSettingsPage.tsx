@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Form,
   Input,
@@ -12,7 +12,6 @@ import {
   Divider,
   message,
   Spin,
-  Space,
   AutoComplete,
   Switch,
 } from 'antd';
@@ -42,6 +41,12 @@ export default function MapSettingsPage() {
       const { data } = await api.get<MapSettings>('/map/settings');
       form.setFieldsValue({
         publicMapEnabled: data.publicMapEnabled ?? true,
+        publicShowLocations: data.publicShowLocations ?? true,
+        publicShowSupportLevels: data.publicShowSupportLevels ?? true,
+        publicShowCuts: data.publicShowCuts ?? true,
+        publicShowEvents: data.publicShowEvents ?? true,
+        publicShowAddresses: data.publicShowAddresses ?? true,
+        publicShowSignInfo: data.publicShowSignInfo ?? true,
         latitude: data.latitude ? parseFloat(data.latitude) : 45.4215,
         longitude: data.longitude ? parseFloat(data.longitude) : -75.6972,
         zoom: data.zoom ?? 12,
@@ -131,29 +136,10 @@ export default function MapSettingsPage() {
 
   const { setPageHeader } = useOutletContext<AppOutletContext>();
 
-  const headerActions = useMemo(() => (
-    <Space>
-      <Button
-        icon={<PrinterOutlined />}
-        onClick={() => window.print()}
-      >
-        Print Walk Sheet
-      </Button>
-      <Button
-        type="primary"
-        icon={<SaveOutlined />}
-        loading={saving}
-        onClick={() => form.submit()}
-      >
-        Save Settings
-      </Button>
-    </Space>
-  ), [saving, form]);
-
   useEffect(() => {
-    setPageHeader({ title: 'Map Settings', actions: headerActions });
+    setPageHeader({ title: 'Map Settings' });
     return () => setPageHeader(null);
-  }, [setPageHeader, headerActions]);
+  }, [setPageHeader]);
 
   if (loading) {
     return (
@@ -196,6 +182,25 @@ export default function MapSettingsPage() {
         {/* Left column: Settings form */}
         <Col xs={24} lg={10}>
           <Form form={form} onFinish={handleSave} layout="vertical">
+            <div style={{ display: 'flex', gap: 12, marginBottom: 24 }}>
+              <Button
+                type="primary"
+                icon={<SaveOutlined />}
+                loading={saving}
+                htmlType="submit"
+                size="large"
+              >
+                Save Settings
+              </Button>
+              <Button
+                icon={<PrinterOutlined />}
+                onClick={() => window.print()}
+                size="large"
+              >
+                Print Walk Sheet
+              </Button>
+            </div>
+
             <Card title="Public Map Visibility" style={{ marginBottom: 24 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
@@ -209,6 +214,31 @@ export default function MapSettingsPage() {
                   <Switch />
                 </Form.Item>
               </div>
+            </Card>
+
+            <Card title="Public Map Layer Visibility" style={{ marginBottom: 24 }}>
+              <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
+                Control which data layers are visible on the public map. Support levels and sign info are stripped server-side for security.
+              </Text>
+              {[
+                { name: 'publicShowLocations', label: 'Show Location Markers', desc: 'Display location dots on the public map' },
+                { name: 'publicShowSupportLevels', label: 'Show Support Levels', desc: 'Color markers by support level (stripped from API when off)' },
+                { name: 'publicShowCuts', label: 'Show Cut Boundaries', desc: 'Display cut polygon overlays on the map' },
+                { name: 'publicShowEvents', label: 'Show Events', desc: 'Display Gancio event markers on the map' },
+                { name: 'publicShowAddresses', label: 'Show Addresses in Popups', desc: 'Display address text when clicking markers' },
+                { name: 'publicShowSignInfo', label: 'Show Sign Info', desc: 'Display sign/sign-size data in popups (stripped from API when off)' },
+              ].map(({ name, label, desc }) => (
+                <div key={name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                  <div>
+                    <Text strong>{label}</Text>
+                    <br />
+                    <Text type="secondary" style={{ fontSize: 12 }}>{desc}</Text>
+                  </div>
+                  <Form.Item name={name} valuePropName="checked" noStyle>
+                    <Switch />
+                  </Form.Item>
+                </div>
+              ))}
             </Card>
 
             <Card title="Map Center & Zoom" style={{ marginBottom: 24 }}>
@@ -279,6 +309,7 @@ export default function MapSettingsPage() {
                 </Row>
               ))}
             </Card>
+
           </Form>
         </Col>
 

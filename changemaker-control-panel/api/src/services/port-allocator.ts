@@ -6,7 +6,12 @@ interface PortRangeConfig {
   service: string;
   start: number;
   end: number;
+  blockSize?: number;
 }
+
+// Nginx embed proxies use a block of consecutive ports (embed+0 through embed+14).
+// Allocate in blocks of 16 to prevent overlapping port ranges between instances.
+const EMBED_BLOCK_SIZE = 20;
 
 function getPortRanges(): PortRangeConfig[] {
   return [
@@ -14,14 +19,15 @@ function getPortRanges(): PortRangeConfig[] {
     { service: 'admin', start: env.PORT_RANGE_ADMIN_START, end: env.PORT_RANGE_ADMIN_END },
     { service: 'postgres', start: env.PORT_RANGE_POSTGRES_START, end: env.PORT_RANGE_POSTGRES_END },
     { service: 'nginx', start: env.PORT_RANGE_NGINX_START, end: env.PORT_RANGE_NGINX_END },
-    { service: 'embed', start: env.PORT_RANGE_EMBED_START, end: env.PORT_RANGE_EMBED_END },
+    { service: 'embed', start: env.PORT_RANGE_EMBED_START, end: env.PORT_RANGE_EMBED_END, blockSize: EMBED_BLOCK_SIZE },
   ];
 }
 
 async function findNextAvailablePort(
   start: number,
   end: number,
-  tx?: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]
+  tx?: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  blockSize: number = 1
 ): Promise<number> {
   const client = tx || prisma;
   const allocated = await client.portAllocation.findMany({
@@ -32,7 +38,7 @@ async function findNextAvailablePort(
 
   const usedPorts = new Set(allocated.map((a) => a.port));
 
-  for (let port = start; port <= end; port++) {
+  for (let port = start; port + blockSize - 1 <= end; port += blockSize) {
     if (!usedPorts.has(port)) {
       return port;
     }
@@ -58,7 +64,7 @@ export async function allocatePorts(): Promise<AllocatedPorts> {
     const allocations: Array<{ port: number; service: string }> = [];
 
     for (const range of ranges) {
-      const port = await findNextAvailablePort(range.start, range.end, tx);
+      const port = await findNextAvailablePort(range.start, range.end, tx, range.blockSize ?? 1);
       config[range.service] = port;
       allocations.push({ port, service: range.service });
     }

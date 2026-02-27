@@ -25,6 +25,7 @@ import ReactionButtons from '@/components/media/ReactionButtons';
 import CommentSection from '@/components/media/CommentSection';
 import PublicVideoCard from '@/components/media/PublicVideoCard';
 import AddToPlaylistModal from '@/components/media/AddToPlaylistModal';
+import PublicNavBar from '@/components/PublicNavBar';
 import { mediaPublicApi, getOrCreateSessionId } from '@/lib/media-public-api';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
@@ -216,9 +217,12 @@ export default function MediaViewerPage() {
 
   if (loading) {
     return (
-      <div style={{ textAlign: 'center', padding: 100 }}>
-        <Spin size="large" />
-      </div>
+      <>
+        <PublicNavBar activePath="/gallery" />
+        <div style={{ textAlign: 'center', padding: 100 }}>
+          <Spin size="large" />
+        </div>
+      </>
     );
   }
 
@@ -230,11 +234,12 @@ export default function MediaViewerPage() {
 
   return (
     <div>
+      <PublicNavBar activePath="/gallery" />
       {/* Back button */}
       <Button
         icon={<ArrowLeftOutlined />}
         onClick={() => navigate('/gallery')}
-        style={{ marginBottom: 16 }}
+        style={{ marginBottom: 16, marginLeft: 16, marginTop: 16 }}
       >
         Back to Gallery
       </Button>

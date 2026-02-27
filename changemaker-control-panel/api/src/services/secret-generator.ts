@@ -9,9 +9,10 @@ function randomPassword(length = 16): string {
   const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const lower = 'abcdefghijklmnopqrstuvwxyz';
   const digits = '0123456789';
-  // Avoid $, #, !, % — they break Docker Compose .env files
-  // ($=var expansion, #=comment, !=bash history, %=printf)
-  const special = '@&*_-+=';
+  // Avoid chars that break Docker Compose .env or YAML:
+  // $=var expansion, #=comment, !=bash history, %=printf,
+  // &=YAML anchor, *=YAML alias, :=YAML key-value, []=YAML flow
+  const special = '@_-+=';
   const all = upper + lower + digits + special;
 
   // Ensure at least one of each required class
@@ -51,6 +52,11 @@ export interface InstanceSecrets {
   giteaAdminPassword: string;
   n8nEncryptionKey: string;
   gancioAdminPassword: string;
+  vaultwardenAdminToken: string;
+  jitsiAppSecret: string;
+  jitsiJicofoAuthPassword: string;
+  jitsiJvbAuthPassword: string;
+  rocketchatAdminPassword: string;
 }
 
 export function generateSecrets(adminEmail: string): InstanceSecrets & { adminEmail: string } {
@@ -69,5 +75,10 @@ export function generateSecrets(adminEmail: string): InstanceSecrets & { adminEm
     giteaAdminPassword: randomPassword(16),
     n8nEncryptionKey: randomHex(32),
     gancioAdminPassword: randomPassword(16),
+    vaultwardenAdminToken: randomHex(32),
+    jitsiAppSecret: randomHex(32),
+    jitsiJicofoAuthPassword: randomHex(16),
+    jitsiJvbAuthPassword: randomHex(16),
+    rocketchatAdminPassword: randomPassword(16),
   };
 }

@@ -224,6 +224,142 @@ export const docsAnalyticsRateLimit = rateLimit({
   },
 });
 
+export const docsCommentAnonRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:docs-comment-anon:',
+  }),
+  message: {
+    error: {
+      message: 'Too many anonymous comments, please try again later',
+      code: 'DOCS_COMMENT_ANON_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
+export const docsCommentAuthRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:docs-comment-auth:',
+  }),
+  message: {
+    error: {
+      message: 'Too many comments, please try again later',
+      code: 'DOCS_COMMENT_AUTH_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
+export const docsCommentFetchRateLimit = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:docs-comment-fetch:',
+  }),
+  message: {
+    error: {
+      message: 'Too many comment fetch requests, please slow down',
+      code: 'DOCS_COMMENT_FETCH_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
+export const profileViewRateLimit = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 60, // 60 requests per minute (shared across profile, photo, activity endpoints)
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:profile-view:',
+  }),
+  message: {
+    error: {
+      message: 'Too many profile requests, please try again later',
+      code: 'PROFILE_VIEW_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
+export const profileEditRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:profile-edit:',
+  }),
+  message: {
+    error: {
+      message: 'Too many profile edit requests, please try again later',
+      code: 'PROFILE_EDIT_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
+export const profilePhotoRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:profile-photo:',
+  }),
+  message: {
+    error: {
+      message: 'Too many photo uploads, please try again later',
+      code: 'PROFILE_PHOTO_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
+export const profilePasswordRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5, // Stricter than auth (10/15min) — profile passwords may be simpler
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:profile-password:',
+  }),
+  message: {
+    error: {
+      message: 'Too many password attempts, please try again later',
+      code: 'PROFILE_PASSWORD_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
+export const eventSubmissionRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:event-submit:',
+  }),
+  message: {
+    error: {
+      message: 'Too many event submissions, please try again later',
+      code: 'EVENT_SUBMISSION_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
 export const healthMetricsRateLimit = rateLimit({
   windowMs: 60 * 1000, // 1 minute
   max: 30, // 30 requests per minute

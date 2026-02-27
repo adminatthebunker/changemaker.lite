@@ -6,7 +6,7 @@ import {
   Select,
   Tag,
   Space,
-  Modal,
+  Drawer,
   Form,
   Switch,
   Popconfirm,
@@ -492,21 +492,12 @@ export default function CampaignsPage() {
   const navigate = useNavigate();
 
   const headerActions = useMemo(() => (
-    <Space>
-      <Button
-        icon={<MailOutlined />}
-        onClick={() => navigate('/app/email-queue')}
-      >
-        Email Queue
-      </Button>
-      <Button
-        type="primary"
-        icon={<PlusOutlined />}
-        onClick={() => setCreateModalOpen(true)}
-      >
-        Create Campaign
-      </Button>
-    </Space>
+    <Button
+      icon={<MailOutlined />}
+      onClick={() => navigate('/app/email-queue')}
+    >
+      Email Queue
+    </Button>
   ), [navigate]);
 
   useEffect(() => {
@@ -514,83 +505,115 @@ export default function CampaignsPage() {
     return () => setPageHeader(null);
   }, [setPageHeader, headerActions]);
 
+  const drawerOpen = createModalOpen || editModalOpen;
+  const drawerWidth = isMobile ? 0 : 640;
+
   return (
     <>
-      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-        <Col xs={24} sm={12} md={8}>
-          <Input
-            placeholder="Search by title or description"
-            prefix={<SearchOutlined />}
-            value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            allowClear
-          />
-        </Col>
-        <Col xs={12} sm={7} md={4}>
-          <Select
-            placeholder="Status"
-            options={statusOptions}
-            value={statusFilter}
-            onChange={setStatusFilter}
-            allowClear
-            style={{ width: '100%' }}
-          />
-        </Col>
-      </Row>
+      <div style={{ marginRight: drawerOpen ? drawerWidth : 0, transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)' }}>
+        <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+          <Col xs={24} sm={12} md={8}>
+            <Input
+              placeholder="Search by title or description"
+              prefix={<SearchOutlined />}
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              allowClear
+            />
+          </Col>
+          <Col xs={12} sm={7} md={4}>
+            <Select
+              placeholder="Status"
+              options={statusOptions}
+              value={statusFilter}
+              onChange={setStatusFilter}
+              allowClear
+              style={{ width: '100%' }}
+            />
+          </Col>
+          <Col flex="auto" style={{ textAlign: 'right' }}>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateModalOpen(true)}>
+              Create Campaign
+            </Button>
+          </Col>
+        </Row>
 
-      <Table<Campaign>
-        columns={columns}
-        dataSource={campaigns}
-        rowKey="id"
-        loading={loading}
-        pagination={{
-          current: pagination.page,
-          pageSize: pagination.limit,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total) => `${total} campaigns`,
-        }}
-        onChange={handleTableChange}
-        scroll={{ x: 'max-content' }}
-        locale={{ emptyText: 'No campaigns yet. Create your first campaign to get started.' }}
-      />
+        <Table<Campaign>
+          columns={columns}
+          dataSource={campaigns}
+          rowKey="id"
+          loading={loading}
+          pagination={{
+            current: pagination.page,
+            pageSize: pagination.limit,
+            total: pagination.total,
+            showSizeChanger: true,
+            showTotal: (total) => `${total} campaigns`,
+          }}
+          onChange={handleTableChange}
+          scroll={{ x: 'max-content' }}
+          locale={{ emptyText: 'No campaigns yet. Create your first campaign to get started.' }}
+        />
+      </div>
 
-      {/* Create Modal */}
-      <Modal
+      {/* Create Drawer */}
+      <Drawer
         title="Create Campaign"
         open={createModalOpen}
         destroyOnHidden
-        width={isMobile ? '95vw' : 640}
-        onCancel={() => {
+        mask={false}
+        width={isMobile ? '100%' : 640}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        onClose={() => {
           setCreateModalOpen(false);
           createForm.resetFields();
+          setCreateSelectedVideo(null);
         }}
-        onOk={() => createForm.submit()}
-        okText="Create"
+        extra={
+          <Space>
+            <Button onClick={() => { setCreateModalOpen(false); createForm.resetFields(); setCreateSelectedVideo(null); }}>
+              Cancel
+            </Button>
+            <Button type="primary" onClick={() => createForm.submit()}>
+              Create
+            </Button>
+          </Space>
+        }
       >
         <Form form={createForm} onFinish={handleCreate} layout="vertical">
           {campaignFormFields}
         </Form>
-      </Modal>
+      </Drawer>
 
-      {/* Edit Modal */}
-      <Modal
+      {/* Edit Drawer */}
+      <Drawer
         title="Edit Campaign"
         open={editModalOpen}
         destroyOnHidden
-        width={isMobile ? '95vw' : 640}
-        onCancel={() => {
+        mask={false}
+        width={isMobile ? '100%' : 640}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        onClose={() => {
           setEditModalOpen(false);
           setEditingCampaign(null);
           editForm.resetFields();
+          setEditSelectedVideo(null);
         }}
-        onOk={() => editForm.submit()}
-        okText="Save"
+        extra={
+          <Space>
+            <Button onClick={() => { setEditModalOpen(false); setEditingCampaign(null); editForm.resetFields(); setEditSelectedVideo(null); }}>
+              Cancel
+            </Button>
+            <Button type="primary" onClick={() => editForm.submit()}>
+              Save
+            </Button>
+          </Space>
+        }
       >
         <Form form={editForm} onFinish={handleEdit} layout="vertical">
           {campaignFormFields}
         </Form>
-      </Modal>
+      </Drawer>
 
       {/* Emails Drawer */}
       <CampaignEmailsDrawer

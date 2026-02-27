@@ -275,7 +275,7 @@ configure_admin() {
 generate_all_secrets() {
   header "Generating Secrets"
 
-  info "Auto-generating 19 unique secrets and passwords..."
+  info "Auto-generating 21 unique secrets and passwords..."
   echo ""
 
   # JWT & Encryption (64-char hex)
@@ -360,8 +360,18 @@ generate_all_secrets() {
   update_env_var "GANCIO_ADMIN_PASSWORD" "$gancio_pass"
   success "Gancio admin password"
 
+  # Jitsi Meet
+  local jitsi_secret jitsi_jicofo jitsi_jvb
+  jitsi_secret=$(generate_secret)
+  jitsi_jicofo=$(openssl rand -hex 16)
+  jitsi_jvb=$(openssl rand -hex 16)
+  update_env_var "JITSI_APP_SECRET" "$jitsi_secret"
+  update_env_var "JITSI_JICOFO_AUTH_PASSWORD" "$jitsi_jicofo"
+  update_env_var "JITSI_JVB_AUTH_PASSWORD" "$jitsi_jvb"
+  success "Jitsi Meet secrets (JWT + XMPP)"
+
   echo ""
-  success "All 19 secrets generated. No placeholder passwords remain."
+  success "All 21 secrets generated. No placeholder passwords remain."
 }
 
 configure_smtp() {
@@ -393,10 +403,14 @@ configure_smtp() {
       success "Listmonk SMTP configured"
     fi
 
+    # Vaultwarden needs matching SMTP security
+    update_env_var "VAULTWARDEN_SMTP_SECURITY" "starttls"
+
     success "Production SMTP configured"
     SMTP_MODE="production"
   else
     info "Using MailHog for email testing (port 8025)"
+    update_env_var "VAULTWARDEN_SMTP_SECURITY" "off"
     SMTP_MODE="mailhog"
   fi
 }
@@ -442,6 +456,73 @@ configure_features() {
     GANCIO_SYNC="yes"
   else
     GANCIO_SYNC="no"
+  fi
+
+  if prompt_yes_no "Enable Jitsi Meet (video conferencing)?"; then
+    update_env_var "ENABLE_MEET" "true"
+    success "Jitsi Meet enabled"
+    MEET_ENABLED="yes"
+
+    echo ""
+    info "Jitsi requires your server's public IP for media traffic (NAT traversal)."
+    info "Firewall must allow UDP port 10000 for video/audio."
+    read -rp "  Server public IP [leave blank to set later]: " jvb_ip
+    if [[ -n "$jvb_ip" ]]; then
+      update_env_var "JVB_ADVERTISE_IP" "$jvb_ip"
+      success "JVB advertise IP set to $jvb_ip"
+    else
+      warn "Set JVB_ADVERTISE_IP in .env before starting Jitsi containers."
+    fi
+  else
+    MEET_ENABLED="no"
+  fi
+
+  if prompt_yes_no "Enable SMS Campaigns (Termux Android bridge)?"; then
+    update_env_var "ENABLE_SMS" "true"
+    success "SMS Campaigns enabled"
+    SMS_ENABLED="yes"
+
+    echo ""
+    info "SMS uses a Termux-based Android phone as the sending device."
+    read -rp "  Termux API URL [default: http://10.0.0.193:5001]: " termux_url
+    termux_url=${termux_url:-http://10.0.0.193:5001}
+    update_env_var "TERMUX_API_URL" "$termux_url"
+
+    read -rp "  Termux API Key [leave blank to set later]: " termux_key
+    if [[ -n "$termux_key" ]]; then
+      update_env_var "TERMUX_API_KEY" "$termux_key"
+    fi
+  else
+    SMS_ENABLED="no"
+  fi
+
+  if prompt_yes_no "Enable Docs Comments (Gitea-backed page comments)?"; then
+    update_env_var "GITEA_COMMENTS_ENABLED" "true"
+    success "Docs Comments enabled"
+    DOCS_COMMENTS_ENABLED="yes"
+    info "After Gitea is running, create a Personal Access Token and OAuth2 app,"
+    info "then set GITEA_API_TOKEN, GITEA_OAUTH_CLIENT_ID/SECRET in .env."
+  else
+    DOCS_COMMENTS_ENABLED="no"
+  fi
+
+  if prompt_yes_no "Enable Bunker Ops (fleet metrics push to central server)?"; then
+    update_env_var "BUNKER_OPS_ENABLED" "true"
+    success "Bunker Ops enabled"
+    BUNKER_OPS_ENABLED="yes"
+
+    echo ""
+    read -rp "  Instance label [default: domain name]: " instance_label
+    if [[ -n "$instance_label" ]]; then
+      update_env_var "INSTANCE_LABEL" "$instance_label"
+    fi
+
+    read -rp "  Remote write URL (VictoriaMetrics endpoint): " remote_write_url
+    if [[ -n "$remote_write_url" ]]; then
+      update_env_var "BUNKER_OPS_REMOTE_WRITE_URL" "$remote_write_url"
+    fi
+  else
+    BUNKER_OPS_ENABLED="no"
   fi
 }
 
@@ -562,6 +643,18 @@ generate_services_yaml() {
         href: "https://events.$domain"
         description: Event management platform
         container: gancio-changemaker
+
+    - Rocket.Chat:
+        icon: mdi-chat
+        href: "https://chat.$domain"
+        description: Team communication platform
+        container: rocketchat-changemaker
+
+    - Jitsi Meet:
+        icon: mdi-video
+        href: "https://meet.$domain"
+        description: Video conferencing
+        container: jitsi-web-changemaker
 
 - Production - Integrations:
 
@@ -733,6 +826,18 @@ generate_services_yaml() {
         description: Event management (port 8092)
         container: gancio-changemaker
 
+    - Rocket.Chat:
+        icon: mdi-chat
+        href: "http://localhost:8891"
+        description: Team chat (port 8891)
+        container: rocketchat-changemaker
+
+    - Jitsi Meet:
+        icon: mdi-video
+        href: "http://localhost:8893"
+        description: Video conferencing (port 8893)
+        container: jitsi-web-changemaker
+
 - Local - Integrations:
 
     - Listmonk:
@@ -888,8 +993,12 @@ print_summary() {
   echo -e "  ${BOLD}Listmonk sync:${NC}   ${LISTMONK_SYNC:-no}"
   echo -e "  ${BOLD}Rocket.Chat:${NC}     ${CHAT_ENABLED:-no}"
   echo -e "  ${BOLD}Gancio sync:${NC}     ${GANCIO_SYNC:-no}"
+  echo -e "  ${BOLD}Jitsi Meet:${NC}      ${MEET_ENABLED:-no}"
+  echo -e "  ${BOLD}SMS Campaigns:${NC}   ${SMS_ENABLED:-no}"
+  echo -e "  ${BOLD}Docs Comments:${NC}   ${DOCS_COMMENTS_ENABLED:-no}"
+  echo -e "  ${BOLD}Bunker Ops:${NC}      ${BUNKER_OPS_ENABLED:-no}"
   echo -e "  ${BOLD}Pangolin:${NC}        ${PANGOLIN_CONFIGURED:-no}"
-  echo -e "  ${BOLD}Secrets:${NC}         19 auto-generated"
+  echo -e "  ${BOLD}Secrets:${NC}         21 auto-generated"
   echo ""
   echo -e "  ${DIM}Config file: $ENV_FILE${NC}"
 }
@@ -915,6 +1024,8 @@ print_next_steps() {
   echo -e "     ${CYAN}docker compose up -d nginx${NC}              # Reverse proxy"
   echo -e "     ${CYAN}docker compose up -d media-api${NC}          # Video library"
   echo -e "     ${CYAN}docker compose up -d listmonk-app${NC}       # Newsletters"
+  echo -e "     ${CYAN}docker compose up -d rocketchat${NC}          # Team chat"
+  echo -e "     ${CYAN}docker compose up -d jitsi-web jitsi-prosody jitsi-jicofo jitsi-jvb${NC}  # Video calls"
   echo -e "     ${CYAN}docker compose up -d homepage${NC}            # Service dashboard"
   echo -e "     ${CYAN}docker compose --profile monitoring up -d${NC} # Monitoring"
   echo ""
@@ -922,6 +1033,7 @@ print_next_steps() {
   echo -e "     ${CYAN}docker compose up -d${NC}"
   echo ""
   echo -e "  ${YELLOW}IMPORTANT: Change your admin password after first login!${NC}"
+  echo -e "  ${YELLOW}JITSI: Ensure UDP port 10000 is open in your firewall for video/audio.${NC}"
   echo ""
 }
 

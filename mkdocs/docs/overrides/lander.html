@@ -40,6 +40,7 @@
         --branch-devops: #FBBF24;
         --branch-sovereignty: #F87171;
         --branch-fundraising: #EC4899;
+        --branch-social: #38BDF8;
 
         /* Surfaces — dark */
         --bg-deep: #0F172A;
@@ -769,6 +770,130 @@
     }
 
     /* ============================================
+       GROWING CHANGE — Philosophy Bridge
+       ============================================ */
+    .growing-change {
+        background: var(--bg-deep);
+        border-top: 1px solid var(--border-color);
+        border-bottom: 1px solid var(--border-color);
+    }
+
+    .growing-change-content {
+        max-width: 840px;
+        margin: 0 auto;
+        text-align: center;
+    }
+
+    .growing-change-card {
+        background: rgba(30, 41, 59, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.12);
+        border-radius: var(--radius-lg);
+        padding: 2.5rem 3rem;
+        margin-bottom: 3rem;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        position: relative;
+        z-index: 2;
+    }
+
+    [data-theme="light"] .growing-change-card {
+        background: rgba(255, 255, 255, 0.82);
+        border-color: rgba(100, 116, 139, 0.15);
+    }
+
+    .growing-change-card h2 {
+        margin-bottom: 1.5rem;
+        background: linear-gradient(135deg, var(--primary-light) 0%, #C084FC 50%, var(--success) 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+    }
+
+    .growing-lead {
+        font-size: 1.2rem;
+        color: var(--text-secondary);
+        line-height: 1.8;
+        margin-bottom: 1.25rem;
+    }
+
+    .growing-change-card > p {
+        color: var(--text-secondary);
+        font-size: 1.05rem;
+        line-height: 1.7;
+    }
+
+    .growing-change-card > p:last-child {
+        margin-bottom: 0;
+    }
+
+    .growing-callout {
+        font-size: 0.95rem;
+        color: var(--text-muted);
+        font-style: italic;
+        border-left: 3px solid var(--primary-light);
+        padding-left: 1rem;
+        margin-top: 1.25rem;
+    }
+
+    .growing-cta {
+        text-align: center;
+        margin-top: 2.5rem;
+    }
+
+    .growing-pillars {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1.5rem;
+        text-align: left;
+    }
+
+    .growing-pillar {
+        background: var(--bg-card);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius);
+        padding: 1.75rem;
+        transition: all var(--transition);
+        border-top: 2px solid var(--success);
+    }
+
+    .growing-pillar:nth-child(2) {
+        border-top-color: var(--primary-light);
+    }
+
+    .growing-pillar:nth-child(3) {
+        border-top-color: var(--branch-content);
+    }
+
+    .growing-pillar:hover {
+        transform: translateY(-3px);
+        box-shadow: var(--shadow-md);
+        border-color: var(--myc-node-border);
+    }
+
+    .pillar-icon {
+        font-size: 1.75rem;
+        margin-bottom: 0.75rem;
+    }
+
+    .growing-pillar h4 {
+        font-size: 1.05rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+    }
+
+    .growing-pillar p {
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+        line-height: 1.6;
+    }
+
+    @media (max-width: 768px) {
+        .growing-pillars {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    /* ============================================
        FEATURE NETWORK — THE CORE VISUAL
        ============================================ */
     .feature-network {
@@ -889,6 +1014,7 @@
     .branch-icon.devops { background: rgba(251, 191, 36, 0.15); border: 1px solid rgba(251, 191, 36, 0.3); }
     .branch-icon.sovereignty { background: rgba(248, 113, 113, 0.15); border: 1px solid rgba(248, 113, 113, 0.3); }
     .branch-icon.fundraising { background: rgba(236, 72, 153, 0.15); border: 1px solid rgba(236, 72, 153, 0.3); }
+    .branch-icon.social { background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.3); }
 
     .branch-title h3 {
         font-size: 1.35rem;
@@ -938,6 +1064,7 @@
     .branch-devops .feature-node { border-top: 2px solid var(--branch-devops); }
     .branch-sovereignty .feature-node { border-top: 2px solid var(--branch-sovereignty); }
     .branch-fundraising .feature-node { border-top: 2px solid var(--branch-fundraising); }
+    .branch-social .feature-node { border-top: 2px solid var(--branch-social); }
 
     .branch-comm .feature-node:hover { border-color: var(--branch-comm); box-shadow: 0 0 20px rgba(192,132,252,0.2); }
     .branch-map .feature-node:hover { border-color: var(--branch-map); box-shadow: 0 0 20px rgba(52,211,153,0.2); }
@@ -946,6 +1073,7 @@
     .branch-devops .feature-node:hover { border-color: var(--branch-devops); box-shadow: 0 0 20px rgba(251,191,36,0.2); }
     .branch-sovereignty .feature-node:hover { border-color: var(--branch-sovereignty); box-shadow: 0 0 20px rgba(248,113,113,0.2); }
     .branch-fundraising .feature-node:hover { border-color: var(--branch-fundraising); box-shadow: 0 0 20px rgba(236,72,153,0.2); }
+    .branch-social .feature-node:hover { border-color: var(--branch-social); box-shadow: 0 0 20px rgba(56,189,248,0.2); }
 
     /* Branch-specific node icon tinting */
     .branch-comm .node-icon { background: rgba(192,132,252,0.12); }
@@ -955,6 +1083,7 @@
     .branch-devops .node-icon { background: rgba(251,191,36,0.12); }
     .branch-sovereignty .node-icon { background: rgba(248,113,113,0.12); }
     .branch-fundraising .node-icon { background: rgba(236,72,153,0.12); }
+    .branch-social .node-icon { background: rgba(56,189,248,0.12); }
 
     .node-header {
         display: flex;
@@ -1447,7 +1576,6 @@
         }
 
         .branch { padding-left: 0; }
-        .root-network-svg { display: none; }
         .floating-elements { display: none; }
 
         .sites-grid {
@@ -1665,8 +1793,9 @@
         <div class="hero-badge">Self-Hosted Campaign Infrastructure</div>
         <h1>Grow Power.<br>Don't Rent It.</h1>
         <p class="hero-subtitle">
-            A deeply integrated and opinionated collection of free and open source services and production ready applications for growing political movements. Campaigns, canvassing, fundraising, team chat, and media &mdash; all on your own infrastructure.
-            No corporate surveillance. No foreign interference. No monthly ransoms. Free and open source.
+            Run your campaigns, canvassing, fundraising, team chat, media, and more &mdash; all on your own infrastructure.
+            No corporate surveillance. No foreign interference. No monthly ransoms.
+            A free and open source toolkit built for growing political movements.
         </p>
         <div class="hero-cta">
             <a href="mailto:cmlite@bnkops.ca?subject=Request%20to%20Chat%20-%20CMLITE&body=Hi%20CMlite%20Team%2C%20I%20would%20like%20to%20chat!%20Please%20send%20me%20a%20email%20back.%20Cheers%2C%20" class="btn-primary">Schedule a Chat <span aria-hidden="true">&rarr;</span></a>
@@ -1702,7 +1831,7 @@
                 <div class="hero-stat-label">Self-Hosted</div>
             </div>
             <div class="hero-stat">
-                <div class="hero-stat-value">30+</div>
+                <div class="hero-stat-value">45+</div>
                 <div class="hero-stat-label">Integrated Tools</div>
             </div>
             <div class="hero-stat">
@@ -1758,13 +1887,49 @@
 </section>
 
 <!-- ============================================
+     GROWING CHANGE — Philosophy Bridge
+     ============================================ -->
+<section class="section growing-change" id="growing-change">
+    <div class="container">
+        <div class="growing-change-content reveal">
+            <div class="growing-change-card">
+                <h2>Software Should Grow Power, Not Extract It</h2>
+                <p class="growing-lead">Most campaign and political software is extractive by nature &mdash; designed to pull information <em>from</em> a community in order to influence politics. Your voter data in corporate clouds. Your strategies readable by foreign jurisdictions. Your movement&rsquo;s future in someone else&rsquo;s hands.</p>
+                <p>Changemaker asks a different question: <mark>&ldquo;what tools are needed to grow change in a community?&rdquo;</mark> Growing change means making connections between people, providing access to tools that create new opportunities, and deeply understanding the wants and needs of your movement &mdash; on infrastructure <em>you</em> control.</p>
+                <p class="growing-callout">Organizational independence requires technological independence. Socialist movements will never outspend capital &mdash; but a thousand neighborhood mailing lists has more potential impact than any single organization. Workers, with the right tools, will build the future.</p>
+            </div>
+            <div class="growing-pillars stagger">
+                <div class="growing-pillar">
+                    <div class="pillar-icon">&#x1F91D;</div>
+                    <h4>Distribute Power</h4>
+                    <p>Decentralized organizing is the way out. When knowledge and tools are widely distributed &mdash; not gatekept by leadership or locked behind vendor paywalls &mdash; movements become resilient.</p>
+                </div>
+                <div class="growing-pillar">
+                    <div class="pillar-icon">&#x1F512;</div>
+                    <h4>Own Your Secrets</h4>
+                    <p>If you do politics, who is reading your secrets? Corporate platforms extract intelligence systematically. Self-hosted infrastructure means your strategies stay yours &mdash; no algorithmic surveillance, no foreign data laws, no backdoors.</p>
+                </div>
+                <div class="growing-pillar">
+                    <div class="pillar-icon">&#x1F331;</div>
+                    <h4>De-Corp Your Stack</h4>
+                    <p>Every subscription to corporate software funds the machine you&rsquo;re fighting. Free and open source tools reduce dependence on capital, eliminate vendor lock-in, and keep your movement&rsquo;s resources where they belong &mdash; in the community.</p>
+                </div>
+            </div>
+            <div class="growing-cta reveal">
+                <a href="/docs/phil/" class="btn-secondary">Read Our Philosophy <span aria-hidden="true">&rarr;</span></a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============================================
      FEATURE NETWORK
      ============================================ -->
 <section class="section feature-network" id="features">
     <div class="container">
         <div class="section-header reveal">
             <h2>The Network</h2>
-            <p>30+ tools connected &mdash; each node strengthens the whole</p>
+            <p>50+ tools connected &mdash; each node strengthens the whole</p>
         </div>
 
         <!-- ====== BRANCH 1: Communication ====== -->
@@ -1773,7 +1938,7 @@
                 <div class="branch-icon comm">&#x1F4E8;</div>
                 <div class="branch-title">
                     <h3>Communication</h3>
-                    <p>Email campaigns, newsletters, advocacy, and public engagement</p>
+                    <p>Email campaigns, SMS outreach, newsletters, advocacy, and team chat</p>
                 </div>
             </div>
             <div class="nodes-grid stagger">
@@ -1824,6 +1989,22 @@
                     </div>
                     <p>Async notification queue for admin alerts and volunteer feedback. Shift reminders, session summaries, and signup confirmations.</p>
                     <div class="node-tags"><span class="node-tag">BullMQ</span><span class="node-tag">Reminders</span><span class="node-tag">Summaries</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4F1;</div>
+                        <h4>SMS Campaigns</h4>
+                    </div>
+                    <p>Text message outreach via Termux Android bridge. Contact lists, templated campaigns, delivery tracking, response sync, and device health monitoring.</p>
+                    <div class="node-tags"><span class="node-tag">Termux bridge</span><span class="node-tag">BullMQ queue</span><span class="node-tag">Response sync</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F5E8;</div>
+                        <h4>Chat Widget</h4>
+                    </div>
+                    <p>Floating Rocket.Chat panel for logged-in team members. Minimizable FAB, auth-gated access, and settings-toggleable visibility across the admin interface.</p>
+                    <div class="node-tags"><span class="node-tag">Rocket.Chat</span><span class="node-tag">Auth-gated</span><span class="node-tag">Floating</span></div>
                 </div>
             </div>
         </div>
@@ -1886,6 +2067,14 @@
                     <p>Import Canadian National Address Register data with province/city/postal filtering, coordinate projection, and streaming.</p>
                     <div class="node-tags"><span class="node-tag">2025 format</span><span class="node-tag">Proj4</span><span class="node-tag">Streaming</span></div>
                 </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4C6;</div>
+                        <h4>Gancio Events</h4>
+                    </div>
+                    <p>Public event calendar synced from shifts via Gancio. OAuth integration, map markers for upcoming events, and embeddable GrapesJS block.</p>
+                    <div class="node-tags"><span class="node-tag">OAuth sync</span><span class="node-tag">Map markers</span><span class="node-tag">Embeddable</span></div>
+                </div>
             </div>
         </div>
 
@@ -1895,7 +2084,7 @@
                 <div class="branch-icon content">&#x1F3AC;</div>
                 <div class="branch-title">
                     <h3>Content &amp; Media</h3>
-                    <p>Video library, page builder, documentation, and web IDE</p>
+                    <p>Video, photos, playlists, page builder, documentation, and web IDE</p>
                 </div>
             </div>
             <div class="nodes-grid stagger">
@@ -1904,8 +2093,8 @@
                         <div class="node-icon">&#x1F4F9;</div>
                         <h4>Video Library</h4>
                     </div>
-                    <p>Upload, manage, and share videos with FFprobe metadata extraction, scheduled publishing, analytics, and a public gallery.</p>
-                    <div class="node-tags"><span class="node-tag">Analytics</span><span class="node-tag">Scheduling</span><span class="node-tag">10GB uploads</span></div>
+                    <p>Upload and manage videos with FFprobe metadata, scheduled publishing, view analytics, emoji reactions, threaded comments, and live chat.</p>
+                    <div class="node-tags"><span class="node-tag">Analytics</span><span class="node-tag">Live chat</span><span class="node-tag">Scheduling</span></div>
                 </div>
                 <div class="feature-node">
                     <div class="node-header">
@@ -1920,8 +2109,8 @@
                         <div class="node-icon">&#x1F4D6;</div>
                         <h4>MkDocs Documentation</h4>
                     </div>
-                    <p>Material-themed documentation site with full-text search, blog, social cards, and Jinja2 template overrides.</p>
-                    <div class="node-tags"><span class="node-tag">Material theme</span><span class="node-tag">Lunr search</span><span class="node-tag">Blog</span></div>
+                    <p>Material-themed docs with full-text search, blog, social cards, and Gitea-backed page comments with anonymous posting and moderation.</p>
+                    <div class="node-tags"><span class="node-tag">Material theme</span><span class="node-tag">Comments</span><span class="node-tag">Blog</span></div>
                 </div>
                 <div class="feature-node">
                     <div class="node-header">
@@ -1939,6 +2128,30 @@
                     <p>Collaborative diagramming and whiteboard tool. Plan canvassing routes, sketch campaign strategies, and brainstorm as a team.</p>
                     <div class="node-tags"><span class="node-tag">Collaborative</span><span class="node-tag">Diagrams</span><span class="node-tag">Real-time</span></div>
                 </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4F7;</div>
+                        <h4>Photo Management</h4>
+                    </div>
+                    <p>Album organization with bulk uploads, metadata extraction, and engagement tracking. Reactions, comments, and a public photo gallery.</p>
+                    <div class="node-tags"><span class="node-tag">Albums</span><span class="node-tag">Engagement</span><span class="node-tag">Gallery</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F3B5;</div>
+                        <h4>Playlists</h4>
+                    </div>
+                    <p>Curated video collections with admin, user, and public playlists. Drag-reorder, sidebar navigation, featured carousel, and dedicated viewer page.</p>
+                    <div class="node-tags"><span class="node-tag">Curated</span><span class="node-tag">Public/Private</span><span class="node-tag">Reorderable</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4F2;</div>
+                        <h4>Shorts Feed</h4>
+                    </div>
+                    <p>TikTok-style vertical video feed for clips under 60 seconds. Autoplay, sorting modes, and mobile-optimized swipeable interface.</p>
+                    <div class="node-tags"><span class="node-tag">Vertical video</span><span class="node-tag">Autoplay</span><span class="node-tag">Mobile-first</span></div>
+                </div>
             </div>
         </div>
 
@@ -1948,7 +2161,7 @@
                 <div class="branch-icon data">&#x1F4CA;</div>
                 <div class="branch-title">
                     <h3>Data &amp; Automation</h3>
-                    <p>Database browsing, workflow automation, version control, and utilities</p>
+                    <p>Database browsing, workflow automation, version control, search, and utilities</p>
                 </div>
             </div>
             <div class="nodes-grid stagger">
@@ -1983,6 +2196,22 @@
                     </div>
                     <p>QR code generator for walk sheets, campaign materials, and event signage. Instant PNG generation.</p>
                     <div class="node-tags"><span class="node-tag">PNG output</span><span class="node-tag">Embeddable</span><span class="node-tag">Public API</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x2318;</div>
+                        <h4>Command Palette</h4>
+                    </div>
+                    <p>Global Ctrl+K search across pages, campaigns, locations, users, and settings. Fuzzy matching, recent items, and keyboard-driven navigation.</p>
+                    <div class="node-tags"><span class="node-tag">Ctrl+K</span><span class="node-tag">Fuzzy search</span><span class="node-tag">Keyboard-first</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x2699;</div>
+                        <h4>Navigation Settings</h4>
+                    </div>
+                    <p>Customizable public nav menu with feature toggles, custom external links, drag-reorder, and real-time preview. Control what visitors see.</p>
+                    <div class="node-tags"><span class="node-tag">Drag-reorder</span><span class="node-tag">Feature flags</span><span class="node-tag">Custom links</span></div>
                 </div>
             </div>
         </div>
@@ -2037,6 +2266,14 @@
                     <p>Self-hosted Bitwarden-compatible password manager. Secure credential sharing for your team with real-time sync and browser extensions.</p>
                     <div class="node-tags"><span class="node-tag">Bitwarden</span><span class="node-tag">Team sharing</span><span class="node-tag">Encrypted</span></div>
                 </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F465;</div>
+                        <h4>User Provisioning</h4>
+                    </div>
+                    <p>Automatic account sync across Rocket.Chat, Gitea, Vaultwarden, and Listmonk. Eager or lazy strategies with per-user status tracking and bulk sync.</p>
+                    <div class="node-tags"><span class="node-tag">4 services</span><span class="node-tag">Auto-sync</span><span class="node-tag">Lifecycle hooks</span></div>
+                </div>
             </div>
         </div>
 
@@ -2090,10 +2327,71 @@
                     <p>Promote donations, products, and subscriptions within the media gallery. Visibility targeting, scheduling, and click analytics.</p>
                     <div class="node-tags"><span class="node-tag">Targeting</span><span class="node-tag">Scheduling</span><span class="node-tag">CTR tracking</span></div>
                 </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4DD;</div>
+                        <h4>Donation Pages</h4>
+                    </div>
+                    <p>Custom branded donation pages with configurable amounts, thank-you messages, and public slugs. Multiple campaigns with independent branding and goals.</p>
+                    <div class="node-tags"><span class="node-tag">Custom branding</span><span class="node-tag">Slug URLs</span><span class="node-tag">Goals</span></div>
+                </div>
             </div>
         </div>
 
-        <!-- ====== BRANCH 7: Data Sovereignty ====== -->
+        <!-- ====== BRANCH 7: Social & Community ====== -->
+        <div class="branch branch-social" data-branch="social">
+            <div class="branch-header reveal">
+                <div class="branch-icon social">&#x1F465;</div>
+                <div class="branch-title">
+                    <h3>Social &amp; Community</h3>
+                    <p>Friendships, activity feeds, achievements, groups, reactions, and real-time notifications</p>
+                </div>
+            </div>
+            <div class="nodes-grid stagger">
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F465;</div>
+                        <h4>Friend System</h4>
+                    </div>
+                    <p>Friend requests, suggestions, pokes, cross-module badges on campaigns, shifts, and the map.</p>
+                    <div class="node-tags"><span class="node-tag">Friend requests</span><span class="node-tag">Suggestions</span><span class="node-tag">Poke</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F4F0;</div>
+                        <h4>Activity Feed</h4>
+                    </div>
+                    <p>Real-time SSE feed of friend activity across campaigns, shifts, canvassing, and responses.</p>
+                    <div class="node-tags"><span class="node-tag">Real-time</span><span class="node-tag">SSE</span><span class="node-tag">Cross-module</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F3C6;</div>
+                        <h4>Achievements &amp; Notifications</h4>
+                    </div>
+                    <p>Milestone badges, real-time notification bell with friend requests, pokes, comments, and alerts.</p>
+                    <div class="node-tags"><span class="node-tag">Badges</span><span class="node-tag">Bell UI</span><span class="node-tag">Real-time</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F46B;</div>
+                        <h4>Groups &amp; Teams</h4>
+                    </div>
+                    <p>Auto-groups for shift teams and campaign crews, custom groups, and shared updates.</p>
+                    <div class="node-tags"><span class="node-tag">Shift teams</span><span class="node-tag">Campaign crews</span><span class="node-tag">Custom groups</span></div>
+                </div>
+                <div class="feature-node">
+                    <div class="node-header">
+                        <div class="node-icon">&#x1F60D;</div>
+                        <h4>Reactions &amp; Comments</h4>
+                    </div>
+                    <p>6 emoji reactions with floating animations, threaded comments with word-filter safety, pagination, and auto-notification.</p>
+                    <div class="node-tags"><span class="node-tag">6 emoji types</span><span class="node-tag">Threaded</span><span class="node-tag">Content safety</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ====== BRANCH 8: Data Sovereignty ====== -->
         <div class="branch branch-sovereignty" data-branch="sovereignty">
             <div class="branch-header reveal">
                 <div class="branch-icon sovereignty">&#x1F1E8;&#x1F1E6;</div>
@@ -2238,7 +2536,7 @@
                 <div class="price">$0</div>
                 <div class="price-period">forever</div>
                 <ul class="pricing-features">
-                    <li>All 30+ campaign tools</li>
+                    <li>All 45+ campaign tools</li>
                     <li>Unlimited users &amp; data</li>
                     <li>Complete documentation</li>
                     <li>Community support</li>
@@ -2339,7 +2637,7 @@
                 <h4>Community</h4>
                 <ul class="footer-links">
                     <li><a href="https://gitea.bnkops.com/admin/changemaker.lite" target="_blank" rel="noopener">Source Code</a></li>
-                    <li><a href="/phil/">Philosophy</a></li>
+                    <li><a href="/docs/phil/">Philosophy</a></li>
                     <li><a href="https://bnkops.com/" target="_blank" rel="noopener">BNKops</a></li>
                     <li><a href="mailto:cmlite@bnkops.ca">Contact</a></li>
                 </ul>
@@ -2682,6 +2980,7 @@
             { sel: '.branch[data-branch="data"]',   headerSel: '.branch[data-branch="data"] .branch-header',   cardSel: '.feature-node',   color: '#22D3EE',  angle: 0.22 },
             { sel: '.branch[data-branch="devops"]',  headerSel: '.branch[data-branch="devops"] .branch-header',  cardSel: '.feature-node', color: '#FBBF24',  angle: -0.08 },
             { sel: '.branch[data-branch="fundraising"]', headerSel: '.branch[data-branch="fundraising"] .branch-header', cardSel: '.feature-node', color: '#EC4899', angle: 0.18 },
+            { sel: '.branch[data-branch="social"]', headerSel: '.branch[data-branch="social"] .branch-header', cardSel: '.feature-node', color: '#38BDF8', angle: -0.18 },
             { sel: '.branch[data-branch="sovereignty"]', headerSel: '.branch[data-branch="sovereignty"] .branch-header', cardSel: '.feature-node', color: '#F87171', angle: 0.08 },
             { sel: '.live-sites',                   headerSel: '.live-sites .section-header',            cardSel: '.site-card',              color: '#8B5CF6',  angle: -0.12 },
             { sel: '#pricing',                      headerSel: '#pricing .section-header',               cardSel: '.pricing-card, .cost-compare', color: '#C084FC', angle: 0.12 },
@@ -2695,15 +2994,29 @@
         _pageH: 1,
         _rootY: 0,
 
+        isMobile: false,
+
         init() {
-            if (window.innerWidth <= 768) return;
-            this.drawAll();
+            this.isMobile = window.innerWidth <= 768;
+            this.redraw();
             this.startScroll();
             let resizeTimer;
             window.addEventListener('resize', () => {
                 clearTimeout(resizeTimer);
-                resizeTimer = setTimeout(() => { this.drawAll(); this.updateScroll(); }, 300);
+                resizeTimer = setTimeout(() => {
+                    this.isMobile = window.innerWidth <= 768;
+                    this.redraw();
+                    this.updateScroll();
+                }, 300);
             });
+        },
+
+        redraw() {
+            if (this.isMobile) {
+                this.drawMobile();
+            } else {
+                this.drawAll();
+            }
         },
 
         rand(seed) {
@@ -2764,6 +3077,92 @@
             c.setAttribute('class', 'root-node');
             svg.appendChild(c);
             return c;
+        },
+
+        drawMobile() {
+            const old = document.getElementById('root-network');
+            if (old) old.remove();
+            this.tendrils = [];
+
+            const rootSvgEl = document.querySelector('.hero-root-svg');
+            if (!rootSvgEl) return;
+
+            const rootRect = rootSvgEl.getBoundingClientRect();
+            const rootX = rootRect.left + rootRect.width / 2;
+            const rootY = rootRect.top + window.scrollY + rootRect.height / 2;
+
+            this._rootY = rootY;
+            this._pageH = document.documentElement.scrollHeight;
+            const pageW = document.documentElement.scrollWidth;
+            const spineX = 20;
+
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('id', 'root-network');
+            svg.setAttribute('class', 'root-network-svg');
+            svg.setAttribute('aria-hidden', 'true');
+            svg.style.height = this._pageH + 'px';
+            svg.style.width = pageW + 'px';
+
+            // Collect junction points for each section
+            const junctions = [];
+            this.sections.forEach((sec, si) => {
+                const headerEl = document.querySelector(sec.headerSel);
+                if (!headerEl) return;
+                const hRect = headerEl.getBoundingClientRect();
+                const jy = hRect.top + window.scrollY + hRect.height / 2;
+                junctions.push({ y: jy, color: sec.color, idx: si });
+            });
+
+            if (junctions.length === 0) { document.body.appendChild(svg); return; }
+
+            // --- Initial curve: root ball center → (spineX, first section Y) ---
+            const firstJ = junctions[0];
+            const initD = this.wavyPath(rootX, rootY, spineX, firstJ.y, 42, 0.06);
+            const initPath = this.makeLine(svg, initD, '#8B5CF6', 2.0);
+            const initDot = this.makeDot(svg, spineX, firstJ.y, 3, firstJ.color);
+            this.tendrils.push({ path: initPath, dot: initDot, targetY: firstJ.y, len: 0, opacity: 0.7, isTrunk: true, sectionIdx: 0 });
+
+            // --- Spine segments + branch stubs ---
+            let prevY = firstJ.y;
+            for (let i = 1; i < junctions.length; i++) {
+                const j = junctions[i];
+                const seed = 100 + i * 73;
+
+                // Spine segment: vertical along spineX
+                const spineSW = this.taperSW(j.y, 1.8);
+                const spineD = this.wavyPath(spineX, prevY, spineX, j.y, seed, 0.03);
+                const spinePath = this.makeLine(svg, spineD, j.color, Math.max(spineSW, 1.0));
+                const spineDot = this.makeDot(svg, spineX, j.y, 3, j.color);
+                this.tendrils.push({ path: spinePath, dot: spineDot, targetY: j.y, len: 0, opacity: 0.7, isTrunk: true, sectionIdx: j.idx });
+
+                // Branch stub: short horizontal reach to the right
+                const stubD = this.wavyPath(spineX, j.y, spineX + 50, j.y, seed + 37, 0.15);
+                const stubPath = this.makeLine(svg, stubD, j.color, 1.2);
+                this.tendrils.push({ path: stubPath, dot: null, targetY: j.y, len: 0, opacity: 0.5, parentY: j.y });
+
+                prevY = j.y;
+            }
+
+            // Also add a branch stub for the first junction
+            const firstStubD = this.wavyPath(spineX, firstJ.y, spineX + 50, firstJ.y, 137, 0.15);
+            const firstStubPath = this.makeLine(svg, firstStubD, firstJ.color, 1.2);
+            this.tendrils.push({ path: firstStubPath, dot: null, targetY: firstJ.y, len: 0, opacity: 0.5, parentY: firstJ.y });
+
+            document.body.appendChild(svg);
+
+            // Measure path lengths + set up dash animation
+            requestAnimationFrame(() => {
+                this.tendrils.forEach(t => {
+                    try {
+                        t.len = t.path.getTotalLength();
+                        t.path.style.strokeDasharray = t.len;
+                        t.path.style.strokeDashoffset = t.len;
+                        t.path.style.opacity = '0';
+                        if (t.dot) t.dot.style.opacity = '0';
+                    } catch(e) {}
+                });
+                this.updateScroll();
+            });
         },
 
         drawAll() {

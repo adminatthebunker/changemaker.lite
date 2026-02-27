@@ -13,6 +13,7 @@ import { requireRole } from './middleware/rbac.middleware';
 import { globalRateLimit, healthMetricsRateLimit } from './middleware/rate-limit';
 import { authRouter } from './modules/auth/auth.routes';
 import { usersRouter } from './modules/users/users.routes';
+import { provisioningRouter } from './modules/users/provisioning.routes';
 import { campaignsRouter } from './modules/influence/campaigns/campaigns.routes';
 import { campaignEmailsPublicRouter, campaignEmailsAdminRouter } from './modules/influence/campaign-emails/campaign-emails.routes';
 import { emailQueueRouter } from './modules/influence/email-queue/email-queue.routes';
@@ -40,9 +41,13 @@ import { canvassVolunteerRouter, canvassAdminRouter } from './modules/map/canvas
 import { canvassExportRouter } from './modules/map/canvass/canvass-export.routes';
 import { trackingVolunteerRouter, trackingAdminRouter } from './modules/map/tracking/tracking.routes';
 import { geocodingRouter } from './modules/map/geocoding/geocoding.routes';
+import { eventsPublicRouter } from './modules/map/events/events.routes';
 import { pangolinRouter } from './modules/pangolin/pangolin.routes';
 import { rocketchatRouter } from './modules/rocketchat/rocketchat.routes';
+import { jitsiRouter } from './modules/jitsi/jitsi.routes';
 import { rocketchatWebhookService } from './services/rocketchat-webhook.service';
+import { gancioClient } from './services/gancio.client';
+import { gancioSettingsSyncService } from './services/gancio-settings-sync.service';
 import { narImportRouter } from './modules/map/locations/nar-import.routes';
 import { areaImportRouter } from './modules/map/locations/area-import.routes';
 import emailTemplatesRouter from './modules/email-templates/email-templates-admin.routes';
@@ -55,19 +60,47 @@ import { notificationQueueService } from './services/notification-queue.service'
 import { geocodeQueueService } from './services/geocode-queue.service';
 import { startProxy, stopProxy } from './services/listmonk-proxy.service';
 import { pagesService } from './modules/pages/pages.service';
+import { listmonkSyncService } from './services/listmonk-sync.service';
 import { canvassService } from './modules/map/canvass/canvass.service';
 import { trackingService } from './modules/map/tracking/tracking.service';
 import { verificationTokenService } from './services/verification-token.service';
 import { passwordResetTokenService } from './services/password-reset-token.service';
 import { paymentsPublicRouter } from './modules/payments/payments-public.routes';
 import { paymentsAdminRouter } from './modules/payments/payments-admin.routes';
+import { donationPagesPublicRouter } from './modules/payments/donation-pages-public.routes';
+import { donationPagesAdminRouter } from './modules/payments/donation-pages-admin.routes';
 import { webhookService } from './modules/payments/webhook.service';
 import { galleryAdsPublicRouter } from './modules/gallery-ads/gallery-ads-public.routes';
 import { galleryAdsAdminRouter } from './modules/gallery-ads/gallery-ads-admin.routes';
 import { effectivenessRouter } from './modules/influence/effectiveness/effectiveness.routes';
 import { docsAnalyticsPublicRouter, docsAnalyticsAdminRouter } from './modules/docs-analytics/docs-analytics.routes';
+import { docsCommentsPublicRouter, docsCommentsAdminRouter } from './modules/docs-comments/docs-comments.routes';
 import { volunteerInviteRouter } from './modules/volunteer-invite/volunteer-invite.routes';
 import { docsAnalyticsService } from './modules/docs-analytics/docs-analytics.service';
+import { smsContactsRouter } from './modules/sms/contacts/sms-contacts.routes';
+import { smsCampaignsRouter } from './modules/sms/campaigns/sms-campaigns.routes';
+import { smsConversationsRouter } from './modules/sms/conversations/sms-conversations.routes';
+import { smsMessagesRouter } from './modules/sms/messages/sms-messages.routes';
+import { smsDeviceRouter } from './modules/sms/device/sms-device.routes';
+import { smsSetupRouter } from './modules/sms/setup/sms-setup.routes';
+import { smsQueueService } from './services/sms-queue.service';
+import { smsResponseSyncService } from './services/sms-response-sync.service';
+import { smsDeviceMonitorService } from './services/sms-device-monitor.service';
+import { reengagementService } from './services/reengagement.service';
+import { socialDigestService } from './services/social-digest.service';
+import { termuxClient } from './services/termux.client';
+import { registerProvisioners } from './services/user-provisioning';
+import { peopleRouter } from './modules/people/people.routes';
+import { profilePublicRouter } from './modules/people/profile-public.routes';
+import { searchRouter } from './modules/search/search.routes';
+import { activityPublicRouter } from './modules/activity/activity-public.routes';
+import { newsletterPublicRouter } from './modules/newsletter/newsletter-public.routes';
+import { eventsListPublicRouter } from './modules/events/events-public.routes';
+import { homepageRouter } from './modules/homepage/homepage.routes';
+import { ogRouter } from './modules/og/og.routes';
+import { socialRouter } from './modules/social/social.routes';
+import { sseService } from './modules/social/sse.service';
+import { presenceService } from './modules/social/presence.service';
 
 const app = express();
 
@@ -150,6 +183,7 @@ app.get('/api/metrics', authenticate, requireRole('SUPER_ADMIN'), healthMetricsR
 // --- API Routes ---
 app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
+app.use('/api/users', provisioningRouter);                   // User provisioning management (ADMIN roles)
 app.use('/api/campaigns', campaignPublicRouter);          // Public campaign details (no auth)
 app.use('/api/campaigns', responseCampaignPublicRouter);  // Public response routes (no auth)
 app.use('/api/campaigns', campaignEmailsPublicRouter);    // Public email routes (no auth)
@@ -174,6 +208,7 @@ app.use('/api/map/shifts/series', shiftSeriesRouter);    // Shift series managem
 app.use('/api/map/shifts', shiftsAdminRouter);           // Admin shift CRUD (auth required)
 app.use('/api/map/geocoding', geocodingRouter);          // Geocoding search (MAP_ADMIN+)
 app.use('/api/map/settings', mapSettingsRouter);         // Map settings (public GET, auth PUT)
+app.use('/api/map/events', eventsPublicRouter);          // Public map events from Gancio (no auth)
 app.use('/api/qr', qrRouter);                           // QR code generation (public)
 app.use('/api/listmonk', listmonkWebhookRouter);         // Listmonk webhook (shared secret, no JWT)
 app.use('/api/listmonk', listmonkRouter);               // Listmonk newsletter sync (SUPER_ADMIN)
@@ -191,16 +226,36 @@ app.use('/api/map/tracking', trackingAdminRouter);        // Admin GPS tracking 
 app.use('/api/settings', siteSettingsRouter);              // Site settings (public GET, SUPER_ADMIN PUT)
 app.use('/api/pangolin', pangolinRouter);                  // Pangolin tunnel management (SUPER_ADMIN)
 app.use('/api/rocketchat', rocketchatRouter);              // Rocket.Chat SSO + status (auth required)
+app.use('/api/jitsi', jitsiRouter);                        // Jitsi Meet JWT + status (auth required)
 app.use('/api/observability', observabilityRouter);        // Observability / monitoring (SUPER_ADMIN)
 app.use('/api/dashboard', dashboardRouter);                  // Dashboard summary (ADMIN roles)
+app.use('/api/donation-pages', donationPagesPublicRouter);    // Public donation pages (no auth)
 app.use('/api/payments', paymentsPublicRouter);              // Public payment routes (plans, checkout, my subscription)
+app.use('/api/payments/admin/donation-pages', donationPagesAdminRouter); // Admin donation page CRUD (SUPER_ADMIN)
 app.use('/api/payments/admin', paymentsAdminRouter);         // Admin payment management (SUPER_ADMIN)
 app.use('/api/influence/effectiveness', effectivenessRouter);   // Campaign effectiveness analytics (ADMIN)
 app.use('/api/gallery-ads', galleryAdsPublicRouter);          // Public gallery ads (optional auth)
 app.use('/api/gallery-ads/admin', galleryAdsAdminRouter);     // Admin gallery ad CRUD (SUPER_ADMIN)
 app.use('/api/docs-analytics', docsAnalyticsPublicRouter);    // Public docs page view tracking (no auth)
 app.use('/api/docs-analytics', docsAnalyticsAdminRouter);     // Admin docs analytics (ADMIN roles)
+app.use('/api/docs-comments', docsCommentsPublicRouter);      // Public docs comments (CORS override for docs origin)
+app.use('/api/docs-comments', docsCommentsAdminRouter);       // Admin docs comment moderation (ADMIN roles)
 app.use('/api/volunteer-invite', volunteerInviteRouter);       // Quick join invite (admin generate + public redeem)
+app.use('/api/sms/contacts', smsContactsRouter);               // SMS contact list CRUD + import (ADMIN roles)
+app.use('/api/sms/campaigns', smsCampaignsRouter);             // SMS campaign CRUD + execution (ADMIN roles)
+app.use('/api/sms/conversations', smsConversationsRouter);     // SMS conversation threads (ADMIN roles)
+app.use('/api/sms/messages', smsMessagesRouter);               // SMS message history + ad-hoc send (ADMIN roles)
+app.use('/api/sms/device', smsDeviceRouter);                   // SMS device status + sync trigger (ADMIN roles)
+app.use('/api/sms/setup', smsSetupRouter);                     // SMS setup wizard (SUPER_ADMIN only)
+app.use('/api/profile', profilePublicRouter);                     // Self-service contact profile (no auth, token-based)
+app.use('/api/people', peopleRouter);                           // People CRM aggregation (ADMIN roles)
+app.use('/api/search', searchRouter);                           // Public unified search (no auth, rate-limited)
+app.use('/api/activity', activityPublicRouter);                 // Public activity feed (no auth)
+app.use('/api/newsletter', newsletterPublicRouter);             // Public newsletter subscribe (no auth, rate-limited)
+app.use('/api/events', eventsListPublicRouter);                  // Public events list from Gancio (no auth, cached)
+app.use('/api/homepage', homepageRouter);                        // Public homepage aggregation (no auth, cached)
+app.use('/api/og', ogRouter);                                    // OG meta tags for social sharing bots (no auth, cached)
+app.use('/api/social', socialRouter);                              // Social connections (auth required)
 
 // --- Error Handler (must be last) ---
 app.use(errorHandler);
@@ -226,6 +281,9 @@ async function start() {
       logger.warn('LISTMONK_SYNC_ENABLED is true but LISTMONK_WEBHOOK_SECRET is not set. Unsubscribe events from Listmonk will not be processed.');
     }
 
+    // Register user provisioning framework
+    registerProvisioners();
+
     // Rebuild SMTP transporter from DB settings (env fallback for empty fields)
     await emailService.rebuildTransporter();
 
@@ -233,6 +291,21 @@ async function start() {
     notificationQueueService.startWorker();
     geocodeQueueService.startWorker();
     startProxy();
+
+    // Load SMS config from DB (env fallback for empty fields)
+    await termuxClient.configureFromDb();
+
+    // Load Tailscale config from DB (for SMS setup device discovery)
+    const { tailscaleClient } = await import('./services/tailscale.client');
+    await tailscaleClient.configureFromDb();
+
+    // Start SMS services if enabled
+    if (termuxClient.enabled) {
+      smsQueueService.startWorker();
+      smsResponseSyncService.start();
+      smsDeviceMonitorService.start();
+      logger.info('SMS integration enabled (Termux API)');
+    }
 
     // Clean expired verification/reset tokens on startup + hourly
     verificationTokenService.cleanupExpiredTokens().catch(() => {});
@@ -248,6 +321,14 @@ async function start() {
       canvassService.closeAbandonedSessions().catch(() => {});
     }, 60 * 60 * 1000);
 
+    // Listmonk scheduled full sync (every 6h)
+    if (env.LISTMONK_SYNC_ENABLED === 'true') {
+      setInterval(() => {
+        listmonkSyncService.syncAll().catch(() => {});
+      }, 6 * 60 * 60 * 1000);
+      logger.info('Listmonk scheduled full sync enabled (every 6h)');
+    }
+
     // Clean old tracking data on startup + daily
     trackingService.cleanupOldData(30).catch(() => {});
     setInterval(() => trackingService.cleanupOldData(30).catch(() => {}), 24 * 60 * 60 * 1000);
@@ -260,8 +341,42 @@ async function start() {
     docsAnalyticsService.cleanupOldData(90).catch(() => {});
     setInterval(() => docsAnalyticsService.cleanupOldData(90).catch(() => {}), 24 * 60 * 60 * 1000);
 
+    // Volunteer re-engagement scanner — daily
+    reengagementService.scan().catch(() => {});
+    setInterval(() => reengagementService.scan().catch(() => {}), 24 * 60 * 60 * 1000);
+
+    // Social digest email scanner — daily
+    socialDigestService.scan().catch(() => {});
+    setInterval(() => socialDigestService.scan().catch(() => {}), 24 * 60 * 60 * 1000);
+
+    // SSE + Presence: mark all users offline on startup, start heartbeat + stale cleanup
+    presenceService.markAllOffline().catch(() => {});
+    sseService.startHeartbeat();
+    setInterval(() => presenceService.cleanupStale().catch(() => {}), 60 * 1000); // every 1 min
+
     // Setup Rocket.Chat notification channels (non-blocking)
     rocketchatWebhookService.setupChannels().catch(() => {});
+
+    // Sync CML site settings → Gancio (with retry for slow Gancio startup)
+    if (gancioClient.enabled) {
+      const maxAttempts = 3;
+      const retryDelay = 20000; // 20s — covers Gancio's 60s start_period
+      const attemptSync = async (attempt: number): Promise<void> => {
+        try {
+          const available = await gancioClient.isAvailable();
+          if (!available) throw new Error('Gancio not available');
+          await gancioSettingsSyncService.syncAll();
+        } catch {
+          if (attempt < maxAttempts) {
+            logger.debug(`Gancio settings sync attempt ${attempt}/${maxAttempts} failed, retrying in ${retryDelay / 1000}s`);
+            setTimeout(() => attemptSync(attempt + 1).catch(() => {}), retryDelay);
+          } else {
+            logger.warn(`Gancio settings sync failed after ${maxAttempts} attempts — will sync on next settings update`);
+          }
+        }
+      };
+      attemptSync(1).catch(() => {});
+    }
 
     // Sync MkDocs overrides on startup
     pagesService.syncOverrides()
@@ -305,10 +420,12 @@ start();
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, async () => {
     logger.info(`${signal} received, shutting down...`);
+    sseService.closeAll();
     await stopProxy();
     await emailQueueService.close();
     await notificationQueueService.close();
     await geocodeQueueService.close();
+    await smsQueueService.close();
     await prisma.$disconnect();
     redis.disconnect();
     process.exit(0);

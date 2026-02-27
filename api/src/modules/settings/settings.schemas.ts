@@ -51,6 +51,51 @@ export const updateSiteSettingsSchema = z.object({
   enableGalleryAds: z.boolean().optional(),
   enableChat: z.boolean().optional(),
   enableEvents: z.boolean().optional(),
+  enableDocsComments: z.boolean().optional(),
+  enableSms: z.boolean().optional(),
+  enablePeople: z.boolean().optional(),
+  enableSocial: z.boolean().optional(),
+  enableMeet: z.boolean().optional(),
+  autoSyncPeopleToMap: z.boolean().optional(),
+
+  // SMS connection config
+  smsTermuxApiUrl: z.string().max(500).optional(),
+  smsTermuxApiKey: z.string().max(500).optional(),
+  smsTailscaleApiKey: z.string().max(500).optional(),
+  smsTailscaleTailnet: z.string().max(200).optional(),
+  smsTailscaleDeviceId: z.string().max(200).optional(),
+  smsTailscaleDeviceName: z.string().max(200).optional(),
+
+  // Gitea Docs Comments
+  giteaApiToken: z.string().max(500).optional(),
+  giteaCommentsRepoOwner: z.string().max(100).optional(),
+  giteaCommentsRepoName: z.string().max(100).optional(),
+  giteaOauthClientId: z.string().max(500).optional(),
+  giteaOauthClientSecret: z.string().max(500).optional(),
+
+  // User Provisioning
+  enableUserProvisioning: z.boolean().optional(),
+  provisionGitea: z.boolean().optional(),
+  provisionGiteaTiming: z.enum(['lazy', 'eager']).optional(),
+  provisionVaultwarden: z.boolean().optional(),
+  provisionVaultwardenTiming: z.enum(['lazy', 'eager']).optional(),
+  provisionListmonk: z.boolean().optional(),
+  provisionListmonkTiming: z.enum(['lazy', 'eager']).optional(),
+
+  // Navigation configuration
+  navConfig: z.object({
+    items: z.array(z.object({
+      id: z.string(),
+      label: z.string(),
+      path: z.string(),
+      icon: z.string(),
+      enabled: z.boolean(),
+      order: z.number(),
+      type: z.enum(['builtin', 'custom']),
+      featureFlag: z.string().optional(),
+      external: z.boolean().optional(),
+    })),
+  }).optional(),
 
   // Notification settings
   notifyAdminShiftSignup: z.boolean().optional(),
@@ -60,6 +105,10 @@ export const updateSiteSettingsSchema = z.object({
   notifyVolunteerSessionSummary: z.boolean().optional(),
   notifyVolunteerCancellation: z.boolean().optional(),
   notifyVolunteerShiftReminder: z.boolean().optional(),
+  notifyVolunteerShiftThankYou: z.boolean().optional(),
+  notifyVolunteerReengagement: z.boolean().optional(),
+  reengagementInactiveDays: z.number().int().min(1).max(365).optional(),
+  reengagementCooldownDays: z.number().int().min(1).max(365).optional(),
 });
 
 export type UpdateSiteSettingsInput = z.infer<typeof updateSiteSettingsSchema>;

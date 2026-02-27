@@ -99,6 +99,34 @@ export interface UsersListParams {
 
 export const ADMIN_ROLES: UserRole[] = ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'];
 
+// --- User Provisioning ---
+
+export type ProvisionStatus = 'synced' | 'pending' | 'error' | 'not_provisioned' | 'invited';
+
+export interface ServiceProvisioningStatus {
+  serviceKey: string;
+  displayName: string;
+  status: ProvisionStatus;
+  serviceUserId?: string;
+  lastError?: string;
+  details?: Record<string, unknown>;
+}
+
+export interface ProvisioningStatusResponse {
+  services: ServiceProvisioningStatus[];
+}
+
+export interface ProvisionAllResult {
+  results: { serviceKey: string; displayName: string; success: boolean; error?: string }[];
+}
+
+export interface BulkSyncResult {
+  total: number;
+  provisioned: number;
+  errors: number;
+  details: Record<string, { success: number; failed: number }>;
+}
+
 // --- Campaigns ---
 
 export type CampaignStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'ARCHIVED';
@@ -604,6 +632,12 @@ export interface MapSettings {
   qrCode3Url: string | null;
   qrCode3Label: string | null;
   publicMapEnabled: boolean;
+  publicShowLocations: boolean;
+  publicShowSupportLevels: boolean;
+  publicShowCuts: boolean;
+  publicShowEvents: boolean;
+  publicShowAddresses: boolean;
+  publicShowSignInfo: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -775,6 +809,8 @@ export interface Shift {
   isPublic: boolean;
   cutId: string | null;
   cut?: { id: string; name: string } | null;
+  meetingId?: string | null;
+  meeting?: { id: string; slug: string; title: string; isActive: boolean; jitsiRoom?: string } | null;
   seriesId?: string | null;
   series?: ShiftSeries;
   isException?: boolean;
@@ -1011,6 +1047,7 @@ export interface ServicesStatus {
   vaultwarden: { online: boolean; url: string };
   rocketchat: { online: boolean; url: string };
   gancio: { online: boolean; url: string };
+  jitsi: { online: boolean; url: string };
 }
 
 export interface ServicesConfig {
@@ -1054,6 +1091,9 @@ export interface ServicesConfig {
   // Gancio (event management)
   gancioPort: number;
   gancioSubdomain: string;
+  // Jitsi Meet (video conferencing)
+  jitsiPort: number;
+  jitsiSubdomain: string;
 }
 
 // --- Site Settings ---
@@ -1105,6 +1145,28 @@ export interface SiteSettings {
   enableGalleryAds: boolean;
   enableChat: boolean;
   enableEvents: boolean;
+  enableSms: boolean;
+  enablePeople: boolean;
+  enableSocial: boolean;
+  enableMeet: boolean;
+  autoSyncPeopleToMap: boolean;
+  // SMS connection config (only present from admin endpoint)
+  smsTermuxApiUrl?: string;
+  smsTermuxApiKey?: string;
+  smsTailscaleApiKey?: string;
+  smsTailscaleTailnet?: string;
+  smsTailscaleDeviceId?: string;
+  smsTailscaleDeviceName?: string;
+  // Navigation configuration
+  navConfig: NavConfig | null;
+  // User Provisioning
+  enableUserProvisioning: boolean;
+  provisionGitea: boolean;
+  provisionGiteaTiming: 'lazy' | 'eager';
+  provisionVaultwarden: boolean;
+  provisionVaultwardenTiming: 'lazy' | 'eager';
+  provisionListmonk: boolean;
+  provisionListmonkTiming: 'lazy' | 'eager';
   // Notification settings
   notifyAdminShiftSignup: boolean;
   notifyAdminResponseSubmitted: boolean;
@@ -1115,6 +1177,40 @@ export interface SiteSettings {
   notifyVolunteerShiftReminder: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+// --- Meetings (Jitsi) ---
+
+export interface Meeting {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  jitsiRoom: string;
+  isActive: boolean;
+  createdByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+  startTime: string | null;
+  endTime: string | null;
+}
+
+// --- Navigation Config (shared nav bar) ---
+
+export interface NavItem {
+  id: string;
+  label: string;
+  path: string;
+  icon: string;
+  enabled: boolean;
+  order: number;
+  type: 'builtin' | 'custom';
+  featureFlag?: string;
+  external?: boolean;
+}
+
+export interface NavConfig {
+  items: NavItem[];
 }
 
 // --- MkDocs Header Builder ---
@@ -1652,6 +1748,9 @@ export interface DashboardSummary {
   campaignModeration: {
     pendingReview: number;
   };
+  docsComments: {
+    pending: number;
+  };
 }
 
 export interface SystemInfo {
@@ -1855,7 +1954,16 @@ export interface SubscriptionPlan {
   stripeProductId: string | null;
   stripePriceId: string | null;
   stripeYearlyPriceId: string | null;
+  slug: string | null;
+  coverPhoto: string | null;
+  coverVideoId: number | null;
+  richDescription: string | null;
+  ctaText: string | null;
+  ctaSubtext: string | null;
+  highlightPlan: boolean;
   createdAt: string;
+  _count?: { subscriptions: number };
+  activeSubscribers?: number;
 }
 
 export interface UserSubscription {
@@ -1889,12 +1997,21 @@ export interface Product {
   stripePriceId: string | null;
   isActive: boolean;
   imageUrl: string | null;
+  photoId: number | null;
+  videoId: number | null;
+  galleryPhotoIds: number[] | null;
   downloadUrl: string | null;
   metadata: Record<string, unknown> | null;
   maxPurchases: number | null;
   purchaseCount: number;
   createdAt: string;
   updatedAt: string;
+  // Computed by API (resolveMediaUrls)
+  resolvedImageUrl?: string | null;
+  thumbnailUrl?: string | null;
+  videoThumbnailUrl?: string | null;
+  videoStreamUrl?: string | null;
+  galleryImages?: Array<{ photoId: number; thumbnailUrl: string; imageUrl: string }> | null;
 }
 
 export interface Order {
@@ -1915,6 +2032,32 @@ export interface Order {
   updatedAt: string;
   product?: { id: string; title: string; slug: string; type: ProductType } | null;
   user?: { id: string; email: string; name: string | null } | null;
+  donationPageId?: string | null;
+  donationPage?: { id: string; title: string; slug: string } | null;
+}
+
+export type DonationPageStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'ARCHIVED';
+
+export interface DonationPage {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  status: DonationPageStatus;
+  suggestedAmounts: number[];
+  minimumAmount: number;
+  thankYouMessage: string;
+  coverPhoto: string | null;
+  coverVideoId: number | null;
+  highlightPage: boolean;
+  showDonorCount: boolean;
+  showTotalRaised: boolean;
+  goalAmount: number | null;
+  createdAt: string;
+  updatedAt: string;
+  _count?: { orders: number };
+  totalRaised?: number;
+  donorCount?: number;
 }
 
 export interface PaymentSettings {
@@ -2099,3 +2242,496 @@ export interface DashboardRecentSignupsResult {
   signups: DashboardRecentSignup[];
   total: number;
 }
+
+// --- Unified Calendar ---
+
+export interface UnifiedCalendarItem {
+  id: string;
+  type: 'shift' | 'event';
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  location: string | null;
+  tags: string[];
+  shiftId?: string;
+  maxVolunteers?: number | null;
+  currentVolunteers?: number;
+  gancioEventId?: number;
+  gancioUrl?: string;
+}
+
+export interface UnifiedCalendarResponse {
+  dates: Record<string, { count: number; items: UnifiedCalendarItem[] }>;
+}
+
+// --- Map Events (Gancio) ---
+
+export interface MapEvent {
+  id: number;
+  title: string;
+  description: string;
+  placeName: string;
+  placeAddress: string;
+  latitude: number;
+  longitude: number;
+  startDatetime: string;
+  endDatetime: string | null;
+  tags: string[];
+  shiftId: string | null;
+}
+
+// --- People CRM ---
+
+export type ContactSource = 'USER' | 'ADDRESS_OCCUPANT' | 'CAMPAIGN_SENDER' | 'SHIFT_SIGNUP' | 'SMS_CONTACT' | 'DONATION' | 'MANUAL';
+
+export type ConnectionType = 'HOUSEHOLD' | 'FAMILY' | 'COLLEAGUE' | 'REFERRED_BY' | 'CUSTOM';
+
+export type ContactActivityType =
+  | 'EMAIL_SENT' | 'RESPONSE_SUBMITTED' | 'SHIFT_SIGNUP' | 'CANVASS_VISIT'
+  | 'DONATION' | 'PURCHASE' | 'SMS_SENT' | 'SMS_RECEIVED'
+  | 'VIDEO_VIEW' | 'NOTE_ADDED' | 'CONTACT_MERGED'
+  | 'PROFILE_SELF_EDIT' | 'PROFILE_PHOTO_UPDATED' | 'USER_LOGIN';
+
+export interface UnifiedPerson {
+  id: string; // "user:{id}" | "addr:{id}" | "contact:{id}"
+  displayName: string;
+  email: string | null;
+  phone: string | null;
+  source: ContactSource;
+  supportLevel: SupportLevel | null;
+  lastActivity: string | null;
+  isManaged: boolean;
+  contactId: string | null;
+  userId: string | null;
+  addressId: string | null;
+  tags: string[];
+  engagementScore: number | null;
+  userStatus?: string;
+  userRole?: string;
+}
+
+export interface PeopleListResponse {
+  people: UnifiedPerson[];
+  pagination: PaginationMeta;
+}
+
+export interface PeopleListParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  source?: ContactSource;
+  supportLevel?: SupportLevel;
+  tag?: string;
+  managedOnly?: boolean;
+}
+
+export interface PeopleStats {
+  total: number;
+  bySource: Record<ContactSource, number>;
+  managed: number;
+  withEmail: number;
+  withPhone: number;
+}
+
+export interface Contact {
+  id: string;
+  displayName: string;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
+  tags: string[];
+  notes: string | null;
+  supportLevel: SupportLevel | null;
+  signRequested: boolean;
+  emailOptOut: boolean;
+  smsOptOut: boolean;
+  doNotContact: boolean;
+  profileToken: string | null;
+  profileTokenExpiresAt: string | null;
+  hasProfilePassword: boolean;
+  coverPhotoPath: string | null;
+  lastSelfEditAt: string | null;
+  primarySource: ContactSource;
+  userId: string | null;
+  mergedIntoId: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  emails?: ContactEmailLink[];
+  phones?: ContactPhoneLink[];
+}
+
+export interface ContactEmailLink {
+  id: string;
+  contactId: string;
+  email: string;
+  label: string | null;
+  isPrimary: boolean;
+  createdAt: string;
+}
+
+export interface ContactPhoneLink {
+  id: string;
+  contactId: string;
+  phone: string;
+  label: string | null;
+  isPrimary: boolean;
+  createdAt: string;
+}
+
+export interface ContactConnection {
+  id: string;
+  fromContactId: string;
+  toContactId: string;
+  type: ConnectionType;
+  label: string | null;
+  notes: string | null;
+  isBidirectional: boolean;
+  createdAt: string;
+  fromContact?: Contact;
+  toContact?: Contact;
+}
+
+export interface ContactActivityItem {
+  id: string;
+  contactId: string;
+  type: ContactActivityType;
+  title: string;
+  description: string | null;
+  metadata: Record<string, unknown> | null;
+  occurredAt: string;
+}
+
+export interface ContactActivityResponse {
+  activities: ContactActivityItem[];
+  pagination: PaginationMeta;
+}
+
+export interface EngagementSummary {
+  influence: {
+    emailsSent: number;
+    responsesSubmitted: number;
+    campaignsParticipated: string[];
+  };
+  map: {
+    shiftsSignedUp: number;
+    canvassVisits: number;
+    canvassSessions: number;
+  };
+  payments: {
+    totalDonatedCAD: number;
+    donationCount: number;
+  };
+  sms: {
+    conversations: number;
+    messagesReceived: number;
+  };
+  media: {
+    videoViews: number;
+  };
+  overall: {
+    firstSeen: string | null;
+    lastSeen: string | null;
+    engagementScore: number;
+  };
+}
+
+export interface PersonDetail {
+  person: UnifiedPerson;
+  contact: Contact | null;
+  engagement: EngagementSummary;
+}
+
+export interface ManagePersonPayload {
+  sourceType: 'user' | 'addr' | 'contact';
+  sourceId: string;
+  displayName?: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+}
+
+export interface UpdateContactPayload {
+  displayName?: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  tags?: string[];
+  notes?: string;
+  supportLevel?: SupportLevel | null;
+  signRequested?: boolean;
+  emailOptOut?: boolean;
+  smsOptOut?: boolean;
+  doNotContact?: boolean;
+}
+
+export interface CreateConnectionPayload {
+  toPersonType: 'user' | 'addr' | 'contact';
+  toPersonId: string;
+  type: ConnectionType;
+  label?: string;
+  notes?: string;
+  isBidirectional?: boolean;
+}
+
+export interface MergeContactPayload {
+  sourceType: 'user' | 'addr' | 'contact';
+  sourceId: string;
+  keepFields?: Record<string, 'source' | 'target'>;
+}
+
+export interface GraphData {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+export interface GraphNode {
+  id: string;
+  contactId: string | null;
+  displayName: string;
+  email: string | null;
+  source: ContactSource;
+  supportLevel: SupportLevel | null;
+  engagementScore: number | null;
+}
+
+export interface GraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  type: ConnectionType;
+  label: string | null;
+  isBidirectional: boolean;
+}
+
+export interface DuplicatePair {
+  personA: UnifiedPerson;
+  personB: UnifiedPerson;
+  matchType: 'email' | 'phone' | 'name';
+  confidence: number;
+}
+
+export interface HouseholdMember {
+  person: UnifiedPerson;
+  unitNumber: string | null;
+  isPrimary: boolean;
+}
+
+export const CONTACT_SOURCE_LABELS: Record<ContactSource, string> = {
+  USER: 'User',
+  ADDRESS_OCCUPANT: 'Address',
+  CAMPAIGN_SENDER: 'Campaign',
+  SHIFT_SIGNUP: 'Shift Signup',
+  SMS_CONTACT: 'SMS',
+  DONATION: 'Donor',
+  MANUAL: 'Manual',
+};
+
+export const CONTACT_SOURCE_COLORS: Record<ContactSource, string> = {
+  USER: 'blue',
+  ADDRESS_OCCUPANT: 'green',
+  CAMPAIGN_SENDER: 'purple',
+  SHIFT_SIGNUP: 'cyan',
+  SMS_CONTACT: 'orange',
+  DONATION: 'gold',
+  MANUAL: 'default',
+};
+
+export const CONNECTION_TYPE_LABELS: Record<ConnectionType, string> = {
+  HOUSEHOLD: 'Household',
+  FAMILY: 'Family',
+  COLLEAGUE: 'Colleague',
+  REFERRED_BY: 'Referred By',
+  CUSTOM: 'Custom',
+};
+
+export const CONNECTION_TYPE_COLORS: Record<ConnectionType, string> = {
+  HOUSEHOLD: 'green',
+  FAMILY: 'blue',
+  COLLEAGUE: 'purple',
+  REFERRED_BY: 'orange',
+  CUSTOM: 'default',
+};
+
+// --- Contact Self-Service Profile ---
+
+export interface ContactProfile {
+  id: string;
+  displayName: string;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  phone: string | null;
+  primaryAddress: string | null;
+  tags: string[];
+  supportLevel: SupportLevel | null;
+  primarySource: ContactSource;
+  emailOptOut: boolean;
+  smsOptOut: boolean;
+  coverPhotoPath: boolean; // Boolean — has cover photo or not
+  engagementScore: number;
+  engagement: {
+    score: number;
+    emailsSent: number;
+    responsesSubmitted: number;
+    shiftsSignedUp: number;
+    canvassVisits: number;
+    donationCount: number;
+    videoViews: number;
+  };
+  branding: {
+    organizationName: string;
+    organizationShortName: string;
+    organizationLogoUrl: string | null;
+    publicColorPrimary: string;
+    publicColorBgBase: string;
+    publicColorBgContainer: string;
+    publicHeaderGradient: string;
+  };
+  /** True when the authenticated viewer's User account is linked to this Contact */
+  isOwnProfile?: boolean;
+  /** Whether social features are enabled platform-wide */
+  enableSocial?: boolean;
+}
+
+export interface ProfileLinkResponse {
+  token: string;
+  url: string;
+  expiresAt: string | null;
+  hasPassword: boolean;
+}
+
+// --- People + Users Integration ---
+
+export interface CreateUserFromContactPayload {
+  password: string;
+  role?: UserRole;
+  sendWelcomeEmail?: boolean;
+}
+
+export interface CreateUserFromContactResponse {
+  user: User;
+  action: 'created' | 'linked';
+  contactId: string;
+}
+
+export interface LinkedContactResponse {
+  contact: (Contact & { profileToken: string | null; coverPhotoPath: string | null }) | null;
+}
+
+// --- Contact Addresses (Map Integration) ---
+
+export interface ContactAddressLink {
+  id: string;
+  contactId: string;
+  addressId: string;
+  isPrimary: boolean;
+  createdAt: string;
+  address: {
+    id: string;
+    unitNumber: string | null;
+    firstName: string | null;
+    lastName: string | null;
+    location: {
+      id: string;
+      address: string;
+      latitude: string;
+      longitude: string;
+      postalCode: string | null;
+      province: string | null;
+      geocodeConfidence: number | null;
+    };
+  };
+}
+
+export interface AddContactAddressPayload {
+  address: string;
+  unitNumber?: string;
+  isPrimary?: boolean;
+  addToMap?: boolean;
+}
+
+// --- CRM Tags ---
+
+export interface CrmTag {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  color: string | null;
+  listmonkListId: number | null;
+  contactCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateCrmTagPayload {
+  name: string;
+  description?: string;
+  color?: string;
+  syncToListmonk?: boolean;
+}
+
+export interface UpdateCrmTagPayload {
+  name?: string;
+  description?: string | null;
+  color?: string | null;
+}
+
+export interface BulkTagPayload {
+  tagName: string;
+  contactIds: string[];
+}
+
+export interface UnregisteredTag {
+  name: string;
+  count: number;
+}
+
+// --- Service Activity Dashboard ---
+
+export interface GiteaActivityData {
+  repos: number;
+  users: number;
+  recentCommits: Array<{
+    repo: string;
+    message: string;
+    author: string;
+    date: string;
+  }>;
+  error?: string;
+}
+
+export interface RocketChatStatsData {
+  totalUsers: number;
+  onlineUsers: number;
+  channels: number;
+  totalMessages: number;
+  topChannels: Array<{ name: string; messages: number; users: number }>;
+  error?: string;
+}
+
+export interface VaultwardenAdoptionData {
+  total: number;
+  enabled: number;
+  invited: number;
+  disabled: number;
+  adoptionRate: number;
+  error?: string;
+}
+
+export interface ListmonkCampaignsData {
+  campaigns: Array<{
+    name: string;
+    status: string;
+    sentCount: number;
+    openRate: number;
+    clickRate: number;
+  }>;
+  error?: string;
+}
+

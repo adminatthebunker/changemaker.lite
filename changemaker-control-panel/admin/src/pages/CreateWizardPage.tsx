@@ -14,6 +14,7 @@ import {
   InputNumber,
   Result,
   Progress,
+  Table,
 } from 'antd';
 import { SyncOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
@@ -32,12 +33,20 @@ interface WizardData {
   enableMonitoring: boolean;
   enableDevTools: boolean;
   enablePayments: boolean;
+  enableMeet: boolean;
+  enableSms: boolean;
+  enableSocial: boolean;
+  enablePeople: boolean;
+  jvbAdvertiseIp: string;
   smtpHost: string;
   smtpPort: number;
   smtpUser: string;
   smtpFrom: string;
   emailTestMode: boolean;
   enablePangolin: boolean;
+  pangolinEndpoint: string;
+  pangolinNewtId: string;
+  pangolinNewtSecret: string;
   notes: string;
 }
 
@@ -53,12 +62,20 @@ const defaultData: WizardData = {
   enableMonitoring: false,
   enableDevTools: false,
   enablePayments: false,
+  enableMeet: false,
+  enableSms: false,
+  enableSocial: false,
+  enablePeople: false,
+  jvbAdvertiseIp: '',
   smtpHost: '',
   smtpPort: 587,
   smtpUser: '',
   smtpFrom: '',
   emailTestMode: true,
   enablePangolin: false,
+  pangolinEndpoint: '',
+  pangolinNewtId: '',
+  pangolinNewtSecret: '',
   notes: '',
 };
 
@@ -235,6 +252,41 @@ export default function CreateWizardPage() {
               <span>Vaultwarden (secrets vault, future)</span>
             </Space>
           </Card>
+          <Card size="small" title="Video Conferencing (Jitsi Meet)">
+            <Space direction="vertical" style={{ width: '100%' }}>
+              <Space>
+                <Switch checked={data.enableMeet} onChange={(v) => update({ enableMeet: v })} />
+                <span>Self-hosted video calls, Rocket.Chat integration (4 containers)</span>
+              </Space>
+              {data.enableMeet && (
+                <Input
+                  value={data.jvbAdvertiseIp}
+                  onChange={(e) => update({ jvbAdvertiseIp: e.target.value })}
+                  placeholder="Public IP for JVB (e.g., 203.0.113.10)"
+                  style={{ maxWidth: 400 }}
+                  addonBefore="JVB IP"
+                />
+              )}
+            </Space>
+          </Card>
+          <Card size="small" title="SMS Campaigns">
+            <Space>
+              <Switch checked={data.enableSms} onChange={(v) => update({ enableSms: v })} />
+              <span>Termux-based SMS outreach (no additional containers)</span>
+            </Space>
+          </Card>
+          <Card size="small" title="Social Connections">
+            <Space>
+              <Switch checked={data.enableSocial} onChange={(v) => update({ enableSocial: v })} />
+              <span>Volunteer social features, friend connections (no additional containers)</span>
+            </Space>
+          </Card>
+          <Card size="small" title="People CRM">
+            <Space>
+              <Switch checked={data.enablePeople} onChange={(v) => update({ enablePeople: v })} />
+              <span>Unified people management, contact linking (no additional containers)</span>
+            </Space>
+          </Card>
         </Space>
       ),
     },
@@ -289,38 +341,157 @@ export default function CreateWizardPage() {
     },
     {
       title: 'Tunnel',
-      content: (
-        <Space direction="vertical" size="large" style={{ width: '100%' }}>
-          <Alert
-            message="Pangolin Tunnel"
-            description="Enable to automatically create a Pangolin tunnel for external access. Requires Pangolin API credentials in CCP settings."
-            type="info"
-            showIcon
-          />
-          <Card size="small" title="Enable Pangolin Tunnel">
-            <Space>
-              <Switch checked={data.enablePangolin} onChange={(v) => update({ enablePangolin: v })} />
-              <span>Auto-create site and resources on Pangolin</span>
-            </Space>
-          </Card>
-          {data.enablePangolin && (
+      content: (() => {
+        const domain = data.domain || 'example.org';
+        const resourceRows = [
+          { key: 'app', name: 'Admin + Public', domain: `app.${domain}`, target: 'nginx:80', required: true },
+          { key: 'api', name: 'API', domain: `api.${domain}`, target: 'nginx:80', required: true },
+          { key: 'root', name: 'Documentation (root)', domain: domain, target: 'nginx:80', required: true },
+          { key: 'docs', name: 'Documentation', domain: `docs.${domain}`, target: 'nginx:80', required: false },
+          { key: 'db', name: 'Data Browser (NocoDB)', domain: `db.${domain}`, target: 'nginx:80', required: false },
+          ...(data.enableMedia ? [{ key: 'media', name: 'Media API', domain: `media.${domain}`, target: 'nginx:80', required: false }] : []),
+          ...(data.enableListmonk ? [{ key: 'listmonk', name: 'Newsletter (Listmonk)', domain: `listmonk.${domain}`, target: 'nginx:80', required: false }] : []),
+          ...(data.enableGancio ? [{ key: 'events', name: 'Events (Gancio)', domain: `events.${domain}`, target: 'nginx:80', required: false }] : []),
+          ...(data.enableMonitoring ? [{ key: 'grafana', name: 'Grafana', domain: `grafana.${domain}`, target: 'nginx:80', required: false }] : []),
+          ...(data.enableDevTools ? [
+            { key: 'code', name: 'Code Server', domain: `code.${domain}`, target: 'nginx:80', required: false },
+            { key: 'git', name: 'Gitea', domain: `git.${domain}`, target: 'nginx:80', required: false },
+            { key: 'n8n', name: 'n8n', domain: `n8n.${domain}`, target: 'nginx:80', required: false },
+          ] : []),
+          ...(data.enableChat ? [{ key: 'chat', name: 'Chat (Rocket.Chat)', domain: `chat.${domain}`, target: 'nginx:80', required: false }] : []),
+          ...(data.enableMeet ? [{ key: 'meet', name: 'Video Conferencing (Jitsi)', domain: `meet.${domain}`, target: 'nginx:80', required: false }] : []),
+        ];
+
+        return (
+          <Space direction="vertical" size="large" style={{ width: '100%' }}>
             <Alert
-              message="Subdomains will be created"
-              description={
-                <ul style={{ margin: 0, paddingLeft: 16 }}>
-                  <li>app.{data.domain || '...'} — Admin + Public</li>
-                  <li>api.{data.domain || '...'} — API</li>
-                  <li>docs.{data.domain || '...'} — Documentation</li>
-                  {data.enableMedia && <li>media.{data.domain || '...'} — Media API</li>}
-                  {data.enableListmonk && <li>listmonk.{data.domain || '...'} — Newsletters</li>}
-                  {data.enableGancio && <li>events.{data.domain || '...'} — Events</li>}
-                </ul>
-              }
+              message="Pangolin Tunnel (Newt)"
+              description="Enable to deploy a Newt container that connects this instance to your Pangolin server for external access. You'll need to create a site in your Pangolin dashboard first to get the credentials below."
               type="info"
+              showIcon
             />
-          )}
-        </Space>
-      ),
+            <Card size="small" title="Enable Pangolin Tunnel">
+              <Space>
+                <Switch checked={data.enablePangolin} onChange={(v) => update({ enablePangolin: v })} />
+                <span>Deploy Newt container for tunnel connectivity</span>
+              </Space>
+            </Card>
+            {data.enablePangolin && (
+              <>
+                <Alert
+                  type="info"
+                  showIcon
+                  message="Step 1: Create a Site in Pangolin"
+                  description={
+                    <div>
+                      <ol style={{ marginLeft: 20, marginBottom: 0 }}>
+                        <li>Log in to your Pangolin dashboard</li>
+                        <li>Navigate to <Typography.Text strong>Sites</Typography.Text> → <Typography.Text strong>Create New Site</Typography.Text></li>
+                        <li>Choose site type: <Typography.Text strong>Newt</Typography.Text></li>
+                        <li>Enter a site name (e.g., <Typography.Text code>changemaker-{data.slug || 'my-instance'}</Typography.Text>)</li>
+                        <li>Choose a subnet (e.g., <Typography.Text code>100.90.128.0/24</Typography.Text>)</li>
+                        <li>Select an exit node (if using multi-node setup)</li>
+                        <li>Click <Typography.Text strong>Create Site</Typography.Text></li>
+                        <li>Copy the generated <Typography.Text strong>Newt ID</Typography.Text> and <Typography.Text strong>Newt Secret</Typography.Text> — enter them below</li>
+                      </ol>
+                    </div>
+                  }
+                />
+
+                <Card size="small" title="Step 2: Enter Newt Credentials">
+                  <Form layout="vertical" style={{ marginTop: 8 }}>
+                    <Form.Item
+                      label="Pangolin Endpoint"
+                      required
+                      help="The URL of your Pangolin server (e.g. https://pangolin.example.com)"
+                    >
+                      <Input
+                        value={data.pangolinEndpoint}
+                        onChange={(e) => update({ pangolinEndpoint: e.target.value })}
+                        placeholder="https://pangolin.bnkserve.org"
+                      />
+                    </Form.Item>
+                    <Form.Item
+                      label="Newt ID"
+                      required
+                      help="Site ID from your Pangolin dashboard"
+                    >
+                      <Input
+                        value={data.pangolinNewtId}
+                        onChange={(e) => update({ pangolinNewtId: e.target.value })}
+                        placeholder="lriruhzhlwl4xkr"
+                      />
+                    </Form.Item>
+                    <Form.Item
+                      label="Newt Secret"
+                      required
+                      help="Site secret from your Pangolin dashboard"
+                      style={{ marginBottom: 0 }}
+                    >
+                      <Input.Password
+                        value={data.pangolinNewtSecret}
+                        onChange={(e) => update({ pangolinNewtSecret: e.target.value })}
+                        placeholder="Enter your Newt secret"
+                      />
+                    </Form.Item>
+                  </Form>
+                </Card>
+
+                <Alert
+                  type="info"
+                  showIcon
+                  message="Step 3: Create Public HTTP Resources (after provisioning)"
+                  description={
+                    <div>
+                      <Typography.Paragraph>
+                        After the instance is provisioned and running, create an HTTP resource in your Pangolin dashboard for each service below.
+                        Navigate to <Typography.Text strong>Resources</Typography.Text> → <Typography.Text strong>Add Resource</Typography.Text>.
+                      </Typography.Paragraph>
+                      <Table
+                        dataSource={resourceRows}
+                        size="small"
+                        pagination={false}
+                        style={{ marginTop: 8, marginBottom: 12 }}
+                        columns={[
+                          {
+                            title: 'Service',
+                            dataIndex: 'name',
+                            key: 'name',
+                            render: (name: string, record: typeof resourceRows[number]) => (
+                              <Space>
+                                <Typography.Text strong>{name}</Typography.Text>
+                                {record.required && <Tag color="red">Required</Tag>}
+                              </Space>
+                            ),
+                          },
+                          {
+                            title: 'Domain',
+                            dataIndex: 'domain',
+                            key: 'domain',
+                            render: (d: string) => <Typography.Text code copyable>{d}</Typography.Text>,
+                          },
+                          {
+                            title: 'Target',
+                            dataIndex: 'target',
+                            key: 'target',
+                            render: (t: string) => <Typography.Text code>{t}</Typography.Text>,
+                          },
+                        ]}
+                      />
+                      <Typography.Paragraph strong style={{ marginBottom: 4 }}>For each resource:</Typography.Paragraph>
+                      <ul style={{ marginBottom: 0, paddingLeft: 20 }}>
+                        <li><Typography.Text strong>Protocol:</Typography.Text> HTTPS (SSL enabled)</li>
+                        <li><Typography.Text strong>Target:</Typography.Text> nginx (all services route through nginx on port 80)</li>
+                        <li><Typography.Text strong>Authentication:</Typography.Text> None — set as "Not Protected" for public access</li>
+                      </ul>
+                    </div>
+                  }
+                />
+              </>
+            )}
+          </Space>
+        );
+      })(),
     },
     {
       title: 'Review',
@@ -344,13 +515,26 @@ export default function CreateWizardPage() {
                 {data.enableMonitoring && <Tag color="cyan">Monitoring</Tag>}
                 {data.enableDevTools && <Tag color="geekblue">Dev Tools</Tag>}
                 {data.enablePayments && <Tag color="gold">Payments</Tag>}
-                {!data.enableMedia && !data.enableListmonk && !data.enableGancio && !data.enableChat && !data.enableMonitoring && !data.enableDevTools && !data.enablePayments && (
+                {data.enableMeet && <Tag color="volcano">Jitsi Meet</Tag>}
+                {data.enableSms && <Tag color="lime">SMS</Tag>}
+                {data.enableSocial && <Tag color="magenta">Social</Tag>}
+                {data.enablePeople && <Tag color="red">People CRM</Tag>}
+                {!data.enableMedia && !data.enableListmonk && !data.enableGancio && !data.enableChat && !data.enableMonitoring && !data.enableDevTools && !data.enablePayments && !data.enableMeet && !data.enableSms && !data.enableSocial && !data.enablePeople && (
                   <Typography.Text type="secondary">Core only</Typography.Text>
                 )}
               </Space>
             </Descriptions.Item>
             <Descriptions.Item label="Pangolin Tunnel">
-              {data.enablePangolin ? 'Enabled' : 'Disabled'}
+              {data.enablePangolin ? (
+                <Space direction="vertical" size={0}>
+                  <Tag color="green">Enabled</Tag>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {data.pangolinEndpoint} &middot; Newt ID: {data.pangolinNewtId}
+                  </Typography.Text>
+                </Space>
+              ) : (
+                'Disabled'
+              )}
             </Descriptions.Item>
           </Descriptions>
           <Alert
@@ -458,6 +642,12 @@ export default function CreateWizardPage() {
   const canProceed = () => {
     if (current === 0) {
       return data.name && data.slug && data.domain && data.adminEmail;
+    }
+    if (current === 3) {
+      // Tunnel step: if Pangolin enabled, require all credentials
+      if (data.enablePangolin) {
+        return data.pangolinEndpoint && data.pangolinNewtId && data.pangolinNewtSecret;
+      }
     }
     return true;
   };

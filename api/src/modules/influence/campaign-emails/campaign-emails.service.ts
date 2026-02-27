@@ -3,6 +3,8 @@ import { prisma } from '../../../config/database';
 import { AppError } from '../../../middleware/error-handler';
 import { emailQueueService } from '../../../services/email-queue.service';
 import { recordCampaignEmail } from '../../../utils/metrics';
+import { groupService } from '../../social/group.service';
+import { achievementsService } from '../../social/achievements.service';
 import type { SendCampaignEmailInput, TrackMailtoInput, ListCampaignEmailsInput } from './campaign-emails.schemas';
 
 export const campaignEmailsService = {
@@ -87,6 +89,16 @@ export const campaignEmailsService = {
 
     recordCampaignEmail(campaign.id);
 
+    // Social group sync (fire-and-forget)
+    groupService.syncCampaignTeam(campaign.id).catch(() => {});
+
+    // Achievement check for registered users (fire-and-forget)
+    prisma.user.findUnique({ where: { email: data.userEmail }, select: { id: true } })
+      .then((user) => {
+        if (user) achievementsService.checkAndUnlock(user.id, ['campaigns']).catch(() => {});
+      })
+      .catch(() => {});
+
     return {
       id: campaignEmail.id,
       status: campaignEmail.status,
@@ -134,6 +146,9 @@ export const campaignEmailsService = {
         senderIp,
       },
     });
+
+    // Social group sync (fire-and-forget)
+    groupService.syncCampaignTeam(campaign.id).catch(() => {});
 
     return {
       id: campaignEmail.id,

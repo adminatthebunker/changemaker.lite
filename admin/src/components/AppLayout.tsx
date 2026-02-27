@@ -18,6 +18,7 @@ import {
   HomeOutlined,
   ScissorOutlined,
   CalendarOutlined,
+  ScheduleOutlined,
   FileTextOutlined,
   NotificationOutlined,
   BookOutlined,
@@ -42,6 +43,15 @@ import {
   CrownOutlined,
   PictureOutlined,
   LockOutlined,
+  PhoneOutlined,
+  TagOutlined,
+  SearchOutlined,
+  ContactsOutlined,
+  VideoCameraOutlined,
+  ApartmentOutlined,
+  SafetyOutlined,
+  StarFilled,
+  StarOutlined,
 } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { api } from '@/lib/api';
@@ -49,15 +59,97 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import { hasAnyRole } from '@/utils/roles';
 import type { PageHeaderConfig, AppOutletContext } from '@/types/api';
+import { buildHomeUrl, resolveNavUrl } from '@/lib/service-url';
+import type { NavItem } from '@/types/api';
+import { useCommandPaletteStore } from '@/stores/command-palette.store';
+import { useFavoritesStore } from '@/stores/favorites.store';
+import { resolveValidFavorites, collectLeafKeys } from '@/utils/menu-items';
+import RocketChatWidget from './chat/RocketChatWidget';
 
 // Re-export for backward compatibility
 export type { PageHeaderConfig, AppOutletContext };
+
+/** Wrap a leaf menu item's label with a favorite star toggle */
+function FavoriteLabel({ label, itemKey }: { label: React.ReactNode; itemKey: string }) {
+  const { isFavorite, toggleFavorite } = useFavoritesStore();
+  const starred = isFavorite(itemKey);
+  return (
+    <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+      <span
+        className={`favorite-star${starred ? ' favorite-star--active' : ''}`}
+        onClick={(e) => { e.stopPropagation(); toggleFavorite(itemKey); }}
+        style={{ fontSize: 12, lineHeight: 1, cursor: 'pointer', flexShrink: 0 }}
+      >
+        {starred ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined style={{ color: 'rgba(255,255,255,0.45)' }} />}
+      </span>
+    </span>
+  );
+}
+
+/** Recursively walk menu items, wrapping leaf labels with FavoriteLabel stars */
+function addStarsToMenuItems(items: MenuProps['items'], leafKeys: Set<string>): MenuProps['items'] {
+  if (!items) return items;
+  return items.map(item => {
+    if (!item) return item;
+    if ('children' in item && item.children) {
+      return { ...item, children: addStarsToMenuItems(item.children as MenuProps['items'], leafKeys) } as typeof item;
+    }
+    if ('key' in item && 'label' in item && item.key && leafKeys.has(item.key as string)) {
+      return { ...item, label: <FavoriteLabel label={item.label} itemKey={item.key as string} /> } as typeof item;
+    }
+    return item;
+  });
+}
 
 const { Header, Sider, Content } = Layout;
 const { Text } = Typography;
 const { useBreakpoint } = Grid;
 
-function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isSuperAdmin: boolean, badges?: { pendingResponses?: number }): MenuProps['items'] {
+/** Default nav items for the admin header when navConfig is null */
+const DEFAULT_ADMIN_NAV_ITEMS: NavItem[] = [
+  { id: 'home', label: 'Home', path: '/', icon: 'HomeOutlined', enabled: true, order: 0, type: 'builtin', external: true },
+  { id: 'campaigns', label: 'Campaigns', path: '/campaigns', icon: 'SendOutlined', enabled: true, order: 1, type: 'builtin', featureFlag: 'enableInfluence' },
+  { id: 'map', label: 'Map', path: '/map', icon: 'EnvironmentOutlined', enabled: true, order: 2, type: 'builtin', featureFlag: 'enableMap' },
+  { id: 'shifts', label: 'Shifts', path: '/shifts', icon: 'ScheduleOutlined', enabled: true, order: 3, type: 'builtin', featureFlag: 'enableMap' },
+  { id: 'gallery', label: 'Gallery', path: '/gallery', icon: 'PlayCircleOutlined', enabled: true, order: 5, type: 'builtin', featureFlag: 'enableMediaFeatures' },
+  { id: 'pricing', label: 'Pricing', path: '/pricing', icon: 'DollarOutlined', enabled: true, order: 6, type: 'builtin', featureFlag: 'enablePayments' },
+  { id: 'shop', label: 'Shop', path: '/shop', icon: 'ShoppingOutlined', enabled: true, order: 7, type: 'builtin', featureFlag: 'enablePayments' },
+  { id: 'donate', label: 'Donate', path: '/donate', icon: 'HeartOutlined', enabled: true, order: 8, type: 'builtin', featureFlag: 'enablePayments' },
+  { id: 'landing', label: 'Website', path: '$landing', icon: 'GlobalOutlined', enabled: false, order: 9, type: 'builtin', external: true },
+  { id: 'docs', label: 'Docs', path: '$docs', icon: 'BookOutlined', enabled: false, order: 10, type: 'builtin', external: true },
+];
+
+/** Map icon string IDs to Ant Design icon components for the admin header */
+const ADMIN_ICON_MAP: Record<string, React.ReactNode> = {
+  HomeOutlined: <HomeOutlined />,
+  SendOutlined: <SoundOutlined />,
+  EnvironmentOutlined: <EnvironmentOutlined />,
+  CalendarOutlined: <CalendarOutlined />,
+  ScheduleOutlined: <ScheduleOutlined />,
+  PlayCircleOutlined: <PlaySquareOutlined />,
+  HeartOutlined: <HeartOutlined />,
+  DollarOutlined: <DollarOutlined />,
+  ShoppingOutlined: <ShoppingOutlined />,
+  LinkOutlined: <GlobalOutlined />,
+  GlobalOutlined: <GlobalOutlined />,
+  BookOutlined: <BookOutlined />,
+};
+
+/** Merge missing builtin defaults into stored navConfig items and sync icons */
+function mergeAdminNavDefaults(stored: NavItem[]): NavItem[] {
+  const defaultMap = new Map(DEFAULT_ADMIN_NAV_ITEMS.filter(d => d.type === 'builtin').map(d => [d.id, d]));
+  // Sync icon for existing builtin items so code-level icon changes propagate
+  const synced = stored.map(item => {
+    const def = defaultMap.get(item.id);
+    return (def && item.type === 'builtin') ? { ...item, icon: def.icon } : item;
+  });
+  const ids = new Set(synced.map(i => i.id));
+  const missing = DEFAULT_ADMIN_NAV_ITEMS.filter(d => d.type === 'builtin' && !ids.has(d.id));
+  return missing.length > 0 ? [...synced, ...missing] : synced;
+}
+
+function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isSuperAdmin: boolean, badges?: { pendingResponses?: number; pendingEmails?: number; pendingCampaignReview?: number; pendingComments?: number }): MenuProps['items'] {
   const items: MenuProps['items'] = [
     {
       key: '/app',
@@ -66,6 +158,28 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
     },
   ];
 
+  // People & Access submenu — Users always visible, People gated by feature flag
+  {
+    const communityChildren: MenuProps['items'] = [];
+    if (settings?.enablePeople) {
+      communityChildren.push({ key: '/app/people', icon: <ContactsOutlined />, label: 'People' });
+    }
+    communityChildren.push({ key: '/app/users', icon: <TeamOutlined />, label: 'Users' });
+    if (settings?.enableSocial) {
+      communityChildren.push(
+        { key: '/app/social', icon: <HeartOutlined />, label: 'Social Dashboard' },
+        { key: '/app/social/graph', icon: <ApartmentOutlined />, label: 'Social Graph' },
+        { key: '/app/social/moderation', icon: <SafetyOutlined />, label: 'Social Moderation' },
+      );
+    }
+    items.push({
+      key: 'community-submenu',
+      icon: <ContactsOutlined />,
+      label: 'People & Access',
+      children: communityChildren,
+    });
+  }
+
   if (settings?.enableInfluence !== false) {
     items.push({
       key: 'influence-submenu',
@@ -73,9 +187,9 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
       label: 'Advocacy',
       children: [
         { key: '/app/campaigns', icon: <SendOutlined />, label: 'Campaigns' },
-        { key: '/app/campaign-moderation', icon: <FileTextOutlined />, label: 'Campaign Review' },
+        { key: '/app/campaign-moderation', icon: <FileTextOutlined />, label: badges?.pendingCampaignReview ? <Badge count={badges.pendingCampaignReview} size="small" offset={[8, 0]}>Campaign Review</Badge> : 'Campaign Review' },
         { key: '/app/representatives', icon: <IdcardOutlined />, label: 'Representatives' },
-        { key: '/app/email-queue', icon: <MailOutlined />, label: 'Outgoing Emails' },
+        { key: '/app/email-queue', icon: <MailOutlined />, label: badges?.pendingEmails ? <Badge count={badges.pendingEmails} size="small" offset={[8, 0]}>Outgoing Emails</Badge> : 'Outgoing Emails' },
         { key: '/app/responses', icon: <MessageOutlined />, label: badges?.pendingResponses ? <Badge count={badges.pendingResponses} size="small" offset={[8, 0]}>Responses</Badge> : 'Responses' },
         { key: '/app/influence/effectiveness', icon: <LineChartOutlined />, label: 'Effectiveness' },
       ],
@@ -83,14 +197,28 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
   }
 
   if (settings?.enableNewsletter !== false) {
+    const broadcastChildren: MenuProps['items'] = [
+      { key: '/app/listmonk', icon: <MailOutlined />, label: 'Newsletter' },
+      { key: '/app/email-templates', icon: <FileTextOutlined />, label: 'Email Templates' },
+    ];
+    if (settings?.enableSms || isSuperAdmin) {
+      broadcastChildren.push(
+        { key: '/app/sms/setup', icon: <SettingOutlined />, label: 'SMS Setup' },
+      );
+    }
+    if (settings?.enableSms) {
+      broadcastChildren.push(
+        { key: '/app/sms', icon: <PhoneOutlined />, label: 'SMS Dashboard' },
+        { key: '/app/sms/contacts', icon: <TeamOutlined />, label: 'SMS Contacts' },
+        { key: '/app/sms/campaigns', icon: <SendOutlined />, label: 'SMS Campaigns' },
+        { key: '/app/sms/conversations', icon: <MessageOutlined />, label: 'SMS Threads' },
+      );
+    }
     items.push({
       key: 'broadcast-submenu',
       icon: <NotificationOutlined />,
       label: 'Broadcast',
-      children: [
-        { key: '/app/listmonk', icon: <MailOutlined />, label: 'Newsletter' },
-        { key: '/app/email-templates', icon: <FileTextOutlined />, label: 'Email Templates' },
-      ],
+      children: broadcastChildren,
     });
   }
 
@@ -99,8 +227,10 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
   if (settings?.enableLandingPages !== false) {
     webChildren.push({ key: '/app/pages', icon: <FileTextOutlined />, label: 'Landing Pages' });
   }
+  webChildren.push({ key: '/app/navigation', icon: <GlobalOutlined />, label: 'Navigation' });
   webChildren.push({ key: '/app/docs', icon: <BookOutlined />, label: 'Documentation' });
   webChildren.push({ key: '/app/docs/analytics', icon: <BarChartOutlined />, label: 'Analytics' });
+  webChildren.push({ key: '/app/docs/comments', icon: <MessageOutlined />, label: badges?.pendingComments ? <Badge count={badges.pendingComments} size="small" offset={[8, 0]}>Comments</Badge> : 'Comments' });
   webChildren.push({ key: '/app/docs/settings', icon: <SettingOutlined />, label: 'Docs Settings' });
   webChildren.push({ key: '/app/code', icon: <CodeOutlined />, label: 'Code Editor' });
   items.push({
@@ -118,7 +248,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
       children: [
         { key: '/app/map', icon: <EnvironmentOutlined />, label: 'Locations' },
         { key: '/app/map/data-quality', icon: <BarChartOutlined />, label: 'Data Quality' },
-        { key: '/app/map/shifts', icon: <CalendarOutlined />, label: 'Shifts' },
+        { key: '/app/map/shifts', icon: <ScheduleOutlined />, label: 'Shifts' },
         { key: '/app/map/cuts', icon: <ScissorOutlined />, label: 'Areas' },
         { key: '/app/map/canvass', icon: <TeamOutlined />, label: 'Canvassing' },
         { key: '/app/map/settings', icon: <SettingOutlined />, label: 'Settings' },
@@ -136,7 +266,6 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
         { key: '/app/media/analytics', icon: <BarChartOutlined />, label: 'Analytics' },
         { key: '/app/media/curated', icon: <OrderedListOutlined />, label: 'Curated' },
         { key: '/app/media/moderation', icon: <MessageOutlined />, label: 'Moderation' },
-        { key: '/app/media/gallery-ads', icon: <PictureOutlined />, label: 'Gallery Ads' },
         { key: '/app/media/jobs', icon: <HistoryOutlined />, label: 'Processing Jobs' },
       ],
     });
@@ -149,9 +278,12 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
       label: 'Payments',
       children: [
         { key: '/app/payments', icon: <DashboardOutlined />, label: 'Dashboard' },
+        { key: '/app/payments/plans', icon: <TagOutlined />, label: 'Plans' },
         { key: '/app/payments/subscribers', icon: <CrownOutlined />, label: 'Subscribers' },
         { key: '/app/payments/products', icon: <ShoppingOutlined />, label: 'Products' },
-        { key: '/app/payments/donations', icon: <HeartOutlined />, label: 'Donations' },
+        { key: '/app/payments/donation-pages', icon: <HeartOutlined />, label: 'Donation Pages' },
+        { key: '/app/payments/donations', icon: <DollarOutlined />, label: 'Donation Orders' },
+        { key: '/app/payments/ads', icon: <PictureOutlined />, label: 'Gallery Ads' },
         { key: '/app/payments/settings', icon: <SettingOutlined />, label: 'Settings' },
       ],
     });
@@ -175,6 +307,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
           { key: '/app/services/gitea', icon: <BranchesOutlined />, label: 'Git' },
           { key: '/app/services/excalidraw', icon: <EditOutlined />, label: 'Whiteboard' },
           ...(settings?.enableChat ? [{ key: '/app/services/rocketchat', icon: <MessageOutlined />, label: 'Team Chat' }] : []),
+          ...(settings?.enableMeet ? [{ key: '/app/services/jitsi', icon: <VideoCameraOutlined />, label: 'Video Meet' }] : []),
           { key: '/app/services/gancio', icon: <CalendarOutlined />, label: 'Events' },
           { key: '/app/services/miniqr', icon: <QrcodeOutlined />, label: 'QR Codes' },
         ]},
@@ -183,11 +316,6 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
   }
 
   items.push(
-    {
-      key: '/app/users',
-      icon: <TeamOutlined />,
-      label: 'Users',
-    },
     {
       key: '/app/settings',
       icon: <SettingOutlined />,
@@ -210,11 +338,16 @@ export default function AppLayout() {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const isSuperAdmin = hasAnyRole(user, ['SUPER_ADMIN']);
-  const [pendingResponses, setPendingResponses] = useState(0);
+  const [badgeCounts, setBadgeCounts] = useState<{ pendingResponses: number; pendingEmails: number; pendingCampaignReview: number; pendingComments: number }>({ pendingResponses: 0, pendingEmails: 0, pendingCampaignReview: 0, pendingComments: 0 });
 
   const fetchBadges = useCallback(() => {
     api.get('/dashboard/summary').then(({ data }) => {
-      setPendingResponses(data?.responses?.pending ?? 0);
+      setBadgeCounts({
+        pendingResponses: data?.responses?.pending ?? 0,
+        pendingEmails: data?.emails?.queued ?? 0,
+        pendingCampaignReview: data?.campaignModeration?.pendingReview ?? 0,
+        pendingComments: data?.docsComments?.pending ?? 0,
+      });
     }).catch(() => {});
   }, []);
 
@@ -224,10 +357,37 @@ export default function AppLayout() {
     return () => clearInterval(interval);
   }, [fetchBadges]);
 
-  const menuItems = buildMenuItems(settings, isSuperAdmin, { pendingResponses });
+  const baseMenuItems = buildMenuItems(settings, isSuperAdmin, badgeCounts);
+  const { favorites } = useFavoritesStore();
+
+  // Build final menu: resolve favorites, add stars, prepend favorites section
+  const menuItems = (() => {
+    const leafKeys = collectLeafKeys(baseMenuItems);
+    const starredItems = addStarsToMenuItems(baseMenuItems, leafKeys);
+
+    // Resolve favorites against current menu (handles feature-flag changes)
+    const validFavorites = resolveValidFavorites(baseMenuItems, favorites);
+    if (validFavorites.length === 0) return starredItems;
+
+    const favSection: NonNullable<MenuProps['items']> = [
+      {
+        type: 'group' as const,
+        label: 'Favorites',
+        children: validFavorites.map(fav => ({
+          key: `fav:${fav.key}`,
+          icon: fav.icon,
+          label: fav.label,
+        })),
+      },
+      { type: 'divider' as const },
+    ];
+    return [...favSection, ...(starredItems || [])];
+  })();
 
   const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
-    navigate(key);
+    // Strip 'fav:' prefix from favorites section items
+    const route = key.startsWith('fav:') ? key.slice(4) : key;
+    navigate(route);
     if (isMobile) setDrawerOpen(false);
   };
 
@@ -253,31 +413,44 @@ export default function AppLayout() {
     },
   ];
 
-  // Match the current path to a menu key (supports submenus)
+  // Match the current path to a menu key (supports submenus and item groups)
   const selectedKey = (() => {
     const path = location.pathname;
     // Exact match first
     if (path === '/app') return '/app';
-    // Check all items including children — longest match wins
+    // Check all items including children and group grandchildren — longest match wins
     let best = '';
+    const checkKey = (k: string) => {
+      if (k.startsWith('/') && (path === k || path.startsWith(k + '/'))) {
+        if (k.length > best.length) best = k;
+      }
+    };
     for (const item of menuItems || []) {
       if (!item || !('key' in item)) continue;
       if ('children' in item && item.children) {
         for (const child of item.children) {
-          if (!child || !('key' in child)) continue;
-          const k = child.key as string;
-          if (path === k || path.startsWith(k + '/')) {
-            if (k.length > best.length) best = k;
+          if (!child) continue;
+          // Handle item groups (type: 'group') — check their nested children
+          if ('type' in child && child.type === 'group' && 'children' in child && child.children) {
+            for (const grandchild of child.children) {
+              if (!grandchild || !('key' in grandchild)) continue;
+              checkKey(grandchild.key as string);
+            }
+          } else if ('key' in child) {
+            checkKey(child.key as string);
           }
         }
       }
       const k = item.key?.toString() || '';
-      if (k.startsWith('/') && k !== '/app' && (path === k || path.startsWith(k + '/'))) {
-        if (k.length > best.length) best = k;
-      }
+      if (k !== '/app') checkKey(k);
     }
     return best || '/app';
   })();
+
+  // Also highlight the corresponding favorite item if present
+  const selectedKeys = favorites.includes(selectedKey)
+    ? [selectedKey, `fav:${selectedKey}`]
+    : [selectedKey];
 
   // Derive which submenus should be open based on active route
   const defaultOpenKeys = (() => {
@@ -285,12 +458,27 @@ export default function AppLayout() {
     const keys: string[] = [];
     for (const item of menuItems || []) {
       if (!item || !('children' in item) || !item.children) continue;
+      let found = false;
       for (const child of item.children) {
-        if (!child || !('key' in child)) continue;
-        const k = child.key as string;
-        if (path === k || path.startsWith(k + '/')) {
-          keys.push(item.key as string);
-          break;
+        if (found) break;
+        if (!child) continue;
+        // Handle item groups (type: 'group') — check their nested children
+        if ('type' in child && child.type === 'group' && 'children' in child && child.children) {
+          for (const grandchild of child.children) {
+            if (!grandchild || !('key' in grandchild)) continue;
+            const k = grandchild.key as string;
+            if (path === k || path.startsWith(k + '/')) {
+              keys.push(item.key as string);
+              found = true;
+              break;
+            }
+          }
+        } else if ('key' in child) {
+          const k = child.key as string;
+          if (path === k || path.startsWith(k + '/')) {
+            keys.push(item.key as string);
+            found = true;
+          }
         }
       }
     }
@@ -333,7 +521,7 @@ export default function AppLayout() {
       <Menu
         theme="dark"
         mode="inline"
-        selectedKeys={[selectedKey]}
+        selectedKeys={selectedKeys}
         defaultOpenKeys={defaultOpenKeys}
         items={menuItems}
         onClick={handleMenuClick}
@@ -342,6 +530,12 @@ export default function AppLayout() {
   );
 
   return (
+    <>
+    <style>{`
+      .favorite-star { opacity: 0; transition: opacity 0.15s; }
+      .favorite-star--active { opacity: 1; }
+      .ant-menu-item:hover .favorite-star { opacity: 1; }
+    `}</style>
     <Layout style={{ minHeight: '100vh' }}>
       {isMobile ? (
         <Drawer
@@ -366,11 +560,11 @@ export default function AppLayout() {
       <Layout>
         <Header
           style={{
-            padding: '0 24px',
+            padding: '0 16px',
             background: 'transparent',
             display: 'flex',
             alignItems: 'center',
-            gap: 6,
+            gap: 2,
             borderBottom: `1px solid ${token.colorBorderSecondary}`,
           }}
         >
@@ -391,103 +585,70 @@ export default function AppLayout() {
             </Text>
           )}
           <div style={{ flex: 1 }} />
-          {pageHeader?.actions}
-          <Tooltip title="Home (Static Site)">
+          <Tooltip title={navigator.platform?.toLowerCase().includes('mac') ? 'Search (⌘K)' : 'Search (Ctrl+K)'}>
             <Button
               type="text"
-              icon={<HomeOutlined />}
-              onClick={() => window.open(`//${window.location.hostname}:4004`, '_blank')}
-            >
-              {!isMobile && 'Home'}
-            </Button>
+              icon={<SearchOutlined />}
+              onClick={() => useCommandPaletteStore.getState().open()}
+            />
           </Tooltip>
-          {settings?.enableInfluence !== false && (
-            <Tooltip title="View Public Campaigns">
-              <Button
-                type="text"
-                icon={<SoundOutlined />}
-                onClick={() => navigate('/campaigns')}
-              >
-                {!isMobile && 'Campaigns'}
-              </Button>
-            </Tooltip>
-          )}
+          {pageHeader?.actions}
+          {(() => {
+            const items = mergeAdminNavDefaults(settings?.navConfig?.items ?? DEFAULT_ADMIN_NAV_ITEMS);
+            const featureFlags: Record<string, boolean | undefined> = {
+              enableInfluence: settings?.enableInfluence,
+              enableMap: settings?.enableMap,
+              enableMediaFeatures: settings?.enableMediaFeatures,
+              enablePayments: settings?.enablePayments,
+              enableEvents: settings?.enableEvents,
+            };
+            return items
+              .filter(item => item.enabled)
+              .filter(item => {
+                if (!item.featureFlag) return true;
+                if (item.featureFlag === 'enablePayments') return featureFlags[item.featureFlag] === true;
+                return featureFlags[item.featureFlag] !== false;
+              })
+              .sort((a, b) => a.order - b.order)
+              .map(item => (
+                <Tooltip key={item.id} title={item.label}>
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={ADMIN_ICON_MAP[item.icon] ?? <GlobalOutlined />}
+                    onClick={() => {
+                      if (item.path.startsWith('$')) {
+                        window.open(resolveNavUrl(item.path), '_blank');
+                      } else if (item.external && item.id === 'home') {
+                        window.open(buildHomeUrl(), '_blank');
+                      } else if (item.external) {
+                        window.open(item.path, '_blank');
+                      } else {
+                        navigate(item.path);
+                      }
+                    }}
+                  >
+                    {!isMobile && !collapsed && item.label}
+                  </Button>
+                </Tooltip>
+              ));
+          })()}
+          {/* Canvass button — always tied to enableMap, not in navConfig */}
           {settings?.enableMap !== false && (
-            <>
-              <Tooltip title="View Public Map">
-                <Button
-                  type="text"
-                  icon={<EnvironmentOutlined />}
-                  onClick={() => navigate('/map')}
-                >
-                  {!isMobile && 'Map'}
-                </Button>
-              </Tooltip>
-              <Tooltip title="View Public Shifts">
-                <Button
-                  type="text"
-                  icon={<CalendarOutlined />}
-                  onClick={() => navigate('/shifts')}
-                >
-                  {!isMobile && 'Shifts'}
-                </Button>
-              </Tooltip>
-              <Tooltip title="Switch to Volunteer Portal">
-                <Button
-                  type="text"
-                  icon={<TeamOutlined />}
-                  onClick={() => navigate('/volunteer')}
-                >
-                  {!isMobile && 'Canvass'}
-                </Button>
-              </Tooltip>
-            </>
-          )}
-          {settings?.enableMediaFeatures !== false && (
-            <Tooltip title="Open Gallery">
+            <Tooltip title="Switch to Volunteer Portal">
               <Button
                 type="text"
-                icon={<PlaySquareOutlined />}
-                onClick={() => navigate('/gallery')}
+                size="small"
+                icon={<TeamOutlined />}
+                onClick={() => navigate('/volunteer')}
               >
-                {!isMobile && 'Gallery'}
+                {!isMobile && !collapsed && 'Canvass'}
               </Button>
             </Tooltip>
-          )}
-          {settings?.enablePayments && (
-            <>
-              <Tooltip title="View Pricing Page">
-                <Button
-                  type="text"
-                  icon={<DollarOutlined />}
-                  onClick={() => navigate('/pricing')}
-                >
-                  {!isMobile && 'Pricing'}
-                </Button>
-              </Tooltip>
-              <Tooltip title="View Shop">
-                <Button
-                  type="text"
-                  icon={<ShoppingOutlined />}
-                  onClick={() => navigate('/shop')}
-                >
-                  {!isMobile && 'Shop'}
-                </Button>
-              </Tooltip>
-              <Tooltip title="View Donate Page">
-                <Button
-                  type="text"
-                  icon={<HeartOutlined />}
-                  onClick={() => navigate('/donate')}
-                >
-                  {!isMobile && 'Donate'}
-                </Button>
-              </Tooltip>
-            </>
           )}
           <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
             <Button type="text" icon={<UserOutlined />}>
-              {!isMobile && (
+              {!isMobile && !collapsed && (
                 <Text style={{ marginLeft: 8 }}>
                   {user?.name || user?.email || 'User'}
                 </Text>
@@ -509,5 +670,7 @@ export default function AppLayout() {
         </Content>
       </Layout>
     </Layout>
+    <RocketChatWidget />
+    </>
   );
 }

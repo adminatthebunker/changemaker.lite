@@ -40,7 +40,17 @@ const authLimiter = rateLimit({
   message: { error: { message: 'Too many attempts, please try again later', code: 'RATE_LIMITED' } },
 });
 
+// Global API rate limiter — safety net against resource exhaustion
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,      // 1 minute
+  max: 300,                  // 300 req/min per IP (generous for a control panel)
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: { message: 'Too many requests, please try again later', code: 'RATE_LIMITED' } },
+});
+
 // Routes
+app.use('/api', apiLimiter);
 app.use('/api/auth', authLimiter, authRoutes);
 app.use('/api/instances', instanceRoutes);
 app.use('/api/settings', settingsRoutes);

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Thank You for Volunteering — {{ORGANIZATION_NAME}}</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .container {
+            background-color: #f9f9f9;
+            border-radius: 8px;
+            padding: 30px;
+            border: 1px solid #e0e0e0;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #2563eb;
+            padding-bottom: 20px;
+        }
+        .logo {
+            color: #2563eb;
+            font-size: 24px;
+            font-weight: bold;
+        }
+        .content {
+            background-color: white;
+            padding: 25px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            border-left: 4px solid #2563eb;
+        }
+        .info-section {
+            background-color: #eff6ff;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 16px 0;
+            border: 1px solid #bfdbfe;
+        }
+        .info-item {
+            margin: 6px 0;
+        }
+        .info-label {
+            font-weight: bold;
+            color: #1e40af;
+        }
+        .cta-button {
+            display: inline-block;
+            background-color: #2563eb;
+            color: #ffffff;
+            padding: 12px 28px;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 14px;
+            margin-top: 16px;
+        }
+        .footer {
+            text-align: center;
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #e9ecef;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">{{ORGANIZATION_NAME}}</div>
+            <p style="margin: 10px 0 0 0; color: #6c757d;">Thank You for Volunteering</p>
+        </div>
+
+        <div class="content">
+            <p>Hi {{VOLUNTEER_NAME}},</p>
+
+            <p>Thank you for volunteering at <strong>{{SHIFT_TITLE}}</strong>! Your time and effort make a real difference in our community.</p>
+
+            <div class="info-section">
+                <div class="info-item">
+                    <span class="info-label">Shift:</span> {{SHIFT_TITLE}}
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Date:</span> {{SHIFT_DATE}}
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Time:</span> {{SHIFT_TIME}}
+                </div>
+                {{#if SHIFT_LOCATION}}<div class="info-item">
+                    <span class="info-label">Location:</span> {{SHIFT_LOCATION}}
+                </div>{{/if}}
+            </div>
+
+            <p>We hope you had a great experience. If you'd like to sign up for more shifts, check out what's coming up:</p>
+
+            <div style="text-align: center;">
+                <a href="{{SIGNUP_URL}}" class="cta-button">Browse Upcoming Shifts</a>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>Thank you for volunteering with <strong>{{ORGANIZATION_NAME}}</strong></p>
+        </div>
+    </div>
+</body>
+</html>

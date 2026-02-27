@@ -84,6 +84,26 @@ interface VolunteerShiftReminderJob {
   shiftStatus: string;
 }
 
+interface VolunteerShiftThankYouJob {
+  type: 'volunteer-shift-thank-you';
+  volunteerEmail: string;
+  volunteerName: string;
+  shiftTitle: string;
+  shiftDate: string;
+  shiftTime: string;
+  shiftLocation: string;
+  signupUrl: string;
+}
+
+interface VolunteerReengagementJob {
+  type: 'volunteer-reengagement';
+  volunteerEmail: string;
+  volunteerName: string;
+  lastActivityDate: string;
+  lastActivityType: string;
+  signupUrl: string;
+}
+
 type NotificationJobData =
   | AdminShiftSignupJob
   | AdminResponseSubmittedJob
@@ -91,7 +111,9 @@ type NotificationJobData =
   | AdminShiftCancellationJob
   | VolunteerSessionSummaryJob
   | VolunteerCancellationJob
-  | VolunteerShiftReminderJob;
+  | VolunteerShiftReminderJob
+  | VolunteerShiftThankYouJob
+  | VolunteerReengagementJob;
 
 // ─── Queue Service ─────────────────────────────────────────────────
 
@@ -152,6 +174,12 @@ class NotificationQueueService {
               shiftStatus: data.shiftStatus,
             });
             break;
+          case 'volunteer-shift-thank-you':
+            await emailService.sendVolunteerShiftThankYou(data);
+            break;
+          case 'volunteer-reengagement':
+            await emailService.sendVolunteerReengagement(data);
+            break;
         }
       },
       {
@@ -200,6 +228,45 @@ class NotificationQueueService {
     });
     logger.info(`Scheduled shift reminder jobId=${jobId} delay=${Math.round(delay / 60000)}min`);
     return job.id!;
+  }
+
+  /**
+   * Schedule a post-shift thank-you email as a delayed job.
+   * Fires 2 hours after shift end time. Uses deterministic jobId for cancellation.
+   */
+  async scheduleShiftThankYou(
+    data: VolunteerShiftThankYouJob,
+    shiftEndDatetime: Date,
+  ): Promise<string | null> {
+    const thankYouTime = new Date(shiftEndDatetime.getTime() + 2 * 60 * 60 * 1000);
+    const delay = thankYouTime.getTime() - Date.now();
+
+    if (delay <= 0) {
+      logger.debug('Shift has already ended 2h+ ago, skipping thank-you scheduling');
+      return null;
+    }
+
+    const jobId = `shift-thankyou-${data.volunteerEmail}-${shiftEndDatetime.getTime()}`;
+    const job = await this.queue.add(data.type, data, {
+      delay,
+      jobId,
+    });
+    logger.info(`Scheduled shift thank-you jobId=${jobId} delay=${Math.round(delay / 60000)}min`);
+    return job.id!;
+  }
+
+  /** Cancel a pending shift thank-you. */
+  async cancelShiftThankYou(email: string, shiftEndDatetime: Date): Promise<void> {
+    const jobId = `shift-thankyou-${email}-${shiftEndDatetime.getTime()}`;
+    try {
+      const job = await this.queue.getJob(jobId);
+      if (job) {
+        await job.remove();
+        logger.info(`Cancelled shift thank-you jobId=${jobId}`);
+      }
+    } catch (err) {
+      logger.warn(`Failed to cancel shift thank-you jobId=${jobId}:`, err);
+    }
   }
 
   /** Cancel a pending shift reminder. */

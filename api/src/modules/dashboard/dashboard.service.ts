@@ -10,7 +10,10 @@ import { isServiceOnline } from '../../utils/health-check';
 import { listmonkClient } from '../../services/listmonk.client';
 import { gancioClient } from '../../services/gancio.client';
 import { rocketchatClient } from '../../services/rocketchat.client';
+import { giteaClient } from '../../services/gitea.client';
+import { vaultwardenClient } from '../../services/vaultwarden.client';
 import { emailService } from '../../services/email.service';
+import { redis } from '../../config/redis';
 import { logger } from '../../utils/logger';
 
 // --- Types ---
@@ -75,6 +78,9 @@ export interface DashboardSummary {
   campaignModeration: {
     pendingReview: number;
   };
+  docsComments: {
+    pending: number;
+  };
 }
 
 export interface SystemInfo {
@@ -134,21 +140,41 @@ export interface WeatherData {
 // --- Container definitions ---
 
 const CONTAINERS: { name: string; label: string }[] = [
+  // Core
   { name: 'changemaker-v2-api', label: 'API' },
   { name: 'changemaker-media-api', label: 'Media API' },
   { name: 'changemaker-v2-admin', label: 'Admin' },
   { name: 'changemaker-v2-postgres', label: 'PostgreSQL' },
   { name: 'redis-changemaker', label: 'Redis' },
   { name: 'changemaker-v2-nginx', label: 'Nginx' },
+  // Services
   { name: 'changemaker-v2-nocodb', label: 'NocoDB' },
   { name: 'listmonk-app', label: 'Listmonk' },
+  { name: 'listmonk-db', label: 'Listmonk DB' },
   { name: 'n8n-changemaker', label: 'n8n' },
+  { name: 'homepage-changemaker', label: 'Homepage' },
   { name: 'gitea-changemaker', label: 'Gitea' },
+  { name: 'gitea-mysql', label: 'Gitea MySQL' },
   { name: 'mailhog-changemaker', label: 'MailHog' },
   { name: 'mini-qr', label: 'Mini QR' },
+  { name: 'excalidraw-changemaker', label: 'Excalidraw' },
   { name: 'code-server-changemaker', label: 'Code Server' },
   { name: 'mkdocs-changemaker', label: 'MkDocs' },
+  { name: 'mkdocs-site-server-changemaker', label: 'MkDocs Site' },
+  // Communication
+  { name: 'rocketchat-changemaker', label: 'Rocket.Chat' },
+  { name: 'mongodb-rocketchat', label: 'RC MongoDB' },
+  { name: 'nats-rocketchat', label: 'RC NATS' },
+  { name: 'vaultwarden-changemaker', label: 'Vaultwarden' },
+  { name: 'gancio-changemaker', label: 'Gancio' },
+  // Jitsi Meet
+  { name: 'jitsi-web-changemaker', label: 'Jitsi Web' },
+  { name: 'jitsi-prosody-changemaker', label: 'Jitsi Prosody' },
+  { name: 'jitsi-jicofo-changemaker', label: 'Jitsi Jicofo' },
+  { name: 'jitsi-jvb-changemaker', label: 'Jitsi JVB' },
+  // Infrastructure
   { name: 'newt-changemaker', label: 'Newt Tunnel' },
+  { name: 'docker-socket-proxy', label: 'Docker Proxy' },
 ];
 
 // --- WMO weather code descriptions ---
@@ -204,6 +230,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     cutsTotal,
     repsCached,
     campaignsPendingReview,
+    docsCommentsPending,
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { role: 'SUPER_ADMIN' } }),
@@ -242,6 +269,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     prisma.cut.count(),
     prisma.representative.count(),
     prisma.campaign.count({ where: { moderationStatus: 'PENDING_REVIEW' } }),
+    prisma.docsComment.count({ where: { status: 'PENDING' } }).catch(() => 0),
   ]);
 
   return {
@@ -265,6 +293,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     cuts: { total: cutsTotal },
     representatives: { totalCached: repsCached },
     campaignModeration: { pendingReview: campaignsPendingReview },
+    docsComments: { pending: docsCommentsPending },
   };
 }
 
@@ -1160,5 +1189,203 @@ export async function getChatSummary(): Promise<ChatSummaryResult> {
   } catch (err) {
     logger.debug('Failed to fetch chat summary:', err);
     return { enabled: true, messages: [], unreadChannels: 0 };
+  }
+}
+
+// --- Redis-Cached Service Dashboard Endpoints ---
+
+/**
+ * Helper: get JSON from Redis cache or fetch from source, then cache with TTL.
+ */
+async function cachedFetch<T>(
+  key: string,
+  ttlSeconds: number,
+  fetcher: () => Promise<T>,
+): Promise<T> {
+  try {
+    const cached = await redis.get(key);
+    if (cached) return JSON.parse(cached) as T;
+  } catch {
+    // Redis unavailable, fall through to live fetch
+  }
+
+  const data = await fetcher();
+
+  try {
+    await redis.set(key, JSON.stringify(data), 'EX', ttlSeconds);
+  } catch {
+    // Redis unavailable, continue without caching
+  }
+
+  return data;
+}
+
+// --- Gitea Activity ---
+
+export interface GiteaActivityResult {
+  repos: number;
+  users: number;
+  recentCommits: Array<{
+    repo: string;
+    message: string;
+    author: string;
+    date: string;
+  }>;
+}
+
+export async function getGiteaActivity(): Promise<GiteaActivityResult | { error: string }> {
+  try {
+    const available = await giteaClient.isAvailable();
+    if (!available) return { error: 'Service unavailable' };
+
+    return cachedFetch<GiteaActivityResult>('dashboard:gitea-activity', 300, async () => {
+      const [repos, users] = await Promise.all([
+        giteaClient.listRepos(50),
+        giteaClient.listAllUsers(100),
+      ]);
+
+      // Fetch recent commits from the 5 most recently updated repos
+      const recentRepos = (Array.isArray(repos) ? repos : (repos as any).data || []).slice(0, 5);
+      const commitResults = await Promise.all(
+        recentRepos.map(async (r: any) => {
+          const parts = (r.full_name || '').split('/');
+          if (parts.length < 2) return [];
+          const commits = await giteaClient.listRepoCommits(parts[0], parts[1], 3);
+          return commits.map(c => ({
+            repo: r.name || r.full_name,
+            message: (c.commit?.message || '').split('\n')[0].slice(0, 80),
+            author: c.commit?.author?.name || 'unknown',
+            date: c.commit?.author?.date || '',
+          }));
+        }),
+      );
+
+      const recentCommits = commitResults
+        .flat()
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+        .slice(0, 10);
+
+      const repoList = Array.isArray(repos) ? repos : (repos as any).data || [];
+
+      return {
+        repos: repoList.length,
+        users: users.length,
+        recentCommits,
+      };
+    });
+  } catch (err) {
+    logger.debug('Failed to fetch Gitea activity:', err);
+    return { error: 'Service unavailable' };
+  }
+}
+
+// --- Rocket.Chat Stats ---
+
+export interface RocketChatStatsResult {
+  totalUsers: number;
+  onlineUsers: number;
+  channels: number;
+  totalMessages: number;
+  topChannels: Array<{ name: string; messages: number; users: number }>;
+}
+
+export async function getRocketChatStats(): Promise<RocketChatStatsResult | { error: string }> {
+  try {
+    const online = await rocketchatClient.healthCheck();
+    if (!online) return { error: 'Service unavailable' };
+
+    return cachedFetch<RocketChatStatsResult>('dashboard:rocketchat-stats', 180, async () => {
+      const [stats, channels] = await Promise.all([
+        rocketchatClient.getStatistics(),
+        rocketchatClient.listChannels(10),
+      ]);
+
+      return {
+        totalUsers: stats?.totalUsers || 0,
+        onlineUsers: stats?.onlineUsers || 0,
+        channels: stats?.totalChannels || 0,
+        totalMessages: stats?.totalMessages || 0,
+        topChannels: channels.map(c => ({
+          name: c.name,
+          messages: c.msgs,
+          users: c.usersCount,
+        })),
+      };
+    });
+  } catch (err) {
+    logger.debug('Failed to fetch Rocket.Chat stats:', err);
+    return { error: 'Service unavailable' };
+  }
+}
+
+// --- Vaultwarden Adoption ---
+
+export interface VaultwardenAdoptionResult {
+  total: number;
+  enabled: number;
+  invited: number;
+  disabled: number;
+  adoptionRate: number;
+}
+
+export async function getVaultwardenAdoption(): Promise<VaultwardenAdoptionResult | { error: string }> {
+  try {
+    if (!vaultwardenClient.hasCredentials) return { error: 'Service unavailable' };
+
+    return cachedFetch<VaultwardenAdoptionResult>('dashboard:vaultwarden-adoption', 600, async () => {
+      const users = await vaultwardenClient.listUsers();
+      const enabled = users.filter(u => u._Status === 0).length;
+      const invited = users.filter(u => u._Status === 1).length;
+      const disabled = users.filter(u => u._Status === 2).length;
+      const total = users.length;
+      const adoptionRate = total > 0 ? Math.round((enabled / total) * 100) : 0;
+
+      return { total, enabled, invited, disabled, adoptionRate };
+    });
+  } catch (err) {
+    logger.debug('Failed to fetch Vaultwarden adoption:', err);
+    return { error: 'Service unavailable' };
+  }
+}
+
+// --- Listmonk Campaigns ---
+
+export interface ListmonkCampaignItem {
+  name: string;
+  status: string;
+  sentCount: number;
+  openRate: number;
+  clickRate: number;
+}
+
+export interface ListmonkCampaignsResult {
+  campaigns: ListmonkCampaignItem[];
+}
+
+export async function getListmonkCampaigns(): Promise<ListmonkCampaignsResult | { error: string }> {
+  try {
+    const healthy = await listmonkClient.checkHealth();
+    if (!healthy) return { error: 'Service unavailable' };
+
+    return cachedFetch<ListmonkCampaignsResult>('dashboard:listmonk-campaigns', 300, async () => {
+      const rawCampaigns = await listmonkClient.getCampaigns();
+
+      const campaigns: ListmonkCampaignItem[] = rawCampaigns.slice(0, 15).map(c => {
+        const openRate = c.sent > 0 ? Math.round((c.views / c.sent) * 100) : 0;
+        const clickRate = c.sent > 0 ? Math.round((c.clicks / c.sent) * 100) : 0;
+        return {
+          name: c.name,
+          status: c.status,
+          sentCount: c.sent,
+          openRate,
+          clickRate,
+        };
+      });
+
+      return { campaigns };
+    });
+  } catch (err) {
+    logger.debug('Failed to fetch Listmonk campaigns:', err);
+    return { error: 'Service unavailable' };
   }
 }

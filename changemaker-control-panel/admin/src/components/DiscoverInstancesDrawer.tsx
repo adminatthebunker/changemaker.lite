@@ -94,6 +94,10 @@ export default function DiscoverInstancesDrawer({ open, onClose, onImported }: P
           enableMonitoring: edits.enableMonitoring ?? inst.enableMonitoring,
           enableDevTools: edits.enableDevTools ?? inst.enableDevTools,
           enablePayments: edits.enablePayments ?? inst.enablePayments,
+          enableMeet: edits.enableMeet ?? inst.enableMeet,
+          enableSms: edits.enableSms ?? inst.enableSms,
+          enableSocial: edits.enableSocial ?? inst.enableSocial,
+          enablePeople: edits.enablePeople ?? inst.enablePeople,
         };
       });
 
@@ -228,7 +232,7 @@ export default function DiscoverInstancesDrawer({ open, onClose, onImported }: P
               label: 'Feature Flags',
               children: (
                 <Space wrap>
-                  {(['enableMedia', 'enableChat', 'enableGancio', 'enableListmonk', 'enableMonitoring', 'enableDevTools', 'enablePayments'] as const).map((flag) => (
+                  {(['enableMedia', 'enableChat', 'enableGancio', 'enableListmonk', 'enableMonitoring', 'enableDevTools', 'enablePayments', 'enableMeet', 'enableSms', 'enableSocial', 'enablePeople'] as const).map((flag) => (
                     <Space key={flag} size="small">
                       <Switch
                         size="small"

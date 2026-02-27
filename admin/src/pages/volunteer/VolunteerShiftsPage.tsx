@@ -15,18 +15,20 @@ import {
   Alert,
 } from 'antd';
 import {
-  CalendarOutlined,
+  ScheduleOutlined,
   ClockCircleOutlined,
   EnvironmentOutlined,
   TeamOutlined,
   CheckCircleOutlined,
   SendOutlined,
   PlayCircleOutlined,
+  VideoCameraOutlined,
 } from '@ant-design/icons';
 import { Link, useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { api } from '@/lib/api';
 import { useCanvassStore } from '@/stores/canvass.store';
+import FriendsAttendingBadge from '@/components/social/FriendsAttendingBadge';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -42,6 +44,7 @@ interface VolunteerShift {
   currentVolunteers: number;
   status: 'OPEN' | 'FULL' | 'CANCELLED';
   isSignedUp: boolean;
+  meeting?: { id: string; slug: string; isActive: boolean } | null;
 }
 
 interface MySignup {
@@ -60,6 +63,7 @@ interface MySignup {
     maxVolunteers: number;
     currentVolunteers: number;
     status: string;
+    meeting?: { id: string; slug: string; isActive: boolean } | null;
   };
 }
 
@@ -115,7 +119,7 @@ export default function VolunteerShiftsPage() {
         <div>
           <Text>Sign up for <Text strong>{shift.title}</Text>?</Text>
           <div style={{ marginTop: 8, padding: '8px 12px', background: 'rgba(255,255,255,0.04)', borderRadius: 6 }}>
-            <div><CalendarOutlined style={{ marginRight: 6 }} />{dayjs(shift.date).format('dddd, MMMM D, YYYY')}</div>
+            <div><ScheduleOutlined style={{ marginRight: 6 }} />{dayjs(shift.date).format('dddd, MMMM D, YYYY')}</div>
             <div><ClockCircleOutlined style={{ marginRight: 6 }} />{shift.startTime} — {shift.endTime}</div>
             {shift.location && <div><EnvironmentOutlined style={{ marginRight: 6 }} />{shift.location}</div>}
           </div>
@@ -179,7 +183,7 @@ export default function VolunteerShiftsPage() {
             <Title level={5} style={{ margin: '0 0 8px 0' }}>{shift.title}</Title>
             <div style={{ marginBottom: 12 }}>
               <div style={{ marginBottom: 4 }}>
-                <CalendarOutlined style={{ marginRight: 8, color: token.colorPrimary }} />
+                <ScheduleOutlined style={{ marginRight: 8, color: token.colorPrimary }} />
                 <Text>{dayjs(shift.date).format('ddd, MMM D, YYYY')}</Text>
               </div>
               <div style={{ marginBottom: 4 }}>
@@ -207,9 +211,23 @@ export default function VolunteerShiftsPage() {
               <Text type="secondary" style={{ fontSize: 12 }}>
                 {isFull ? 'No spots available' : `${spotsLeft} spot${spotsLeft !== 1 ? 's' : ''} remaining`}
               </Text>
+              <FriendsAttendingBadge shiftId={shift.id} />
             </div>
           </div>
 
+          {shift.meeting?.isActive && (
+            <Button
+              type="default"
+              block
+              icon={<VideoCameraOutlined />}
+              href={`/meet/${shift.meeting.slug}`}
+              target="_blank"
+              style={{ marginBottom: 8 }}
+              size="small"
+            >
+              Join Briefing
+            </Button>
+          )}
           {shift.isSignedUp ? (
             <div>
               <Button type="primary" block icon={<CheckCircleOutlined />} style={{ marginBottom: 8 }}>
@@ -251,7 +269,7 @@ export default function VolunteerShiftsPage() {
             <Title level={5} style={{ margin: '0 0 8px 0' }}>{shift.title}</Title>
             <div style={{ marginBottom: 12 }}>
               <div style={{ marginBottom: 4 }}>
-                <CalendarOutlined style={{ marginRight: 8, color: token.colorPrimary }} />
+                <ScheduleOutlined style={{ marginRight: 8, color: token.colorPrimary }} />
                 <Text>{dayjs(shift.date).format('ddd, MMM D, YYYY')}</Text>
               </div>
               <div style={{ marginBottom: 4 }}>
@@ -271,6 +289,19 @@ export default function VolunteerShiftsPage() {
               </Paragraph>
             )}
           </div>
+          {shift.meeting?.isActive && (
+            <Button
+              type="default"
+              block
+              icon={<VideoCameraOutlined />}
+              href={`/meet/${shift.meeting.slug}`}
+              target="_blank"
+              style={{ marginBottom: 8 }}
+              size="small"
+            >
+              Join Briefing
+            </Button>
+          )}
           <Button
             type="text"
             danger

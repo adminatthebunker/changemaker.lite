@@ -9,6 +9,7 @@ import ChatBar from '@/components/media/chatbar/ChatBar';
 import { useChatNotifications } from '@/hooks/useChatNotifications';
 import { useSettingsStore } from '@/stores/settings.store';
 import { hexToRgba } from '@/utils/color';
+import PublicNavBar from '@/components/PublicNavBar';
 
 const { useBreakpoint } = Grid;
 
@@ -79,6 +80,8 @@ export default function MediaPublicLayout() {
     >
       <ChatBarProvider>
         <Layout style={{ minHeight: '100vh', background: colorBgBase }}>
+          <PublicNavBar activePath="/gallery" />
+
           {/* Desktop: Show sidebar, Mobile: Hide */}
           {!isMobile && <MediaSidebar />}
 
@@ -86,7 +89,7 @@ export default function MediaPublicLayout() {
           <main
             style={{
               marginLeft: mainContentMarginLeft,
-              minHeight: '100vh',
+              minHeight: 'calc(100vh - 56px)',
               overflowY: 'auto',
               paddingBottom: 'calc(48px + env(safe-area-inset-bottom, 0px))', // Space for bottom search bar + iOS safe area
               transition: 'margin-left 0.3s ease',

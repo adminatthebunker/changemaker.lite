@@ -8,6 +8,7 @@ import { geocodingService } from '../geocoding/geocoding.service';
 import { logger } from '../../../utils/logger';
 import { recordLocationQuery } from '../../../utils/metrics';
 import { isPointInPolygon, parseGeoJsonPolygon } from '../../../utils/spatial';
+import { mapSettingsService } from '../settings/settings.service';
 import type { CreateLocationInput, UpdateLocationInput, ListLocationsInput, BulkImportInput } from './locations.schemas';
 
 // Statistics Canada Lambert Conformal Conic projection (EPSG:3347) → WGS84 (EPSG:4326)
@@ -313,7 +314,7 @@ export const locationsService = {
     return location;
   },
 
-  async create(data: CreateLocationInput, userId: string) {
+  async create(data: CreateLocationInput, userId: string | null) {
     // Split data into Location (building) and Address (unit) fields
     const locationData: Prisma.LocationUncheckedCreateInput = {
       address: data.address,
@@ -769,6 +770,23 @@ export const locationsService = {
       },
       take: 5000, // Safety limit
     });
+
+    // Server-side enforcement: strip sensitive fields based on map visibility settings
+    const mapSettings = await mapSettingsService.get();
+
+    if (!mapSettings.publicShowSupportLevels || !mapSettings.publicShowSignInfo) {
+      for (const loc of locations) {
+        for (const addr of loc.addresses) {
+          if (!mapSettings.publicShowSupportLevels) {
+            (addr as any).supportLevel = null;
+          }
+          if (!mapSettings.publicShowSignInfo) {
+            (addr as any).sign = false;
+            (addr as any).signSize = null;
+          }
+        }
+      }
+    }
 
     const durationSeconds = (Date.now() - startTime) / 1000;
     recordLocationQuery('public', !!bounds, locations.length, durationSeconds);

@@ -37,15 +37,16 @@ server {
     }
 }
 
-# Grafana
+# Grafana — allows iframe embedding from admin (app.${DOMAIN})
 server {
     listen 80;
     server_name grafana.${DOMAIN};
-    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Content-Security-Policy "frame-ancestors 'self' app.${DOMAIN}" always;
 
     location / {
         set $upstream_grafana http://grafana-changemaker:3000;
         proxy_pass $upstream_grafana;
+        proxy_hide_header X-Frame-Options;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -242,6 +243,26 @@ server {
     }
 }
 
+# Jitsi Meet (video conferencing) — allows iframe embedding from admin (app.${DOMAIN})
+server {
+    listen 80;
+    server_name meet.${DOMAIN};
+    add_header Content-Security-Policy "frame-ancestors 'self' app.${DOMAIN}" always;
+
+    location / {
+        set $upstream_jitsi http://jitsi-web-changemaker:80;
+        proxy_pass $upstream_jitsi;
+        proxy_hide_header X-Frame-Options;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_http_version 1.1;
+    }
+}
+
 # --- Embed proxy ports (for iframe embedding without DNS/subdomain) ---
 # These listen on dedicated ports so the admin GUI can iframe services via
 # localhost:PORT, bypassing X-Frame-Options without needing *.localhost DNS.
@@ -347,6 +368,55 @@ server {
     listen 80;
     server_name app.${DOMAIN};
     add_header X-Frame-Options "SAMEORIGIN" always;
+
+    # Social media bot detection for OG meta tags
+    set $is_bot 0;
+    if ($http_user_agent ~* "(Twitterbot|facebookexternalhit|LinkedInBot|Slackbot|TelegramBot|WhatsApp|Discordbot|Googlebot|bingbot|Pinterest)") {
+        set $is_bot 1;
+    }
+
+    # Bot-specific rewrites for rich social previews
+    location ~ ^/campaign/([^/]+)$ {
+        if ($is_bot) {
+            rewrite ^/campaign/(.+)$ /api/og/campaign/$1 last;
+        }
+        set $upstream_admin http://changemaker-v2-admin:3000;
+        proxy_pass $upstream_admin;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+
+    location ~ ^/p/([^/]+)$ {
+        if ($is_bot) {
+            rewrite ^/p/(.+)$ /api/og/page/$1 last;
+        }
+        set $upstream_admin http://changemaker-v2-admin:3000;
+        proxy_pass $upstream_admin;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+
+    location ~ ^/gallery/watch/([^/]+)$ {
+        if ($is_bot) {
+            rewrite ^/gallery/watch/(.+)$ /api/og/gallery/$1 last;
+        }
+        set $upstream_admin http://changemaker-v2-admin:3000;
+        proxy_pass $upstream_admin;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
 
     location / {
         set $upstream_admin http://changemaker-v2-admin:3000;
@@ -502,6 +572,56 @@ server {
     location / {
         set $upstream_gancio http://gancio-changemaker:13120;
         proxy_pass $upstream_gancio;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Content-Security-Policy;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+# Jitsi Meet embed proxy (port 8893)
+server {
+    listen 8893;
+    location / {
+        set $upstream_jitsi http://jitsi-web-changemaker:80;
+        proxy_pass $upstream_jitsi;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Content-Security-Policy;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_http_version 1.1;
+    }
+}
+
+# Grafana embed proxy (port 8894)
+server {
+    listen 8894;
+    location / {
+        set $upstream_grafana http://grafana-changemaker:3000;
+        proxy_pass $upstream_grafana;
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Content-Security-Policy;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+}
+
+# Alertmanager embed proxy (port 8895)
+server {
+    listen 8895;
+    location / {
+        set $upstream_alertmanager http://alertmanager-changemaker:9093;
+        proxy_pass $upstream_alertmanager;
         proxy_hide_header X-Frame-Options;
         proxy_hide_header Content-Security-Policy;
         proxy_set_header Host $host;

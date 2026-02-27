@@ -31,6 +31,10 @@ interface RegisterData {
   enableMonitoring: boolean;
   enableDevTools: boolean;
   enablePayments: boolean;
+  enableMeet: boolean;
+  enableSms: boolean;
+  enableSocial: boolean;
+  enablePeople: boolean;
   notes: string;
 }
 
@@ -49,6 +53,10 @@ const defaultData: RegisterData = {
   enableMonitoring: false,
   enableDevTools: false,
   enablePayments: false,
+  enableMeet: false,
+  enableSms: false,
+  enableSocial: false,
+  enablePeople: false,
   notes: '',
 };
 
@@ -273,6 +281,22 @@ export default function RegisterInstancePage() {
             <Space>
               <Switch checked={data.enablePayments} onChange={(v) => update({ enablePayments: v })} />
               <span>Payments (Vaultwarden)</span>
+            </Space>
+            <Space>
+              <Switch checked={data.enableMeet} onChange={(v) => update({ enableMeet: v })} />
+              <span>Video Conferencing (Jitsi Meet)</span>
+            </Space>
+            <Space>
+              <Switch checked={data.enableSms} onChange={(v) => update({ enableSms: v })} />
+              <span>SMS Campaigns</span>
+            </Space>
+            <Space>
+              <Switch checked={data.enableSocial} onChange={(v) => update({ enableSocial: v })} />
+              <span>Social Connections</span>
+            </Space>
+            <Space>
+              <Switch checked={data.enablePeople} onChange={(v) => update({ enablePeople: v })} />
+              <span>People CRM</span>
             </Space>
           </Space>
         </Card>

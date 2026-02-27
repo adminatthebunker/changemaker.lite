@@ -17,6 +17,10 @@ import {
   getRecentComments,
   getUpcomingShifts,
   getRecentSignups,
+  getGiteaActivity,
+  getRocketChatStats,
+  getVaultwardenAdoption,
+  getListmonkCampaigns,
 } from './dashboard.service';
 
 const router = Router();
@@ -207,6 +211,46 @@ router.get('/recent-comments', async (_req: Request, res: Response, next: NextFu
   try {
     const result = await getRecentComments();
     res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/dashboard/gitea-activity — Gitea repos, users, recent commits (SUPER_ADMIN only)
+router.get('/gitea-activity', requireRole('SUPER_ADMIN'), async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const data = await getGiteaActivity();
+    res.json(data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/dashboard/rocketchat-stats — RC users, channels, messages (SUPER_ADMIN only)
+router.get('/rocketchat-stats', requireRole('SUPER_ADMIN'), async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const data = await getRocketChatStats();
+    res.json(data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/dashboard/vaultwarden-adoption — VW user adoption stats (SUPER_ADMIN only)
+router.get('/vaultwarden-adoption', requireRole('SUPER_ADMIN'), async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const data = await getVaultwardenAdoption();
+    res.json(data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/dashboard/listmonk-campaigns — Listmonk campaign performance (SUPER_ADMIN only)
+router.get('/listmonk-campaigns', requireRole('SUPER_ADMIN'), async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const data = await getListmonkCampaigns();
+    res.json(data);
   } catch (err) {
     next(err);
   }

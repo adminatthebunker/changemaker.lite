@@ -9,6 +9,7 @@ import { siteSettingsService } from '../settings/settings.service';
 import { verificationTokenService } from '../../services/verification-token.service';
 import { emailService } from '../../services/email.service';
 import { getPrimaryRole } from '../../utils/roles';
+import { logger } from '../../utils/logger';
 import type { RegisterInput } from './auth.schemas';
 
 interface TokenPayload {
@@ -75,6 +76,24 @@ export const authService = {
       data: { lastLoginAt: new Date() },
     });
 
+    // Fire-and-forget: log USER_LOGIN activity on linked Contact
+    prisma.contact.findFirst({
+      where: { userId: user.id, mergedIntoId: null },
+    }).then(async (contact) => {
+      if (contact) {
+        await prisma.contactActivity.create({
+          data: {
+            contactId: contact.id,
+            type: 'USER_LOGIN',
+            title: 'User logged in',
+            description: `Login from ${user.email}`,
+          },
+        });
+      }
+    }).catch(err => {
+      logger.warn('Login activity logging failed:', err);
+    });
+
     const tokens = await this.generateTokenPair(user);
     const { password: _, ...userWithoutPassword } = user;
 
@@ -111,6 +130,36 @@ export const authService = {
         emailVerified: !requireVerification,
         createdVia: 'SELF_REGISTRATION',
       },
+    });
+
+    // Fire-and-forget: auto-link or create Contact if People feature is enabled
+    siteSettingsService.get().then(async (s) => {
+      if (!s.enablePeople) return;
+      // Check for existing Contact with matching email → link
+      const existingContact = await prisma.contact.findFirst({
+        where: { email: { equals: data.email, mode: 'insensitive' }, userId: null, mergedIntoId: null },
+      });
+      if (existingContact) {
+        await prisma.contact.update({ where: { id: existingContact.id }, data: { userId: user.id } });
+        logger.info(`Auto-linked contact ${existingContact.id} to registered user ${user.id}`);
+      } else {
+        // Create new Contact linked to the user
+        await prisma.contact.create({
+          data: {
+            displayName: data.name || data.email,
+            firstName: data.name?.split(' ')[0] || null,
+            lastName: data.name?.split(' ').slice(1).join(' ') || null,
+            email: data.email,
+            phone: data.phone || null,
+            primarySource: 'USER',
+            userId: user.id,
+            tags: [],
+          },
+        });
+        logger.info(`Auto-created contact for registered user ${user.id}`);
+      }
+    }).catch(err => {
+      logger.warn('Contact auto-creation on register failed:', err);
     });
 
     // If verification required, send email and don't issue tokens

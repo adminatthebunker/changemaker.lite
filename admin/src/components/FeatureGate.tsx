@@ -15,10 +15,14 @@ const FEATURE_LABELS: Record<string, string> = {
   enableMediaFeatures: 'Media Library',
   enablePayments: 'Payments',
   enableGalleryAds: 'Gallery Ads',
+  enablePeople: 'People CRM',
+  enableEvents: 'Events',
+  enableSocial: 'Social Connections',
+  enableMeet: 'Video Meetings',
 };
 
 interface FeatureGateProps {
-  feature: keyof Pick<SiteSettings, 'enableInfluence' | 'enableMap' | 'enableLandingPages' | 'enableNewsletter' | 'enableMediaFeatures' | 'enablePayments' | 'enableGalleryAds'>;
+  feature: keyof Pick<SiteSettings, 'enableInfluence' | 'enableMap' | 'enableLandingPages' | 'enableNewsletter' | 'enableMediaFeatures' | 'enablePayments' | 'enableGalleryAds' | 'enablePeople' | 'enableEvents' | 'enableSocial' | 'enableMeet'>;
   children: ReactNode;
 }
 

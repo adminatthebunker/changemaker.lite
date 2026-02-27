@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Table,
   Tag,
@@ -271,16 +271,10 @@ export default function ResponsesPage() {
 
   const { setPageHeader } = useOutletContext<AppOutletContext>();
 
-  const headerActions = useMemo(() => (
-    <Button icon={<ReloadOutlined />} onClick={() => fetchResponses(pagination.page)}>
-      Refresh
-    </Button>
-  ), [fetchResponses, pagination.page]);
-
   useEffect(() => {
-    setPageHeader({ title: 'Responses', actions: headerActions });
+    setPageHeader({ title: 'Responses' });
     return () => setPageHeader(null);
-  }, [setPageHeader, headerActions]);
+  }, [setPageHeader]);
 
   return (
     <>
@@ -320,6 +314,11 @@ export default function ResponsesPage() {
               (option?.label as string)?.toLowerCase().includes(input.toLowerCase())
             }
           />
+        </Col>
+        <Col>
+          <Button icon={<ReloadOutlined />} onClick={() => fetchResponses(pagination.page)}>
+            Refresh
+          </Button>
         </Col>
       </Row>
 

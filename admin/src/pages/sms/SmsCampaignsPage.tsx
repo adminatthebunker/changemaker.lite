@@ -1,0 +1,234 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Table, Button, Modal, Form, Input, Select, InputNumber, Space, Tag, Progress, App, Typography, Popconfirm } from 'antd';
+import { PlusOutlined, PlayCircleOutlined, PauseCircleOutlined, CaretRightOutlined, DeleteOutlined } from '@ant-design/icons';
+import type { ColumnsType } from 'antd/es/table';
+import { api } from '@/lib/api';
+import type { SmsCampaign, SmsContactList, SmsPaginatedResponse } from '@/types/sms';
+import type { AppOutletContext } from '@/types/api';
+import { useOutletContext } from 'react-router-dom';
+
+const { TextArea } = Input;
+const { Text } = Typography;
+
+const STATUS_COLORS: Record<string, string> = {
+  DRAFT: 'default',
+  RUNNING: 'processing',
+  PAUSED: 'warning',
+  COMPLETED: 'success',
+  FAILED: 'error',
+};
+
+export default function SmsCampaignsPage() {
+  const { setPageHeader } = useOutletContext<AppOutletContext>();
+  const { message } = App.useApp();
+
+  const [campaigns, setCampaigns] = useState<SmsCampaign[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [contactLists, setContactLists] = useState<SmsContactList[]>([]);
+  const [createForm] = Form.useForm();
+
+  useEffect(() => {
+    setPageHeader({ title: 'SMS Campaigns', subtitle: 'Create and manage SMS campaigns' });
+  }, [setPageHeader]);
+
+  const fetchCampaigns = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data } = await api.get<SmsPaginatedResponse<SmsCampaign>>('/sms/campaigns', { params: { page, limit: 50 } });
+      setCampaigns(data.items);
+      setTotal(data.total);
+    } finally {
+      setLoading(false);
+    }
+  }, [page]);
+
+  const fetchContactLists = useCallback(async () => {
+    try {
+      const { data } = await api.get<SmsPaginatedResponse<SmsContactList>>('/sms/contacts', { params: { limit: 100 } });
+      setContactLists(data.items);
+    } catch { /* ignore */ }
+  }, []);
+
+  useEffect(() => { fetchCampaigns(); }, [fetchCampaigns]);
+
+  // Auto-refresh active campaigns
+  useEffect(() => {
+    const hasActive = campaigns.some((c) => c.status === 'RUNNING');
+    if (!hasActive) return;
+    const interval = setInterval(fetchCampaigns, 5000);
+    return () => clearInterval(interval);
+  }, [campaigns, fetchCampaigns]);
+
+  const handleCreate = async (values: { name: string; messageTemplate: string; contactListId: string; delayBetweenMs: number }) => {
+    try {
+      await api.post('/sms/campaigns', values);
+      message.success('Campaign created');
+      setCreateOpen(false);
+      createForm.resetFields();
+      fetchCampaigns();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Create failed';
+      message.error(msg);
+    }
+  };
+
+  const handleStart = async (id: string) => {
+    try {
+      const { data } = await api.post(`/sms/campaigns/${id}/start`);
+      message.success(`Campaign started — ${data.enqueued} messages queued`);
+      fetchCampaigns();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Start failed';
+      message.error(msg);
+    }
+  };
+
+  const handlePause = async (id: string) => {
+    try {
+      await api.post(`/sms/campaigns/${id}/pause`);
+      message.success('Campaign paused');
+      fetchCampaigns();
+    } catch { message.error('Pause failed'); }
+  };
+
+  const handleResume = async (id: string) => {
+    try {
+      const { data } = await api.post(`/sms/campaigns/${id}/resume`);
+      message.success(`Campaign resumed — ${data.enqueued} messages re-queued`);
+      fetchCampaigns();
+    } catch { message.error('Resume failed'); }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await api.delete(`/sms/campaigns/${id}`);
+      message.success('Campaign deleted');
+      fetchCampaigns();
+    } catch { message.error('Delete failed — only DRAFT campaigns can be deleted'); }
+  };
+
+  const columns: ColumnsType<SmsCampaign> = [
+    { title: 'Name', dataIndex: 'name', ellipsis: true },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      width: 110,
+      render: (status) => <Tag color={STATUS_COLORS[status] || 'default'}>{status}</Tag>,
+    },
+    {
+      title: 'Progress',
+      width: 200,
+      render: (_, record) => {
+        const pct = record.totalRecipients > 0 ? Math.round(((record.totalSent + record.totalFailed) / record.totalRecipients) * 100) : 0;
+        return (
+          <Space direction="vertical" size={0} style={{ width: '100%' }}>
+            <Progress percent={pct} size="small" status={record.totalFailed > 0 ? 'exception' : undefined} />
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              {record.totalSent} sent / {record.totalFailed} failed / {record.totalRecipients} total
+            </Text>
+          </Space>
+        );
+      },
+    },
+    {
+      title: 'Responses',
+      dataIndex: 'totalResponded',
+      width: 100,
+      render: (v, record) => {
+        const rate = record.totalSent > 0 ? ((v / record.totalSent) * 100).toFixed(1) : '0';
+        return <Text>{v} ({rate}%)</Text>;
+      },
+    },
+    {
+      title: 'Contact List',
+      width: 150,
+      render: (_, record) => record.contactList?.name || <Text type="secondary">-</Text>,
+    },
+    {
+      title: 'Created',
+      dataIndex: 'createdAt',
+      width: 100,
+      render: (d) => new Date(d).toLocaleDateString(),
+    },
+    {
+      title: 'Actions',
+      width: 160,
+      render: (_, record) => (
+        <Space>
+          {record.status === 'DRAFT' && (
+            <Popconfirm title="Start this campaign?" onConfirm={() => handleStart(record.id)}>
+              <Button size="small" type="primary" icon={<PlayCircleOutlined />}>Start</Button>
+            </Popconfirm>
+          )}
+          {record.status === 'RUNNING' && (
+            <Button size="small" icon={<PauseCircleOutlined />} onClick={() => handlePause(record.id)}>Pause</Button>
+          )}
+          {record.status === 'PAUSED' && (
+            <Button size="small" icon={<CaretRightOutlined />} onClick={() => handleResume(record.id)}>Resume</Button>
+          )}
+          {record.status === 'DRAFT' && (
+            <Popconfirm title="Delete campaign?" onConfirm={() => handleDelete(record.id)}>
+              <Button size="small" danger icon={<DeleteOutlined />} />
+            </Popconfirm>
+          )}
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <Space style={{ marginBottom: 16 }}>
+        <Button
+          type="primary"
+          icon={<PlusOutlined />}
+          onClick={() => { setCreateOpen(true); fetchContactLists(); }}
+        >
+          New Campaign
+        </Button>
+      </Space>
+
+      <Table
+        rowKey="id"
+        columns={columns}
+        dataSource={campaigns}
+        loading={loading}
+        pagination={{ current: page, total, pageSize: 50, onChange: setPage }}
+        size="middle"
+      />
+
+      {/* Create Campaign Modal */}
+      <Modal
+        title="New SMS Campaign"
+        open={createOpen}
+        onCancel={() => setCreateOpen(false)}
+        onOk={() => createForm.submit()}
+        width={600}
+      >
+        <Form form={createForm} layout="vertical" onFinish={handleCreate} initialValues={{ delayBetweenMs: 3000 }}>
+          <Form.Item name="name" label="Campaign Name" rules={[{ required: true }]}>
+            <Input placeholder="e.g. Ward 6 Outreach" />
+          </Form.Item>
+          <Form.Item name="contactListId" label="Contact List" rules={[{ required: true }]}>
+            <Select
+              placeholder="Select a contact list"
+              options={contactLists.map((l) => ({
+                value: l.id,
+                label: `${l.name} (${l.totalContacts} contacts)`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item name="messageTemplate" label="Message Template" rules={[{ required: true }]} extra="Use {name}, {phone} for substitution">
+            <TextArea rows={4} maxLength={1600} showCount placeholder="Hi {name}, ..." />
+          </Form.Item>
+          <Form.Item name="delayBetweenMs" label="Delay Between Messages (ms)">
+            <InputNumber min={1000} max={60000} step={500} style={{ width: '100%' }} />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </>
+  );
+}

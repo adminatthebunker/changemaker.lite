@@ -25,6 +25,21 @@ router.get(
   }
 );
 
+// GET /api/gallery-ads/admin/analytics/aggregate — aggregate analytics across all ads
+router.get(
+  '/analytics/aggregate',
+  validate(adAnalyticsQuerySchema, 'query'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { days } = req.query as any;
+      const analytics = await galleryAdsService.getAggregateAnalytics(days);
+      res.json(analytics);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 // GET /api/gallery-ads/admin/:id/analytics — per-ad time-series analytics
 router.get(
   '/:id/analytics',

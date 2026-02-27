@@ -1,7 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { prisma } from '../../config/database';
 import { galleryAdsService } from './gallery-ads.service';
-import { trackAdSchema } from './gallery-ads.schemas';
+import { trackAdSchema, publicAdsQuerySchema } from './gallery-ads.schemas';
 import { validate } from '../../middleware/validate';
 import { optionalAuth } from '../../middleware/auth.middleware';
 import { adTrackingRateLimit } from '../../middleware/rate-limit';
@@ -25,9 +25,13 @@ router.get('/', optionalAuth, async (req: Request, res: Response, next: NextFunc
       hasActiveSubscription = !!sub;
     }
 
+    const query = publicAdsQuerySchema.safeParse(req.query);
+    const placement = query.success ? query.data.placement : undefined;
+
     const ads = await galleryAdsService.getActiveAds({
       isAuthenticated,
       hasActiveSubscription,
+      placement,
     });
 
     res.json(ads);

@@ -90,9 +90,33 @@ export default function ServiceHealthGrid({
       title: 'Ports',
       dataIndex: 'ports',
       key: 'ports',
-      render: (ports: string) => (
-        <span style={{ fontSize: 11, fontFamily: 'monospace' }}>{ports || '-'}</span>
-      ),
+      render: (ports: string) => {
+        if (!ports) return <span style={{ fontSize: 11, fontFamily: 'monospace' }}>-</span>;
+        // Extract host ports from mappings like "0.0.0.0:13000->3000/tcp, [::]:13000->3000/tcp"
+        // and render as clickable localhost links
+        const hostPorts = new Set<number>();
+        for (const match of ports.matchAll(/0\.0\.0\.0:(\d+)->/g)) {
+          hostPorts.add(parseInt(match[1], 10));
+        }
+        if (hostPorts.size === 0) {
+          return <span style={{ fontSize: 11, fontFamily: 'monospace' }}>{ports}</span>;
+        }
+        return (
+          <Space size={4} wrap>
+            {[...hostPorts].sort((a, b) => a - b).map((port) => (
+              <a
+                key={port}
+                href={`http://localhost:${port}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ fontSize: 11, fontFamily: 'monospace' }}
+              >
+                :{port}
+              </a>
+            ))}
+          </Space>
+        );
+      },
     },
     {
       title: 'Actions',

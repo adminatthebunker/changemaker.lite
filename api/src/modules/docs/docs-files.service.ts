@@ -281,6 +281,41 @@ async function invalidateTreeCache(): Promise<void> {
   }
 }
 
+/**
+ * Flatten a FileNode tree into file-only entries, then filter by
+ * case-insensitive query match on name or path.  Name matches score
+ * higher so they sort first.
+ */
+async function searchFiles(
+  query: string,
+  limit = 5,
+): Promise<{ name: string; path: string }[]> {
+  const tree = await listTree();
+  const q = query.toLowerCase();
+
+  const matches: { name: string; path: string; score: number }[] = [];
+
+  function walk(nodes: FileNode[]) {
+    for (const node of nodes) {
+      if (node.isDirectory) {
+        if (node.children) walk(node.children);
+      } else {
+        const nameLower = node.name.toLowerCase();
+        const pathLower = node.path.toLowerCase();
+        if (nameLower.includes(q)) {
+          matches.push({ name: node.name, path: node.path, score: 2 });
+        } else if (pathLower.includes(q)) {
+          matches.push({ name: node.name, path: node.path, score: 1 });
+        }
+      }
+    }
+  }
+
+  walk(tree);
+  matches.sort((a, b) => b.score - a.score);
+  return matches.slice(0, limit).map(({ name, path }) => ({ name, path }));
+}
+
 export const docsFilesService = {
   listTree,
   readFileContent,
@@ -292,4 +327,5 @@ export const docsFilesService = {
   safeResolve,
   isEditableFile,
   invalidateTreeCache,
+  searchFiles,
 };

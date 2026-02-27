@@ -30,6 +30,7 @@ import AddLocationDrawer from '@/components/canvass/AddLocationDrawer';
 import CutOverlays from '@/components/map/CutOverlays';
 import DynamicTileLayer from '@/components/map/DynamicTileLayer';
 import NorthCompass from '@/components/map/NorthCompass';
+import FriendsOnMap from '@/components/social/FriendsOnMap';
 import VolunteerFooterNav from '@/components/VolunteerFooterNav';
 import BottomControlPanel from '@/components/canvass/BottomControlPanel';
 import { getPersistedTileLayer, persistTileLayer, getTileConfig } from '@/components/map/tileLayers';
@@ -487,6 +488,9 @@ export default function VolunteerMapPage() {
               onPositionChange={handleGpsPositionChange}
             />
           </MapContainer>
+
+          {/* Friends currently canvassing overlay */}
+          <FriendsOnMap />
 
           {/* Persistent crosshair at map center — tap center dot to add location */}
           <MapCrosshair onClick={handleAddAtCenter} />

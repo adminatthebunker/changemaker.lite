@@ -10,6 +10,8 @@ import { DonationWidget } from '@/components/payments/DonationWidget';
 import { PricingWidget } from '@/components/payments/PricingWidget';
 import { ProductWidget } from '@/components/payments/ProductWidget';
 import { CampaignFormWidget } from '@/components/influence/CampaignFormWidget';
+import GalleryAdCard from '@/components/media/GalleryAdCard';
+import type { GalleryAd } from '@/types/gallery-ads';
 
 export default function PublicLandingPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -20,6 +22,7 @@ export default function PublicLandingPage() {
   const videoRootsRef = useRef<Array<ReturnType<typeof createRoot>>>([]);
   const paymentRootsRef = useRef<Array<ReturnType<typeof createRoot>>>([]);
   const campaignFormRootsRef = useRef<Array<ReturnType<typeof createRoot>>>([]);
+  const adRootsRef = useRef<Array<ReturnType<typeof createRoot>>>([]);
 
   // Track page view
   useEffect(() => {
@@ -254,11 +257,77 @@ export default function PublicLandingPage() {
       });
     };
 
+    // Hydrate ad blocks (specific ad by ID + dynamic ad slot)
+    const hydrateAdBlocks = async () => {
+      const container = contentRef.current;
+      if (!container) return;
+
+      // Clean up previous roots
+      adRootsRef.current.forEach((root) => {
+        try { root.unmount(); } catch (err) { console.error('Failed to unmount ad root:', err); }
+      });
+      adRootsRef.current = [];
+
+      // Hydrate specific ads (by ID)
+      const specificBlocks = container.querySelectorAll('.ad-specific-block');
+      for (const blockEl of Array.from(specificBlocks)) {
+        const adIdStr = blockEl.getAttribute('data-ad-id');
+        if (!adIdStr || adIdStr === '0') continue;
+
+        try {
+          const res = await axios.get<GalleryAd[]>('/api/gallery-ads');
+          const ad = res.data.find((a: GalleryAd) => a.id === parseInt(adIdStr, 10));
+          if (!ad) continue;
+
+          const el = document.createElement('div');
+          blockEl.innerHTML = '';
+          blockEl.appendChild(el);
+
+          const root = createRoot(el);
+          adRootsRef.current.push(root);
+          root.render(<GalleryAdCard ad={ad} />);
+        } catch {
+          // Silent fail
+        }
+      }
+
+      // Hydrate dynamic ad slots
+      const slotBlocks = container.querySelectorAll('.ad-slot-block');
+      if (slotBlocks.length === 0) return;
+
+      try {
+        const { data: allAds } = await axios.get<GalleryAd[]>('/api/gallery-ads', {
+          params: { placement: 'landing_page' },
+        });
+        if (allAds.length === 0) return;
+
+        let adIndex = 0;
+        for (const blockEl of Array.from(slotBlocks)) {
+          const variant = blockEl.getAttribute('data-variant') || 'standard';
+          // Pick an ad matching the variant, or fall back to any
+          const matchingAd = allAds.find((a) => a.variant === variant) || allAds[adIndex % allAds.length];
+          adIndex++;
+          if (!matchingAd) continue;
+
+          const el = document.createElement('div');
+          blockEl.innerHTML = '';
+          blockEl.appendChild(el);
+
+          const root = createRoot(el);
+          adRootsRef.current.push(root);
+          root.render(<GalleryAdCard ad={matchingAd} />);
+        }
+      } catch {
+        // Silent fail
+      }
+    };
+
     // Hydrate after DOM is ready
     setTimeout(hydrateVideoBlocks, 100);
     setTimeout(hydrateVideoCards, 200);
     setTimeout(hydratePaymentBlocks, 150);
     setTimeout(hydrateCampaignFormBlocks, 175);
+    setTimeout(hydrateAdBlocks, 200);
 
     // Cleanup on unmount
     return () => {
@@ -276,6 +345,11 @@ export default function PublicLandingPage() {
         try { root.unmount(); } catch (err) { console.error('Failed to unmount campaign form root on cleanup:', err); }
       });
       campaignFormRootsRef.current = [];
+
+      adRootsRef.current.forEach((root) => {
+        try { root.unmount(); } catch (err) { console.error('Failed to unmount ad root on cleanup:', err); }
+      });
+      adRootsRef.current = [];
     };
   }, [page]);
 

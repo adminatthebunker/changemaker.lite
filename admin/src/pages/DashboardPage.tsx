@@ -10,7 +10,7 @@ import {
   EnvironmentOutlined,
   MailOutlined,
   VideoCameraOutlined,
-  CalendarOutlined,
+  ScheduleOutlined,
   ReloadOutlined,
   PlusOutlined,
   UploadOutlined,
@@ -35,6 +35,9 @@ import {
   CloseCircleFilled,
   MinusCircleFilled,
   HomeOutlined,
+  LockOutlined,
+  MessageOutlined,
+  CalendarOutlined,
 } from '@ant-design/icons';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip,
@@ -62,6 +65,9 @@ import RecentSignupsCard from '@/components/dashboard/RecentSignupsCard';
 import NewsletterStatsCard from '@/components/dashboard/NewsletterStatsCard';
 import DonationSummaryCard from '@/components/dashboard/DonationSummaryCard';
 import SystemAlertsCard from '@/components/dashboard/SystemAlertsCard';
+import GiteaActivityCard from '@/components/dashboard/GiteaActivityCard';
+import VaultwardenAdoptionCard from '@/components/dashboard/VaultwardenAdoptionCard';
+import UpcomingMeetingsCard from '@/components/dashboard/UpcomingMeetingsCard';
 import CutCampaignAnalyticsCard from '@/components/canvass/CutCampaignAnalyticsCard';
 import { buildServiceUrl } from '@/lib/service-url';
 import type {
@@ -88,8 +94,7 @@ if (typeof document !== 'undefined' && !document.getElementById(PULSE_STYLE_ID))
     .svc-badge-online .ant-badge-status-dot {
       animation: dashboard-pulse 2s infinite;
     }
-    .db-mi { min-width: 0; display: flex; flex-direction: column; }
-    .db-mi > * { flex: 1; }
+    .db-mi { break-inside: avoid; margin-bottom: 16px; }
   `;
   document.head.appendChild(style);
 }
@@ -250,13 +255,7 @@ export default function DashboardPage() {
   const showChat = settings?.enableChat !== false;
   const showNewsletter = settings?.enableNewsletter !== false;
   const showPayments = settings?.enablePayments !== false;
-
-  // Grid span helper: 12-col on lg, 2-col on md, 1-col on xs
-  const gs = (lg: number, md?: number): React.CSSProperties | undefined => {
-    if (screens.lg) return { gridColumn: `span ${lg}` };
-    if (screens.md && md) return { gridColumn: `span ${md}` };
-    return undefined;
-  };
+  const showMeet = settings?.enableMeet !== false;
 
   const geocodePct = summary && summary.locations.total > 0
     ? Math.round((summary.locations.geocoded / summary.locations.total) * 100) : 0;
@@ -308,7 +307,7 @@ export default function DashboardPage() {
     <div>
       {/* === Welcome Banner === */}
       <Card
-        style={{ marginBottom: 12, background: 'linear-gradient(135deg, #1890ff 0%, #722ed1 100%)', border: 'none' }}
+        style={{ marginBottom: 16, background: 'linear-gradient(135deg, #1890ff 0%, #722ed1 100%)', border: 'none' }}
         styles={{ body: { padding: '10px 16px' } }}
       >
         <Flex justify="space-between" align="center" wrap="wrap" gap={8}>
@@ -423,7 +422,7 @@ export default function DashboardPage() {
 
       {/* === Status Bar (weather + stats + pending actions + connectivity) === */}
       {summary && (
-        <Card size="small" style={{ marginBottom: 12 }} styles={{ body: { padding: '10px 16px' } }}>
+        <Card size="small" style={{ marginBottom: 16 }} styles={{ body: { padding: '10px 16px' } }}>
           <Flex justify="space-between" align="center" wrap="wrap" gap={8}>
             <Flex gap={0} wrap="wrap" align="center">
               {weather && (
@@ -439,7 +438,7 @@ export default function DashboardPage() {
               {showMap && <QuickStat icon={<EnvironmentOutlined />} color="#722ed1" value={summary.locations.total.toLocaleString()} label={`${geocodePct}% geo`} onClick={() => navigate('/app/map')} />}
               {showInfluence && <QuickStat icon={<MailOutlined />} color="#faad14" value={summary.emails.sent} label="sent" onClick={() => navigate('/app/email-queue')} />}
               {showMedia && <QuickStat icon={<VideoCameraOutlined />} color="#13c2c2" value={summary.videos.published} label={`of ${summary.videos.total}`} onClick={() => navigate('/app/media/library')} />}
-              {showMap && <QuickStat icon={<CalendarOutlined />} color="#eb2f96" value={summary.shifts.upcoming} label={`${summary.shifts.open} open`} onClick={() => navigate('/app/map/shifts')} />}
+              {showMap && <QuickStat icon={<ScheduleOutlined />} color="#eb2f96" value={summary.shifts.upcoming} label={`${summary.shifts.open} open`} onClick={() => navigate('/app/map/shifts')} />}
               {/* Pending action tags */}
               {summary.responses.pending > 0 && (
                 <Tag color="orange" style={{ cursor: 'pointer', margin: '0 0 0 4px' }} onClick={() => navigate('/app/responses')}>
@@ -478,7 +477,7 @@ export default function DashboardPage() {
       {queue && (queue.waiting > 0 || queue.active > 0 || queue.failed > 0) && (
         <Card
           size="small"
-          style={{ marginBottom: 12, borderLeft: `4px solid ${queue.failed > 0 ? '#ff4d4f' : queue.paused ? '#faad14' : '#1890ff'}` }}
+          style={{ marginBottom: 16, borderLeft: `4px solid ${queue.failed > 0 ? '#ff4d4f' : queue.paused ? '#faad14' : '#1890ff'}` }}
           styles={{ body: { padding: '6px 16px' } }}
         >
           <Flex justify="space-between" align="center" wrap="wrap" gap={8}>
@@ -504,9 +503,9 @@ export default function DashboardPage() {
       )}
 
       {/* === Dashboard Cards (masonry layout for dense packing) === */}
-      <div style={{ display: 'grid', gridTemplateColumns: screens.lg ? 'repeat(12, 1fr)' : screens.md ? 'repeat(2, 1fr)' : '1fr', gap: 12, gridAutoFlow: 'dense' }}>
+      <div style={{ columnCount: screens.lg ? 3 : screens.md ? 2 : 1, columnGap: 16 }}>
         {showInfluence && (
-          <div className="db-mi" style={gs(4)}>
+          <div className="db-mi">
             <Card
               title={
                 <Flex align="center" gap={6}>
@@ -553,7 +552,7 @@ export default function DashboardPage() {
         )}
 
         {showMap && (
-          <div className="db-mi" style={gs(4)}>
+          <div className="db-mi">
             <Card
               title={
                 <Flex align="center" gap={6}>
@@ -590,7 +589,7 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <div className="db-mi" style={gs(4)}>
+        <div className="db-mi">
           <Card
             title={
               <Flex align="center" gap={6}>
@@ -633,67 +632,82 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        <div className="db-mi" style={gs(5, 2)}>
+        <div className="db-mi">
           <ActivityFeedCard />
         </div>
         {showEvents && (
-          <div className="db-mi" style={gs(3)}>
+          <div className="db-mi">
             <TodayEventsCard />
           </div>
         )}
-        <div className="db-mi" style={gs(4)}>
+        <div className="db-mi">
           <DocsAnalyticsCard />
         </div>
         {showChat && (
-          <div className="db-mi" style={gs(5, 2)}>
+          <div className="db-mi">
             <ChatNotifierCard />
           </div>
         )}
         {showMap && (
-          <div className="db-mi" style={gs(4)}>
+          <div className="db-mi">
             <UpcomingShiftsCard />
           </div>
         )}
+        {showMeet && (
+          <div className="db-mi">
+            <UpcomingMeetingsCard />
+          </div>
+        )}
         {showInfluence && (
-          <div className="db-mi" style={gs(3)}>
+          <div className="db-mi">
             <CampaignEffectivenessCard />
           </div>
         )}
         {showMap && (
-          <div className="db-mi" style={gs(3)}>
+          <div className="db-mi">
             <RecentSignupsCard />
           </div>
         )}
         {showMedia && (
-          <div className="db-mi" style={gs(5)}>
+          <div className="db-mi">
             <TopVideosCard />
           </div>
         )}
         {showMedia && (
-          <div className="db-mi" style={gs(4)}>
+          <div className="db-mi">
             <RecentCommentsCard />
           </div>
         )}
         {showNewsletter && isSuperAdmin && (
-          <div className="db-mi" style={gs(4)}>
+          <div className="db-mi">
             <NewsletterStatsCard />
           </div>
         )}
         {showPayments && isSuperAdmin && (
-          <div className="db-mi" style={gs(3)}>
+          <div className="db-mi">
             <DonationSummaryCard />
           </div>
         )}
         {isSuperAdmin && (
-          <div className="db-mi" style={gs(5)}>
+          <div className="db-mi">
             <SystemAlertsCard />
+          </div>
+        )}
+        {isSuperAdmin && (
+          <div className="db-mi">
+            <GiteaActivityCard />
+          </div>
+        )}
+        {isSuperAdmin && (
+          <div className="db-mi">
+            <VaultwardenAdoptionCard />
           </div>
         )}
       </div>
 
       {/* === Canvass Progress (full-width table) === */}
       {showMap && (
-        <Row gutter={[12, 12]} style={{ marginBottom: 12 }}>
+        <Row gutter={[16, 16]} style={{ marginTop: 16, marginBottom: 16 }}>
           <Col xs={24}>
             <CutCampaignAnalyticsCard />
           </Col>
@@ -705,7 +719,7 @@ export default function DashboardPage() {
         <>
           {/* === Time-Series Charts (Traffic + Latency) === */}
           {timeSeries && screens.md && (
-            <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+            <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
               <Col xs={24} lg={12}>
                 <Card
                   title={<><BarChartOutlined style={{ marginRight: 6 }} />Request Traffic (1h)</>}
@@ -728,7 +742,7 @@ export default function DashboardPage() {
           )}
 
           {/* System Info + Service Health */}
-          <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+          <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
             {/* Hardware card with circular gauges + mini system chart */}
             <Col xs={24} lg={8}>
               <Card title={<><DesktopOutlined style={{ marginRight: 6 }} />System</>} size="small" style={{ height: '100%' }}>
@@ -857,7 +871,7 @@ export default function DashboardPage() {
 
           {/* API Performance with status code donut + route bar chart */}
           {apiMetrics && (
-            <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+            <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
               <Col xs={24} lg={12}>
                 <Card
                   title={<><ApiOutlined style={{ marginRight: 6 }} />API Performance</>}
@@ -989,6 +1003,10 @@ const SERVICE_LABELS: Record<string, string> = {
   miniqr: 'Mini QR',
   excalidraw: 'Excalidraw',
   homepage: 'Homepage',
+  vaultwarden: 'Vaultwarden',
+  rocketchat: 'Rocket.Chat',
+  gancio: 'Gancio',
+  jitsi: 'Jitsi Meet',
 };
 
 const SERVICE_ICONS: Record<string, React.ReactNode> = {
@@ -999,6 +1017,10 @@ const SERVICE_ICONS: Record<string, React.ReactNode> = {
   miniqr: <QrcodeOutlined />,
   excalidraw: <FileTextOutlined />,
   homepage: <HomeOutlined />,
+  vaultwarden: <LockOutlined />,
+  rocketchat: <MessageOutlined />,
+  gancio: <CalendarOutlined />,
+  jitsi: <VideoCameraOutlined />,
 };
 
 // --- Quick Stat chip (for status bar) ---

@@ -1002,6 +1002,78 @@ class EmailService {
     await this.sendEmail({ to: options.volunteerEmail, subject, html, text });
   }
 
+  async sendVolunteerShiftThankYou(options: {
+    volunteerEmail: string;
+    volunteerName: string;
+    shiftTitle: string;
+    shiftDate: string;
+    shiftTime: string;
+    shiftLocation: string;
+    signupUrl: string;
+  }): Promise<void> {
+    const orgName = await this.getOrganizationName();
+    const vars: Record<string, string> = {
+      ORGANIZATION_NAME: orgName,
+      VOLUNTEER_NAME: options.volunteerName,
+      SHIFT_TITLE: options.shiftTitle,
+      SHIFT_DATE: options.shiftDate,
+      SHIFT_TIME: options.shiftTime,
+      SHIFT_LOCATION: options.shiftLocation,
+      SIGNUP_URL: options.signupUrl,
+    };
+
+    const dbTemplate = await this.loadTemplateFromDatabase('volunteer-shift-thank-you');
+
+    let html: string, text: string, subject: string;
+    if (dbTemplate) {
+      html = await this.processTemplate(dbTemplate.html, vars);
+      text = await this.processTextTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+    } else {
+      const htmlTemplate = this.loadTemplate('volunteer-shift-thank-you', 'html');
+      const txtTemplate = this.loadTemplate('volunteer-shift-thank-you', 'txt');
+      html = await this.processTemplate(htmlTemplate, vars);
+      text = await this.processTextTemplate(txtTemplate, vars);
+      subject = `Thank you for volunteering — ${options.shiftTitle}`;
+    }
+
+    await this.sendEmail({ to: options.volunteerEmail, subject, html, text });
+  }
+
+  async sendVolunteerReengagement(options: {
+    volunteerEmail: string;
+    volunteerName: string;
+    lastActivityDate: string;
+    lastActivityType: string;
+    signupUrl: string;
+  }): Promise<void> {
+    const orgName = await this.getOrganizationName();
+    const vars: Record<string, string> = {
+      ORGANIZATION_NAME: orgName,
+      VOLUNTEER_NAME: options.volunteerName,
+      LAST_ACTIVITY_DATE: options.lastActivityDate,
+      LAST_ACTIVITY_TYPE: options.lastActivityType,
+      SIGNUP_URL: options.signupUrl,
+    };
+
+    const dbTemplate = await this.loadTemplateFromDatabase('volunteer-reengagement');
+
+    let html: string, text: string, subject: string;
+    if (dbTemplate) {
+      html = await this.processTemplate(dbTemplate.html, vars);
+      text = await this.processTextTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+    } else {
+      const htmlTemplate = this.loadTemplate('volunteer-reengagement', 'html');
+      const txtTemplate = this.loadTemplate('volunteer-reengagement', 'txt');
+      html = await this.processTemplate(htmlTemplate, vars);
+      text = await this.processTextTemplate(txtTemplate, vars);
+      subject = `We miss you — ${orgName}`;
+    }
+
+    await this.sendEmail({ to: options.volunteerEmail, subject, html, text });
+  }
+
   async sendResponseVerification(options: {
     recipientEmail: string;
     campaignTitle: string;
@@ -1045,6 +1117,42 @@ class EmailService {
       text = await this.processTemplate(txtTemplate, vars);
       subject = `Verify Response — ${options.campaignTitle}`;
       logger.warn('Using response verification template from filesystem (fallback)');
+    }
+
+    return this.sendEmail({
+      to: options.recipientEmail,
+      subject,
+      html,
+      text,
+    });
+  }
+  async sendProfileLinkEmail(options: {
+    recipientEmail: string;
+    recipientName: string;
+    profileUrl: string;
+    organizationName: string;
+    extraNotes?: string;
+  }): Promise<SendEmailResult> {
+    const vars: Record<string, string> = {
+      RECIPIENT_NAME: options.recipientName,
+      PROFILE_URL: options.profileUrl,
+      ORGANIZATION_NAME: options.organizationName,
+      EXTRA_NOTES: options.extraNotes || '',
+    };
+
+    const dbTemplate = await this.loadTemplateFromDatabase('profile-link');
+
+    let html: string, text: string, subject: string;
+    if (dbTemplate) {
+      html = await this.processTemplate(dbTemplate.html, vars);
+      text = await this.processTextTemplate(dbTemplate.text, vars);
+      subject = this.processSubject(dbTemplate.subject, vars);
+    } else {
+      const htmlTemplate = this.loadTemplate('profile-link', 'html');
+      const txtTemplate = this.loadTemplate('profile-link', 'txt');
+      html = await this.processTemplate(htmlTemplate, vars);
+      text = await this.processTextTemplate(txtTemplate, vars);
+      subject = `Your Profile — ${options.organizationName}`;
     }
 
     return this.sendEmail({

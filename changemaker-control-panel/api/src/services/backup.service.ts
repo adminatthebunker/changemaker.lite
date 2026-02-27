@@ -2,7 +2,7 @@ import { Prisma, BackupStatus, AuditAction, InstanceStatus } from '@prisma/clien
 import fs from 'fs/promises';
 import path from 'path';
 import crypto from 'crypto';
-import { exec as execCb } from 'child_process';
+import { execFile as execFileCb } from 'child_process';
 import { promisify } from 'util';
 import { prisma } from '../lib/prisma';
 import { env } from '../config/env';
@@ -10,7 +10,18 @@ import { AppError } from '../middleware/error-handler';
 import { decryptJson } from '../utils/encryption';
 import * as docker from './docker.service';
 import { logger } from '../utils/logger';
-const exec = promisify(execCb);
+const execFile = promisify(execFileCb);
+
+/**
+ * Validate that a path is within the allowed storage boundary.
+ */
+function assertPathWithinBoundary(filePath: string, boundary: string, label: string): void {
+  const normalized = path.resolve(filePath);
+  const normalizedBoundary = path.resolve(boundary);
+  if (!normalized.startsWith(normalizedBoundary + path.sep)) {
+    throw new AppError(403, `${label} path outside allowed directory`, 'FORBIDDEN');
+  }
+}
 
 /**
  * Compute SHA-256 hash of a file.
@@ -103,8 +114,8 @@ async function performBackup(
       const dumpPath = path.join(backupDir, 'v2-postgres.sql');
       await fs.writeFile(dumpPath, dumpOutput);
 
-      // Gzip the dump
-      await exec(`gzip "${dumpPath}"`, { timeout: 120_000 });
+      // Gzip the dump (execFile avoids shell injection)
+      await execFile('gzip', [dumpPath], { timeout: 120_000 });
       const gzPath = dumpPath + '.gz';
 
       manifestFiles.push({
@@ -124,7 +135,7 @@ async function performBackup(
     try {
       await fs.access(uploadsDir);
       const uploadsArchive = path.join(backupDir, 'uploads.tar.gz');
-      await exec(`tar -czf "${uploadsArchive}" -C "${instance.basePath}" uploads`, { timeout: 300_000 });
+      await execFile('tar', ['-czf', uploadsArchive, '-C', instance.basePath, 'uploads'], { timeout: 300_000 });
 
       manifestFiles.push({
         name: 'uploads.tar.gz',
@@ -153,7 +164,7 @@ async function performBackup(
     const archiveName = `backup-${instance.slug}-${timestamp}.tar.gz`;
     const archivePath = path.join(env.BACKUP_STORAGE_PATH, instance.slug, archiveName);
 
-    await exec(`tar -czf "${archivePath}" -C "${path.dirname(backupDir)}" "${path.basename(backupDir)}"`, {
+    await execFile('tar', ['-czf', archivePath, '-C', path.dirname(backupDir), path.basename(backupDir)], {
       timeout: 300_000,
     });
 
@@ -222,8 +233,9 @@ export async function deleteBackup(backupId: string, userId?: string, ipAddress?
     throw new AppError(404, 'Backup not found', 'NOT_FOUND');
   }
 
-  // Delete archive file
+  // Delete archive file (validate path boundary to prevent arbitrary file deletion)
   if (backup.archivePath) {
+    assertPathWithinBoundary(backup.archivePath, env.BACKUP_STORAGE_PATH, 'Backup archive');
     try {
       await fs.unlink(backup.archivePath);
     } catch {
@@ -296,6 +308,7 @@ export async function cleanupOldBackups(retentionDays: number): Promise<number> 
   for (const backup of oldBackups) {
     try {
       if (backup.archivePath) {
+        assertPathWithinBoundary(backup.archivePath, env.BACKUP_STORAGE_PATH, 'Backup archive');
         await fs.unlink(backup.archivePath);
       }
       await prisma.backup.delete({ where: { id: backup.id } });

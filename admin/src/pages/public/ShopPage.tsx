@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Card, Row, Col, Button, Typography, Tag, Spin, Select, Space, App } from 'antd';
-import { ShoppingCartOutlined } from '@ant-design/icons';
+import { ShoppingCartOutlined, PlayCircleOutlined } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
+import { usePageAds } from '@/hooks/usePageAds';
+import AdBanner from '@/components/AdBanner';
 import type { Product, ProductType } from '@/types/api';
 
 const { Title, Text, Paragraph } = Typography;
@@ -15,6 +18,8 @@ export default function ShopPage() {
   const { user, isAuthenticated } = useAuthStore();
   const { message } = App.useApp();
   const { settings: siteSettings } = useSettingsStore();
+  const navigate = useNavigate();
+  const shopAds = usePageAds('shop');
 
   useEffect(() => {
     document.title = `Shop | ${siteSettings?.organizationName || 'Changemaker'}`;
@@ -29,7 +34,8 @@ export default function ShopPage() {
       .finally(() => setLoading(false));
   }, [typeFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handlePurchase = async (product: Product) => {
+  const handlePurchase = async (e: React.MouseEvent, product: Product) => {
+    e.stopPropagation(); // prevent card click navigation
     const email = isAuthenticated && user ? user.email : prompt('Enter your email to purchase:');
     if (!email) return;
 
@@ -54,6 +60,10 @@ export default function ShopPage() {
     DONATION: 'purple',
   };
 
+  const getProductImage = (product: Product): string | null => {
+    return product.resolvedImageUrl || product.imageUrl || null;
+  };
+
   if (loading) return <Spin size="large" style={{ display: 'block', margin: '80px auto' }} />;
 
   return (
@@ -62,6 +72,8 @@ export default function ShopPage() {
       <Paragraph style={{ textAlign: 'center', fontSize: 16, opacity: 0.8 }}>
         Reports, toolkits, event tickets, and more
       </Paragraph>
+
+      <AdBanner ads={shopAds} placement="shop" />
 
       <Space style={{ marginBottom: 24 }} wrap>
         <Select
@@ -84,49 +96,110 @@ export default function ShopPage() {
         </Card>
       ) : (
         <Row gutter={[16, 16]}>
-          {products.map((product) => (
-            <Col xs={24} sm={12} md={8} key={product.id}>
-              <Card
-                hoverable
-                style={{ height: '100%', display: 'flex', flexDirection: 'column' }}
-                cover={product.imageUrl ? (
-                  <img
-                    src={product.imageUrl}
-                    alt={product.title}
-                    style={{ height: 200, objectFit: 'cover' }}
-                  />
-                ) : undefined}
-              >
-                <Tag color={typeColors[product.type]} style={{ marginBottom: 8 }}>{product.type}</Tag>
-                <Title level={4} style={{ margin: 0 }}>{product.title}</Title>
-                {product.description && (
-                  <Paragraph
-                    type="secondary"
-                    ellipsis={{ rows: 2 }}
-                    style={{ marginTop: 8 }}
-                  >
-                    {product.description}
-                  </Paragraph>
-                )}
-                <div style={{ marginTop: 'auto', paddingTop: 16 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text strong style={{ fontSize: 20 }}>${(product.priceCAD / 100).toFixed(2)}</Text>
-                    {product.maxPurchases && product.purchaseCount >= product.maxPurchases ? (
-                      <Tag color="red">Sold Out</Tag>
-                    ) : (
-                      <Button
-                        type="primary"
-                        icon={<ShoppingCartOutlined />}
-                        onClick={() => handlePurchase(product)}
+          {products.map((product) => {
+            const imgSrc = getProductImage(product);
+            const isSoldOut = !!(product.maxPurchases && product.purchaseCount >= product.maxPurchases);
+
+            return (
+              <Col xs={24} sm={12} md={8} key={product.id}>
+                <Card
+                  hoverable
+                  onClick={() => navigate(`/shop/${product.slug}`)}
+                  style={{ height: '100%', display: 'flex', flexDirection: 'column', cursor: 'pointer', overflow: 'hidden' }}
+                  styles={{ body: { flex: 1, display: 'flex', flexDirection: 'column' } }}
+                  cover={
+                    <div
+                      style={{
+                        position: 'relative',
+                        paddingBottom: '66.67%',
+                        overflow: 'hidden',
+                        background: imgSrc ? undefined : 'linear-gradient(135deg, #1b2838 0%, #2a3f5f 100%)',
+                      }}
+                    >
+                      {imgSrc ? (
+                        <img
+                          src={imgSrc}
+                          alt={product.title}
+                          style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                          }}
+                        />
+                      ) : (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            top: '50%',
+                            left: '50%',
+                            transform: 'translate(-50%, -50%)',
+                          }}
+                        >
+                          <ShoppingCartOutlined style={{ fontSize: 40, opacity: 0.2, color: '#fff' }} />
+                        </div>
+                      )}
+                      {/* Type badge overlay */}
+                      <Tag
+                        color={typeColors[product.type]}
+                        style={{ position: 'absolute', top: 8, left: 8, margin: 0 }}
                       >
-                        Buy
-                      </Button>
-                    )}
+                        {product.type}
+                      </Tag>
+                      {/* Video indicator */}
+                      {product.videoId && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            bottom: 8,
+                            right: 8,
+                            background: 'rgba(0,0,0,0.6)',
+                            borderRadius: '50%',
+                            width: 32,
+                            height: 32,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <PlayCircleOutlined style={{ color: '#fff', fontSize: 18 }} />
+                        </div>
+                      )}
+                    </div>
+                  }
+                >
+                  <Title level={4} style={{ margin: 0 }}>{product.title}</Title>
+                  {product.description && (
+                    <Paragraph
+                      type="secondary"
+                      ellipsis={{ rows: 2 }}
+                      style={{ marginTop: 8 }}
+                    >
+                      {product.description}
+                    </Paragraph>
+                  )}
+                  <div style={{ marginTop: 'auto', paddingTop: 16 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text strong style={{ fontSize: 20 }}>${(product.priceCAD / 100).toFixed(2)}</Text>
+                      {isSoldOut ? (
+                        <Tag color="red">Sold Out</Tag>
+                      ) : (
+                        <Button
+                          type="primary"
+                          icon={<ShoppingCartOutlined />}
+                          onClick={(e) => handlePurchase(e, product)}
+                        >
+                          Buy
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </Card>
-            </Col>
-          ))}
+                </Card>
+              </Col>
+            );
+          })}
         </Row>
       )}
     </div>

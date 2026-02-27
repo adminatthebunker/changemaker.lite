@@ -101,6 +101,12 @@ resources:
     port: 13120
     required: false
 
+  - subdomain: meet
+    name: Jitsi Meet
+    container: jitsi-web-changemaker
+    port: 80
+    required: false
+
   # Monitoring services (auto-detect profile)
   - subdomain: grafana
     name: Grafana

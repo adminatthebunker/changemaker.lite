@@ -1,0 +1,13 @@
+{{ORGANIZATION_NAME}} — We Miss You
+
+Hi {{VOLUNTEER_NAME}},
+
+It's been a while since we've seen you, and we wanted to reach out. Your contributions have been valuable, and we'd love to have you back.
+
+Your last activity: {{LAST_ACTIVITY_TYPE}}
+Date: {{LAST_ACTIVITY_DATE}}
+
+There are new opportunities to get involved. Check out the upcoming shifts:
+{{SIGNUP_URL}}
+
+You're receiving this because you previously volunteered with {{ORGANIZATION_NAME}}.

@@ -5,12 +5,14 @@ import { requireRole } from '../../middleware/rbac.middleware';
 import { validate } from '../../middleware/validate';
 import { paymentSettingsService } from './payment-settings.service';
 import { subscriptionsService } from './subscriptions.service';
+import { plansService } from './plans.service';
 import { productsService } from './products.service';
 import { donationsService } from './donations.service';
 import {
   updatePaymentSettingsSchema,
   createPlanSchema,
   updatePlanSchema,
+  listPlansSchema,
   createProductSchema,
   updateProductSchema,
   subscriptionFiltersSchema,
@@ -90,11 +92,25 @@ router.get('/dashboard', async (_req: Request, res: Response, next: NextFunction
 // =================== Plans ===================
 
 // GET /api/payments/admin/plans
-router.get('/plans', async (_req: Request, res: Response, next: NextFunction) => {
+router.get(
+  '/plans',
+  validate(listPlansSchema, 'query'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await plansService.findAll(req.query as Record<string, unknown> as Parameters<typeof plansService.findAll>[0]);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// GET /api/payments/admin/plans/:id
+router.get('/plans/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { prisma } = await import('../../config/database');
-    const plans = await prisma.subscriptionPlan.findMany({ orderBy: { displayOrder: 'asc' } });
-    res.json(plans);
+    const id = parseInt(req.params.id as string, 10);
+    const plan = await plansService.findById(id);
+    res.json(plan);
   } catch (err) {
     next(err);
   }
@@ -106,7 +122,7 @@ router.post(
   validate(createPlanSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const plan = await subscriptionsService.createPlan(req.body);
+      const plan = await plansService.create(req.body);
       res.status(201).json(plan);
     } catch (err) {
       next(err);
@@ -121,7 +137,7 @@ router.put(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = parseInt(req.params.id as string, 10);
-      const plan = await subscriptionsService.updatePlan(id, req.body);
+      const plan = await plansService.update(id, req.body);
       res.json(plan);
     } catch (err) {
       next(err);
@@ -133,7 +149,7 @@ router.put(
 router.delete('/plans/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = parseInt(req.params.id as string, 10);
-    await subscriptionsService.deletePlan(id);
+    await plansService.delete(id);
     res.json({ success: true });
   } catch (err) {
     next(err);
@@ -294,7 +310,8 @@ router.get('/donations/export', async (req: Request, res: Response, next: NextFu
   try {
     const search = req.query.search as string | undefined;
     const status = req.query.status as string | undefined;
-    const csv = await donationsService.exportToCsv({ search, status });
+    const donationPageId = req.query.donationPageId as string | undefined;
+    const csv = await donationsService.exportToCsv({ search, status, donationPageId });
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', 'attachment; filename=donations-export.csv');
     res.send(csv);
@@ -309,7 +326,8 @@ router.get('/donations', async (req: Request, res: Response, next: NextFunction)
     const page = parseInt(req.query.page as string, 10) || 1;
     const limit = parseInt(req.query.limit as string, 10) || 20;
     const search = req.query.search as string | undefined;
-    const result = await donationsService.listDonations({ page, limit, search });
+    const donationPageId = req.query.donationPageId as string | undefined;
+    const result = await donationsService.listDonations({ page, limit, search, donationPageId });
     res.json(result);
   } catch (err) {
     next(err);

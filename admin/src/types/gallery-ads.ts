@@ -6,6 +6,17 @@ export type AdCtaStyle = 'primary' | 'outline' | 'link';
 
 export type AdVisibility = 'everyone' | 'anonymous' | 'authenticated' | 'non_subscriber';
 
+export type AdPlacement =
+  | 'gallery'
+  | 'campaigns_list'
+  | 'campaign_detail'
+  | 'shifts'
+  | 'shop'
+  | 'donate'
+  | 'pricing'
+  | 'landing_page'
+  | 'docs';
+
 export interface GalleryAd {
   id: number;
   type: AdType;
@@ -23,6 +34,7 @@ export interface GalleryAd {
   position: number;
   frequency: number;
   isSystemAd: boolean;
+  placements: AdPlacement[];
   productId: string | null;
   impressionCount: number;
   clickCount: number;
@@ -60,4 +72,16 @@ export const AD_VISIBILITY_COLORS: Record<AdVisibility, string> = {
   anonymous: 'green',
   authenticated: 'purple',
   non_subscriber: 'orange',
+};
+
+export const AD_PLACEMENT_LABELS: Record<AdPlacement, string> = {
+  gallery: 'Gallery',
+  campaigns_list: 'Campaigns List',
+  campaign_detail: 'Campaign Detail',
+  shifts: 'Shifts',
+  shop: 'Shop',
+  donate: 'Donate',
+  pricing: 'Pricing',
+  landing_page: 'Landing Pages',
+  docs: 'Documentation',
 };

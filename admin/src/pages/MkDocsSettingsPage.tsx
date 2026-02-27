@@ -4,7 +4,6 @@ import {
   Tabs,
   Card,
   Collapse,
-  ColorPicker,
   Dropdown,
   Form,
   Input,
@@ -23,7 +22,6 @@ import {
   Result,
   Grid,
   theme,
-  Popconfirm,
 } from 'antd';
 import type { TreeDataNode } from 'antd';
 import type { TreeProps } from 'antd';
@@ -41,9 +39,6 @@ import {
   LoadingOutlined,
   WarningOutlined,
   HolderOutlined,
-  UndoOutlined,
-  ArrowUpOutlined,
-  ArrowDownOutlined,
 } from '@ant-design/icons';
 import Editor from '@monaco-editor/react';
 import { parseDocument, Document } from 'yaml';
@@ -51,7 +46,7 @@ import type { ScalarTag } from 'yaml';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth.store';
 import type { AppOutletContext } from '@/components/AppLayout';
-import type { MkDocsConfigResponse, MkDocsBuildResult, FileNode, DocsStatus, DocsConfig, Campaign, HeaderConfig, HeaderNavItem } from '@/types/api';
+import type { MkDocsConfigResponse, MkDocsBuildResult, FileNode, DocsStatus, DocsConfig, Campaign } from '@/types/api';
 
 const { Text } = Typography;
 
@@ -292,16 +287,6 @@ export default function MkDocsSettingsPage() {
   const [editorDirty, setEditorDirty] = useState(false);
   const [editorSaving, setEditorSaving] = useState(false);
 
-  // Header tab state
-  const [headerConfig, setHeaderConfig] = useState<HeaderConfig | null>(null);
-  const [headerDirty, setHeaderDirty] = useState(false);
-  const [headerSaving, setHeaderSaving] = useState(false);
-  const [headerLoading, setHeaderLoading] = useState(false);
-  const [customLinkModalOpen, setCustomLinkModalOpen] = useState(false);
-  const [customLinkLabel, setCustomLinkLabel] = useState('');
-  const [customLinkPath, setCustomLinkPath] = useState('');
-  const [customLinkIcon, setCustomLinkIcon] = useState('');
-  const [customLinkNewTab, setCustomLinkNewTab] = useState(false);
 
   // Build tab state
   const [docsStatus, setDocsStatus] = useState<DocsStatus | null>(null);
@@ -316,11 +301,10 @@ export default function MkDocsSettingsPage() {
     setLoading(true);
     setError(false);
     try {
-      const [configRes, filesRes, campaignsRes, headerRes] = await Promise.all([
+      const [configRes, filesRes, campaignsRes] = await Promise.all([
         api.get<MkDocsConfigResponse>('/docs/mkdocs-config'),
         api.get<FileNode[]>('/docs/files'),
         api.get<Campaign[]>('/campaigns/public').catch(() => ({ data: [] as Campaign[] })),
-        api.get<HeaderConfig>('/docs/header-config').catch(() => null),
       ]);
       const content = configRes.data.content;
       setRawYaml(content);
@@ -328,9 +312,6 @@ export default function MkDocsSettingsPage() {
       setEditorYaml(content);
       setFileTree(filesRes.data);
       setCampaigns(campaignsRes.data);
-      if (headerRes?.data) {
-        setHeaderConfig(headerRes.data);
-      }
 
       // Parse for settings tab
       syncSettingsFromYaml(content);
@@ -399,17 +380,6 @@ export default function MkDocsSettingsPage() {
     return () => setPageHeader(null);
   }, [setPageHeader]);
 
-  // Load Material Icons for header preview
-  useEffect(() => {
-    const id = 'material-icons-css';
-    if (!document.getElementById(id)) {
-      const link = document.createElement('link');
-      link.id = id;
-      link.rel = 'stylesheet';
-      link.href = 'https://fonts.googleapis.com/icon?family=Material+Icons';
-      document.head.appendChild(link);
-    }
-  }, []);
 
   // --- Settings Tab: Save ---
 
@@ -532,114 +502,6 @@ export default function MkDocsSettingsPage() {
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
   }, [editorDirty, saveEditor]);
-
-  // --- Header Tab ---
-
-  const updateHeaderConfig = useCallback((updater: (prev: HeaderConfig) => HeaderConfig) => {
-    setHeaderConfig((prev) => {
-      if (!prev) return prev;
-      return updater(prev);
-    });
-    setHeaderDirty(true);
-  }, []);
-
-  const toggleHeaderItem = useCallback((itemId: string, enabled: boolean) => {
-    updateHeaderConfig((prev) => ({
-      ...prev,
-      items: prev.items.map((item) =>
-        item.id === itemId ? { ...item, enabled } : item
-      ),
-    }));
-  }, [updateHeaderConfig]);
-
-  const updateHeaderItemField = useCallback((itemId: string, field: keyof HeaderNavItem, value: unknown) => {
-    updateHeaderConfig((prev) => ({
-      ...prev,
-      items: prev.items.map((item) =>
-        item.id === itemId ? { ...item, [field]: value } : item
-      ),
-    }));
-  }, [updateHeaderConfig]);
-
-  const moveHeaderItem = useCallback((itemId: string, direction: 'up' | 'down') => {
-    updateHeaderConfig((prev) => {
-      const items = [...prev.items];
-      const idx = items.findIndex((i) => i.id === itemId);
-      if (idx < 0) return prev;
-      const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
-      if (swapIdx < 0 || swapIdx >= items.length) return prev;
-      // Swap order values
-      const tempOrder = items[idx]!.order;
-      items[idx] = { ...items[idx]!, order: items[swapIdx]!.order };
-      items[swapIdx] = { ...items[swapIdx]!, order: tempOrder };
-      // Sort by order
-      items.sort((a, b) => a.order - b.order);
-      return { ...prev, items };
-    });
-  }, [updateHeaderConfig]);
-
-  const deleteHeaderItem = useCallback((itemId: string) => {
-    updateHeaderConfig((prev) => ({
-      ...prev,
-      items: prev.items.filter((item) => item.id !== itemId),
-    }));
-  }, [updateHeaderConfig]);
-
-  const addCustomLink = useCallback(() => {
-    if (!customLinkLabel.trim() || !customLinkPath.trim()) return;
-    updateHeaderConfig((prev) => {
-      const maxOrder = prev.items.reduce((max, item) => Math.max(max, item.order), -1);
-      return {
-        ...prev,
-        items: [
-          ...prev.items,
-          {
-            id: `custom-${Date.now()}`,
-            label: customLinkLabel.trim(),
-            path: customLinkPath.trim(),
-            icon: customLinkIcon.trim() || undefined,
-            enabled: true,
-            order: maxOrder + 1,
-            type: 'custom' as const,
-            openInNewTab: customLinkNewTab,
-          },
-        ],
-      };
-    });
-    setCustomLinkLabel('');
-    setCustomLinkPath('');
-    setCustomLinkIcon('');
-    setCustomLinkNewTab(false);
-    setCustomLinkModalOpen(false);
-  }, [customLinkLabel, customLinkPath, customLinkIcon, customLinkNewTab, updateHeaderConfig]);
-
-  const saveHeaderConfig = useCallback(async () => {
-    if (!isSuperAdmin || !headerConfig) return;
-    setHeaderSaving(true);
-    try {
-      await api.put('/docs/header-config', headerConfig);
-      setHeaderDirty(false);
-      messageApi.success('Header config saved & template generated');
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || 'Failed to save header config';
-      messageApi.error(msg);
-    } finally {
-      setHeaderSaving(false);
-    }
-  }, [isSuperAdmin, headerConfig, messageApi]);
-
-  const resetHeaderConfig = useCallback(async () => {
-    setHeaderLoading(true);
-    try {
-      const res = await api.get<HeaderConfig>('/docs/header-config');
-      setHeaderConfig(res.data);
-      setHeaderDirty(false);
-    } catch {
-      messageApi.error('Failed to reload header config');
-    } finally {
-      setHeaderLoading(false);
-    }
-  }, [messageApi]);
 
   // --- Build Tab ---
 
@@ -1397,316 +1259,22 @@ export default function MkDocsSettingsPage() {
           },
           {
             key: 'header',
-            label: (
-              <span>
-                Header
-                {headerDirty && <Badge status="warning" style={{ marginLeft: 8 }} />}
-              </span>
-            ),
-            children: headerConfig ? (
-              <div style={{ maxWidth: 900 }}>
-                {/* Master Toggle */}
-                <Card size="small" style={{ marginBottom: 16 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div>
-                      <Text strong style={{ fontSize: 15 }}>Enable Header Navigation Bar</Text>
-                      <br />
-                      <Text type="secondary" style={{ fontSize: 12 }}>
-                        Adds a navigation bar above the docs header linking to your app features
-                      </Text>
-                    </div>
-                    <Switch
-                      checked={headerConfig.enabled}
-                      onChange={(checked) => updateHeaderConfig((prev) => ({ ...prev, enabled: checked }))}
-                      disabled={!isSuperAdmin}
-                    />
-                  </div>
-                </Card>
-
-                {headerConfig.enabled && (
-                  <>
-                    {/* Style */}
-                    <Card title="Style" size="small" style={{ marginBottom: 16 }}>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 16 }}>
-                        <div>
-                          <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>Background</Text>
-                          <ColorPicker
-                            value={headerConfig.style.backgroundColor}
-                            onChange={(_, hex) => updateHeaderConfig((prev) => ({
-                              ...prev,
-                              style: { ...prev.style, backgroundColor: hex },
-                            }))}
-                            showText
-                            disabled={!isSuperAdmin}
-                          />
-                        </div>
-                        <div>
-                          <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>Text</Text>
-                          <ColorPicker
-                            value={headerConfig.style.textColor}
-                            onChange={(_, hex) => updateHeaderConfig((prev) => ({
-                              ...prev,
-                              style: { ...prev.style, textColor: hex },
-                            }))}
-                            showText
-                            disabled={!isSuperAdmin}
-                          />
-                        </div>
-                        <div>
-                          <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>Hover</Text>
-                          <Input
-                            value={headerConfig.style.hoverColor}
-                            onChange={(e) => updateHeaderConfig((prev) => ({
-                              ...prev,
-                              style: { ...prev.style, hoverColor: e.target.value },
-                            }))}
-                            size="small"
-                            disabled={!isSuperAdmin}
-                            style={{ width: 180 }}
-                          />
-                        </div>
-                        <div>
-                          <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>Height</Text>
-                          <Input
-                            value={headerConfig.style.height}
-                            onChange={(e) => updateHeaderConfig((prev) => ({
-                              ...prev,
-                              style: { ...prev.style, height: e.target.value },
-                            }))}
-                            size="small"
-                            disabled={!isSuperAdmin}
-                            placeholder="40px"
-                            style={{ width: 80 }}
-                          />
-                        </div>
-                      </div>
-                    </Card>
-
-                    {/* Navigation Items */}
-                    <Card
-                      title="Navigation Items"
-                      size="small"
-                      style={{ marginBottom: 16 }}
-                      extra={
-                        <Button
-                          size="small"
-                          icon={<PlusOutlined />}
-                          onClick={() => setCustomLinkModalOpen(true)}
-                          disabled={!isSuperAdmin}
-                        >
-                          Add Custom Link
-                        </Button>
-                      }
-                    >
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        {[...headerConfig.items].sort((a, b) => a.order - b.order).map((item, idx) => (
-                          <div
-                            key={item.id}
-                            style={{
-                              display: 'grid',
-                              gridTemplateColumns: '40px 1fr 1.5fr 120px 80px',
-                              gap: 8,
-                              alignItems: 'center',
-                              padding: '8px 12px',
-                              background: item.enabled ? token.colorBgContainer : token.colorBgLayout,
-                              borderRadius: 6,
-                              border: `1px solid ${token.colorBorderSecondary}`,
-                              opacity: item.enabled ? 1 : 0.6,
-                            }}
-                          >
-                            <Switch
-                              size="small"
-                              checked={item.enabled}
-                              onChange={(checked) => toggleHeaderItem(item.id, checked)}
-                              disabled={!isSuperAdmin}
-                            />
-                            <Input
-                              size="small"
-                              value={item.label}
-                              onChange={(e) => updateHeaderItemField(item.id, 'label', e.target.value)}
-                              disabled={!isSuperAdmin}
-                              prefix={item.icon ? <span className="material-icons" style={{ fontSize: 16, color: token.colorTextSecondary }}>{item.icon}</span> : undefined}
-                            />
-                            <Input
-                              size="small"
-                              value={item.path}
-                              onChange={(e) => updateHeaderItemField(item.id, 'path', e.target.value)}
-                              disabled={!isSuperAdmin}
-                              placeholder="/path or https://..."
-                              style={{ fontFamily: 'monospace', fontSize: 12 }}
-                            />
-                            <Space size={2}>
-                              <Tooltip title="Move up">
-                                <Button
-                                  type="text"
-                                  size="small"
-                                  icon={<ArrowUpOutlined />}
-                                  onClick={() => moveHeaderItem(item.id, 'up')}
-                                  disabled={!isSuperAdmin || idx === 0}
-                                  style={{ width: 24, height: 24 }}
-                                />
-                              </Tooltip>
-                              <Tooltip title="Move down">
-                                <Button
-                                  type="text"
-                                  size="small"
-                                  icon={<ArrowDownOutlined />}
-                                  onClick={() => moveHeaderItem(item.id, 'down')}
-                                  disabled={!isSuperAdmin || idx === headerConfig.items.length - 1}
-                                  style={{ width: 24, height: 24 }}
-                                />
-                              </Tooltip>
-                              {item.type === 'custom' && (
-                                <Tooltip title="Delete">
-                                  <Button
-                                    type="text"
-                                    size="small"
-                                    danger
-                                    icon={<DeleteOutlined />}
-                                    onClick={() => deleteHeaderItem(item.id)}
-                                    disabled={!isSuperAdmin}
-                                    style={{ width: 24, height: 24 }}
-                                  />
-                                </Tooltip>
-                              )}
-                            </Space>
-                            <div style={{ textAlign: 'right' }}>
-                              <Tag color={item.type === 'builtin' ? 'blue' : 'purple'} style={{ margin: 0, fontSize: 11 }}>
-                                {item.type}
-                              </Tag>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </Card>
-
-                    {/* Preview */}
-                    <Card title="Preview" size="small" style={{ marginBottom: 16 }}>
-                      <div
-                        style={{
-                          background: headerConfig.style.backgroundColor,
-                          minHeight: headerConfig.style.height,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          borderRadius: 6,
-                          padding: '6px 24px',
-                          gap: 6,
-                          overflow: 'hidden',
-                        }}
-                      >
-                        {headerConfig.items
-                          .filter((i) => i.enabled)
-                          .sort((a, b) => a.order - b.order)
-                          .map((item) => (
-                            <span
-                              key={item.id}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: 6,
-                                padding: '6px 16px',
-                                color: headerConfig.style.textColor,
-                                fontSize: 13,
-                                fontWeight: 600,
-                                letterSpacing: '0.02em',
-                                borderRadius: 6,
-                                background: 'rgba(255, 255, 255, 0.12)',
-                                cursor: 'default',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {item.icon && (
-                                <span className="material-icons" style={{ fontSize: 16, color: headerConfig.style.textColor, opacity: 0.9 }}>
-                                  {item.icon}
-                                </span>
-                              )}
-                              {item.label}
-                            </span>
-                          ))}
-                      </div>
-                      <Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 8 }}>
-                        On mobile (&lt;768px), labels are hidden — only icons are shown. Dismiss (X) button is always hidden.</Text>
-                    </Card>
-                  </>
-                )}
-
-                {/* Actions */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '16px 0' }}>
-                  <Popconfirm
-                    title="Reset to defaults?"
-                    description="This will discard unsaved changes and reload the config from disk."
-                    onConfirm={resetHeaderConfig}
-                    okText="Reset"
-                    cancelText="Cancel"
-                  >
+            label: 'Header',
+            children: (
+              <div style={{ maxWidth: 600, padding: '24px 0' }}>
+                <Result
+                  status="info"
+                  title="Navigation Moved"
+                  subTitle="The app-wide navigation bar is now configured in Settings > Navigation. The MkDocs header is automatically generated from the centralized navigation configuration."
+                  extra={
                     <Button
-                      icon={<UndoOutlined />}
-                      disabled={!isSuperAdmin}
-                      loading={headerLoading}
+                      type="primary"
+                      onClick={() => window.location.href = '/app/settings?activeTab=navigation'}
                     >
-                      Reset
+                      Go to Settings &gt; Navigation
                     </Button>
-                  </Popconfirm>
-                  <Button
-                    type="primary"
-                    icon={<SaveOutlined />}
-                    onClick={saveHeaderConfig}
-                    loading={headerSaving}
-                    disabled={!headerDirty || !isSuperAdmin}
-                  >
-                    Save & Generate
-                  </Button>
-                </div>
-
-                {/* Custom Link Modal */}
-                <Modal
-                  title="Add Custom Link"
-                  open={customLinkModalOpen}
-                  onOk={addCustomLink}
-                  onCancel={() => setCustomLinkModalOpen(false)}
-                  okText="Add"
-                  okButtonProps={{ disabled: !customLinkLabel.trim() || !customLinkPath.trim() }}
-                  destroyOnHidden
-                >
-                  <Form layout="vertical" size="small">
-                    <Form.Item label="Label" required>
-                      <Input
-                        value={customLinkLabel}
-                        onChange={(e) => setCustomLinkLabel(e.target.value)}
-                        placeholder="e.g. Blog"
-                        autoFocus
-                      />
-                    </Form.Item>
-                    <Form.Item label="Path or URL" required>
-                      <Input
-                        value={customLinkPath}
-                        onChange={(e) => setCustomLinkPath(e.target.value)}
-                        placeholder="e.g. /blog or https://example.com"
-                      />
-                    </Form.Item>
-                    <Form.Item label="Icon (Material Icons name)">
-                      <Input
-                        value={customLinkIcon}
-                        onChange={(e) => setCustomLinkIcon(e.target.value)}
-                        placeholder="e.g. article, open_in_new"
-                      />
-                    </Form.Item>
-                    <Form.Item>
-                      <Switch
-                        checked={customLinkNewTab}
-                        onChange={setCustomLinkNewTab}
-                        size="small"
-                      />
-                      <Text style={{ marginLeft: 8, fontSize: 13 }}>Open in new tab</Text>
-                    </Form.Item>
-                  </Form>
-                </Modal>
-              </div>
-            ) : (
-              <div style={{ textAlign: 'center', padding: 40 }}>
-                <Spin />
-                <Text type="secondary" style={{ display: 'block', marginTop: 8 }}>Loading header config...</Text>
+                  }
+                />
               </div>
             ),
           },

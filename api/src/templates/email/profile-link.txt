@@ -1,0 +1,13 @@
+Hi {{RECIPIENT_NAME}},
+
+You can view and update your contact information using the link below:
+
+{{PROFILE_URL}}
+
+{{#if EXTRA_NOTES}}{{EXTRA_NOTES}}
+
+{{/if}}This link is personal to you. Please do not share it with others.
+If you need a new link, contact the organization directly.
+
+—
+{{ORGANIZATION_NAME}}

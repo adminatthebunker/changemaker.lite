@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useLocation } from 'react-router-dom';
 import {
   Button,
   Space,
@@ -15,6 +15,7 @@ import {
   Dropdown,
   Menu,
   Typography,
+  Segmented,
 } from 'antd';
 import type { TreeDataNode } from 'antd';
 import type { MenuProps } from 'antd';
@@ -55,6 +56,8 @@ import {
   HeartOutlined,
   CrownOutlined,
   ShoppingCartOutlined,
+  MobileOutlined,
+  DesktopOutlined,
 } from '@ant-design/icons';
 import Editor from '@monaco-editor/react';
 import type { OnMount } from '@monaco-editor/react';
@@ -66,13 +69,21 @@ import type { FileNode, ServicesConfig } from '@/types/api';
 import type { AppOutletContext } from '@/components/AppLayout';
 import { VideoPickerModal } from '@/components/media/VideoPickerModal';
 import type { Video as PickerVideo } from '@/components/media/VideoPickerModal';
+import { PhotoPickerModal } from '@/components/media/PhotoPickerModal';
+import type { Photo as PickerPhoto } from '@/components/media/PhotoPickerModal';
+import { PhotoInsertModal } from '@/components/media/PhotoInsertModal';
+import type { PhotoInsertResult } from '@/components/media/PhotoInsertModal';
 import { generateVideoCardHtml } from '@/utils/videoCardHtml';
+import { generatePhotoCardHtml } from '@/utils/photoCardHtml';
 import { DonateInsertModal } from '@/components/payments/DonateInsertModal';
 import type { DonateInsertResult } from '@/components/payments/DonateInsertModal';
 import { ProductInsertModal } from '@/components/payments/ProductInsertModal';
 import type { ProductInsertResult } from '@/components/payments/ProductInsertModal';
+import { AdPickerModal } from '@/components/media/AdPickerModal';
+import type { AdInsertResult } from '@/components/media/AdPickerModal';
 
 type LayoutMode = 'split' | 'editor' | 'preview';
+type PreviewMode = 'desktop' | 'mobile';
 
 const LAYOUT_STORAGE_KEY = 'docs-editor-layout';
 const DIVIDER_STORAGE_KEY = 'docs-editor-split';
@@ -140,7 +151,17 @@ function invalidateTreeCache(): void {
 }
 
 // URL Preview Bar Component (shows full clickable URLs above iframe)
-const URLPreviewBar = ({ filePath, config }: { filePath: string | null; config: ServicesConfig | null }) => {
+const URLPreviewBar = ({
+  filePath,
+  config,
+  previewMode,
+  onPreviewModeChange,
+}: {
+  filePath: string | null;
+  config: ServicesConfig | null;
+  previewMode: PreviewMode;
+  onPreviewModeChange: (mode: PreviewMode) => void;
+}) => {
   const { token } = theme.useToken();
 
   // Only show for markdown files
@@ -188,32 +209,45 @@ const URLPreviewBar = ({ filePath, config }: { filePath: string | null; config: 
         height: 32,
         display: 'flex',
         alignItems: 'center',
+        justifyContent: 'space-between',
         padding: '0 8px',
         background: token.colorBgElevated,
         borderBottom: `1px solid ${token.colorBorderSecondary}`,
-        gap: 12,
         flexShrink: 0,
         overflow: 'hidden',
       }}
     >
-      {productionUrl && (
-        <Tooltip title={productionUrl} mouseEnterDelay={0.3}>
-          <span style={urlLinkStyle} onClick={() => openUrl(productionUrl)}>
-            <ExportOutlined style={{ fontSize: 10, flexShrink: 0 }} />
-            {productionUrl}
-          </span>
-        </Tooltip>
-      )}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, overflow: 'hidden', minWidth: 0 }}>
+        {productionUrl && (
+          <Tooltip title={productionUrl} mouseEnterDelay={0.3}>
+            <span style={urlLinkStyle} onClick={() => openUrl(productionUrl)}>
+              <ExportOutlined style={{ fontSize: 10, flexShrink: 0 }} />
+              {productionUrl}
+            </span>
+          </Tooltip>
+        )}
 
-      {/* Only show localhost URL when on localhost (on real domain they resolve the same) */}
-      {!isRealDomain && localhostUrl && (
-        <Tooltip title={localhostUrl} mouseEnterDelay={0.3}>
-          <span style={urlLinkStyle} onClick={() => openUrl(localhostUrl)}>
-            <ExportOutlined style={{ fontSize: 10, flexShrink: 0 }} />
-            {localhostUrl}
-          </span>
-        </Tooltip>
-      )}
+        {/* Only show localhost URL when on localhost (on real domain they resolve the same) */}
+        {!isRealDomain && localhostUrl && (
+          <Tooltip title={localhostUrl} mouseEnterDelay={0.3}>
+            <span style={urlLinkStyle} onClick={() => openUrl(localhostUrl)}>
+              <ExportOutlined style={{ fontSize: 10, flexShrink: 0 }} />
+              {localhostUrl}
+            </span>
+          </Tooltip>
+        )}
+      </div>
+
+      <Segmented
+        size="small"
+        value={previewMode}
+        onChange={(val) => onPreviewModeChange(val as PreviewMode)}
+        options={[
+          { value: 'desktop', icon: <DesktopOutlined /> },
+          { value: 'mobile', icon: <MobileOutlined /> },
+        ]}
+        style={{ flexShrink: 0 }}
+      />
     </div>
   );
 };
@@ -320,9 +354,11 @@ const SNIPPETS: MkDocsSnippet[] = [
   { id: 'footnote', label: 'Footnote', group: 'insert', type: 'insert', template: '[^1]\n\n[^1]: Text' },
   { id: 'def-list', label: 'Definition List', group: 'insert', type: 'insert', template: 'Term\n:   Definition' },
   { id: 'video-card', label: 'Video Card', group: 'insert', type: 'insert', template: '' },
+  { id: 'photo-insert', label: 'Photo', group: 'insert', type: 'insert', template: '' },
   { id: 'donate-button', label: 'Donate Button', group: 'insert', type: 'insert', template: '' },
   { id: 'pricing-table', label: 'Pricing Table', group: 'insert', type: 'insert', template: '' },
   { id: 'product-card', label: 'Product Card', group: 'insert', type: 'insert', template: '' },
+  { id: 'ad-insert', label: 'Ad', group: 'insert', type: 'insert', template: '' },
   { id: 'hr', label: 'Horizontal Rule', group: 'insert', type: 'insert', template: '---' },
 ];
 
@@ -509,6 +545,7 @@ function applySnippet(
 
 export default function DocsPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
+  const location = useLocation();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const { token } = theme.useToken();
@@ -528,6 +565,7 @@ export default function DocsPage() {
   const [layout, setLayout] = useState<LayoutMode>(
     () => (localStorage.getItem(LAYOUT_STORAGE_KEY) as LayoutMode) || 'split',
   );
+  const [previewMode, setPreviewMode] = useState<PreviewMode>('desktop');
   const [splitPercent, setSplitPercent] = useState<number>(
     () => Number(localStorage.getItem(DIVIDER_STORAGE_KEY)) || 50,
   );
@@ -546,8 +584,12 @@ export default function DocsPage() {
   const [contextPath, setContextPath] = useState<string>('');
 
   const [videoPickerOpen, setVideoPickerOpen] = useState(false);
+  const [photoPickerOpen, setPhotoPickerOpen] = useState(false);
+  const [photoInsertOpen, setPhotoInsertOpen] = useState(false);
+  const [pendingPhotoVariant, setPendingPhotoVariant] = useState<PhotoInsertResult | null>(null);
   const [donateInsertOpen, setDonateInsertOpen] = useState(false);
   const [productInsertOpen, setProductInsertOpen] = useState(false);
+  const [adPickerOpen, setAdPickerOpen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const dragCounter = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -648,6 +690,30 @@ export default function DocsPage() {
     }
   }, [fileContentCache, messageApi]);
 
+  // Handle navigation state from command palette — auto-select a file
+  useEffect(() => {
+    const selectFile = (location.state as { selectFile?: string } | null)?.selectFile;
+    if (!selectFile || loading) return;
+
+    // Expand parent directories so the file is visible in the tree
+    const parts = selectFile.split('/');
+    if (parts.length > 1) {
+      const parentKeys: string[] = [];
+      for (let i = 1; i < parts.length; i++) {
+        parentKeys.push(parts.slice(0, i).join('/'));
+      }
+      setExpandedKeys(prev => {
+        const set = new Set(prev.map(String));
+        for (const k of parentKeys) set.add(k);
+        return Array.from(set);
+      });
+    }
+
+    loadFile(selectFile);
+    // Clear navigation state so it doesn't re-trigger on revisit
+    window.history.replaceState({}, '');
+  }, [location.state, loading, loadFile]);
+
   // Save file
   const saveFile = useCallback(async () => {
     if (!selectedFile || !dirty) return;
@@ -727,6 +793,11 @@ export default function DocsPage() {
       return;
     }
 
+    if (snippetId === 'photo-insert') {
+      setPhotoInsertOpen(true);
+      return;
+    }
+
     // Donate button — opens variant picker modal
     if (snippetId === 'donate-button') {
       setDonateInsertOpen(true);
@@ -736,6 +807,12 @@ export default function DocsPage() {
     // Product card — opens product picker modal
     if (snippetId === 'product-card') {
       setProductInsertOpen(true);
+      return;
+    }
+
+    // Ad — opens ad picker modal
+    if (snippetId === 'ad-insert') {
+      setAdPickerOpen(true);
       return;
     }
 
@@ -793,6 +870,99 @@ export default function DocsPage() {
     }
     setVideoPickerOpen(false);
   }, [config]);
+
+  const handlePhotoInsert = useCallback((result: PhotoInsertResult) => {
+    if (result.variant === 'single-photo' || result.variant === 'photo-card') {
+      // Photo variants: save result then open photo picker
+      setPendingPhotoVariant(result);
+      setPhotoPickerOpen(true);
+      return;
+    }
+
+    // Album variants: generate HTML directly
+    const album = result.album;
+    if (!album) return;
+
+    let html = '';
+    if (result.variant === 'album-grid') {
+      const cols = result.options.columns || 3;
+      const max = result.options.maxPhotos || 12;
+      const title = result.options.showTitle !== false ? 'true' : 'false';
+      html = `<div class="photo-album-block" data-album-id="${album.id}" data-columns="${cols}" data-max-photos="${max}" data-show-title="${title}">Loading album...</div>`;
+    } else if (result.variant === 'album-carousel') {
+      const max = result.options.maxPhotos || 20;
+      const title = result.options.showTitle !== false ? 'true' : 'false';
+      const auto = result.options.autoPlay ? 'true' : 'false';
+      html = `<div class="photo-album-carousel" data-album-id="${album.id}" data-max-photos="${max}" data-show-title="${title}" data-auto-play="${auto}">Loading carousel...</div>`;
+    }
+
+    const ed = monacoEditorRef.current;
+    if (ed && html) {
+      const sel = ed.getSelection();
+      if (sel) {
+        ed.executeEdits('photo-album-insert', [{ range: sel, text: '\n' + html + '\n' }]);
+      }
+    }
+  }, []);
+
+  const handlePhotoSelected = useCallback((photo: PickerPhoto) => {
+    const variant = pendingPhotoVariant?.variant || 'photo-card';
+
+    if (variant === 'single-photo') {
+      // Generate a photo-block div for hydration
+      const opts = pendingPhotoVariant?.options || {};
+      const sizeAttr = opts.size || 'large';
+      const alignAttr = opts.alignment || 'center';
+      const linkAttr = opts.linkToGallery !== false ? 'true' : 'false';
+      const html = `<div class="photo-block" data-photo-id="${photo.id}" data-size="${sizeAttr}" data-caption="" data-link-to-gallery="${linkAttr}" data-alignment="${alignAttr}">Loading...</div>`;
+
+      const ed = monacoEditorRef.current;
+      if (ed) {
+        const sel = ed.getSelection();
+        if (sel) {
+          ed.executeEdits('photo-block-insert', [{ range: sel, text: '\n' + html + '\n' }]);
+        }
+      }
+    } else {
+      // photo-card variant — use existing generatePhotoCardHtml
+      const adminUrl = config
+        ? `${window.location.protocol}//${config.domain.replace(/^([^.]+)/, 'app')}`
+        : window.location.origin;
+
+      const placeholderThumb = 'data:image/svg+xml,' + encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320" viewBox="0 0 480 320">' +
+        '<rect fill="#0d1b2a" width="480" height="320"/>' +
+        '<circle cx="240" cy="160" r="32" fill="rgba(46,125,50,0.6)"/>' +
+        '<rect x="224" y="144" width="32" height="32" rx="4" fill="none" stroke="#fff" stroke-width="2"/>' +
+        '<circle cx="234" cy="154" r="3" fill="#fff"/>' +
+        '<path d="M256 176l-10-10L224 176" fill="none" stroke="#fff" stroke-width="2"/>' +
+        '</svg>'
+      );
+
+      const html = generatePhotoCardHtml({
+        id: photo.id,
+        title: photo.title || photo.originalFilename || 'Untitled Photo',
+        description: photo.description || undefined,
+        showMetadata: true,
+        format: photo.format || undefined,
+        width: photo.width || undefined,
+        height: photo.height || undefined,
+        viewCount: photo.viewCount || 0,
+        thumbnailUrl: placeholderThumb,
+      }, { baseUrl: adminUrl });
+
+      const ed = monacoEditorRef.current;
+      if (ed) {
+        const sel = ed.getSelection();
+        if (sel) {
+          ed.executeEdits('photo-card-insert', [{ range: sel, text: '\n' + html + '\n' }]);
+        }
+      }
+    }
+
+    setPhotoPickerOpen(false);
+    setPendingPhotoVariant(null);
+  }, [config, pendingPhotoVariant]);
 
   const handleDonateInsert = useCallback((result: DonateInsertResult) => {
     const uid = Date.now().toString(36);
@@ -868,6 +1038,24 @@ export default function DocsPage() {
         ed.executeEdits('product-block-insert', [{ range: sel, text: '\n' + html + '\n' }]);
       }
     }
+  }, []);
+
+  const handleAdInsert = useCallback((result: AdInsertResult) => {
+    let html = '';
+    if (result.type === 'specific') {
+      html = `<div class="ad-specific-block" data-ad-id="${result.adId}" style="max-width:400px; margin:16px auto;">\n  Loading ad...\n</div>`;
+    } else {
+      html = `<div class="ad-slot-block" data-placement="docs" data-variant="${result.variant || 'standard'}" style="max-width:400px; margin:16px auto;">\n  Loading ad...\n</div>`;
+    }
+
+    const ed = monacoEditorRef.current;
+    if (ed) {
+      const sel = ed.getSelection();
+      if (sel) {
+        ed.executeEdits('ad-block-insert', [{ range: sel, text: '\n' + html + '\n' }]);
+      }
+    }
+    setAdPickerOpen(false);
   }, []);
 
   const handleCtxMenuClick = useCallback((snippetId: string) => {
@@ -1788,7 +1976,7 @@ export default function DocsPage() {
                 <Dropdown menu={{ items: SNIPPETS.filter(s => s.group === 'insert').map(s => ({
                   key: s.id,
                   label: s.label,
-                  icon: s.id === 'video-card' ? <PlayCircleOutlined /> : s.id === 'donate-button' ? <HeartOutlined /> : s.id === 'pricing-table' ? <CrownOutlined /> : s.id === 'product-card' ? <ShoppingCartOutlined /> : s.id === 'link' ? <LinkOutlined /> : s.id === 'image' ? <PictureOutlined /> : s.id === 'table' ? <TableOutlined /> : <PlusOutlined />,
+                  icon: s.id === 'video-card' ? <PlayCircleOutlined /> : s.id === 'photo-insert' ? <PictureOutlined /> : s.id === 'donate-button' ? <HeartOutlined /> : s.id === 'pricing-table' ? <CrownOutlined /> : s.id === 'product-card' ? <ShoppingCartOutlined /> : s.id === 'ad-insert' ? <BuildOutlined /> : s.id === 'link' ? <LinkOutlined /> : s.id === 'image' ? <FileMarkdownOutlined /> : s.id === 'table' ? <TableOutlined /> : <PlusOutlined />,
                   onClick: () => handleToolbarSnippet(s.id),
                 })) }} trigger={['click']}>
                   <Button type="text" size="small" style={{ height: 24, fontSize: 12 }}>
@@ -1901,15 +2089,36 @@ export default function DocsPage() {
             }}
           >
             {/* URL Preview Bar */}
-            <URLPreviewBar filePath={selectedFile} config={config} />
+            <URLPreviewBar
+              filePath={selectedFile}
+              config={config}
+              previewMode={previewMode}
+              onPreviewModeChange={setPreviewMode}
+            />
 
             {/* Preview iframe */}
-            <iframe
-              ref={previewIframeRef}
-              src="/mkdocs-proxy/"
-              style={{ width: '100%', flex: 1, border: 'none' }}
-              title="MkDocs Preview"
-            />
+            <div style={{ flex: 1, overflow: 'hidden', display: 'flex', justifyContent: 'center', alignItems: 'stretch' }}>
+              <div
+                style={previewMode === 'mobile' ? {
+                  width: 375,
+                  margin: '12px auto',
+                  borderRadius: 16,
+                  boxShadow: `0 0 0 2px ${token.colorBorderSecondary}, 0 4px 24px rgba(0,0,0,0.15)`,
+                  overflow: 'hidden',
+                  height: 'calc(100% - 24px)',
+                } : {
+                  width: '100%',
+                  height: '100%',
+                }}
+              >
+                <iframe
+                  ref={previewIframeRef}
+                  src="/mkdocs-proxy/"
+                  style={{ width: '100%', height: '100%', border: 'none' }}
+                  title="MkDocs Preview"
+                />
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -1945,6 +2154,21 @@ export default function DocsPage() {
         title="Insert Video Card"
       />
 
+      {/* Photo Insert Variant Picker Modal */}
+      <PhotoInsertModal
+        open={photoInsertOpen}
+        onClose={() => setPhotoInsertOpen(false)}
+        onInsert={handlePhotoInsert}
+      />
+
+      {/* Photo Picker Modal (opened by photo insert for single-photo / photo-card variants) */}
+      <PhotoPickerModal
+        open={photoPickerOpen}
+        onClose={() => { setPhotoPickerOpen(false); setPendingPhotoVariant(null); }}
+        onSelect={handlePhotoSelected}
+        title={pendingPhotoVariant?.variant === 'single-photo' ? 'Select Photo' : 'Select Photo for Card'}
+      />
+
       {/* Donate Block Picker Modal */}
       <DonateInsertModal
         open={donateInsertOpen}
@@ -1957,6 +2181,13 @@ export default function DocsPage() {
         open={productInsertOpen}
         onClose={() => setProductInsertOpen(false)}
         onInsert={handleProductInsert}
+      />
+
+      {/* Ad Picker Modal */}
+      <AdPickerModal
+        open={adPickerOpen}
+        onCancel={() => setAdPickerOpen(false)}
+        onInsert={handleAdInsert}
       />
 
       {/* Custom right-click context menu with submenus */}

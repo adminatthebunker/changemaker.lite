@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Card, Typography, Spin, Flex, Button, Tag, Tooltip, Progress } from 'antd';
 import {
-  CalendarOutlined,
+  ScheduleOutlined,
   ReloadOutlined,
   ClockCircleOutlined,
 } from '@ant-design/icons';
@@ -87,7 +87,7 @@ export default function UpcomingShiftsCard() {
 
   return (
     <Card
-      title={<span style={{ fontSize: 14 }}><CalendarOutlined style={{ marginRight: 6, fontSize: 15 }} />Upcoming Shifts</span>}
+      title={<span style={{ fontSize: 14 }}><ScheduleOutlined style={{ marginRight: 6, fontSize: 15 }} />Upcoming Shifts</span>}
       size="small"
       extra={
         <Flex align="center" gap={6}>

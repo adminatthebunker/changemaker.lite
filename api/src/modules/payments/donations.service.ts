@@ -13,14 +13,24 @@ export const donationsService = {
     name?: string,
     message?: string,
     isAnonymous?: boolean,
+    donationPageId?: string,
+    donationPageSlug?: string,
+    donationPageTitle?: string,
   ) {
     const settings = await paymentSettingsService.get();
     if (!settings.enableDonations) throw new Error('Donations are currently disabled');
-    if (amountCents < settings.donationMinimum) {
+
+    // Use page-specific minimum if provided via page route, otherwise global
+    if (!donationPageId && amountCents < settings.donationMinimum) {
       throw new Error(`Minimum donation is $${(settings.donationMinimum / 100).toFixed(2)}`);
     }
 
     const stripe = await getStripe();
+
+    const productName = donationPageTitle ? `Donation — ${donationPageTitle}` : 'Donation';
+    const cancelUrl = donationPageSlug
+      ? `${env.ADMIN_URL}/donate/${donationPageSlug}`
+      : `${env.ADMIN_URL}/donate`;
 
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
@@ -28,8 +38,8 @@ export const donationsService = {
         price_data: {
           currency: settings.defaultCurrency || 'cad',
           product_data: {
-            name: 'Donation',
-            description: settings.donationPageTitle || 'Support Our Work',
+            name: productName,
+            description: donationPageTitle || settings.donationPageTitle || 'Support Our Work',
           },
           unit_amount: amountCents,
         },
@@ -37,13 +47,14 @@ export const donationsService = {
       }],
       customer_email: email,
       success_url: `${env.ADMIN_URL}/payments/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${env.ADMIN_URL}/donate`,
+      cancel_url: cancelUrl,
       metadata: {
         type: 'donation',
         email,
         name: name || '',
         message: message || '',
         isAnonymous: isAnonymous ? 'true' : 'false',
+        donationPageId: donationPageId || '',
       },
     });
 
@@ -58,6 +69,7 @@ export const donationsService = {
         buyerName: name || null,
         donorMessage: message || null,
         isAnonymous: isAnonymous || false,
+        donationPageId: donationPageId || null,
       },
     });
 
@@ -65,14 +77,19 @@ export const donationsService = {
   },
 
   /** List donations (admin) */
-  async listDonations(filters: { page: number; limit: number; search?: string }) {
-    const { page, limit, search } = filters;
+  async listDonations(filters: { page: number; limit: number; search?: string; donationPageId?: string }) {
+    const { page, limit, search, donationPageId } = filters;
     const where: Record<string, unknown> = { type: 'donation' };
     if (search) {
       (where as Record<string, unknown>).OR = [
         { buyerEmail: { contains: search, mode: 'insensitive' } },
         { buyerName: { contains: search, mode: 'insensitive' } },
       ];
+    }
+    if (donationPageId === 'general') {
+      (where as Record<string, unknown>).donationPageId = null;
+    } else if (donationPageId) {
+      (where as Record<string, unknown>).donationPageId = donationPageId;
     }
 
     const [orders, total] = await Promise.all([
@@ -81,6 +98,7 @@ export const donationsService = {
         skip: (page - 1) * limit,
         take: limit,
         orderBy: { createdAt: 'desc' },
+        include: { donationPage: { select: { id: true, title: true, slug: true } } },
       }),
       prisma.order.count({ where: where as import('@prisma/client').Prisma.OrderWhereInput }),
     ]);
@@ -124,7 +142,7 @@ export const donationsService = {
   },
 
   /** Export donations to CSV */
-  async exportToCsv(filters: { search?: string; status?: string }) {
+  async exportToCsv(filters: { search?: string; status?: string; donationPageId?: string }) {
     const where: Record<string, unknown> = { type: 'donation' };
     if (filters.status) {
       (where as Record<string, unknown>).status = filters.status;
@@ -135,10 +153,16 @@ export const donationsService = {
         { buyerName: { contains: filters.search, mode: 'insensitive' } },
       ];
     }
+    if (filters.donationPageId === 'general') {
+      (where as Record<string, unknown>).donationPageId = null;
+    } else if (filters.donationPageId) {
+      (where as Record<string, unknown>).donationPageId = filters.donationPageId;
+    }
 
     const orders = await prisma.order.findMany({
       where: where as import('@prisma/client').Prisma.OrderWhereInput,
       orderBy: { createdAt: 'desc' },
+      include: { donationPage: { select: { title: true } } },
     });
 
     return stringify(orders.map((o) => ({
@@ -147,6 +171,7 @@ export const donationsService = {
       'Donor Email': o.isAnonymous ? '' : (o.buyerEmail || ''),
       'Amount (CAD)': (o.amountCAD / 100).toFixed(2),
       'Status': o.status,
+      'Donation Page': o.donationPage?.title || 'General',
       'Message': o.donorMessage || '',
       'Anonymous': o.isAnonymous ? 'Yes' : 'No',
       'Stripe Payment Intent': o.stripePaymentIntentId || '',

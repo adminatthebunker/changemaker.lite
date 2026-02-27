@@ -11,6 +11,7 @@ import { prisma } from '../../config/database';
 import { emailService } from '../../services/email.service';
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
+import { userProvisioningService } from '../../services/user-provisioning/provisioning.service';
 
 const router = Router();
 
@@ -133,6 +134,12 @@ router.post(
         loginUrl: `${adminUrl}/login`,
       }).catch(err => logger.error('Failed to send approval email:', err));
 
+      // Fire-and-forget: provision approved user to eager services
+      userProvisioningService.onUserCreated({
+        id: user.id, email: user.email, name: user.name, role: user.role,
+        roles: user.roles, status: 'ACTIVE', permissions: user.permissions as Record<string, unknown> | null,
+      }).catch(err => logger.warn('User provisioning hook (approve) failed:', err));
+
       res.json({ message: 'User approved', userId: id });
     } catch (err) {
       next(err);
@@ -170,6 +177,28 @@ router.post(
       });
 
       res.json({ message: 'User rejected', userId: id });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// GET /api/users/:id/contact — get linked Contact for a user (admin only)
+router.get(
+  '/:id/contact',
+  requireRole(...ADMIN_ROLES),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = req.params.id as string;
+      const contact = await prisma.contact.findFirst({
+        where: { userId: id, mergedIntoId: null },
+        select: {
+          id: true, displayName: true, email: true, phone: true,
+          tags: true, supportLevel: true, primarySource: true,
+          profileToken: true, coverPhotoPath: true,
+        },
+      });
+      res.json({ contact: contact || null });
     } catch (err) {
       next(err);
     }

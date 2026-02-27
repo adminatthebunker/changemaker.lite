@@ -221,6 +221,26 @@ router.get(
   },
 );
 
+// GET /api/docs/files/search — search files by name/path (for command palette)
+router.get(
+  '/files/search',
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const search = String(req.query['search'] ?? req.query['q'] ?? '').trim();
+      if (!search) {
+        res.json({ files: [] });
+        return;
+      }
+      const limit = Math.min(Math.max(Number(req.query['limit']) || 5, 1), 20);
+      const files = await docsFilesService.searchFiles(search, limit);
+      res.json({ files });
+    } catch (err) {
+      logger.error('Failed to search docs files', err);
+      next(err);
+    }
+  },
+);
+
 // POST /api/docs/files/rename — rename/move file
 router.post(
   '/files/rename',

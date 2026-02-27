@@ -34,7 +34,7 @@ The essential services that power the application.
 
     **Port:** `4100` &middot; **Container:** `changemaker-media-api`
 
-    [:octicons-arrow-right-24: Media Guide](../features/index.md)
+    [:octicons-arrow-right-24: Media Guide](../admin/media/index.md)
 
 -   :material-react:{ .lg .middle } **Admin GUI**
 
@@ -44,7 +44,7 @@ The essential services that power the application.
 
     **Port:** `3000` &middot; **Container:** `changemaker-v2-admin`
 
-    [:octicons-arrow-right-24: Feature Guides](../features/index.md)
+    [:octicons-arrow-right-24: Feature Guides](../getting-started/features.md)
 
 -   :material-database:{ .lg .middle } **PostgreSQL 16**
 
@@ -234,6 +234,16 @@ The essential services that power the application.
 
     [:octicons-arrow-right-24: Rocket.Chat Docs](https://docs.rocket.chat/){ target="_blank" }
 
+-   :material-video:{ .lg .middle } **Jitsi Meet**
+
+    ---
+
+    Self-hosted video conferencing with JWT authentication. Four containers (web, Prosody, Jicofo, JVB) provide the full video call stack. Integrated with Rocket.Chat for one-click calls from channels and DMs. Enable with `ENABLE_MEET=true`.
+
+    **Containers:** `jitsi-web`, `jitsi-prosody`, `jitsi-jicofo`, `jitsi-jvb` &middot; **Subdomain:** `meet.DOMAIN`
+
+    [:octicons-arrow-right-24: Setup Guide](../admin/services/integrations.md) &middot; [:octicons-arrow-right-24: Jitsi Docs](https://jitsi.github.io/handbook/){ target="_blank" }
+
 -   :material-calendar-multiple:{ .lg .middle } **Gancio**
 
     ---
@@ -375,6 +385,7 @@ All services at a glance with their default ports and subdomains.
 | Excalidraw | 8090 | `draw.` | default |
 | Vaultwarden | 8445 | `vault.` | default |
 | Rocket.Chat | &mdash; | `chat.` | default |
+| Jitsi Meet | &mdash; | `meet.` | default |
 | Gancio | 8092 | `events.` | default |
 | Newt (tunnel) | &mdash; | &mdash; | default |
 | Prometheus | 9090 | &mdash; | `monitoring` |

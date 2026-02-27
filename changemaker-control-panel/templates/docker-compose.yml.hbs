@@ -11,12 +11,13 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: changemaker
-      POSTGRES_PASSWORD: {{secrets.postgresPassword}}
+      POSTGRES_PASSWORD: "{{secrets.postgresPassword}}"
       POSTGRES_DB: changemaker_v2
     volumes:
       - {{containerPrefix}}-postgres-data:/var/lib/postgresql/data
       - ./api/prisma/init-nocodb-db.sh:/docker-entrypoint-initdb.d/10-init-nocodb.sh:ro
       - ./api/prisma/init-gancio-db.sh:/docker-entrypoint-initdb.d/20-init-gancio.sh:ro
+      - ./api/prisma/init-gitea-db.sh:/docker-entrypoint-initdb.d/30-init-gitea.sh:ro
     ports:
       - "127.0.0.1:{{ports.postgres}}:5432"
     networks:
@@ -31,7 +32,7 @@ services:
     image: redis:7-alpine
     container_name: {{containerPrefix}}-redis
     restart: unless-stopped
-    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction --requirepass {{secrets.redisPassword}}
+    command: "redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction --requirepass {{secrets.redisPassword}}"
     volumes:
       - {{containerPrefix}}-redis-data:/data
     networks:
@@ -71,8 +72,8 @@ services:
         condition: service_healthy
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://changemaker:{{secrets.postgresPassword}}@{{containerPrefix}}-postgres:5432/changemaker_v2
-      REDIS_URL: redis://:{{secrets.redisPassword}}@{{containerPrefix}}-redis:6379
+      DATABASE_URL: "postgresql://changemaker:{{secrets.postgresPassword}}@{{containerPrefix}}-postgres:5432/changemaker_v2"
+      REDIS_URL: "redis://:{{secrets.redisPassword}}@{{containerPrefix}}-redis:6379"
       PORT: "4000"
       NAR_DATA_DIR: /data
       LISTMONK_URL: http://{{containerPrefix}}-listmonk:9000
@@ -81,11 +82,21 @@ services:
 {{#if enableGancio}}
       GANCIO_URL: http://{{containerPrefix}}-gancio:13120
 {{/if}}
+      ENABLE_MEET: "{{#if enableMeet}}true{{else}}false{{/if}}"
+      ENABLE_SMS: "{{#if enableSms}}true{{else}}false{{/if}}"
+      ENABLE_SOCIAL: "{{#if enableSocial}}true{{else}}false{{/if}}"
+      ENABLE_PEOPLE: "{{#if enablePeople}}true{{else}}false{{/if}}"
+{{#if enableMeet}}
+      JITSI_APP_ID: changemaker
+      JITSI_APP_SECRET: "{{secrets.jitsiAppSecret}}"
+      JITSI_URL: http://{{containerPrefix}}-jitsi-web:80
+{{/if}}
+{{#if enableChat}}
+      ROCKETCHAT_URL: http://{{containerPrefix}}-rocketchat:3000
+{{/if}}
     ports:
       - "{{ports.api}}:4000"
     volumes:
-      - ./api:/app
-      - /app/node_modules
       - ./assets/uploads:/app/uploads
       - ./mkdocs:/mkdocs:rw
       - ./data:/data:ro
@@ -120,12 +131,11 @@ services:
       NODE_ENV: production
       VITE_API_URL: http://{{containerPrefix}}-api:4000
       VITE_MKDOCS_URL: http://{{containerPrefix}}-mkdocs:8000
+      VITE_DOMAIN: {{domain}}
+      VITE_MKDOCS_SITE_PORT: "{{math ports.embed "+" 14}}"
 {{#if enableMedia}}
       VITE_MEDIA_API_URL: http://{{containerPrefix}}-media-api:4100
 {{/if}}
-    volumes:
-      - ./admin:/app
-      - /app/node_modules
     ports:
       - "{{ports.admin}}:3000"
     networks:
@@ -152,16 +162,14 @@ services:
         condition: service_healthy
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://changemaker:{{secrets.postgresPassword}}@{{containerPrefix}}-postgres:5432/changemaker_v2
-      REDIS_URL: redis://:{{secrets.redisPassword}}@{{containerPrefix}}-redis:6379
+      DATABASE_URL: "postgresql://changemaker:{{secrets.postgresPassword}}@{{containerPrefix}}-postgres:5432/changemaker_v2"
+      REDIS_URL: "redis://:{{secrets.redisPassword}}@{{containerPrefix}}-redis:6379"
       MEDIA_API_PORT: "4100"
       CORS_ORIGINS: https://app.{{domain}},http://localhost:{{ports.admin}}
       ENABLE_MEDIA_FEATURES: "true"
       MEDIA_ROOT: /media/local
       MEDIA_UPLOADS: /media/uploads
     volumes:
-      - ./api:/app
-      - /app/node_modules
       - ./media:/media:ro
       - ./media/local/inbox:/media/local/inbox:rw
       - ./media/local/thumbnails:/media/local/thumbnails:rw
@@ -213,6 +221,8 @@ services:
       - "{{math ports.embed "+" 11}}:8892"  # Gancio embed proxy
       - "{{math ports.embed "+" 12}}:8893"  # Grafana embed proxy
       - "{{math ports.embed "+" 13}}:8894"  # Listmonk embed proxy
+      - "{{math ports.embed "+" 14}}:8895"  # MkDocs site embed proxy
+      - "{{math ports.embed "+" 15}}:8896"   # Jitsi Meet embed proxy
     networks:
       - {{networkName}}
     healthcheck:
@@ -231,9 +241,9 @@ services:
       v2-postgres:
         condition: service_healthy
     environment:
-      NC_DB: pg://{{containerPrefix}}-postgres:5432?u=changemaker&p={{secrets.postgresPassword}}&d=nocodb_meta
-      NC_ADMIN_EMAIL: {{secrets.adminEmail}}
-      NC_ADMIN_PASSWORD: {{secrets.nocodbAdminPassword}}
+      NC_DB: "pg://{{containerPrefix}}-postgres:5432?u=changemaker&p={{secrets.postgresPassword}}&d=nocodb_meta"
+      NC_ADMIN_EMAIL: "{{secrets.adminEmail}}"
+      NC_ADMIN_PASSWORD: "{{secrets.nocodbAdminPassword}}"
     volumes:
       - {{containerPrefix}}-nocodb-data:/usr/app/data
     networks:
@@ -285,7 +295,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: listmonk
-      POSTGRES_PASSWORD: {{secrets.listmonkAdminPassword}}
+      POSTGRES_PASSWORD: "{{secrets.listmonkAdminPassword}}"
       POSTGRES_DB: listmonk
     volumes:
       - {{containerPrefix}}-listmonk-data:/var/lib/postgresql/data
@@ -310,12 +320,12 @@ services:
       LISTMONK_db__host: {{containerPrefix}}-listmonk-db
       LISTMONK_db__port: "5432"
       LISTMONK_db__user: listmonk
-      LISTMONK_db__password: {{secrets.listmonkAdminPassword}}
+      LISTMONK_db__password: "{{secrets.listmonkAdminPassword}}"
       LISTMONK_db__database: listmonk
       LISTMONK_db__ssl_mode: disable
       TZ: Etc/UTC
       LISTMONK_ADMIN_USER: admin
-      LISTMONK_ADMIN_PASSWORD: {{secrets.listmonkAdminPassword}}
+      LISTMONK_ADMIN_PASSWORD: "{{secrets.listmonkAdminPassword}}"
     volumes:
       - ./assets/uploads:/listmonk/uploads:rw
     networks:
@@ -335,9 +345,9 @@ services:
         condition: service_started
     restart: "no"
     environment:
-      PGPASSWORD: {{secrets.listmonkAdminPassword}}
+      PGPASSWORD: "{{secrets.listmonkAdminPassword}}"
       LISTMONK_API_USER: v2-api
-      LISTMONK_API_TOKEN: {{secrets.listmonkApiToken}}
+      LISTMONK_API_TOKEN: "{{secrets.listmonkApiToken}}"
       LISTMONK_SMTP_HOST: {{containerPrefix}}-mailhog
       LISTMONK_SMTP_PORT: "1025"
     entrypoint: ["/bin/sh", "-c"]
@@ -375,6 +385,45 @@ services:
 {{/if}}
 
 {{#if enableGancio}}
+  # Gancio config writer — must complete before Gancio starts.
+  # Without config.json, Gancio enters first-time setup mode and crashes
+  # with "Non empty db!" if the database was previously initialized.
+  gancio-config:
+    image: alpine:latest
+    container_name: {{containerPrefix}}-gancio-config
+    depends_on:
+      v2-postgres:
+        condition: service_healthy
+    volumes:
+      - {{containerPrefix}}-gancio-data:/gancio-data
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ ! -f /gancio-data/config.json ]; then
+          cat > /gancio-data/config.json <<'EOF'
+        {
+          "baseurl": "https://events.{{domain}}",
+          "title": "Events",
+          "description": "Community Events",
+          "server": { "host": "0.0.0.0", "port": 13120 },
+          "db": {
+            "dialect": "postgres",
+            "host": "{{containerPrefix}}-postgres",
+            "port": 5432,
+            "database": "gancio",
+            "username": "changemaker",
+            "password": "{{secrets.postgresPassword}}"
+          }
+        }
+        EOF
+          echo "[gancio-config] config.json created"
+        else
+          echo "[gancio-config] config.json already exists, skipping"
+        fi
+    restart: "no"
+    networks:
+      - {{networkName}}
+
   gancio:
     image: cisti/gancio:latest
     container_name: {{containerPrefix}}-gancio
@@ -382,6 +431,8 @@ services:
     depends_on:
       v2-postgres:
         condition: service_healthy
+      gancio-config:
+        condition: service_completed_successfully
     environment:
       GANCIO_DATA: /home/node/data
       NODE_ENV: production
@@ -390,7 +441,7 @@ services:
       GANCIO_DB_PORT: "5432"
       GANCIO_DB_DATABASE: gancio
       GANCIO_DB_USERNAME: changemaker
-      GANCIO_DB_PASSWORD: {{secrets.postgresPassword}}
+      GANCIO_DB_PASSWORD: "{{secrets.postgresPassword}}"
       server__baseurl: https://events.{{domain}}
     volumes:
       - {{containerPrefix}}-gancio-data:/home/node/data
@@ -402,6 +453,32 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
+
+  # Gancio post-start seeder — seeds theme settings after Gancio creates its tables
+  gancio-init:
+    image: postgres:16-alpine
+    container_name: {{containerPrefix}}-gancio-init
+    depends_on:
+      gancio:
+        condition: service_healthy
+    environment:
+      PGHOST: {{containerPrefix}}-postgres
+      PGUSER: changemaker
+      PGPASSWORD: "{{secrets.postgresPassword}}"
+      PGDATABASE: gancio
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "[gancio-init] Seeding Gancio default theme settings..."
+        psql -c "INSERT INTO settings (key, value, is_secret, \"createdAt\", \"updatedAt\") VALUES
+          ('dark_colors', '{\"primary\": \"#FF6E40\", \"error\": \"#FF5252\", \"info\": \"#2196F3\", \"success\": \"#4CAF50\", \"warning\": \"#FB8C00\"}', false, NOW(), NOW()),
+          ('light_colors', '{\"primary\": \"#FF4500\", \"error\": \"#FF5252\", \"info\": \"#2196F3\", \"success\": \"#4CAF50\", \"warning\": \"#FB8C00\"}', false, NOW(), NOW())
+        ON CONFLICT (key) DO NOTHING;"
+        echo "[gancio-init] Theme settings seeded"
+        echo "[gancio-init] Done"
+    restart: "no"
+    networks:
+      - {{networkName}}
 {{/if}}
 
 {{#if enableChat}}
@@ -446,12 +523,23 @@ services:
       PORT: "3000"
       ADMIN_USERNAME: rcadmin
       ADMIN_NAME: Admin
-      ADMIN_EMAIL: {{secrets.adminEmail}}
-      ADMIN_PASS: {{secrets.nocodbAdminPassword}}
+      ADMIN_EMAIL: "{{secrets.adminEmail}}"
+      ADMIN_PASS: "{{secrets.rocketchatAdminPassword}}"
       CREATE_TOKENS_FOR_USERS: "true"
       OVERWRITE_SETTING_Iframe_Integration_send_enable: "true"
       OVERWRITE_SETTING_Iframe_Integration_receive_enable: "true"
       OVERWRITE_SETTING_Iframe_Integration_receive_origin: http://app.{{domain}},https://app.{{domain}}
+{{#if enableMeet}}
+      OVERWRITE_SETTING_Jitsi_Enabled: "true"
+      OVERWRITE_SETTING_Jitsi_Domain: meet.{{domain}}
+      OVERWRITE_SETTING_Jitsi_URL_Room_Prefix: RocketChat
+      OVERWRITE_SETTING_Jitsi_Enable_Channels: "true"
+      OVERWRITE_SETTING_Jitsi_Open_New_Window: "false"
+      OVERWRITE_SETTING_Jitsi_Enabled_TokenAuth: "true"
+      OVERWRITE_SETTING_Jitsi_Application_ID: changemaker
+      OVERWRITE_SETTING_Jitsi_Application_Secret: "{{secrets.jitsiAppSecret}}"
+      OVERWRITE_SETTING_VideoConf_Default_Provider: jitsi
+{{/if}}
     volumes:
       - {{containerPrefix}}-rocketchat-uploads:/app/uploads
     networks:
@@ -464,20 +552,124 @@ services:
       start_period: 90s
 {{/if}}
 
+{{#if enablePangolin}}
   # ─── Pangolin Tunnel ───────────────────────────────────────
 
   newt:
-    image: fosrl/newt:latest
+    image: fosrl/newt
     container_name: {{containerPrefix}}-newt
     restart: unless-stopped
     depends_on:
       - nginx
     environment:
-      PANGOLIN_ENDPOINT: ${PANGOLIN_ENDPOINT}
-      NEWT_ID: ${PANGOLIN_NEWT_ID}
-      NEWT_SECRET: ${PANGOLIN_NEWT_SECRET}
+      PANGOLIN_ENDPOINT: "{{pangolin.endpoint}}"
+      NEWT_ID: "{{pangolin.newtId}}"
+      NEWT_SECRET: "{{pangolin.newtSecret}}"
     networks:
       - {{networkName}}
+{{/if}}
+
+{{#if enableMeet}}
+  # ─── Jitsi Meet (Video Conferencing) ────────────────────
+
+  jitsi-web:
+    image: jitsi/web:stable-9823
+    container_name: {{containerPrefix}}-jitsi-web
+    restart: unless-stopped
+    depends_on:
+      - jitsi-prosody
+    environment:
+      XMPP_SERVER: {{containerPrefix}}-jitsi-prosody
+      XMPP_DOMAIN: meet.jitsi
+      XMPP_AUTH_DOMAIN: auth.meet.jitsi
+      XMPP_BOSH_URL_BASE: http://{{containerPrefix}}-jitsi-prosody:5280
+      XMPP_MUC_DOMAIN: muc.meet.jitsi
+      PUBLIC_URL: https://meet.{{domain}}
+      TZ: America/Edmonton
+      ENABLE_AUTH: "1"
+      AUTH_TYPE: jwt
+      JWT_APP_ID: changemaker
+      JWT_APP_SECRET: "{{secrets.jitsiAppSecret}}"
+      JWT_ACCEPTED_ISSUERS: changemaker
+      JWT_ACCEPTED_AUDIENCES: changemaker
+    volumes:
+      - {{containerPrefix}}-jitsi-web-config:/config
+    networks:
+      - {{networkName}}
+
+  jitsi-prosody:
+    image: jitsi/prosody:stable-9823
+    container_name: {{containerPrefix}}-jitsi-prosody
+    restart: unless-stopped
+    environment:
+      XMPP_DOMAIN: meet.jitsi
+      XMPP_AUTH_DOMAIN: auth.meet.jitsi
+      XMPP_MUC_DOMAIN: muc.meet.jitsi
+      XMPP_INTERNAL_MUC_DOMAIN: internal-muc.meet.jitsi
+      XMPP_RECORDER_DOMAIN: recorder.meet.jitsi
+      XMPP_CROSS_DOMAIN: "true"
+      JICOFO_AUTH_USER: focus
+      JICOFO_AUTH_PASSWORD: "{{secrets.jitsiJicofoAuthPassword}}"
+      JVB_AUTH_USER: jvb
+      JVB_AUTH_PASSWORD: "{{secrets.jitsiJvbAuthPassword}}"
+      TZ: America/Edmonton
+      ENABLE_AUTH: "1"
+      AUTH_TYPE: jwt
+      JWT_APP_ID: changemaker
+      JWT_APP_SECRET: "{{secrets.jitsiAppSecret}}"
+      JWT_ACCEPTED_ISSUERS: changemaker
+      JWT_ACCEPTED_AUDIENCES: changemaker
+      JWT_ALLOW_EMPTY: "0"
+    volumes:
+      - {{containerPrefix}}-jitsi-prosody-config:/config
+      - {{containerPrefix}}-jitsi-prosody-plugins:/prosody-plugins-custom
+    networks:
+      - {{networkName}}
+
+  jitsi-jicofo:
+    image: jitsi/jicofo:stable-9823
+    container_name: {{containerPrefix}}-jitsi-jicofo
+    restart: unless-stopped
+    depends_on:
+      - jitsi-prosody
+    environment:
+      XMPP_SERVER: {{containerPrefix}}-jitsi-prosody
+      XMPP_DOMAIN: meet.jitsi
+      XMPP_AUTH_DOMAIN: auth.meet.jitsi
+      XMPP_INTERNAL_MUC_DOMAIN: internal-muc.meet.jitsi
+      XMPP_MUC_DOMAIN: muc.meet.jitsi
+      JICOFO_AUTH_USER: focus
+      JICOFO_AUTH_PASSWORD: "{{secrets.jitsiJicofoAuthPassword}}"
+      TZ: America/Edmonton
+    volumes:
+      - {{containerPrefix}}-jitsi-jicofo-config:/config
+    networks:
+      - {{networkName}}
+
+  jitsi-jvb:
+    image: jitsi/jvb:stable-9823
+    container_name: {{containerPrefix}}-jitsi-jvb
+    restart: unless-stopped
+    depends_on:
+      - jitsi-prosody
+    environment:
+      XMPP_SERVER: {{containerPrefix}}-jitsi-prosody
+      XMPP_DOMAIN: meet.jitsi
+      XMPP_AUTH_DOMAIN: auth.meet.jitsi
+      XMPP_INTERNAL_MUC_DOMAIN: internal-muc.meet.jitsi
+      JVB_AUTH_USER: jvb
+      JVB_AUTH_PASSWORD: "{{secrets.jitsiJvbAuthPassword}}"
+      JVB_STUN_SERVERS: meet-jit-si-turnrelay.jitsi.net:443
+      JVB_PORT: "10000"
+      JVB_ADVERTISE_IPS: "{{jvbAdvertiseIp}}"
+      TZ: America/Edmonton
+    ports:
+      - "10000:10000/udp"
+    volumes:
+      - {{containerPrefix}}-jitsi-jvb-config:/config
+    networks:
+      - {{networkName}}
+{{/if}}
 
   # ─── Always-On Utilities ──────────────────────────────────
 
@@ -505,8 +697,8 @@ services:
     container_name: {{containerPrefix}}-code-server
     restart: unless-stopped
     environment:
-      PASSWORD: {{secrets.nocodbAdminPassword}}
-      SUDO_PASSWORD: {{secrets.nocodbAdminPassword}}
+      PASSWORD: "{{secrets.nocodbAdminPassword}}"
+      SUDO_PASSWORD: "{{secrets.nocodbAdminPassword}}"
     volumes:
       - .:/config/workspace:rw
     networks:
@@ -524,10 +716,17 @@ services:
       GITEA__database__HOST: {{containerPrefix}}-postgres:5432
       GITEA__database__NAME: gitea
       GITEA__database__USER: changemaker
-      GITEA__database__PASSWD: {{secrets.postgresPassword}}
+      GITEA__database__PASSWD: "{{secrets.postgresPassword}}"
       GITEA__server__ROOT_URL: https://git.{{domain}}
       GITEA__server__DOMAIN: git.{{domain}}
+      GITEA__server__HTTP_PORT: "3000"
+      GITEA__server__PROTOCOL: http
+      GITEA__server__ENABLE_GZIP: "true"
+      GITEA__server__X_FRAME_OPTIONS: ""
       GITEA__security__INSTALL_LOCK: "true"
+      GITEA__attachment__MAX_SIZE: "1024"
+      GITEA__repository__MAX_CREATION_LIMIT: "-1"
+      GITEA__server__LFS_START_SERVER: "true"
     volumes:
       - {{containerPrefix}}-gitea-data:/data
     networks:
@@ -539,15 +738,58 @@ services:
       retries: 5
       start_period: 30s
 
+  # Gitea init — creates admin user after Gitea is healthy (idempotent)
+  # Must run as git user (UID 1000) — Gitea refuses to run as root
+  gitea-init:
+    image: gitea/gitea:latest
+    container_name: {{containerPrefix}}-gitea-init
+    user: "1000:1000"
+    depends_on:
+      gitea:
+        condition: service_healthy
+    environment:
+      GITEA__database__DB_TYPE: postgres
+      GITEA__database__HOST: {{containerPrefix}}-postgres:5432
+      GITEA__database__NAME: gitea
+      GITEA__database__USER: changemaker
+      GITEA__database__PASSWD: "{{secrets.postgresPassword}}"
+      GITEA__security__INSTALL_LOCK: "true"
+    volumes:
+      - {{containerPrefix}}-gitea-data:/data
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "[gitea-init] Running migrations (idempotent)..."
+        gitea migrate 2>/dev/null || true
+
+        if gitea admin user list --admin 2>/dev/null | grep -q "admin"; then
+          echo "[gitea-init] Admin user already exists, skipping"
+        else
+          echo "[gitea-init] Creating admin user..."
+          gitea admin user create \
+            --admin \
+            --username admin \
+            --password "{{secrets.giteaAdminPassword}}" \
+            --email "{{secrets.adminEmail}}" \
+            --must-change-password=false
+          echo "[gitea-init] Admin user created"
+        fi
+
+        echo "[gitea-init] Done"
+    restart: "no"
+    networks:
+      - {{networkName}}
+
   n8n:
     image: n8nio/n8n:latest
     container_name: {{containerPrefix}}-n8n
     restart: unless-stopped
     environment:
-      N8N_ENCRYPTION_KEY: {{secrets.n8nEncryptionKey}}
+      N8N_ENCRYPTION_KEY: "{{secrets.n8nEncryptionKey}}"
       WEBHOOK_URL: https://n8n.{{domain}}
       N8N_HOST: n8n.{{domain}}
       N8N_PROTOCOL: https
+      N8N_SECURE_COOKIE: "false"
     volumes:
       - {{containerPrefix}}-n8n-data:/home/node/.n8n
     networks:
@@ -574,6 +816,100 @@ services:
     restart: unless-stopped
     networks:
       - {{networkName}}
+
+  # Vaultwarden — Password manager (Bitwarden-compatible)
+  vaultwarden:
+    image: vaultwarden/server:latest
+    container_name: {{containerPrefix}}-vaultwarden
+    restart: unless-stopped
+    environment:
+      ADMIN_TOKEN: "{{secrets.vaultwardenAdminToken}}"
+      DOMAIN: https://vault.{{domain}}
+      SIGNUPS_ALLOWED: "false"
+      WEBSOCKET_ENABLED: "true"
+      ROCKET_PORT: "80"
+      LOG_LEVEL: info
+      SMTP_HOST: {{containerPrefix}}-mailhog
+      SMTP_PORT: "1025"
+      SMTP_FROM: "noreply@{{domain}}"
+      SMTP_FROM_NAME: Vaultwarden
+      SMTP_SECURITY: "off"
+      SMTP_USERNAME: ""
+      SMTP_PASSWORD: ""
+    volumes:
+      - {{containerPrefix}}-vaultwarden-data:/data
+    networks:
+      - {{networkName}}
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:80/alive"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # Vaultwarden init — invites the initial admin user (safe to re-run)
+  vaultwarden-init:
+    image: alpine/curl:latest
+    container_name: {{containerPrefix}}-vaultwarden-init
+    depends_on:
+      vaultwarden:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "[vaultwarden-init] Waiting for Vaultwarden..."
+        for i in $$(seq 1 20); do
+          if curl -sf http://{{containerPrefix}}-vaultwarden:80/alive >/dev/null 2>&1; then
+            break
+          fi
+          sleep 2
+        done
+
+        VAULTWARDEN_ADMIN_TOKEN="{{secrets.vaultwardenAdminToken}}"
+        VAULTWARDEN_URL="http://{{containerPrefix}}-vaultwarden:80"
+        INVITE_EMAIL="{{secrets.adminEmail}}"
+
+        if [ -z "$$VAULTWARDEN_ADMIN_TOKEN" ]; then
+          echo "[vaultwarden-init] VAULTWARDEN_ADMIN_TOKEN not set, skipping invite"
+          exit 0
+        fi
+
+        echo "[vaultwarden-init] Authenticating with admin panel..."
+        SESSION_COOKIE=$$(mktemp)
+        HTTP_CODE=$$(curl -s -o /dev/null -w "%{http_code}" \
+          -c "$$SESSION_COOKIE" \
+          -X POST "$$VAULTWARDEN_URL/admin" \
+          -H "Content-Type: application/x-www-form-urlencoded" \
+          -d "token=$$VAULTWARDEN_ADMIN_TOKEN")
+
+        if [ "$$HTTP_CODE" != "200" ] && [ "$$HTTP_CODE" != "302" ]; then
+          echo "[vaultwarden-init] Admin auth failed (HTTP $$HTTP_CODE)"
+          rm -f "$$SESSION_COOKIE"
+          exit 1
+        fi
+        echo "[vaultwarden-init] Authenticated"
+
+        echo "[vaultwarden-init] Inviting $$INVITE_EMAIL..."
+        INVITE_CODE=$$(curl -s -w "\n%{http_code}" \
+          -b "$$SESSION_COOKIE" \
+          -X POST "$$VAULTWARDEN_URL/admin/invite" \
+          -H "Content-Type: application/json" \
+          -d "{\"email\":\"$$INVITE_EMAIL\"}")
+
+        INVITE_HTTP=$$(echo "$$INVITE_CODE" | tail -1)
+        INVITE_BODY=$$(echo "$$INVITE_CODE" | head -n -1)
+
+        if [ "$$INVITE_HTTP" = "200" ] || [ "$$INVITE_HTTP" = "422" ]; then
+          echo "[vaultwarden-init] Invite sent (or user already exists)"
+        else
+          echo "[vaultwarden-init] Invite failed (HTTP $$INVITE_HTTP): $$INVITE_BODY"
+        fi
+
+        rm -f "$$SESSION_COOKIE"
+        echo "[vaultwarden-init] Done"
+    networks:
+      - {{networkName}}
 {{/if}}
 
 {{#if enableMonitoring}}
@@ -598,7 +934,7 @@ services:
     container_name: {{containerPrefix}}-grafana
     restart: unless-stopped
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: {{secrets.grafanaAdminPassword}}
+      GF_SECURITY_ADMIN_PASSWORD: "{{secrets.grafanaAdminPassword}}"
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_SERVER_ROOT_URL: https://grafana.{{domain}}
       GF_SECURITY_ALLOW_EMBEDDING: "true"
@@ -644,11 +980,19 @@ volumes:
   {{containerPrefix}}-gitea-data:
   {{containerPrefix}}-n8n-data:
   {{containerPrefix}}-homepage-data:
+  {{containerPrefix}}-vaultwarden-data:
 {{/if}}
 {{#if enableMonitoring}}
   {{containerPrefix}}-prometheus-data:
   {{containerPrefix}}-grafana-data:
   {{containerPrefix}}-alertmanager-data:
+{{/if}}
+{{#if enableMeet}}
+  {{containerPrefix}}-jitsi-web-config:
+  {{containerPrefix}}-jitsi-prosody-config:
+  {{containerPrefix}}-jitsi-prosody-plugins:
+  {{containerPrefix}}-jitsi-jicofo-config:
+  {{containerPrefix}}-jitsi-jvb-config:
 {{/if}}
 
 # ─── Networks ─────────────────────────────────────────────

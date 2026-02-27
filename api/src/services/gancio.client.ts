@@ -148,33 +148,34 @@ class GancioClient {
   /**
    * Create a Gancio event from a shift
    */
-  async createEvent(shift: {
+  async createEvent(event: {
     title: string;
     description?: string | null;
     location?: string | null;
     date: Date;
     startTime: string;
     endTime: string;
+    tags?: string[];
   }): Promise<number | null> {
     if (!this.enabled) return null;
 
     try {
-      const startDatetime = this.buildTimestamp(shift.date, shift.startTime);
-      const endDatetime = this.buildTimestamp(shift.date, shift.endTime);
-      const placeName = shift.location || 'TBD';
+      const startDatetime = this.buildTimestamp(event.date, event.startTime);
+      const endDatetime = this.buildTimestamp(event.date, event.endTime);
+      const placeName = event.location || 'TBD';
 
-      const event = await this.request<GancioEvent>('POST', '/api/event', {
-        title: shift.title,
-        description: shift.description || '',
+      const created = await this.request<GancioEvent>('POST', '/api/event', {
+        title: event.title,
+        description: event.description || '',
         place_name: placeName,
-        place_address: shift.location || placeName,
+        place_address: event.location || placeName,
         start_datetime: startDatetime,
         end_datetime: endDatetime,
-        tags: ['volunteer', 'shift'],
+        tags: event.tags ?? ['volunteer', 'shift'],
       });
 
-      logger.info(`Gancio: created event ${event.id} for shift "${shift.title}"`);
-      return event.id;
+      logger.info(`Gancio: created event ${created.id} for "${event.title}"`);
+      return created.id;
     } catch (err) {
       logger.warn('Gancio createEvent failed:', err instanceof Error ? err.message : err);
       return null;
@@ -227,6 +228,63 @@ class GancioClient {
       logger.info(`Gancio: deleted event ${eventId}`);
     } catch (err) {
       logger.warn(`Gancio deleteEvent(${eventId}) failed:`, err instanceof Error ? err.message : err);
+    }
+  }
+
+  // --- Public Fetch (no auth needed) ---
+
+  /**
+   * Fetch events from Gancio's public API (no auth required).
+   * Returns raw Gancio events array, or empty array on failure.
+   */
+  async fetchPublicEvents(): Promise<GancioEvent[]> {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+      try {
+        const res = await fetch(`${this.baseUrl}/api/events`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) return [];
+        return await res.json() as GancioEvent[];
+      } finally {
+        clearTimeout(timeout);
+      }
+    } catch {
+      return [];
+    }
+  }
+
+  // --- Settings ---
+
+  /**
+   * Get all Gancio instance settings (flat JSON object).
+   * Returns null on failure (fire-and-forget safe).
+   */
+  async getSettings(): Promise<Record<string, unknown> | null> {
+    if (!this.enabled) return null;
+
+    try {
+      return await this.request<Record<string, unknown>>('GET', '/api/settings');
+    } catch (err) {
+      logger.warn('Gancio getSettings failed:', err instanceof Error ? err.message : err);
+      return null;
+    }
+  }
+
+  /**
+   * Set a single Gancio setting. Gancio's API only accepts one key/value per call.
+   * Returns true on success, false on failure.
+   */
+  async setSetting(key: string, value: unknown): Promise<boolean> {
+    if (!this.enabled) return false;
+
+    try {
+      await this.request('POST', '/api/settings', { key, value });
+      return true;
+    } catch (err) {
+      logger.warn(`Gancio setSetting("${key}") failed:`, err instanceof Error ? err.message : err);
+      return false;
     }
   }
 

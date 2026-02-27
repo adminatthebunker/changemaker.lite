@@ -17,6 +17,8 @@ import {
   Descriptions,
   Card,
   Collapse,
+  Row,
+  Col,
   message,
   Spin,
 } from 'antd';
@@ -28,6 +30,14 @@ import {
   CheckCircleOutlined,
   CloseCircleOutlined,
   InfoCircleOutlined,
+  AppstoreOutlined,
+  PlaySquareOutlined,
+  MessageOutlined,
+  TeamOutlined,
+  DollarOutlined,
+  AlertOutlined,
+  MailOutlined,
+  RetweetOutlined,
 } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
 import { api } from '@/lib/api';
@@ -432,81 +442,104 @@ export default function SettingsPage() {
       })(),
     },
     {
-      key: 'registration',
-      label: 'Registration',
-      children: (
-        <div style={{ maxWidth: 600 }}>
-          <Alert
-            type="info"
-            message="These settings control the self-registration flow for new users."
-            showIcon
-            style={{ marginBottom: 24 }}
-          />
-          <Form.Item
-            label="Enable Public Registration"
-            name="enablePublicRegistration"
-            valuePropName="checked"
-            extra="Allow new users to register on the login page"
-          >
-            <Switch />
-          </Form.Item>
-          <Form.Item
-            label="Require Email Verification"
-            name="enableEmailVerification"
-            valuePropName="checked"
-            extra="New registrations must verify their email before accessing the system. Requires SMTP to be configured."
-          >
-            <Switch />
-          </Form.Item>
-          <Form.Item
-            label="Auto-Approve Verified Users"
-            name="autoApproveVerifiedUsers"
-            valuePropName="checked"
-            extra="When enabled, verified users are immediately activated. When disabled, an admin must manually approve each verified user."
-          >
-            <Switch />
-          </Form.Item>
-        </div>
-      ),
-    },
-    {
       key: 'features',
       label: 'Feature Toggles',
       children: (
-        <div style={{ maxWidth: 600 }}>
+        <div>
           <Alert
             type="info"
             message="Disabling a module hides it from navigation but does not delete data."
             showIcon
             style={{ marginBottom: 24 }}
           />
-          <Form.Item label="Enable Influence" name="enableInfluence" valuePropName="checked">
-            <Switch />
-          </Form.Item>
-          <Form.Item label="Enable Map" name="enableMap" valuePropName="checked">
-            <Switch />
-          </Form.Item>
-          <Form.Item label="Enable Newsletter" name="enableNewsletter" valuePropName="checked">
-            <Switch />
-          </Form.Item>
-          <Form.Item label="Enable Landing Pages" name="enableLandingPages" valuePropName="checked">
-            <Switch />
-          </Form.Item>
-          <Form.Item label="Enable Media Library" name="enableMediaFeatures" valuePropName="checked" extra="Video library, public gallery, analytics, and scheduled publishing">
-            <Switch />
-          </Form.Item>
-          <Form.Item label="Enable Payments" name="enablePayments" valuePropName="checked" extra="Stripe-powered subscriptions, products, and donations">
-            <Switch />
-          </Form.Item>
-          <Form.Item label="Enable Gallery Ads" name="enableGalleryAds" valuePropName="checked" extra="Promotional cards inserted into the public video gallery">
-            <Switch />
-          </Form.Item>
-          <Form.Item label="Enable Team Chat" name="enableChat" valuePropName="checked" extra="Rocket.Chat integration for team coordination (requires rocketchat container)">
-            <Switch />
-          </Form.Item>
-          <Form.Item label="Enable Events" name="enableEvents" valuePropName="checked" extra="Gancio event calendar integration (requires gancio container)">
-            <Switch />
-          </Form.Item>
+          <Row gutter={[16, 16]}>
+            {/* Core Platform */}
+            <Col xs={24} lg={12}>
+              <Card
+                size="small"
+                title={<Space><AppstoreOutlined /> Core Platform</Space>}
+              >
+                <Form.Item label="Advocacy Campaigns" name="enableInfluence" valuePropName="checked" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Map & Canvassing" name="enableMap" valuePropName="checked" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Newsletter (Listmonk)" name="enableNewsletter" valuePropName="checked" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Landing Pages" name="enableLandingPages" valuePropName="checked" style={{ marginBottom: 0 }}>
+                  <Switch />
+                </Form.Item>
+              </Card>
+            </Col>
+
+            {/* Media & Content */}
+            <Col xs={24} lg={12}>
+              <Card
+                size="small"
+                title={<Space><PlaySquareOutlined /> Media & Content</Space>}
+              >
+                <Form.Item label="Media Library" name="enableMediaFeatures" valuePropName="checked" extra="Video library, public gallery, analytics, and scheduled publishing" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Gallery Ads" name="enableGalleryAds" valuePropName="checked" extra="Promotional cards inserted into the public video gallery" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Events (Gancio)" name="enableEvents" valuePropName="checked" extra="Event calendar integration (requires gancio container)" style={{ marginBottom: 0 }}>
+                  <Switch />
+                </Form.Item>
+              </Card>
+            </Col>
+
+            {/* Communication */}
+            <Col xs={24} lg={12}>
+              <Card
+                size="small"
+                title={<Space><MessageOutlined /> Communication</Space>}
+              >
+                <Form.Item label="Team Chat (Rocket.Chat)" name="enableChat" valuePropName="checked" extra="Team coordination chat (requires rocketchat container)" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Video Meetings (Jitsi)" name="enableMeet" valuePropName="checked" extra="Self-hosted video calls — integrates with Rocket.Chat channels" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="SMS Campaigns" name="enableSms" valuePropName="checked" extra="Termux Android SMS for campaign texting and conversations" style={{ marginBottom: 0 }}>
+                  <Switch />
+                </Form.Item>
+              </Card>
+            </Col>
+
+            {/* People & Engagement */}
+            <Col xs={24} lg={12}>
+              <Card
+                size="small"
+                title={<Space><TeamOutlined /> People & Engagement</Space>}
+              >
+                <Form.Item label="People CRM" name="enablePeople" valuePropName="checked" extra="Unified contacts, connections, and engagement tracking" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Social Connections" name="enableSocial" valuePropName="checked" extra="Volunteer friend connections, activity feeds, and discovery" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Auto-sync People to Map" name="autoSyncPeopleToMap" valuePropName="checked" extra="Adding a contact address auto-creates a map location with geocoding" style={{ marginBottom: 0 }}>
+                  <Switch />
+                </Form.Item>
+              </Card>
+            </Col>
+
+            {/* Commerce */}
+            <Col xs={24} lg={12}>
+              <Card
+                size="small"
+                title={<Space><DollarOutlined /> Commerce</Space>}
+              >
+                <Form.Item label="Payments (Stripe)" name="enablePayments" valuePropName="checked" extra="Subscriptions, products, and donations" style={{ marginBottom: 0 }}>
+                  <Switch />
+                </Form.Item>
+              </Card>
+            </Col>
+          </Row>
         </div>
       ),
     },
@@ -514,76 +547,74 @@ export default function SettingsPage() {
       key: 'notifications',
       label: 'Notifications',
       children: (
-        <div style={{ maxWidth: 600 }}>
+        <div>
           <Alert
             type="info"
             message="Control which automated email notifications are sent. Disabling a notification stops future emails but does not affect existing queued jobs."
             showIcon
             style={{ marginBottom: 24 }}
           />
-          <Text strong style={{ fontSize: 15 }}>Admin Alerts</Text>
-          <Divider style={{ margin: '12px 0' }} />
-          <Form.Item
-            label="New Shift Signup"
-            name="notifyAdminShiftSignup"
-            valuePropName="checked"
-            extra="Notify admins when a volunteer signs up for a shift"
-          >
-            <Switch />
-          </Form.Item>
-          <Form.Item
-            label="Response Wall Submission"
-            name="notifyAdminResponseSubmitted"
-            valuePropName="checked"
-            extra="Notify admins when a new response is submitted for moderation"
-          >
-            <Switch />
-          </Form.Item>
-          <Form.Item
-            label="Sign Request"
-            name="notifyAdminSignRequested"
-            valuePropName="checked"
-            extra="Notify admins when a resident requests a yard sign during canvassing"
-          >
-            <Switch />
-          </Form.Item>
-          <Form.Item
-            label="Shift Cancellation"
-            name="notifyAdminShiftCancellation"
-            valuePropName="checked"
-            extra="Notify admins when a volunteer cancels their shift signup"
-          >
-            <Switch />
-          </Form.Item>
+          <Row gutter={[16, 16]}>
+            {/* Admin Alerts */}
+            <Col xs={24} lg={12}>
+              <Card
+                size="small"
+                title={<Space><AlertOutlined /> Admin Alerts</Space>}
+              >
+                <Form.Item label="New Shift Signup" name="notifyAdminShiftSignup" valuePropName="checked" extra="When a volunteer signs up for a shift" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Response Wall Submission" name="notifyAdminResponseSubmitted" valuePropName="checked" extra="When a new response is submitted for moderation" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Sign Request" name="notifyAdminSignRequested" valuePropName="checked" extra="When a resident requests a yard sign during canvassing" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Shift Cancellation" name="notifyAdminShiftCancellation" valuePropName="checked" extra="When a volunteer cancels their shift signup" style={{ marginBottom: 0 }}>
+                  <Switch />
+                </Form.Item>
+              </Card>
+            </Col>
 
-          <Divider />
+            {/* Volunteer Emails */}
+            <Col xs={24} lg={12}>
+              <Card
+                size="small"
+                title={<Space><MailOutlined /> Volunteer Emails</Space>}
+              >
+                <Form.Item label="Canvass Session Summary" name="notifyVolunteerSessionSummary" valuePropName="checked" extra="Summary email after completing a canvassing session" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Signup Cancellation" name="notifyVolunteerCancellation" valuePropName="checked" extra="Confirmation when their shift signup is cancelled" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="24h Pre-Shift Reminder" name="notifyVolunteerShiftReminder" valuePropName="checked" extra="Reminder email 24 hours before their shift" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Post-Shift Thank You" name="notifyVolunteerShiftThankYou" valuePropName="checked" extra="Thank-you email 2 hours after their shift ends" style={{ marginBottom: 0 }}>
+                  <Switch />
+                </Form.Item>
+              </Card>
+            </Col>
 
-          <Text strong style={{ fontSize: 15 }}>Volunteer Emails</Text>
-          <Divider style={{ margin: '12px 0' }} />
-          <Form.Item
-            label="Canvass Session Summary"
-            name="notifyVolunteerSessionSummary"
-            valuePropName="checked"
-            extra="Send volunteers a summary email after completing a canvassing session"
-          >
-            <Switch />
-          </Form.Item>
-          <Form.Item
-            label="Signup Cancellation"
-            name="notifyVolunteerCancellation"
-            valuePropName="checked"
-            extra="Send volunteers a confirmation when their shift signup is cancelled"
-          >
-            <Switch />
-          </Form.Item>
-          <Form.Item
-            label="24h Pre-Shift Reminder"
-            name="notifyVolunteerShiftReminder"
-            valuePropName="checked"
-            extra="Send volunteers a reminder email 24 hours before their shift"
-          >
-            <Switch />
-          </Form.Item>
+            {/* Re-Engagement */}
+            <Col xs={24} lg={12}>
+              <Card
+                size="small"
+                title={<Space><RetweetOutlined /> Volunteer Re-Engagement</Space>}
+              >
+                <Form.Item label="Re-Engagement Emails" name="notifyVolunteerReengagement" valuePropName="checked" extra="Automatically email inactive volunteers" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Inactive After (days)" name="reengagementInactiveDays" extra="Days without activity before considered inactive" style={{ marginBottom: 12 }}>
+                  <InputNumber min={1} max={365} />
+                </Form.Item>
+                <Form.Item label="Cooldown Period (days)" name="reengagementCooldownDays" extra="Minimum days between re-engagement emails" style={{ marginBottom: 0 }}>
+                  <InputNumber min={1} max={365} />
+                </Form.Item>
+              </Card>
+            </Col>
+          </Row>
         </div>
       ),
     },

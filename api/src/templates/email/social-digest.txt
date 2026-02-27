@@ -1,0 +1,19 @@
+{{ORGANIZATION_NAME}} — Your {{DIGEST_PERIOD}} Social Digest
+
+Hi {{USER_NAME}},
+
+Here's what's been happening with your connections:
+
+- Unread notifications: {{UNREAD_NOTIFICATIONS}}
+- Pending friend requests: {{PENDING_REQUESTS}}
+- Friend activities: {{FRIEND_ACTIVITY_COUNT}}
+
+{{FRIEND_ACTIVITY_TEXT}}
+
+{{PENDING_REQUESTS_TEXT}}
+
+View your feed: {{FEED_URL}}
+
+---
+You're receiving this {{DIGEST_PERIOD}} digest because you opted in.
+To change frequency or unsubscribe, visit: {{SETTINGS_URL}}

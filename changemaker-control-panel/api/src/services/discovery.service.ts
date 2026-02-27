@@ -28,6 +28,10 @@ export interface DiscoveredInstance {
   enableMonitoring: boolean;
   enableDevTools: boolean;
   enablePayments: boolean;
+  enableMeet: boolean;
+  enableSms: boolean;
+  enableSocial: boolean;
+  enablePeople: boolean;
   emailTestMode: boolean;
   // Discovery metadata (UI-only, not persisted)
   source: 'parent' | 'docker';
@@ -90,6 +94,10 @@ function extractFeatureFlags(envVars: Record<string, string>) {
     enableGancio: isTrue(envVars.GANCIO_SYNC_ENABLED),
     enableListmonk: isTrue(envVars.LISTMONK_SYNC_ENABLED),
     enablePayments: isTrue(envVars.ENABLE_PAYMENTS),
+    enableMeet: isTrue(envVars.ENABLE_MEET),
+    enableSms: isTrue(envVars.ENABLE_SMS),
+    enableSocial: isTrue(envVars.ENABLE_SOCIAL),
+    enablePeople: isTrue(envVars.ENABLE_PEOPLE),
     emailTestMode: isTrue(envVars.EMAIL_TEST_MODE),
   };
 }
@@ -373,6 +381,10 @@ export async function autoDiscoverOnStartup(): Promise<void> {
           enableMonitoring: inst.enableMonitoring,
           enableDevTools: inst.enableDevTools,
           enablePayments: inst.enablePayments,
+          enableMeet: inst.enableMeet,
+          enableSms: inst.enableSms,
+          enableSocial: inst.enableSocial,
+          enablePeople: inst.enablePeople,
         },
         userId,
         'auto-discovery'

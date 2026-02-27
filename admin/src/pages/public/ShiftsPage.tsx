@@ -6,9 +6,7 @@ import {
   Row,
   Col,
   Progress,
-  Modal,
-  Form,
-  Input,
+  Tag,
   message,
   Spin,
   Result,
@@ -16,16 +14,21 @@ import {
   theme,
 } from 'antd';
 import {
-  CalendarOutlined,
+  ScheduleOutlined,
   ClockCircleOutlined,
   EnvironmentOutlined,
   TeamOutlined,
-  CheckCircleOutlined,
+  VideoCameraOutlined,
 } from '@ant-design/icons';
 import axios from 'axios';
 import dayjs from 'dayjs';
-import { Link } from 'react-router-dom';
 import { useSettingsStore } from '@/stores/settings.store';
+import { usePageAds } from '@/hooks/usePageAds';
+import AdBanner from '@/components/AdBanner';
+import { isAlmostFull, isNew } from '@/utils/badges';
+import RelatedContent from '@/components/public/RelatedContent';
+import ShiftSignupModal from '@/components/public/ShiftSignupModal';
+import FriendsAttendingBadge from '@/components/social/FriendsAttendingBadge';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -42,6 +45,7 @@ interface PublicShift {
   maxVolunteers: number;
   currentVolunteers: number;
   status: 'OPEN' | 'FULL' | 'CANCELLED';
+  meeting?: { id: string; slug: string; isActive: boolean } | null;
 }
 
 export default function PublicShiftsPage() {
@@ -49,18 +53,24 @@ export default function PublicShiftsPage() {
   const isMobile = !screens.md;
   const { token } = theme.useToken();
   const { settings: siteSettings } = useSettingsStore();
+  const shiftsAds = usePageAds('shifts');
 
   const [shifts, setShifts] = useState<PublicShift[]>([]);
   const [loading, setLoading] = useState(true);
   const [signupModalOpen, setSignupModalOpen] = useState(false);
   const [selectedShift, setSelectedShift] = useState<PublicShift | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [successShift, setSuccessShift] = useState<PublicShift | null>(null);
-  const [form] = Form.useForm();
+  const [relatedCampaigns, setRelatedCampaigns] = useState<any[]>([]);
 
   useEffect(() => {
     document.title = `Volunteer Shifts | ${siteSettings?.organizationName || 'Changemaker'}`;
   }, [siteSettings?.organizationName]);
+
+  // Fetch related campaigns
+  useEffect(() => {
+    axios.get(`${apiBase}/map/shifts/public/related`)
+      .then(({ data }) => setRelatedCampaigns(data.campaigns || []))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     fetchShifts();
@@ -78,29 +88,8 @@ export default function PublicShiftsPage() {
     }
   };
 
-  const handleSignup = async (values: { name: string; email: string; phone?: string }) => {
-    if (!selectedShift) return;
-    setSubmitting(true);
-    try {
-      await axios.post(`${apiBase}/map/shifts/public/${selectedShift.id}/signup`, {
-        name: values.name,
-        email: values.email,
-        phone: values.phone || undefined,
-      });
-      setSuccessShift(selectedShift);
-      setSignupModalOpen(false);
-      form.resetFields();
-    } catch (err: any) {
-      const msg = err.response?.data?.error?.message || 'Failed to sign up';
-      message.error(msg);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const openSignup = (shift: PublicShift) => {
     setSelectedShift(shift);
-    form.resetFields();
     setSignupModalOpen(true);
   };
 
@@ -123,6 +112,8 @@ export default function PublicShiftsPage() {
           Sign up for upcoming shifts and make a difference
         </Text>
       </div>
+
+      <AdBanner ads={shiftsAds} placement="shifts" />
 
       {/* Content */}
       {loading ? (
@@ -162,13 +153,19 @@ export default function PublicShiftsPage() {
                   }}
                 >
                   <div style={{ flex: 1 }}>
-                    <Title level={5} style={{ margin: '0 0 8px 0' }}>
-                      {shift.title}
-                    </Title>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+                      <Title level={5} style={{ margin: 0 }}>
+                        {shift.title}
+                      </Title>
+                      <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                        {isAlmostFull(shift) && !isFull && <Tag color="orange" style={{ margin: 0, fontSize: 11 }}>Almost Full</Tag>}
+                        {isNew(shift.date) && <Tag color="cyan" style={{ margin: 0, fontSize: 11 }}>New</Tag>}
+                      </div>
+                    </div>
 
                     <div style={{ marginBottom: 12 }}>
                       <div style={{ marginBottom: 4 }}>
-                        <CalendarOutlined style={{ marginRight: 8, color: token.colorPrimary }} />
+                        <ScheduleOutlined style={{ marginRight: 8, color: token.colorPrimary }} />
                         <Text>{dayjs(shift.date).format('dddd, MMMM D, YYYY')}</Text>
                       </div>
                       <div style={{ marginBottom: 4 }}>
@@ -210,9 +207,22 @@ export default function PublicShiftsPage() {
                       <Text type="secondary" style={{ fontSize: 12 }}>
                         {isFull ? 'No spots available' : `${spotsLeft} spot${spotsLeft !== 1 ? 's' : ''} remaining`}
                       </Text>
+                      <FriendsAttendingBadge shiftId={shift.id} />
                     </div>
                   </div>
 
+                  {shift.meeting?.isActive && (
+                    <Button
+                      type="default"
+                      block
+                      icon={<VideoCameraOutlined />}
+                      href={`/meet/${shift.meeting.slug}`}
+                      target="_blank"
+                      style={{ marginBottom: 8 }}
+                    >
+                      Join Video Briefing
+                    </Button>
+                  )}
                   <Button
                     type="primary"
                     block
@@ -229,128 +239,16 @@ export default function PublicShiftsPage() {
         </Row>
       )}
 
-      {/* Signup Modal */}
-      <Modal
-        title={
-          <span>
-            <CalendarOutlined style={{ marginRight: 8 }} />
-            Sign Up — {selectedShift?.title}
-          </span>
-        }
+      {/* Related Campaigns */}
+      <RelatedContent campaigns={relatedCampaigns} />
+
+      {/* Signup Modal (shared component) */}
+      <ShiftSignupModal
+        shift={selectedShift}
         open={signupModalOpen}
-        onCancel={() => setSignupModalOpen(false)}
-        footer={null}
-        width={isMobile ? '100%' : 440}
-        style={{ maxWidth: '95vw' }}
-        destroyOnClose
-      >
-        {selectedShift && (
-          <div style={{
-            padding: '12px 16px',
-            background: 'rgba(255,255,255,0.04)',
-            borderRadius: 8,
-            marginBottom: 16,
-          }}>
-            <div>
-              <CalendarOutlined style={{ marginRight: 8 }} />
-              <Text>{dayjs(selectedShift.date).format('dddd, MMMM D, YYYY')}</Text>
-            </div>
-            <div>
-              <ClockCircleOutlined style={{ marginRight: 8 }} />
-              <Text>{selectedShift.startTime} — {selectedShift.endTime}</Text>
-            </div>
-            {selectedShift.location && (
-              <div>
-                <EnvironmentOutlined style={{ marginRight: 8 }} />
-                <Text>{selectedShift.location}</Text>
-              </div>
-            )}
-          </div>
-        )}
-
-        <Form form={form} layout="vertical" onFinish={handleSignup}>
-          <Form.Item
-            name="name"
-            label="Your Name"
-            rules={[{ required: true, message: 'Name is required' }]}
-          >
-            <Input placeholder="Jane Doe" autoFocus />
-          </Form.Item>
-          <Form.Item
-            name="email"
-            label="Email Address"
-            rules={[
-              { required: true, message: 'Email is required' },
-              { type: 'email', message: 'Enter a valid email' },
-            ]}
-          >
-            <Input placeholder="jane@example.com" />
-          </Form.Item>
-          <Form.Item name="phone" label="Phone (optional)">
-            <Input placeholder="555-123-4567" />
-          </Form.Item>
-          <div style={{ textAlign: 'right' }}>
-            <Button onClick={() => setSignupModalOpen(false)} style={{ marginRight: 8 }}>
-              Cancel
-            </Button>
-            <Button type="primary" htmlType="submit" loading={submitting}>
-              Sign Up
-            </Button>
-          </div>
-        </Form>
-      </Modal>
-
-      {/* Success Modal */}
-      <Modal
-        open={!!successShift}
-        onCancel={() => setSuccessShift(null)}
-        footer={
-          <Button type="primary" onClick={() => setSuccessShift(null)}>
-            Done
-          </Button>
-        }
-        width={isMobile ? '100%' : 440}
-        style={{ maxWidth: '95vw' }}
-      >
-        {successShift && (
-          <Result
-            icon={<CheckCircleOutlined style={{ color: '#52c41a' }} />}
-            title="You're signed up!"
-            subTitle="A confirmation email has been sent with your shift details."
-            extra={
-              <div style={{
-                textAlign: 'left',
-                padding: '16px',
-                background: 'rgba(255,255,255,0.04)',
-                borderRadius: 8,
-              }}>
-                <div style={{ marginBottom: 4 }}>
-                  <Text strong>{successShift.title}</Text>
-                </div>
-                <div style={{ marginBottom: 4 }}>
-                  <CalendarOutlined style={{ marginRight: 8 }} />
-                  <Text>{dayjs(successShift.date).format('dddd, MMMM D, YYYY')}</Text>
-                </div>
-                <div style={{ marginBottom: 4 }}>
-                  <ClockCircleOutlined style={{ marginRight: 8 }} />
-                  <Text>{successShift.startTime} — {successShift.endTime}</Text>
-                </div>
-                {successShift.location && (
-                  <div>
-                    <EnvironmentOutlined style={{ marginRight: 8 }} />
-                    <Text>{successShift.location}</Text>
-                  </div>
-                )}
-                <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                  <Text type="secondary" style={{ fontSize: 12 }}>
-                    <Link to="/login" style={{ color: 'inherit', textDecoration: 'underline' }}>Create an account</Link> to access GPS-guided canvassing and track your volunteer activity.
-                  </Text>
-                </div>
-              </div>
-            }
-          />
-        )}
-      </Modal>
+        onClose={() => setSignupModalOpen(false)}
+        onSuccess={fetchShifts}
+      />
     </div>
   );
 }

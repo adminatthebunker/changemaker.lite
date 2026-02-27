@@ -14,6 +14,7 @@ import styleGradientPlugin from 'grapesjs-style-gradient';
 import touchPlugin from 'grapesjs-touch';
 import type { PageBlock } from '@/types/api';
 import { generateVideoCardHtml } from '@/utils/videoCardHtml';
+import { generatePhotoCardHtml } from '@/utils/photoCardHtml';
 
 interface GrapesJSEditorProps {
   initialData?: Record<string, unknown>;
@@ -101,6 +102,21 @@ const GrapesJSEditor = forwardRef<GrapesJSEditorHandle, GrapesJSEditorProps>(
           content: html,
         });
       }
+    }
+
+    // Register ad blocks
+    {
+      const bm = editor.Blocks;
+      bm.add('ad-specific', {
+        label: 'Specific Ad',
+        category: 'Ads',
+        content: generateBlockHtml('ad-specific', { adId: 0 }),
+      });
+      bm.add('ad-slot', {
+        label: 'Ad Slot (Dynamic)',
+        category: 'Ads',
+        content: generateBlockHtml('ad-slot', { variant: 'standard' }),
+      });
     }
 
     // Register save command
@@ -391,6 +407,144 @@ function generateBlockHtml(type: string, defaults: Record<string, unknown>): str
                 ${tags ? `<p style="margin: 4px 0 0; font-size: 0.85rem; opacity: 0.7;">Tags: ${tags}</p>` : ''}
                 <p style="margin: 12px 0 0; font-size: 0.75rem; opacity: 0.6; font-style: italic;">Events will render on published page</p>
               </div>
+            </div>
+          </div>
+        </section>`;
+    }
+    case 'photo': {
+      const photoId = defaults.photoId || 'PLACEHOLDER';
+      const size = defaults.size || 'large';
+      const caption = (defaults.caption as string) || '';
+      const linkToGallery = defaults.linkToGallery !== false;
+      const alignment = (defaults.alignment as string) || 'center';
+      const maxWidth = (defaults.maxWidth as string) || '100%';
+
+      return `
+        <section style="padding: 60px 40px;">
+          <div class="photo-block"
+               data-photo-id="${photoId}"
+               data-size="${size}"
+               data-caption="${caption}"
+               data-link-to-gallery="${linkToGallery}"
+               data-alignment="${alignment}"
+               style="max-width: ${maxWidth}; margin: 0 ${{ left: 'auto 0 0', center: 'auto', right: '0 0 auto' }[alignment as string] || 'auto'}; text-align: ${alignment};">
+            <div class="photo-placeholder" style="aspect-ratio: 3/2; background: linear-gradient(135deg, #43cea2 0%, #185a9d 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden;">
+              <div style="text-align: center; color: #fff; padding: 24px;">
+                <svg style="width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.9;" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                  <rect x="3" y="3" width="18" height="18" rx="2"/>
+                  <circle cx="8.5" cy="8.5" r="1.5"/>
+                  <path d="m21 15-5-5L5 21"/>
+                </svg>
+                <p style="margin: 0; font-size: 1.1rem; font-weight: 600;">Photo</p>
+                <p style="margin: 8px 0 0; font-size: 0.9rem; opacity: 0.8;">ID: ${photoId}</p>
+                <p style="margin: 4px 0 0; font-size: 0.85rem; opacity: 0.7;">Size: ${size}</p>
+                <p style="margin: 12px 0 0; font-size: 0.75rem; opacity: 0.6; font-style: italic;">Photo will render on published page</p>
+              </div>
+            </div>
+          </div>
+        </section>`;
+    }
+    case 'photo-card': {
+      const photoId = defaults.photoId;
+      const title = (defaults.title as string) || 'Photo Title';
+      const description = (defaults.description as string) || '';
+      const showMetadata = defaults.showMetadata !== false;
+      const mediaApiUrl = 'http://localhost:4100';
+
+      if (!photoId || photoId === 'PLACEHOLDER') {
+        return `
+        <section style="padding: 40px 20px;">
+          <div class="photo-card-block" style="max-width: 480px; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #1b2838; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
+            <div style="padding-bottom: 66.67%; background: linear-gradient(135deg, #43cea2 0%, #185a9d 100%); position: relative;">
+              <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; color: #fff;">
+                <svg style="width: 48px; height: 48px; margin-bottom: 8px; opacity: 0.9;" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                <p style="margin: 0; font-size: 14px; font-weight: 600;">Photo Card</p>
+                <p style="margin: 4px 0 0; font-size: 12px; opacity: 0.7;">Select a photo to display</p>
+              </div>
+            </div>
+            <div style="padding: 12px 16px;">
+              <div style="color: #fff; font-size: 15px; font-weight: 600;">Photo Title</div>
+              <div style="color: #8899aa; font-size: 13px; margin-top: 6px;">Card will render on published page</div>
+            </div>
+          </div>
+        </section>`;
+      }
+
+      const cardHtml = generatePhotoCardHtml({
+        id: photoId as number,
+        title,
+        description,
+        showMetadata,
+        viewCount: 0,
+        thumbnailUrl: `${mediaApiUrl}/api/public/photos/${photoId}/thumbnail`,
+      });
+
+      return `<section style="padding: 40px 20px;">${cardHtml}</section>`;
+    }
+    case 'photo-album': {
+      const albumId = defaults.albumId || 'PLACEHOLDER';
+      const columns = defaults.columns || '3';
+      const maxPhotos = defaults.maxPhotos || 12;
+      const showTitle = defaults.showTitle !== false;
+
+      return `
+        <section style="padding: 60px 40px;">
+          <div class="photo-album-block"
+               data-album-id="${albumId}"
+               data-columns="${columns}"
+               data-max-photos="${maxPhotos}"
+               data-show-title="${showTitle}"
+               style="max-width: 900px; margin: 0 auto;">
+            <div style="background: linear-gradient(135deg, #43cea2 0%, #185a9d 100%); border-radius: 12px; padding: 32px; position: relative; overflow: hidden;">
+              <div style="text-align: center; color: #fff; margin-bottom: 24px;">
+                <svg style="width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.9;" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                  <rect x="2" y="2" width="20" height="20" rx="2"/>
+                  <rect x="6" y="6" width="12" height="12" rx="1" opacity="0.6"/>
+                  <rect x="9" y="9" width="6" height="6" rx="0.5" opacity="0.4"/>
+                </svg>
+                <p style="margin: 0; font-size: 1.1rem; font-weight: 600;">Photo Album</p>
+                <p style="margin: 8px 0 0; font-size: 0.9rem; opacity: 0.8;">Album ID: ${albumId} | ${columns} columns | Max ${maxPhotos} photos</p>
+              </div>
+              <div style="display: grid; grid-template-columns: repeat(${columns}, 1fr); gap: 8px;">
+                ${Array.from({ length: Math.min(Number(columns) * 2, 6) }, () => `
+                  <div style="aspect-ratio: 1; background: rgba(255,255,255,0.15); border-radius: 6px; display: flex; align-items: center; justify-content: center;">
+                    <svg style="width: 24px; height: 24px; opacity: 0.5;" fill="none" stroke="#fff" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                  </div>`).join('')}
+              </div>
+              <p style="text-align: center; margin: 16px 0 0; font-size: 0.75rem; opacity: 0.6; color: #fff; font-style: italic;">Album will render on published page</p>
+            </div>
+          </div>
+        </section>`;
+    }
+    case 'ad-specific': {
+      const adId = defaults.adId || 0;
+      return `
+        <section style="padding: 40px 20px;">
+          <div class="ad-specific-block"
+               data-ad-id="${adId}"
+               style="max-width: 400px; margin: 0 auto;">
+            <div style="border-radius: 12px; overflow: hidden; background: linear-gradient(135deg, #e65100 0%, #bf360c 100%); padding: 32px; text-align: center; color: #fff;">
+              <div style="font-size: 36px; margin-bottom: 12px;">&#x1F4E2;</div>
+              <p style="margin: 0; font-size: 1.1rem; font-weight: 600;">Specific Ad</p>
+              <p style="margin: 8px 0 0; font-size: 0.9rem; opacity: 0.85;">ID: ${adId || 'Not set'}</p>
+              <p style="margin: 12px 0 0; font-size: 0.75rem; opacity: 0.6; font-style: italic;">Ad will render on published page</p>
+            </div>
+          </div>
+        </section>`;
+    }
+    case 'ad-slot': {
+      const variant = (defaults.variant as string) || 'standard';
+      return `
+        <section style="padding: 40px 20px;">
+          <div class="ad-slot-block"
+               data-placement="landing_page"
+               data-variant="${variant}"
+               style="max-width: 400px; margin: 0 auto;">
+            <div style="border-radius: 12px; overflow: hidden; background: linear-gradient(135deg, #2e7d32 0%, #1b5e20 100%); padding: 32px; text-align: center; color: #fff;">
+              <div style="font-size: 36px; margin-bottom: 12px;">&#x1F500;</div>
+              <p style="margin: 0; font-size: 1.1rem; font-weight: 600;">Ad Slot (Dynamic)</p>
+              <p style="margin: 8px 0 0; font-size: 0.9rem; opacity: 0.85;">Variant: ${variant}</p>
+              <p style="margin: 12px 0 0; font-size: 0.75rem; opacity: 0.6; font-style: italic;">Rotating ad will render on published page</p>
             </div>
           </div>
         </section>`;
