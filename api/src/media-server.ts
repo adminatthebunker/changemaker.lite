@@ -153,6 +153,11 @@ const start = async () => {
     await fastify.register(photosPublicRoutes, { prefix: '/api' });
     await fastify.register(photoEngagementRoutes, { prefix: '/api' });
 
+    // 404 handler for unmatched routes
+    fastify.setNotFoundHandler((_request, reply) => {
+      reply.status(404).send({ error: { message: 'Route not found', code: 'NOT_FOUND' } });
+    });
+
     const port = env.MEDIA_API_PORT;
     const host = '0.0.0.0';
 

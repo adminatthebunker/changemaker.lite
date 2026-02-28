@@ -100,6 +100,7 @@ import { eventsListPublicRouter } from './modules/events/events-public.routes';
 import { homepageRouter } from './modules/homepage/homepage.routes';
 import { ogRouter } from './modules/og/og.routes';
 import { socialRouter } from './modules/social/social.routes';
+import { errorReportRouter } from './modules/reports/error-report.routes';
 import { sseService } from './modules/social/sse.service';
 import { presenceService } from './modules/social/presence.service';
 
@@ -258,6 +259,12 @@ app.use('/api/events', eventsListPublicRouter);                  // Public event
 app.use('/api/homepage', homepageRouter);                        // Public homepage aggregation (no auth, cached)
 app.use('/api/og', ogRouter);                                    // OG meta tags for social sharing bots (no auth, cached)
 app.use('/api/social', socialRouter);                              // Social connections (auth required)
+app.use('/api/public/error-report', errorReportRouter);            // Public 404 error reporting (rate-limited)
+
+// --- API 404 Handler (catch unmatched /api/* routes) ---
+app.use('/api/*', (_req, res) => {
+  res.status(404).json({ error: { message: 'Route not found', code: 'NOT_FOUND' } });
+});
 
 // --- Error Handler (must be last) ---
 app.use(errorHandler);

@@ -116,6 +116,7 @@ import SocialGraphPage from '@/pages/social/SocialGraphPage';
 import SocialModerationPage from '@/pages/social/SocialModerationPage';
 import MeetingJoinPage from '@/pages/public/MeetingJoinPage';
 import JitsiAuthPage from '@/pages/JitsiAuthPage';
+import NotFoundPage from '@/pages/NotFoundPage';
 import CommandPalette from '@/components/command-palette/CommandPalette';
 
 function RoleAwareRedirect() {
@@ -307,6 +308,7 @@ export default function App() {
               <Route path="/volunteer/groups/:id" element={<GroupDetailPage />} />
               <Route path="/volunteer/achievements" element={<AchievementsPage />} />
               <Route path="/volunteer/chat" element={<VolunteerChatPage />} />
+              <Route path="/volunteer/*" element={<NotFoundPage />} />
             </Route>
 
             {/* Redirect old canvass routes to map with query param */}
@@ -816,8 +818,12 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route path="*" element={<NotFoundPage />} />
             </Route>
-            <Route path="*" element={<RoleAwareRedirect />} />
+            <Route path="/" element={<RoleAwareRedirect />} />
+            <Route path="*" element={<PublicLayout />}>
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
           </Routes>
         </BrowserRouter>
       </AntApp>

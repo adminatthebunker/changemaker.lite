@@ -360,6 +360,23 @@ export const eventSubmissionRateLimit = rateLimit({
   },
 });
 
+export const errorReportRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:error-report:',
+  }),
+  message: {
+    error: {
+      message: 'Too many error reports, please try again later',
+      code: 'ERROR_REPORT_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
 export const healthMetricsRateLimit = rateLimit({
   windowMs: 60 * 1000, // 1 minute
   max: 30, // 30 requests per minute
