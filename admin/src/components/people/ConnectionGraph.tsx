@@ -106,30 +106,59 @@ const connectionTypeOptions = Object.entries(CONNECTION_TYPE_LABELS).map(([value
 }));
 
 function applyDagreLayout(nodes: Node[], edges: Edge[]): Node[] {
-  const g = new dagre.graphlib.Graph();
-  g.setDefaultEdgeLabel(() => ({}));
-  g.setGraph({ rankdir: 'TB', nodesep: 80, ranksep: 100 });
+  // Separate connected nodes (have at least one edge) from isolated ones
+  const connectedIds = new Set<string>();
+  for (const e of edges) {
+    connectedIds.add(e.source);
+    connectedIds.add(e.target);
+  }
 
-  nodes.forEach((node) => {
-    g.setNode(node.id, { width: NODE_WIDTH, height: NODE_HEIGHT });
-  });
+  const connectedNodes = nodes.filter((n) => connectedIds.has(n.id));
+  const isolatedNodes = nodes.filter((n) => !connectedIds.has(n.id));
 
-  edges.forEach((edge) => {
-    g.setEdge(edge.source, edge.target);
-  });
+  // Layout connected nodes with dagre (tree layout)
+  let dagreMaxY = 0;
+  if (connectedNodes.length > 0) {
+    const g = new dagre.graphlib.Graph();
+    g.setDefaultEdgeLabel(() => ({}));
+    g.setGraph({ rankdir: 'TB', nodesep: 80, ranksep: 100 });
 
-  dagre.layout(g);
+    connectedNodes.forEach((node) => {
+      g.setNode(node.id, { width: NODE_WIDTH, height: NODE_HEIGHT });
+    });
+    edges.forEach((edge) => {
+      g.setEdge(edge.source, edge.target);
+    });
+    dagre.layout(g);
 
-  return nodes.map((node) => {
-    const nodeWithPosition = g.node(node.id);
-    return {
-      ...node,
-      position: {
-        x: nodeWithPosition.x - NODE_WIDTH / 2,
-        y: nodeWithPosition.y - NODE_HEIGHT / 2,
-      },
-    };
-  });
+    for (const node of connectedNodes) {
+      const pos = g.node(node.id);
+      node.position = { x: pos.x - NODE_WIDTH / 2, y: pos.y - NODE_HEIGHT / 2 };
+      dagreMaxY = Math.max(dagreMaxY, pos.y + NODE_HEIGHT / 2);
+    }
+  }
+
+  // Arrange isolated nodes in a grid below the connected graph
+  if (isolatedNodes.length > 0) {
+    const GAP_X = NODE_WIDTH + 30;
+    const GAP_Y = NODE_HEIGHT + 30;
+    const cols = Math.max(1, Math.ceil(Math.sqrt(isolatedNodes.length)));
+    const startY = connectedNodes.length > 0 ? dagreMaxY + 80 : 0;
+    // Center the grid horizontally
+    const gridWidth = cols * GAP_X;
+    const startX = -gridWidth / 2;
+
+    isolatedNodes.forEach((node, i) => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      node.position = {
+        x: startX + col * GAP_X,
+        y: startY + row * GAP_Y,
+      };
+    });
+  }
+
+  return [...connectedNodes, ...isolatedNodes];
 }
 
 interface ConnectionGraphProps {
