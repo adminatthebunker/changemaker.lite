@@ -87,7 +87,9 @@ export function useCommandIndex() {
       searchOptions: {
         boost: { title: 10, keywordsJoined: 3, group: 1 },
         prefix: true,
-        fuzzy: 0.2,
+        // Only allow fuzzy matching for terms 5+ chars to prevent
+        // false positives like "test" → "text"
+        fuzzy: (term) => (term.length >= 5 ? 0.2 : false),
       },
     });
 
