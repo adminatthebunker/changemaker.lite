@@ -21,6 +21,7 @@ export interface SmsContactListEntry {
   email: string | null;
   customFields: Record<string, string> | null;
   createdAt: string;
+  list?: { id: string; name: string };
 }
 
 // --- Campaigns ---
@@ -104,6 +105,16 @@ export interface SmsConversation {
   messages?: SmsMessage[];
   createdAt: string;
   updatedAt: string;
+}
+
+// --- Contact Search ---
+
+export interface SmsContactSearchResult {
+  phone: string;
+  name: string | null;
+  source: 'sms_contact' | 'crm_contact' | 'conversation';
+  sourceId: string;
+  contactId?: string;
 }
 
 // --- Templates ---

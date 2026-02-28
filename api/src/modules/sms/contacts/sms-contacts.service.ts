@@ -116,6 +116,32 @@ export const smsContactsService = {
     });
   },
 
+  async getAllEntries(page = 1, limit = 50, listId?: string, search?: string) {
+    const skip = (page - 1) * limit;
+    const where: Prisma.SmsContactListEntryWhereInput = {
+      list: { status: 'ACTIVE' },
+    };
+    if (listId) where.listId = listId;
+    if (search) {
+      where.OR = [
+        { phone: { contains: search } },
+        { name: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+    const [items, total] = await Promise.all([
+      prisma.smsContactListEntry.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: { list: { select: { id: true, name: true } } },
+      }),
+      prisma.smsContactListEntry.count({ where }),
+    ]);
+    return { items, total, page, limit };
+  },
+
   async getEntries(listId: string, page = 1, limit = 100) {
     const skip = (page - 1) * limit;
     const [items, total] = await Promise.all([

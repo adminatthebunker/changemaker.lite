@@ -30,6 +30,18 @@ router.post('/', validate(createContactListSchema), async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// GET /api/sms/contacts/all-entries — list entries across all lists
+router.get('/all-entries', async (req, res, next) => {
+  try {
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+    const listId = req.query.listId as string | undefined;
+    const search = req.query.search as string | undefined;
+    const result = await smsContactsService.getAllEntries(page, limit, listId, search);
+    res.json(result);
+  } catch (err) { next(err); }
+});
+
 // --- Database Import Previews (must be BEFORE /:id routes) ---
 
 // GET /api/sms/contacts/preview-users — preview users with phone numbers
