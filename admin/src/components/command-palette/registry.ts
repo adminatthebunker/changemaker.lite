@@ -49,6 +49,41 @@ export const commandRegistry: CommandItem[] = [
     requiredRoles: ['SUPER_ADMIN'],
   },
 
+  // ── Navigation: Social ───────────────────────────────
+  {
+    id: 'nav-social-dashboard',
+    title: 'Social Dashboard',
+    group: 'Social',
+    path: '/app/social',
+    icon: 'TeamOutlined',
+    keywords: ['social', 'community', 'friends', 'connections', 'engagement'],
+    category: 'navigation',
+    featureFlag: 'enableSocial',
+    requiredRoles: ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'],
+  },
+  {
+    id: 'nav-social-graph',
+    title: 'Social Graph',
+    group: 'Social',
+    path: '/app/social/graph',
+    icon: 'BranchesOutlined',
+    keywords: ['network', 'connections', 'graph', 'relationships', 'visualization'],
+    category: 'navigation',
+    featureFlag: 'enableSocial',
+    requiredRoles: ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'],
+  },
+  {
+    id: 'nav-social-moderation',
+    title: 'Social Moderation',
+    group: 'Social',
+    path: '/app/social/moderation',
+    icon: 'MessageOutlined',
+    keywords: ['moderation', 'reports', 'flagged', 'content review', 'social moderation'],
+    category: 'navigation',
+    featureFlag: 'enableSocial',
+    requiredRoles: ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'],
+  },
+
   // ── Navigation: Advocacy ──────────────────────────────
   {
     id: 'nav-campaigns',
@@ -367,6 +402,17 @@ export const commandRegistry: CommandItem[] = [
     requiredRoles: ['SUPER_ADMIN'],
   },
   {
+    id: 'nav-ad-analytics',
+    title: 'Ad Analytics',
+    group: 'Payments',
+    path: '/app/payments/ads/analytics',
+    icon: 'LineChartOutlined',
+    keywords: ['ad performance', 'ad metrics', 'banner stats', 'ad dashboard'],
+    category: 'navigation',
+    featureFlag: 'enablePayments',
+    requiredRoles: ['SUPER_ADMIN'],
+  },
+  {
     id: 'nav-media-jobs',
     title: 'Processing Jobs',
     group: 'Media',
@@ -555,6 +601,17 @@ export const commandRegistry: CommandItem[] = [
     icon: 'CalendarOutlined',
     keywords: ['gancio', 'events', 'calendar', 'activities'],
     category: 'navigation',
+    requiredRoles: ['SUPER_ADMIN'],
+  },
+  {
+    id: 'nav-jitsi',
+    title: 'Video Meetings',
+    group: 'Services',
+    path: '/app/services/jitsi',
+    icon: 'PlaySquareOutlined',
+    keywords: ['jitsi', 'video call', 'conference', 'meeting', 'webrtc'],
+    category: 'navigation',
+    featureFlag: 'enableMeet',
     requiredRoles: ['SUPER_ADMIN'],
   },
   {

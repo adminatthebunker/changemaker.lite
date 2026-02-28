@@ -40,6 +40,8 @@ import {
   ThunderboltOutlined,
   UserOutlined,
   FileMarkdownOutlined,
+  ContactsOutlined,
+  ScissorOutlined,
 } from '@ant-design/icons';
 import { useCommandPaletteStore } from '@/stores/command-palette.store';
 import { useAuthStore } from '@/stores/auth.store';
@@ -88,6 +90,8 @@ const ICON_MAP: Record<string, React.ReactNode> = {
   TagOutlined: <TagOutlined />,
   FileMarkdownOutlined: <FileMarkdownOutlined />,
   UserOutlined: <UserOutlined />,
+  ContactsOutlined: <ContactsOutlined />,
+  ScissorOutlined: <ScissorOutlined />,
 };
 
 const CATEGORY_LABELS: Record<CommandCategory, string> = {
@@ -229,9 +233,8 @@ export default function CommandPalette() {
     [flatList, selectedIndex, handleSelect],
   );
 
-  if (!shouldRender) return null;
-
   // Group commands by category for display
+  // NOTE: These hooks must stay above the early return to satisfy Rules of Hooks
   const groupedCommands = useMemo(() => {
     const items = query ? commandResults : recentCommandItems;
     const groups = new Map<string, CommandItem[]>();
@@ -252,6 +255,8 @@ export default function CommandPalette() {
     }
     return groups;
   }, [entityResults]);
+
+  if (!shouldRender) return null;
 
   // Get flat index for a given item
   let flatIndex = 0;

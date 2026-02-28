@@ -28,8 +28,9 @@ export function useCommandIndex() {
       if (!flag) return true;
       if (!settings) return true; // show all when settings haven't loaded
       const value = (settings as unknown as Record<string, unknown>)[flag];
-      // enablePayments, enableSms, and enablePeople default off, others default on
-      if (flag === 'enablePayments' || flag === 'enableSms' || flag === 'enablePeople') return value === true;
+      // Flags that default to false — only show when explicitly enabled
+      const defaultsOff = ['enablePayments', 'enableSms', 'enablePeople', 'enableSocial', 'enableChat', 'enableMeet'];
+      if (defaultsOff.includes(flag)) return value === true;
       return value !== false;
     };
 

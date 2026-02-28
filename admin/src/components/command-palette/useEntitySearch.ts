@@ -158,7 +158,8 @@ export function useEntitySearch(query: string) {
         const activeConfigs = entityConfigs.filter((cfg) => {
           if (cfg.featureFlag && settings) {
             const val = (settings as unknown as Record<string, unknown>)[cfg.featureFlag];
-            if (cfg.featureFlag === 'enablePayments' || cfg.featureFlag === 'enableSms' || cfg.featureFlag === 'enablePeople') {
+            const defaultsOff = ['enablePayments', 'enableSms', 'enablePeople', 'enableSocial', 'enableChat', 'enableMeet'];
+            if (defaultsOff.includes(cfg.featureFlag)) {
               if (val !== true) return false;
             } else if (val === false) return false;
           }
