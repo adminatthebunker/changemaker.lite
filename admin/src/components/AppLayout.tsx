@@ -212,6 +212,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
         { key: '/app/sms/contacts', icon: <TeamOutlined />, label: 'SMS Contacts' },
         { key: '/app/sms/campaigns', icon: <SendOutlined />, label: 'SMS Campaigns' },
         { key: '/app/sms/conversations', icon: <MessageOutlined />, label: 'SMS Threads' },
+        { key: '/app/sms/templates', icon: <FileTextOutlined />, label: 'SMS Templates' },
       );
     }
     items.push({

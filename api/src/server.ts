@@ -83,6 +83,7 @@ import { smsConversationsRouter } from './modules/sms/conversations/sms-conversa
 import { smsMessagesRouter } from './modules/sms/messages/sms-messages.routes';
 import { smsDeviceRouter } from './modules/sms/device/sms-device.routes';
 import { smsSetupRouter } from './modules/sms/setup/sms-setup.routes';
+import { smsTemplatesRouter } from './modules/sms/templates/sms-templates.routes';
 import { smsQueueService } from './services/sms-queue.service';
 import { smsResponseSyncService } from './services/sms-response-sync.service';
 import { smsDeviceMonitorService } from './services/sms-device-monitor.service';
@@ -246,6 +247,7 @@ app.use('/api/sms/campaigns', smsCampaignsRouter);             // SMS campaign C
 app.use('/api/sms/conversations', smsConversationsRouter);     // SMS conversation threads (ADMIN roles)
 app.use('/api/sms/messages', smsMessagesRouter);               // SMS message history + ad-hoc send (ADMIN roles)
 app.use('/api/sms/device', smsDeviceRouter);                   // SMS device status + sync trigger (ADMIN roles)
+app.use('/api/sms/templates', smsTemplatesRouter);               // SMS template CRUD (ADMIN roles)
 app.use('/api/sms/setup', smsSetupRouter);                     // SMS setup wizard (SUPER_ADMIN only)
 app.use('/api/profile', profilePublicRouter);                     // Self-service contact profile (no auth, token-based)
 app.use('/api/people', peopleRouter);                           // People CRM aggregation (ADMIN roles)

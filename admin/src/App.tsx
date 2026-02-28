@@ -107,6 +107,7 @@ import SmsDashboardPage from '@/pages/sms/SmsDashboardPage';
 import SmsContactsPage from '@/pages/sms/SmsContactsPage';
 import SmsCampaignsPage from '@/pages/sms/SmsCampaignsPage';
 import SmsConversationsPage from '@/pages/sms/SmsConversationsPage';
+import SmsTemplatesPage from '@/pages/sms/SmsTemplatesPage';
 import SmsSetupPage from '@/pages/sms/SmsSetupPage';
 import PeoplePage from '@/pages/PeoplePage';
 import ContactProfilePage from '@/pages/public/ContactProfilePage';
@@ -612,6 +613,14 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={ADMIN_ROLES}>
                     <SmsConversationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="sms/templates"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <SmsTemplatesPage />
                   </ProtectedRoute>
                 }
               />

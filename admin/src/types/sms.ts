@@ -106,6 +106,24 @@ export interface SmsConversation {
   updatedAt: string;
 }
 
+// --- Templates ---
+
+export interface SmsMessageTemplate {
+  id: string;
+  name: string;
+  template: string;
+  description: string | null;
+  category: string | null;
+  isFavorite: boolean;
+  usageCount: number;
+  createdByUserId: string | null;
+  createdByUser?: { id: string; name: string | null; email: string };
+  createdAt: string;
+  updatedAt: string;
+  variables?: string[];
+  isSystem?: boolean;
+}
+
 // --- Setup ---
 
 export interface SmsSetupStatus {
