@@ -12,6 +12,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-dashboard',
     title: 'Dashboard',
+    description: 'Platform overview with key metrics and activity',
     group: 'General',
     path: '/app',
     icon: 'DashboardOutlined',
@@ -21,6 +22,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-users',
     title: 'Users',
+    description: 'Manage user accounts, roles, and permissions',
     group: 'People & Access',
     path: '/app/users',
     icon: 'TeamOutlined',
@@ -30,6 +32,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-people',
     title: 'People',
+    description: 'CRM contacts directory and engagement tracking',
     group: 'People & Access',
     path: '/app/people',
     icon: 'ContactsOutlined',
@@ -41,6 +44,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-settings',
     title: 'Settings',
+    description: 'Global platform configuration and preferences',
     group: 'General',
     path: '/app/settings',
     icon: 'SettingOutlined',
@@ -53,6 +57,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-social-dashboard',
     title: 'Social Dashboard',
+    description: 'Community engagement overview and social stats',
     group: 'Social',
     path: '/app/social',
     icon: 'TeamOutlined',
@@ -64,6 +69,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-social-graph',
     title: 'Social Graph',
+    description: 'Visualize connections between community members',
     group: 'Social',
     path: '/app/social/graph',
     icon: 'BranchesOutlined',
@@ -75,6 +81,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-social-moderation',
     title: 'Social Moderation',
+    description: 'Review flagged content and user reports',
     group: 'Social',
     path: '/app/social/moderation',
     icon: 'MessageOutlined',
@@ -88,6 +95,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-campaigns',
     title: 'Campaigns',
+    description: 'Create and manage advocacy email campaigns',
     group: 'Advocacy',
     path: '/app/campaigns',
     icon: 'SendOutlined',
@@ -98,6 +106,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-campaign-review',
     title: 'Campaign Review',
+    description: 'Moderate and approve pending campaign submissions',
     group: 'Advocacy',
     path: '/app/campaign-moderation',
     icon: 'FileTextOutlined',
@@ -108,6 +117,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-representatives',
     title: 'Representatives',
+    description: 'Browse and manage elected official data cache',
     group: 'Advocacy',
     path: '/app/representatives',
     icon: 'IdcardOutlined',
@@ -118,6 +128,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-outgoing-emails',
     title: 'Outgoing Emails',
+    description: 'Monitor the advocacy email sending queue',
     group: 'Advocacy',
     path: '/app/email-queue',
     icon: 'MailOutlined',
@@ -128,6 +139,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-responses',
     title: 'Responses',
+    description: 'Moderate public responses and feedback',
     group: 'Advocacy',
     path: '/app/responses',
     icon: 'MessageOutlined',
@@ -138,6 +150,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-effectiveness',
     title: 'Effectiveness',
+    description: 'Campaign performance analytics and metrics',
     group: 'Advocacy',
     path: '/app/influence/effectiveness',
     icon: 'LineChartOutlined',
@@ -150,6 +163,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-newsletter',
     title: 'Newsletter',
+    description: 'Manage mailing lists and broadcast emails',
     group: 'Broadcast',
     path: '/app/listmonk',
     icon: 'MailOutlined',
@@ -161,6 +175,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-email-templates',
     title: 'Email Templates',
+    description: 'Design reusable email templates',
     group: 'Broadcast',
     path: '/app/email-templates',
     icon: 'FileTextOutlined',
@@ -171,6 +186,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-sms-setup',
     title: 'SMS Setup',
+    description: 'Configure the Termux SMS bridge device',
     group: 'Broadcast',
     path: '/app/sms/setup',
     icon: 'SettingOutlined',
@@ -182,6 +198,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-sms-dashboard',
     title: 'SMS Dashboard',
+    description: 'Text messaging overview and delivery stats',
     group: 'Broadcast',
     path: '/app/sms',
     icon: 'PhoneOutlined',
@@ -192,6 +209,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-sms-contacts',
     title: 'SMS Contacts',
+    description: 'Manage contact lists and phone numbers',
     group: 'Broadcast',
     path: '/app/sms/contacts',
     icon: 'TeamOutlined',
@@ -202,6 +220,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-sms-campaigns',
     title: 'SMS Campaigns',
+    description: 'Create and send bulk text message campaigns',
     group: 'Broadcast',
     path: '/app/sms/campaigns',
     icon: 'SendOutlined',
@@ -212,10 +231,22 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-sms-conversations',
     title: 'SMS Threads',
+    description: 'View and reply to text message conversations',
     group: 'Broadcast',
     path: '/app/sms/conversations',
     icon: 'MessageOutlined',
     keywords: ['sms replies', 'threads', 'text conversations'],
+    category: 'navigation',
+    featureFlag: 'enableSms',
+  },
+  {
+    id: 'nav-sms-templates',
+    title: 'SMS Templates',
+    description: 'Manage reusable text message templates',
+    group: 'Broadcast',
+    path: '/app/sms/templates',
+    icon: 'FileTextOutlined',
+    keywords: ['sms template', 'message template', 'canned response'],
     category: 'navigation',
     featureFlag: 'enableSms',
   },
@@ -224,6 +255,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-landing-pages',
     title: 'Landing Pages',
+    description: 'Build and manage website landing pages',
     group: 'Web',
     path: '/app/pages',
     icon: 'FileTextOutlined',
@@ -234,6 +266,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-navigation',
     title: 'Navigation',
+    description: 'Configure public site header and menu links',
     group: 'Web',
     path: '/app/navigation',
     icon: 'GlobalOutlined',
@@ -243,6 +276,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-documentation',
     title: 'Documentation',
+    description: 'Manage MkDocs knowledge base articles',
     group: 'Web',
     path: '/app/docs',
     icon: 'BookOutlined',
@@ -252,6 +286,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-docs-analytics',
     title: 'Docs Analytics',
+    description: 'View documentation page views and metrics',
     group: 'Web',
     path: '/app/docs/analytics',
     icon: 'BarChartOutlined',
@@ -261,6 +296,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-docs-comments',
     title: 'Docs Comments',
+    description: 'Moderate documentation feedback and discussion',
     group: 'Web',
     path: '/app/docs/comments',
     icon: 'MessageOutlined',
@@ -270,6 +306,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-docs-settings',
     title: 'Docs Settings',
+    description: 'Configure MkDocs site and theme options',
     group: 'Web',
     path: '/app/docs/settings',
     icon: 'SettingOutlined',
@@ -279,6 +316,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-code-editor',
     title: 'Code Editor',
+    description: 'Open the web-based Code Server IDE',
     group: 'Web',
     path: '/app/code',
     icon: 'CodeOutlined',
@@ -291,6 +329,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-locations',
     title: 'Locations',
+    description: 'Manage addresses, geocoding, and CSV imports',
     group: 'Map',
     path: '/app/map',
     icon: 'EnvironmentOutlined',
@@ -301,6 +340,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-data-quality',
     title: 'Data Quality',
+    description: 'Geocoding quality metrics and data health',
     group: 'Map',
     path: '/app/map/data-quality',
     icon: 'BarChartOutlined',
@@ -311,6 +351,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-shifts',
     title: 'Shifts',
+    description: 'Schedule volunteer shifts and manage signups',
     group: 'Map',
     path: '/app/map/shifts',
     icon: 'ScheduleOutlined',
@@ -321,6 +362,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-areas',
     title: 'Areas',
+    description: 'Draw and manage canvassing territory boundaries',
     group: 'Map',
     path: '/app/map/cuts',
     icon: 'ScissorOutlined',
@@ -331,6 +373,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-canvassing',
     title: 'Canvassing',
+    description: 'View volunteer sessions, visits, and routes',
     group: 'Map',
     path: '/app/map/canvass',
     icon: 'TeamOutlined',
@@ -341,6 +384,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-map-settings',
     title: 'Map Settings',
+    description: 'Configure map center, zoom, and geocoding provider',
     group: 'Map',
     path: '/app/map/settings',
     icon: 'SettingOutlined',
@@ -353,6 +397,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-media-library',
     title: 'Library',
+    description: 'Upload and manage video files',
     group: 'Media',
     path: '/app/media/library',
     icon: 'FolderOutlined',
@@ -363,6 +408,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-media-analytics',
     title: 'Media Analytics',
+    description: 'Video views, watch time, and engagement stats',
     group: 'Media',
     path: '/app/media/analytics',
     icon: 'BarChartOutlined',
@@ -373,6 +419,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-media-curated',
     title: 'Curated',
+    description: 'Manage featured playlists and collections',
     group: 'Media',
     path: '/app/media/curated',
     icon: 'OrderedListOutlined',
@@ -383,6 +430,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-media-moderation',
     title: 'Media Moderation',
+    description: 'Review and moderate video comments',
     group: 'Media',
     path: '/app/media/moderation',
     icon: 'MessageOutlined',
@@ -393,6 +441,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-gallery-ads',
     title: 'Gallery Ads',
+    description: 'Manage banner advertisements in the gallery',
     group: 'Payments',
     path: '/app/payments/ads',
     icon: 'PictureOutlined',
@@ -404,6 +453,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-ad-analytics',
     title: 'Ad Analytics',
+    description: 'Track ad impressions, clicks, and performance',
     group: 'Payments',
     path: '/app/payments/ads/analytics',
     icon: 'LineChartOutlined',
@@ -415,6 +465,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-media-jobs',
     title: 'Processing Jobs',
+    description: 'Monitor video encoding and processing tasks',
     group: 'Media',
     path: '/app/media/jobs',
     icon: 'HistoryOutlined',
@@ -427,6 +478,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-payments-dashboard',
     title: 'Payments Dashboard',
+    description: 'Revenue overview and transaction summary',
     group: 'Payments',
     path: '/app/payments',
     icon: 'DashboardOutlined',
@@ -438,6 +490,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-plans',
     title: 'Plans',
+    description: 'Create subscription plans and pricing tiers',
     group: 'Payments',
     path: '/app/payments/plans',
     icon: 'TagOutlined',
@@ -449,6 +502,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-subscribers',
     title: 'Subscribers',
+    description: 'View and manage paying subscribers',
     group: 'Payments',
     path: '/app/payments/subscribers',
     icon: 'CrownOutlined',
@@ -460,6 +514,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-products',
     title: 'Products',
+    description: 'Manage store products and merchandise',
     group: 'Payments',
     path: '/app/payments/products',
     icon: 'ShoppingOutlined',
@@ -471,6 +526,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-donation-pages',
     title: 'Donation Pages',
+    description: 'Create fundraising and donation pages',
     group: 'Payments',
     path: '/app/payments/donation-pages',
     icon: 'HeartOutlined',
@@ -482,6 +538,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-donation-orders',
     title: 'Donation Orders',
+    description: 'Track received donations and transaction history',
     group: 'Payments',
     path: '/app/payments/donations',
     icon: 'DollarOutlined',
@@ -493,6 +550,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-payment-settings',
     title: 'Payment Settings',
+    description: 'Configure payment gateway and Stripe integration',
     group: 'Payments',
     path: '/app/payments/settings',
     icon: 'SettingOutlined',
@@ -506,6 +564,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-tunnel',
     title: 'Tunnel',
+    description: 'Manage Pangolin reverse tunnel for public access',
     group: 'Services',
     path: '/app/tunnel',
     icon: 'CloudServerOutlined',
@@ -516,6 +575,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-monitoring',
     title: 'Monitoring',
+    description: 'Prometheus metrics, Grafana dashboards, and alerts',
     group: 'Services',
     path: '/app/observability',
     icon: 'LineChartOutlined',
@@ -526,6 +586,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-database',
     title: 'Database',
+    description: 'Browse database tables with NocoDB',
     group: 'Services',
     path: '/app/services/nocodb',
     icon: 'DatabaseOutlined',
@@ -536,6 +597,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-vault',
     title: 'Vault',
+    description: 'Vaultwarden password manager for the team',
     group: 'Services',
     path: '/app/services/vaultwarden',
     icon: 'LockOutlined',
@@ -546,6 +608,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-mailhog',
     title: 'MailHog',
+    description: 'Capture and inspect test emails in development',
     group: 'Services',
     path: '/app/services/mailhog',
     icon: 'MailOutlined',
@@ -556,6 +619,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-workflows',
     title: 'Workflows',
+    description: 'n8n workflow automation and integrations',
     group: 'Services',
     path: '/app/services/n8n',
     icon: 'ApiOutlined',
@@ -566,6 +630,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-git',
     title: 'Git',
+    description: 'Gitea self-hosted Git repositories',
     group: 'Services',
     path: '/app/services/gitea',
     icon: 'BranchesOutlined',
@@ -576,6 +641,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-whiteboard',
     title: 'Whiteboard',
+    description: 'Excalidraw collaborative drawing board',
     group: 'Services',
     path: '/app/services/excalidraw',
     icon: 'EditOutlined',
@@ -586,6 +652,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-team-chat',
     title: 'Team Chat',
+    description: 'Rocket.Chat team messaging and channels',
     group: 'Services',
     path: '/app/services/rocketchat',
     icon: 'MessageOutlined',
@@ -596,6 +663,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-events',
     title: 'Events',
+    description: 'Gancio event calendar and scheduling',
     group: 'Services',
     path: '/app/services/gancio',
     icon: 'CalendarOutlined',
@@ -606,6 +674,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-jitsi',
     title: 'Video Meetings',
+    description: 'Jitsi Meet video conferencing setup',
     group: 'Services',
     path: '/app/services/jitsi',
     icon: 'PlaySquareOutlined',
@@ -617,6 +686,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'nav-qr-codes',
     title: 'QR Codes',
+    description: 'Generate QR code images for links',
     group: 'Services',
     path: '/app/services/miniqr',
     icon: 'QrcodeOutlined',
@@ -629,6 +699,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'settings-general',
     title: 'General Settings',
+    description: 'Organization name, branding, and basic config',
     group: 'Settings',
     path: '/app/settings',
     icon: 'SettingOutlined',
@@ -640,6 +711,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'settings-features',
     title: 'Feature Flags',
+    description: 'Toggle platform modules on or off',
     group: 'Settings',
     path: '/app/settings',
     icon: 'SettingOutlined',
@@ -651,6 +723,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'settings-theme',
     title: 'Theme Settings',
+    description: 'Customize colors, appearance, and branding',
     group: 'Settings',
     path: '/app/settings',
     icon: 'SettingOutlined',
@@ -662,6 +735,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'settings-email',
     title: 'Email Settings',
+    description: 'SMTP server and email sender configuration',
     group: 'Settings',
     path: '/app/settings',
     icon: 'MailOutlined',
@@ -673,6 +747,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'settings-provisioning',
     title: 'User Provisioning',
+    description: 'Auto-create accounts in Gitea, Vaultwarden, and more',
     group: 'Settings',
     path: '/app/settings',
     icon: 'TeamOutlined',
@@ -684,6 +759,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'settings-navigation',
     title: 'Navigation Settings',
+    description: 'Configure public site header links and menus',
     group: 'Settings',
     path: '/app/navigation',
     icon: 'GlobalOutlined',
@@ -693,6 +769,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'settings-map',
     title: 'Map Settings',
+    description: 'Set map center, zoom, and geocoding provider',
     group: 'Settings',
     path: '/app/map/settings',
     icon: 'EnvironmentOutlined',
@@ -703,6 +780,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'settings-payments',
     title: 'Payment Settings',
+    description: 'Stripe gateway and payment configuration',
     group: 'Settings',
     path: '/app/payments/settings',
     icon: 'DollarOutlined',
@@ -716,6 +794,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'action-create-campaign',
     title: 'Create Campaign',
+    description: 'Start a new advocacy email campaign',
     group: 'Actions',
     path: '/app/campaigns',
     icon: 'SendOutlined',
@@ -727,6 +806,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'action-add-location',
     title: 'Add Location',
+    description: 'Add a new address to the map database',
     group: 'Actions',
     path: '/app/map',
     icon: 'EnvironmentOutlined',
@@ -738,6 +818,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'action-new-shift',
     title: 'New Shift',
+    description: 'Schedule a new volunteer shift',
     group: 'Actions',
     path: '/app/map/shifts',
     icon: 'ScheduleOutlined',
@@ -749,6 +830,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'action-new-landing-page',
     title: 'New Landing Page',
+    description: 'Create a new landing page with the editor',
     group: 'Actions',
     path: '/app/pages',
     icon: 'FileTextOutlined',
@@ -760,6 +842,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'action-new-email-template',
     title: 'New Email Template',
+    description: 'Create a reusable email template',
     group: 'Actions',
     path: '/app/email-templates',
     icon: 'FileTextOutlined',
@@ -771,6 +854,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'action-new-product',
     title: 'New Product',
+    description: 'Add a new product to the store',
     group: 'Actions',
     path: '/app/payments/products',
     icon: 'ShoppingOutlined',
@@ -783,6 +867,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'action-add-contact',
     title: 'Add Contact',
+    description: 'Create a new CRM contact record',
     group: 'Actions',
     path: '/app/people',
     icon: 'ContactsOutlined',
@@ -795,6 +880,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'action-new-plan',
     title: 'New Plan',
+    description: 'Create a new subscription pricing plan',
     group: 'Actions',
     path: '/app/payments/plans',
     icon: 'TagOutlined',
@@ -807,6 +893,7 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'action-new-donation-page',
     title: 'New Donation Page',
+    description: 'Create a new fundraising page',
     group: 'Actions',
     path: '/app/payments/donation-pages',
     icon: 'HeartOutlined',
@@ -819,10 +906,23 @@ export const commandRegistry: CommandItem[] = [
   {
     id: 'action-new-sms-campaign',
     title: 'New SMS Campaign',
+    description: 'Start a new bulk text message campaign',
     group: 'Actions',
     path: '/app/sms/campaigns',
     icon: 'PhoneOutlined',
     keywords: ['create sms campaign', 'text campaign', 'bulk sms', 'new text'],
+    category: 'action',
+    featureFlag: 'enableSms',
+    navigationState: { openCreate: true },
+  },
+  {
+    id: 'action-new-sms-template',
+    title: 'New SMS Template',
+    description: 'Create a reusable text message template',
+    group: 'Actions',
+    path: '/app/sms/templates',
+    icon: 'FileTextOutlined',
+    keywords: ['create sms template', 'new message template', 'canned response'],
     category: 'action',
     featureFlag: 'enableSms',
     navigationState: { openCreate: true },

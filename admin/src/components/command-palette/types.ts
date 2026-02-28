@@ -5,6 +5,7 @@ export type CommandCategory = 'navigation' | 'settings' | 'action';
 export interface CommandItem {
   id: string;
   title: string;
+  description?: string;
   group: string;
   path: string;
   keywords: string[];

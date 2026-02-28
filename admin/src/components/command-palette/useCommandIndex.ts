@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
 import MiniSearch from 'minisearch';
 import { commandRegistry } from './registry';
 import type { CommandItem } from './types';
@@ -11,6 +12,33 @@ interface IndexedItem extends CommandItem {
   keywordsJoined: string;
 }
 
+/** Map current path prefixes to the command groups they relate to */
+const CONTEXT_PREFIXES: Record<string, string[]> = {
+  '/app/campaigns': ['Advocacy'],
+  '/app/campaign-moderation': ['Advocacy'],
+  '/app/representatives': ['Advocacy'],
+  '/app/email-queue': ['Advocacy'],
+  '/app/responses': ['Advocacy'],
+  '/app/influence': ['Advocacy'],
+  '/app/sms': ['Broadcast'],
+  '/app/listmonk': ['Broadcast'],
+  '/app/email-templates': ['Broadcast'],
+  '/app/map': ['Map'],
+  '/app/media': ['Media'],
+  '/app/pages': ['Web'],
+  '/app/docs': ['Web'],
+  '/app/code': ['Web'],
+  '/app/navigation': ['Web'],
+  '/app/payments': ['Payments'],
+  '/app/social': ['Social'],
+  '/app/services': ['Services'],
+  '/app/tunnel': ['Services'],
+  '/app/observability': ['Services'],
+  '/app/settings': ['Settings'],
+  '/app/users': ['People & Access'],
+  '/app/people': ['People & Access'],
+};
+
 /**
  * Builds a MiniSearch index from the command registry,
  * filtered by the current user's roles and enabled feature flags.
@@ -18,6 +46,7 @@ interface IndexedItem extends CommandItem {
 export function useCommandIndex() {
   const { settings } = useSettingsStore();
   const { user } = useAuthStore();
+  const location = useLocation();
 
   const { search, allItems } = useMemo(() => {
     const userRoles = user ? getUserRoles(user) : [];
@@ -67,16 +96,55 @@ export function useCommandIndex() {
     // Create lookup map for fast retrieval
     const itemMap = new Map(filtered.map((item) => [item.id, item]));
 
-    const searchFn = (query: string): CommandItem[] => {
+    // Resolve contextual groups from current path
+    const currentPath = location.pathname;
+    const contextGroups: string[] = [];
+    if (currentPath !== '/app') {
+      for (const [prefix, groups] of Object.entries(CONTEXT_PREFIXES)) {
+        if (currentPath.startsWith(prefix)) {
+          contextGroups.push(...groups);
+          break;
+        }
+      }
+    }
+
+    const searchFn = (query: string, scopeGroups?: string[]): CommandItem[] => {
       if (!query || query.length < 1) return [];
       const results = idx.search(query);
-      return results
-        .map((r) => itemMap.get(r.id as string))
-        .filter((item): item is CommandItem => !!item);
+
+      // Map to items with scores
+      const scored = results
+        .map((r) => {
+          const item = itemMap.get(r.id as string);
+          if (!item) return null;
+
+          // Apply scope filter: skip items not in scope groups
+          if (scopeGroups && scopeGroups.length > 0) {
+            if (!scopeGroups.includes(item.group)) return null;
+          }
+
+          // Apply contextual boost
+          let boostedScore = r.score;
+          if (contextGroups.length > 0) {
+            if (currentPath.startsWith(item.path) && item.path !== '/app') {
+              boostedScore += 50;
+            } else if (contextGroups.includes(item.group)) {
+              boostedScore += 25;
+            }
+          }
+
+          return { item, score: boostedScore };
+        })
+        .filter((entry): entry is { item: CommandItem; score: number } => !!entry);
+
+      // Re-sort by boosted score (descending)
+      scored.sort((a, b) => b.score - a.score);
+
+      return scored.map((s) => s.item);
     };
 
     return { search: searchFn, allItems: filtered };
-  }, [settings, user]);
+  }, [settings, user, location.pathname]);
 
   return { search, allItems };
 }

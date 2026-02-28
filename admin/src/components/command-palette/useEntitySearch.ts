@@ -130,8 +130,10 @@ const entityConfigs: EntitySearchConfig[] = [
 /**
  * Debounced API entity search. Fires after 300ms when query is 2+ chars.
  * Uses AbortController to cancel in-flight requests on query change.
+ *
+ * @param scopeEntityTypes — when provided, only search these entity types
  */
-export function useEntitySearch(query: string) {
+export function useEntitySearch(query: string, scopeEntityTypes?: string[]) {
   const [results, setResults] = useState<EntityResult[]>([]);
   const [loading, setLoading] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -154,8 +156,12 @@ export function useEntitySearch(query: string) {
 
     const timer = setTimeout(async () => {
       try {
-        // Filter configs by feature flags + roles
+        // Filter configs by feature flags + roles + scope
         const activeConfigs = entityConfigs.filter((cfg) => {
+          // Scope filter: only include entity types in the active scope
+          if (scopeEntityTypes && scopeEntityTypes.length > 0) {
+            if (!scopeEntityTypes.includes(cfg.entityType)) return false;
+          }
           if (cfg.featureFlag && settings) {
             const val = (settings as unknown as Record<string, unknown>)[cfg.featureFlag];
             const defaultsOff = ['enablePayments', 'enableSms', 'enablePeople', 'enableSocial', 'enableChat', 'enableMeet'];
@@ -211,7 +217,7 @@ export function useEntitySearch(query: string) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, settings, user]);
+  }, [query, settings, user, scopeEntityTypes]);
 
   return { results, loading };
 }

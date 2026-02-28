@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Modal, Typography, Grid, Spin, theme, type GlobalToken } from 'antd';
+import { Modal, Typography, Grid, Spin, Tag, theme, type GlobalToken } from 'antd';
 import {
   SearchOutlined,
   DashboardOutlined,
@@ -42,11 +42,14 @@ import {
   FileMarkdownOutlined,
   ContactsOutlined,
   ScissorOutlined,
+  StarFilled,
 } from '@ant-design/icons';
 import { useCommandPaletteStore } from '@/stores/command-palette.store';
 import { useAuthStore } from '@/stores/auth.store';
+import { useFavoritesStore } from '@/stores/favorites.store';
 import { useCommandIndex } from './useCommandIndex';
 import { useEntitySearch } from './useEntitySearch';
+import { parseQuery, SCOPE_DEFINITIONS } from './scopeFilter';
 import type { CommandItem, EntityResult, CommandCategory } from './types';
 
 const { Text } = Typography;
@@ -108,6 +111,7 @@ type FlatItem =
 export default function CommandPalette() {
   const { isOpen, close, recentItems, addRecent } = useCommandPaletteStore();
   const { isAuthenticated } = useAuthStore();
+  const { favorites } = useFavoritesStore();
   const location = useLocation();
   const navigate = useNavigate();
   const { token } = theme.useToken();
@@ -119,8 +123,14 @@ export default function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
+  // Parse query for scope prefix
+  const parsed = useMemo(() => parseQuery(query), [query]);
+
   const { search, allItems } = useCommandIndex();
-  const { results: entityResults, loading: entityLoading } = useEntitySearch(query);
+  const { results: entityResults, loading: entityLoading } = useEntitySearch(
+    parsed.strippedQuery,
+    parsed.scope?.entityTypes,
+  );
 
   // Only render inside admin panel
   const isAdminRoute = location.pathname.startsWith('/app');
@@ -156,37 +166,60 @@ export default function CommandPalette() {
 
   // Build command results from search
   const commandResults = useMemo(() => {
-    if (!query) return [];
-    return search(query);
-  }, [query, search]);
+    if (!parsed.strippedQuery && !parsed.scope) return [];
+    // If scope is active but query is empty, show all items in that scope's groups
+    if (parsed.scope && !parsed.strippedQuery) {
+      return allItems.filter((item) => parsed.scope!.groups.includes(item.group));
+    }
+    return search(parsed.strippedQuery, parsed.scope?.groups);
+  }, [parsed, search, allItems]);
 
-  // Build recent items list (when no query)
+  // Build favorite items (when no query)
+  const favoriteCommandItems = useMemo(() => {
+    if (query) return [];
+    const favoriteSet = new Set(favorites);
+    return allItems.filter((item) => favoriteSet.has(item.path));
+  }, [query, favorites, allItems]);
+
+  // Set of favorited paths for badge rendering
+  const favoritePaths = useMemo(() => new Set(favorites), [favorites]);
+
+  // Build recent items list (when no query), excluding favorites
   const recentCommandItems = useMemo(() => {
     if (query) return [];
+    const favIds = new Set(favoriteCommandItems.map((i) => i.id));
     return recentItems
       .map((id) => allItems.find((item) => item.id === id))
-      .filter((item): item is CommandItem => !!item);
-  }, [query, recentItems, allItems]);
+      .filter((item): item is CommandItem => !!item && !favIds.has(item.id));
+  }, [query, recentItems, allItems, favoriteCommandItems]);
 
-  // Flatten all results into a single list for keyboard navigation
+  // Flatten all results into a single list for keyboard navigation.
+  // Order: Favorites → Recent → Pages → Actions → Entities → Settings
   const flatList = useMemo((): FlatItem[] => {
     const items: FlatItem[] = [];
     if (!query) {
-      // Show recents
+      for (const item of favoriteCommandItems) {
+        items.push({ type: 'command', item });
+      }
       for (const item of recentCommandItems) {
         items.push({ type: 'command', item });
       }
+    } else if (parsed.showScopeList) {
+      // No items when showing scope selector
     } else {
-      // Show search results
-      for (const item of commandResults) {
-        items.push({ type: 'command', item });
-      }
-      for (const item of entityResults) {
-        items.push({ type: 'entity', item });
-      }
+      // Pages (navigation) first, then actions
+      const pages = commandResults.filter((i) => i.category === 'navigation');
+      const actions = commandResults.filter((i) => i.category === 'action');
+      const settings = commandResults.filter((i) => i.category === 'settings');
+      for (const item of pages) items.push({ type: 'command', item });
+      for (const item of actions) items.push({ type: 'command', item });
+      // Entities in the middle
+      for (const item of entityResults) items.push({ type: 'entity', item });
+      // Settings last
+      for (const item of settings) items.push({ type: 'command', item });
     }
     return items;
-  }, [query, recentCommandItems, commandResults, entityResults]);
+  }, [query, favoriteCommandItems, recentCommandItems, parsed.showScopeList, commandResults, entityResults]);
 
   // Clamp selected index
   useEffect(() => {
@@ -233,18 +266,39 @@ export default function CommandPalette() {
     [flatList, selectedIndex, handleSelect],
   );
 
-  // Group commands by category for display
+  // Group commands by category for display, in priority order:
+  // Pages (navigation) → Actions → Settings (least frequent)
   // NOTE: These hooks must stay above the early return to satisfy Rules of Hooks
+  const CATEGORY_ORDER: (CommandCategory | 'favorites' | 'recent')[] = [
+    'favorites', 'recent', 'navigation', 'action', 'settings',
+  ];
+
   const groupedCommands = useMemo(() => {
-    const items = query ? commandResults : recentCommandItems;
-    const groups = new Map<string, CommandItem[]>();
-    for (const item of items) {
-      const key = query ? item.category : 'recent';
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key)!.push(item);
+    const unordered = new Map<string, CommandItem[]>();
+
+    if (!query) {
+      // No-query mode: favorites then recents
+      if (favoriteCommandItems.length > 0) {
+        unordered.set('favorites', favoriteCommandItems);
+      }
+      if (recentCommandItems.length > 0) {
+        unordered.set('recent', recentCommandItems);
+      }
+    } else if (!parsed.showScopeList) {
+      for (const item of commandResults) {
+        const key = item.category;
+        if (!unordered.has(key)) unordered.set(key, []);
+        unordered.get(key)!.push(item);
+      }
     }
-    return groups;
-  }, [query, commandResults, recentCommandItems]);
+
+    // Re-insert in priority order
+    const ordered = new Map<string, CommandItem[]>();
+    for (const key of CATEGORY_ORDER) {
+      if (unordered.has(key)) ordered.set(key, unordered.get(key)!);
+    }
+    return ordered;
+  }, [query, parsed.showScopeList, commandResults, favoriteCommandItems, recentCommandItems]);
 
   // Group entities by type
   const groupedEntities = useMemo(() => {
@@ -262,6 +316,11 @@ export default function CommandPalette() {
   let flatIndex = 0;
 
   const isMac = navigator.platform?.toLowerCase().includes('mac');
+
+  // Dynamic placeholder
+  const placeholder = parsed.scope
+    ? `Search ${parsed.scope.label.toLowerCase()}...`
+    : 'Search pages, settings, data...';
 
   return (
     <Modal
@@ -295,6 +354,16 @@ export default function CommandPalette() {
           }}
         >
           <SearchOutlined style={{ color: token.colorTextSecondary, fontSize: 16 }} />
+          {parsed.scope && (
+            <Tag
+              color={token.colorPrimary}
+              style={{ margin: 0, fontSize: 11, lineHeight: '18px', padding: '0 6px' }}
+              closable
+              onClose={() => setQuery(parsed.strippedQuery)}
+            >
+              {parsed.scope.label}
+            </Tag>
+          )}
           <input
             ref={inputRef}
             value={query}
@@ -302,7 +371,7 @@ export default function CommandPalette() {
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
-            placeholder="Search pages, settings, data..."
+            placeholder={placeholder}
             style={{
               flex: 1,
               border: 'none',
@@ -325,9 +394,9 @@ export default function CommandPalette() {
             padding: '4px 0',
           }}
         >
-          {/* Command groups */}
-          {Array.from(groupedCommands.entries()).map(([groupKey, items]) => (
-            <div key={groupKey}>
+          {/* Scope selector (when user types bare @) */}
+          {parsed.showScopeList && (
+            <div>
               <div
                 style={{
                   padding: '8px 16px 4px',
@@ -338,85 +407,124 @@ export default function CommandPalette() {
                   color: token.colorTextSecondary,
                 }}
               >
-                {groupKey === 'recent'
-                  ? 'Recent'
-                  : CATEGORY_LABELS[groupKey as CommandCategory] ?? groupKey}
-                <Text
-                  type="secondary"
-                  style={{ float: 'right', fontSize: 11, fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}
-                >
-                  {items.length} {items.length === 1 ? 'result' : 'results'}
-                </Text>
+                Filter by scope
               </div>
-              {items.map((item) => {
-                const idx = flatIndex++;
-                return (
-                  <ResultRow
-                    key={item.id}
-                    index={idx}
-                    selected={idx === selectedIndex}
-                    icon={ICON_MAP[item.icon ?? ''] ?? <SearchOutlined />}
-                    title={item.title}
-                    badge={item.category === 'action' ? <ThunderboltOutlined style={{ fontSize: 10, color: token.colorWarning }} /> : null}
-                    subtitle={item.group}
-                    token={token}
-                    onSelect={() => handleSelect({ type: 'command', item })}
-                    onHover={() => setSelectedIndex(idx)}
-                  />
-                );
-              })}
-            </div>
-          ))}
-
-          {/* Entity groups */}
-          {query &&
-            Array.from(groupedEntities.entries()).map(([entityType, items]) => (
-              <div key={entityType}>
+              {SCOPE_DEFINITIONS.map((scope) => (
                 <div
+                  key={scope.prefix}
+                  onClick={() => {
+                    setQuery(`@${scope.prefix}:`);
+                    setSelectedIndex(0);
+                    inputRef.current?.focus();
+                  }}
                   style={{
-                    padding: '8px 16px 4px',
-                    fontSize: 11,
-                    fontWeight: 600,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                    color: token.colorTextSecondary,
+                    padding: '8px 16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    cursor: 'pointer',
+                    borderRadius: 4,
+                    margin: '0 4px',
+                    transition: 'background 0.1s',
+                  }}
+                  onMouseEnter={(e) => {
+                    (e.currentTarget as HTMLDivElement).style.background = token.colorPrimaryBg;
+                  }}
+                  onMouseLeave={(e) => {
+                    (e.currentTarget as HTMLDivElement).style.background = 'transparent';
                   }}
                 >
-                  {entityType}s
-                  <Text
-                    type="secondary"
-                    style={{ float: 'right', fontSize: 11, fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}
+                  <span
+                    style={{
+                      fontFamily: 'monospace',
+                      fontSize: 13,
+                      color: token.colorPrimary,
+                      width: 90,
+                      flexShrink: 0,
+                    }}
                   >
-                    {items.length} {items.length === 1 ? 'result' : 'results'}
-                  </Text>
+                    @{scope.prefix}:
+                  </span>
+                  <span style={{ color: token.colorText, fontSize: 14 }}>{scope.label}</span>
                 </div>
-                {items.map((item) => {
-                  const idx = flatIndex++;
-                  return (
-                    <ResultRow
-                      key={item.id}
-                      index={idx}
-                      selected={idx === selectedIndex}
-                      icon={ICON_MAP[item.icon ?? ''] ?? <SearchOutlined />}
-                      title={item.title}
-                      subtitle={item.subtitle || item.entityType}
-                      token={token}
-                      onSelect={() => handleSelect({ type: 'entity', item })}
-                      onHover={() => setSelectedIndex(idx)}
-                    />
-                  );
-                })}
-              </div>
-            ))}
-
-          {/* Empty state */}
-          {flatList.length === 0 && !entityLoading && query && (
-            <div style={{ padding: '24px 16px', textAlign: 'center' }}>
-              <Text type="secondary">No results for "{query}"</Text>
+              ))}
             </div>
           )}
 
-          {/* No query, no recents */}
+          {/* Render in priority order: Pages → Actions → Entities → Settings
+              For no-query mode: Favorites → Recent (no entities) */}
+          {(() => {
+            const sections: React.ReactNode[] = [];
+            const commandEntries = Array.from(groupedCommands.entries());
+
+            // Render command groups that come before entities (everything except settings)
+            for (const [groupKey, items] of commandEntries) {
+              if (groupKey === 'settings') continue; // settings rendered after entities
+              sections.push(
+                <CommandGroupSection
+                  key={groupKey}
+                  groupKey={groupKey}
+                  items={items}
+                  flatIndexRef={{ current: flatIndex }}
+                  selectedIndex={selectedIndex}
+                  favoritePaths={favoritePaths}
+                  token={token}
+                  onSelect={handleSelect}
+                  onHover={setSelectedIndex}
+                />,
+              );
+              flatIndex += items.length;
+            }
+
+            // Entity groups (only when searching)
+            if (query && !parsed.showScopeList) {
+              for (const [entityType, items] of groupedEntities.entries()) {
+                sections.push(
+                  <EntityGroupSection
+                    key={entityType}
+                    entityType={entityType}
+                    items={items}
+                    flatIndexRef={{ current: flatIndex }}
+                    selectedIndex={selectedIndex}
+                    token={token}
+                    onSelect={handleSelect}
+                    onHover={setSelectedIndex}
+                  />,
+                );
+                flatIndex += items.length;
+              }
+            }
+
+            // Settings last
+            const settingsItems = groupedCommands.get('settings');
+            if (settingsItems) {
+              sections.push(
+                <CommandGroupSection
+                  key="settings"
+                  groupKey="settings"
+                  items={settingsItems}
+                  flatIndexRef={{ current: flatIndex }}
+                  selectedIndex={selectedIndex}
+                  favoritePaths={favoritePaths}
+                  token={token}
+                  onSelect={handleSelect}
+                  onHover={setSelectedIndex}
+                />,
+              );
+              flatIndex += settingsItems.length;
+            }
+
+            return sections;
+          })()}
+
+          {/* Empty state */}
+          {flatList.length === 0 && !entityLoading && query && !parsed.showScopeList && (
+            <div style={{ padding: '24px 16px', textAlign: 'center' }}>
+              <Text type="secondary">No results for "{parsed.strippedQuery || query}"</Text>
+            </div>
+          )}
+
+          {/* No query, no recents, no favorites */}
           {flatList.length === 0 && !query && (
             <div style={{ padding: '24px 16px', textAlign: 'center' }}>
               <Text type="secondary">Type to search pages, settings, and data</Text>
@@ -433,11 +541,13 @@ export default function CommandPalette() {
             gap: 16,
             fontSize: 12,
             color: token.colorTextTertiary,
+            flexWrap: 'wrap',
           }}
         >
           <span><kbd style={kbdStyle(token)}>↑↓</kbd> navigate</span>
           <span><kbd style={kbdStyle(token)}>↵</kbd> open</span>
           <span><kbd style={kbdStyle(token)}>esc</kbd> close</span>
+          <span><kbd style={kbdStyle(token)}>@</kbd> scope</span>
           <span style={{ marginLeft: 'auto' }}>
             <kbd style={kbdStyle(token)}>{isMac ? '⌘' : 'Ctrl'}</kbd>+<kbd style={kbdStyle(token)}>K</kbd>
           </span>
@@ -459,12 +569,138 @@ function kbdStyle(token: GlobalToken): React.CSSProperties {
   };
 }
 
+const GROUP_HEADER_STYLE: React.CSSProperties = {
+  padding: '8px 16px 4px',
+  fontSize: 11,
+  fontWeight: 600,
+  textTransform: 'uppercase',
+  letterSpacing: '0.05em',
+};
+
+/** Render a group of command items with a header */
+function CommandGroupSection({
+  groupKey,
+  items,
+  flatIndexRef,
+  selectedIndex,
+  favoritePaths,
+  token,
+  onSelect,
+  onHover,
+}: {
+  groupKey: string;
+  items: CommandItem[];
+  flatIndexRef: { current: number };
+  selectedIndex: number;
+  favoritePaths: Set<string>;
+  token: GlobalToken;
+  onSelect: (item: FlatItem) => void;
+  onHover: (idx: number) => void;
+}) {
+  const label =
+    groupKey === 'recent'
+      ? 'Recent'
+      : groupKey === 'favorites'
+        ? 'Favorites'
+        : CATEGORY_LABELS[groupKey as CommandCategory] ?? groupKey;
+
+  return (
+    <div>
+      <div style={{ ...GROUP_HEADER_STYLE, color: token.colorTextSecondary }}>
+        {label}
+        <Text
+          type="secondary"
+          style={{ float: 'right', fontSize: 11, fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}
+        >
+          {items.length} {items.length === 1 ? 'result' : 'results'}
+        </Text>
+      </div>
+      {items.map((item) => {
+        const idx = flatIndexRef.current++;
+        const isFav = favoritePaths.has(item.path);
+        return (
+          <ResultRow
+            key={item.id}
+            index={idx}
+            selected={idx === selectedIndex}
+            icon={ICON_MAP[item.icon ?? ''] ?? <SearchOutlined />}
+            title={item.title}
+            description={item.description}
+            badge={
+              <>
+                {isFav && <StarFilled style={{ fontSize: 10, color: '#faad14' }} />}
+                {item.category === 'action' && (
+                  <ThunderboltOutlined style={{ fontSize: 10, color: token.colorWarning }} />
+                )}
+              </>
+            }
+            subtitle={item.group}
+            token={token}
+            onSelect={() => onSelect({ type: 'command', item })}
+            onHover={() => onHover(idx)}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/** Render a group of entity results with a header */
+function EntityGroupSection({
+  entityType,
+  items,
+  flatIndexRef,
+  selectedIndex,
+  token,
+  onSelect,
+  onHover,
+}: {
+  entityType: string;
+  items: EntityResult[];
+  flatIndexRef: { current: number };
+  selectedIndex: number;
+  token: GlobalToken;
+  onSelect: (item: FlatItem) => void;
+  onHover: (idx: number) => void;
+}) {
+  return (
+    <div>
+      <div style={{ ...GROUP_HEADER_STYLE, color: token.colorTextSecondary }}>
+        {entityType}s
+        <Text
+          type="secondary"
+          style={{ float: 'right', fontSize: 11, fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}
+        >
+          {items.length} {items.length === 1 ? 'result' : 'results'}
+        </Text>
+      </div>
+      {items.map((item) => {
+        const idx = flatIndexRef.current++;
+        return (
+          <ResultRow
+            key={item.id}
+            index={idx}
+            selected={idx === selectedIndex}
+            icon={ICON_MAP[item.icon ?? ''] ?? <SearchOutlined />}
+            title={item.title}
+            subtitle={item.subtitle || item.entityType}
+            token={token}
+            onSelect={() => onSelect({ type: 'entity', item })}
+            onHover={() => onHover(idx)}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
 /** Single result row */
 function ResultRow({
   index,
   selected,
   icon,
   title,
+  description,
   subtitle,
   badge,
   token,
@@ -475,6 +711,7 @@ function ResultRow({
   selected: boolean;
   icon: React.ReactNode;
   title: string;
+  description?: string;
   subtitle?: string;
   badge?: React.ReactNode;
   token: GlobalToken;
@@ -501,8 +738,34 @@ function ResultRow({
       <span style={{ fontSize: 16, color: token.colorTextSecondary, flexShrink: 0, width: 20, textAlign: 'center' }}>
         {icon}
       </span>
-      <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: token.colorText, fontSize: 14 }}>
-        {title}
+      <span style={{ flex: 1, overflow: 'hidden', minWidth: 0 }}>
+        <span
+          style={{
+            display: 'block',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            color: token.colorText,
+            fontSize: 14,
+          }}
+        >
+          {title}
+        </span>
+        {description && (
+          <span
+            style={{
+              display: 'block',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              color: token.colorTextTertiary,
+              fontSize: 12,
+              lineHeight: '16px',
+            }}
+          >
+            {description}
+          </span>
+        )}
       </span>
       {badge}
       {subtitle && (
