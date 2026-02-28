@@ -24,6 +24,60 @@ router.get('/', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// GET /api/sms/conversations/contact-search — search contacts for new conversation
+router.get('/contact-search', async (req, res, next) => {
+  try {
+    const q = (req.query.q as string || '').trim();
+    if (q.length < 2) {
+      res.json({ results: [] });
+      return;
+    }
+    const results = await smsConversationsService.searchContacts(q);
+    res.json({ results });
+  } catch (err) { next(err); }
+});
+
+// POST /api/sms/conversations — start new conversation
+router.post('/', async (req, res, next) => {
+  try {
+    const { phone, message, contactName, contactId } = req.body as {
+      phone?: string;
+      message?: string;
+      contactName?: string;
+      contactId?: string;
+    };
+    if (!phone || typeof phone !== 'string' || phone.replace(/\D/g, '').length < 7) {
+      res.status(400).json({ error: 'Valid phone number is required (min 7 digits)' });
+      return;
+    }
+    if (!message || typeof message !== 'string' || message.trim().length === 0) {
+      res.status(400).json({ error: 'Message is required' });
+      return;
+    }
+    if (message.length > 1600) {
+      res.status(400).json({ error: 'Message cannot exceed 1600 characters' });
+      return;
+    }
+    const conversation = await smsConversationsService.startConversation({
+      phone,
+      message: message.trim(),
+      contactName,
+      contactId,
+    });
+    res.status(201).json(conversation);
+  } catch (err: any) {
+    if (err.statusCode === 409) {
+      res.status(409).json({ error: err.message });
+      return;
+    }
+    if (err.statusCode === 400) {
+      res.status(400).json({ error: err.message });
+      return;
+    }
+    next(err);
+  }
+});
+
 // GET /api/sms/conversations/stats — conversation stats
 router.get('/stats', async (_req, res, next) => {
   try {

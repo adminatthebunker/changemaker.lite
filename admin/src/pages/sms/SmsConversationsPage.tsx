@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Row, Col, List, Card, Input, Button, Tag, Badge, Space, Typography, Empty, Spin, App, Checkbox, Select, Collapse } from 'antd';
-import { SendOutlined, CheckOutlined, ReadOutlined, CloseCircleOutlined, LinkOutlined } from '@ant-design/icons';
+import { SendOutlined, CheckOutlined, ReadOutlined, CloseCircleOutlined, LinkOutlined, PlusOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import type { SmsConversation, SmsPaginatedResponse } from '@/types/sms';
 import type { AppOutletContext } from '@/types/api';
 import { useOutletContext, Link } from 'react-router-dom';
+import NewConversationModal from './NewConversationModal';
 
 const { Text, Paragraph } = Typography;
 const { Search, TextArea } = Input;
@@ -36,6 +37,9 @@ export default function SmsConversationsPage() {
   const [tags, setTags] = useState<string[]>([]);
   const [notesSaving, setNotesSaving] = useState(false);
   const [tagsSaving, setTagsSaving] = useState(false);
+
+  // New conversation modal
+  const [newConvOpen, setNewConvOpen] = useState(false);
 
   // Bulk selection state
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -179,12 +183,17 @@ export default function SmsConversationsPage() {
     <Row gutter={16} style={{ height: 'calc(100vh - 200px)', minHeight: 400 }}>
       {/* Conversation List (left panel) */}
       <Col xs={24} md={8} style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-        <Search
-          placeholder="Search by phone or name..."
-          onSearch={(v) => { setSearch(v); fetchConversations(v); }}
-          allowClear
-          style={{ marginBottom: 8 }}
-        />
+        <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+          <Search
+            placeholder="Search by phone or name..."
+            onSearch={(v) => { setSearch(v); fetchConversations(v); }}
+            allowClear
+            style={{ flex: 1 }}
+          />
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setNewConvOpen(true)}>
+            New
+          </Button>
+        </div>
 
         {/* Bulk action bar */}
         {selectedIds.size > 0 && (
@@ -396,6 +405,15 @@ export default function SmsConversationsPage() {
           </Card>
         )}
       </Col>
+
+      <NewConversationModal
+        open={newConvOpen}
+        onClose={() => setNewConvOpen(false)}
+        onCreated={(conv) => {
+          fetchConversations();
+          if (conv) setSelected(conv);
+        }}
+      />
     </Row>
   );
 }
