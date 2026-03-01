@@ -56,6 +56,7 @@ export const updateSiteSettingsSchema = z.object({
   enablePeople: z.boolean().optional(),
   enableSocial: z.boolean().optional(),
   enableMeet: z.boolean().optional(),
+  enableMeetingPlanner: z.boolean().optional(),
   autoSyncPeopleToMap: z.boolean().optional(),
 
   // SMS connection config

@@ -31,6 +31,7 @@ import { mapSettingsRouter } from './modules/map/settings/settings.routes';
 import { qrRouter } from './modules/qr/qr.routes';
 import { listmonkRouter } from './modules/listmonk/listmonk.routes';
 import { listmonkWebhookRouter } from './modules/listmonk/listmonk-webhook.routes';
+import { meetingPlannerAdminRouter, meetingPlannerPublicRouter } from './modules/meeting-planner/meeting-planner.routes';
 import { pagesPublicRouter } from './modules/pages/pages-public.routes';
 import { pagesAdminRouter } from './modules/pages/pages-admin.routes';
 import { blocksRouter } from './modules/pages/blocks.routes';
@@ -211,6 +212,8 @@ app.use('/api/map/shifts', shiftsAdminRouter);           // Admin shift CRUD (au
 app.use('/api/map/geocoding', geocodingRouter);          // Geocoding search (MAP_ADMIN+)
 app.use('/api/map/settings', mapSettingsRouter);         // Map settings (public GET, auth PUT)
 app.use('/api/map/events', eventsPublicRouter);          // Public map events from Gancio (no auth)
+app.use('/api/meeting-planner', meetingPlannerPublicRouter); // Public poll viewing + voting (no auth)
+app.use('/api/meeting-planner', meetingPlannerAdminRouter);  // Admin poll CRUD (auth required)
 app.use('/api/qr', qrRouter);                           // QR code generation (public)
 app.use('/api/listmonk', listmonkWebhookRouter);         // Listmonk webhook (shared secret, no JWT)
 app.use('/api/listmonk', listmonkRouter);               // Listmonk newsletter sync (SUPER_ADMIN)

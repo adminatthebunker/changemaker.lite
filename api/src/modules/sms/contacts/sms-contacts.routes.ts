@@ -3,7 +3,7 @@ import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
 import { validate } from '../../../middleware/validate';
 import { smsContactsService } from './sms-contacts.service';
-import { createContactListSchema, updateContactListSchema, createContactEntrySchema } from './sms-contacts.schemas';
+import { createContactListSchema, updateContactListSchema, createContactEntrySchema, bulkAddEntriesSchema } from './sms-contacts.schemas';
 
 const router = Router();
 
@@ -141,6 +141,14 @@ router.post('/:id/entries', validate(createContactEntrySchema), async (req, res,
   try {
     const entry = await smsContactsService.addEntry(req.params.id as string, req.body);
     res.status(201).json(entry);
+  } catch (err) { next(err); }
+});
+
+// POST /api/sms/contacts/:id/entries/bulk — add multiple entries at once
+router.post('/:id/entries/bulk', validate(bulkAddEntriesSchema), async (req, res, next) => {
+  try {
+    const result = await smsContactsService.addEntriesBulk(req.params.id as string, req.body.entries);
+    res.json(result);
   } catch (err) { next(err); }
 });
 

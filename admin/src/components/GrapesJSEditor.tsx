@@ -549,6 +549,28 @@ function generateBlockHtml(type: string, defaults: Record<string, unknown>): str
           </div>
         </section>`;
     }
+    case 'scheduling-poll': {
+      const pollSlug = (defaults.pollSlug as string) || '';
+      const showComments = defaults.showComments !== false;
+      const title = (defaults.title as string) || 'Vote on a Meeting Time';
+      return `
+        <section style="padding: 60px 40px;">
+          <div class="scheduling-poll-block"
+               data-poll-slug="${pollSlug}"
+               data-show-comments="${showComments}"
+               data-title="${title}"
+               style="max-width: 700px; margin: 0 auto;">
+            <div style="background: linear-gradient(135deg, #fa8c16 0%, #d46b08 100%); border-radius: 12px; padding: 32px; text-align: center; color: #fff;">
+              <svg style="width: 64px; height: 64px; margin-bottom: 16px; opacity: 0.9;" fill="currentColor" viewBox="0 0 1024 1024">
+                <path d="M880 184H712v-64c0-4.4-3.6-8-8-8h-56c-4.4 0-8 3.6-8 8v64H384v-64c0-4.4-3.6-8-8-8h-56c-4.4 0-8 3.6-8 8v64H144c-17.7 0-32 14.3-32 32v664c0 17.7 14.3 32 32 32h736c17.7 0 32-14.3 32-32V216c0-17.7-14.3-32-32-32z"/>
+              </svg>
+              <p style="margin: 0; font-size: 1.2rem; font-weight: 600;">${title}</p>
+              <p style="margin: 8px 0 0; font-size: 0.9rem; opacity: 0.85;">${pollSlug || 'Set poll slug in block properties'}</p>
+              <p style="margin: 12px 0 0; font-size: 0.75rem; opacity: 0.6; font-style: italic;">Poll will render on published page</p>
+            </div>
+          </div>
+        </section>`;
+    }
     default:
       return `<section style="padding: 40px; text-align: center;"><p>Custom block: ${type}</p></section>`;
   }

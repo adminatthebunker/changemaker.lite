@@ -183,6 +183,7 @@ Listmonk handles newsletter/marketing campaigns. Sync with the main platform is 
 | `LISTMONK_ADMIN_USER` | `v2-api` | Same as `LISTMONK_API_USER` (used by the sync service). |
 | `LISTMONK_ADMIN_PASSWORD` | &mdash; | Same as `LISTMONK_API_TOKEN`. |
 | `LISTMONK_SYNC_ENABLED` | `false` | :material-flask: Set to `true` to sync participants/locations/users to Listmonk lists. |
+| `LISTMONK_WEBHOOK_SECRET` | *(empty)* | Shared secret for Listmonk webhook callbacks. |
 | `LISTMONK_PROXY_PORT` | `9002` | Nginx proxy port for Listmonk. |
 
 ??? example "Listmonk SMTP settings"
@@ -253,6 +254,7 @@ Self-hosted Git repository. Optional service.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
+| `GITEA_URL` | `http://gitea-changemaker:3000` | Internal container URL for Gitea. |
 | `GITEA_PORT` / `GITEA_WEB_PORT` | `3030` | Gitea web UI port. |
 | `GITEA_SSH_PORT` | `2222` | Gitea SSH port for git operations. |
 | `GITEA_DB_TYPE` | `mysql` | Database type (Gitea uses its own MySQL). |
@@ -263,6 +265,18 @@ Self-hosted Git repository. Optional service.
 | `GITEA_DB_ROOT_PASSWORD` | &mdash; | :material-alert-circle:{ .text-red } MySQL root password for Gitea. |
 | `GITEA_ROOT_URL` | `https://git.cmlite.org` | Public-facing URL for Gitea. |
 | `GITEA_DOMAIN` | `git.cmlite.org` | Domain used in git clone URLs. |
+
+??? example "Gitea Docs Comments"
+    Enable comments on MkDocs documentation pages, backed by Gitea Issues.
+
+    | Variable | Default | Description |
+    |----------|---------|-------------|
+    | `GITEA_COMMENTS_ENABLED` | `false` | :material-flask: Enable comments on MkDocs pages. |
+    | `GITEA_API_TOKEN` | *(empty)* | Personal access token with repo write scope. Create in Gitea &rarr; Settings &rarr; Applications. |
+    | `GITEA_COMMENTS_REPO_OWNER` | *(empty)* | Gitea username that owns the docs-comments repo. |
+    | `GITEA_COMMENTS_REPO_NAME` | `docs-comments` | Repository name (auto-created via admin setup). |
+    | `GITEA_OAUTH_CLIENT_ID` | *(empty)* | OAuth2 application client ID (create in Gitea &rarr; Settings &rarr; Applications &rarr; OAuth2). |
+    | `GITEA_OAUTH_CLIENT_SECRET` | *(empty)* | OAuth2 application client secret. |
 
 ---
 
@@ -382,6 +396,48 @@ Self-hosted event management platform. Uses the shared PostgreSQL database (auto
 
 ---
 
+## Jitsi Meet (Video Conferencing) :material-flask:
+
+Self-hosted video conferencing with JWT authentication. Integrates with Rocket.Chat for in-channel video calls.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ENABLE_MEET` | `false` | :material-flask: Set to `true` to enable the Jitsi Meet integration. The initial default; once saved in admin Settings, the DB value is authoritative. |
+| `JITSI_APP_ID` | `changemaker` | JWT application ID. Must match across Jitsi Prosody, Rocket.Chat app settings, and `JWT_ACCEPTED_ISSUERS`/`JWT_ACCEPTED_AUDIENCES`. |
+| `JITSI_APP_SECRET` | &mdash; | :material-alert-circle:{ .text-red } JWT secret for signing Jitsi tokens. Generate with `openssl rand -hex 32`. Shared between Jitsi Prosody, Rocket.Chat, and the API. |
+| `JITSI_JICOFO_AUTH_PASSWORD` | &mdash; | Internal XMPP password for Jicofo (conference focus). Generate with `openssl rand -hex 16`. |
+| `JITSI_JVB_AUTH_PASSWORD` | &mdash; | Internal XMPP password for JVB (video bridge). Generate with `openssl rand -hex 16`. |
+| `JITSI_EMBED_PORT` | `8893` | Port for iframe embedding in admin. |
+| `JITSI_URL` | `http://jitsi-web-changemaker:80` | Internal container URL. |
+| `JVB_ADVERTISE_IP` | *(empty)* | Server's public IP address. **Required in production** for NAT traversal so remote participants can connect. |
+| `JVB_PORT` | `10000` | UDP port for media traffic. Must be open in your firewall. |
+
+!!! warning "Production requirements"
+    - `JVB_ADVERTISE_IP` must be set to your server's public IP for calls to work outside the local network.
+    - Port `10000/udp` must be open in your firewall for media traffic.
+    - Calls must go through the production domain (not localhost) for SSL/JWT to work.
+
+---
+
+## SMS Campaigns (Termux Android Bridge) :material-flask:
+
+Send SMS messages via an Android phone running the Termux API server. The phone acts as an SMS gateway.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ENABLE_SMS` | `false` | :material-flask: Set to `true` to enable SMS campaigns. The initial default; once saved in admin Settings, the DB value is authoritative. |
+| `TERMUX_API_URL` | `http://10.0.0.193:5001` | URL of the Termux API server running on the Android phone. |
+| `TERMUX_API_KEY` | *(empty)* | API key for authenticating with the Termux server (HMAC auth via `X-API-Key` header). |
+| `SMS_DELAY_BETWEEN_MS` | `3000` | Delay between sending individual SMS messages (ms). Prevents carrier throttling. |
+| `SMS_MAX_RETRIES` | `3` | Maximum retry attempts for failed SMS sends. |
+| `SMS_RESPONSE_SYNC_INTERVAL_MS` | `30000` | How often to poll the phone's inbox for responses (ms). |
+| `SMS_DEVICE_MONITOR_INTERVAL_MS` | `30000` | How often to check device health &mdash; battery, connectivity (ms). |
+
+!!! tip "GUI configuration"
+    The Termux API URL and API key can also be configured from **Admin &rarr; Settings &rarr; SMS**. Database values override these env vars when set.
+
+---
+
 ## MailHog (Development Email)
 
 | Variable | Default | Description |
@@ -474,6 +530,20 @@ docker compose --profile monitoring up -d
 | `GOTIFY_PORT` | `8889` | Gotify push notification port. |
 | `GOTIFY_ADMIN_USER` | `admin` | Gotify admin username. |
 | `GOTIFY_ADMIN_PASSWORD` | `admin` | :material-tune-variant: Change in production. |
+| `GRAFANA_EMBED_PORT` | `8894` | Port for iframe embedding Grafana in admin. |
+| `ALERTMANAGER_EMBED_PORT` | `8895` | Port for iframe embedding Alertmanager in admin. |
+
+---
+
+## Bunker Ops (Fleet Management) :material-flask:
+
+Remote metrics push for managing multiple Changemaker Lite instances from a central monitoring server.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `INSTANCE_LABEL` | *(empty)* | Unique label for this instance (used as a Prometheus metric label). Falls back to `DOMAIN` if empty. |
+| `BUNKER_OPS_ENABLED` | `false` | :material-flask: Enable remote metrics push to a central VictoriaMetrics server. |
+| `BUNKER_OPS_REMOTE_WRITE_URL` | *(empty)* | VictoriaMetrics `remote_write` endpoint (e.g., `https://ops.example.com/api/v1/write`). |
 
 ---
 
@@ -516,6 +586,11 @@ echo "ROCKETCHAT_ADMIN_PASSWORD=$(openssl rand -hex 16)"
 
 # Gancio
 echo "GANCIO_ADMIN_PASSWORD=$(openssl rand -hex 16)"
+
+# Jitsi Meet
+echo "JITSI_APP_SECRET=$(openssl rand -hex 32)"
+echo "JITSI_JICOFO_AUTH_PASSWORD=$(openssl rand -hex 16)"
+echo "JITSI_JVB_AUTH_PASSWORD=$(openssl rand -hex 16)"
 ```
 
 !!! tip
@@ -551,6 +626,8 @@ echo "GANCIO_ADMIN_PASSWORD=$(openssl rand -hex 16)"
     ENABLE_MEDIA_FEATURES=true
     ENABLE_PAYMENTS=true
     ENABLE_CHAT=true
+    ENABLE_MEET=true
+    ENABLE_SMS=true
     LISTMONK_SYNC_ENABLED=true
     GANCIO_SYNC_ENABLED=true
     LISTMONK_DB_PASSWORD=...
@@ -564,6 +641,10 @@ echo "GANCIO_ADMIN_PASSWORD=$(openssl rand -hex 16)"
     VAULTWARDEN_ADMIN_TOKEN=...
     ROCKETCHAT_ADMIN_PASSWORD=...
     GANCIO_ADMIN_PASSWORD=...
+    JITSI_APP_SECRET=...
+    JITSI_JICOFO_AUTH_PASSWORD=...
+    JITSI_JVB_AUTH_PASSWORD=...
+    JVB_ADVERTISE_IP=your.public.ip.here
     EMAIL_TEST_MODE=false
     SMTP_HOST=smtp.your-provider.com
     SMTP_PORT=587

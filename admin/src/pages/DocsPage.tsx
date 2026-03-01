@@ -58,6 +58,7 @@ import {
   ShoppingCartOutlined,
   MobileOutlined,
   DesktopOutlined,
+  CalendarOutlined,
 } from '@ant-design/icons';
 import Editor from '@monaco-editor/react';
 import type { OnMount } from '@monaco-editor/react';
@@ -359,6 +360,7 @@ const SNIPPETS: MkDocsSnippet[] = [
   { id: 'pricing-table', label: 'Pricing Table', group: 'insert', type: 'insert', template: '' },
   { id: 'product-card', label: 'Product Card', group: 'insert', type: 'insert', template: '' },
   { id: 'ad-insert', label: 'Ad', group: 'insert', type: 'insert', template: '' },
+  { id: 'scheduling-poll', label: 'Scheduling Poll', group: 'insert', type: 'insert', template: '' },
   { id: 'hr', label: 'Horizontal Rule', group: 'insert', type: 'insert', template: '---' },
 ];
 
@@ -590,6 +592,8 @@ export default function DocsPage() {
   const [donateInsertOpen, setDonateInsertOpen] = useState(false);
   const [productInsertOpen, setProductInsertOpen] = useState(false);
   const [adPickerOpen, setAdPickerOpen] = useState(false);
+  const [pollInsertOpen, setPollInsertOpen] = useState(false);
+  const [pollSlugInput, setPollSlugInput] = useState('');
   const [dragOver, setDragOver] = useState(false);
   const dragCounter = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -813,6 +817,13 @@ export default function DocsPage() {
     // Ad — opens ad picker modal
     if (snippetId === 'ad-insert') {
       setAdPickerOpen(true);
+      return;
+    }
+
+    // Scheduling poll — opens slug input modal
+    if (snippetId === 'scheduling-poll') {
+      setPollSlugInput('');
+      setPollInsertOpen(true);
       return;
     }
 
@@ -1057,6 +1068,23 @@ export default function DocsPage() {
     }
     setAdPickerOpen(false);
   }, []);
+
+  const handlePollInsert = useCallback(() => {
+    const slug = pollSlugInput.trim();
+    if (!slug) return;
+
+    const html = `<div class="scheduling-poll-block" data-poll-slug="${slug}" data-show-comments="true" data-title="Vote on a Meeting Time">\n  Loading poll...\n</div>`;
+
+    const ed = monacoEditorRef.current;
+    if (ed) {
+      const sel = ed.getSelection();
+      if (sel) {
+        ed.executeEdits('poll-block-insert', [{ range: sel, text: '\n' + html + '\n' }]);
+      }
+    }
+    setPollInsertOpen(false);
+    setPollSlugInput('');
+  }, [pollSlugInput]);
 
   const handleCtxMenuClick = useCallback((snippetId: string) => {
     setCtxMenu(null);
@@ -1976,7 +2004,7 @@ export default function DocsPage() {
                 <Dropdown menu={{ items: SNIPPETS.filter(s => s.group === 'insert').map(s => ({
                   key: s.id,
                   label: s.label,
-                  icon: s.id === 'video-card' ? <PlayCircleOutlined /> : s.id === 'photo-insert' ? <PictureOutlined /> : s.id === 'donate-button' ? <HeartOutlined /> : s.id === 'pricing-table' ? <CrownOutlined /> : s.id === 'product-card' ? <ShoppingCartOutlined /> : s.id === 'ad-insert' ? <BuildOutlined /> : s.id === 'link' ? <LinkOutlined /> : s.id === 'image' ? <FileMarkdownOutlined /> : s.id === 'table' ? <TableOutlined /> : <PlusOutlined />,
+                  icon: s.id === 'video-card' ? <PlayCircleOutlined /> : s.id === 'photo-insert' ? <PictureOutlined /> : s.id === 'donate-button' ? <HeartOutlined /> : s.id === 'pricing-table' ? <CrownOutlined /> : s.id === 'product-card' ? <ShoppingCartOutlined /> : s.id === 'ad-insert' ? <BuildOutlined /> : s.id === 'scheduling-poll' ? <CalendarOutlined /> : s.id === 'link' ? <LinkOutlined /> : s.id === 'image' ? <FileMarkdownOutlined /> : s.id === 'table' ? <TableOutlined /> : <PlusOutlined />,
                   onClick: () => handleToolbarSnippet(s.id),
                 })) }} trigger={['click']}>
                   <Button type="text" size="small" style={{ height: 24, fontSize: 12 }}>
@@ -2189,6 +2217,27 @@ export default function DocsPage() {
         onCancel={() => setAdPickerOpen(false)}
         onInsert={handleAdInsert}
       />
+
+      {/* Scheduling Poll Insert Modal */}
+      <Modal
+        title="Insert Scheduling Poll"
+        open={pollInsertOpen}
+        onOk={handlePollInsert}
+        onCancel={() => { setPollInsertOpen(false); setPollSlugInput(''); }}
+        okText="Insert"
+        okButtonProps={{ disabled: !pollSlugInput.trim() }}
+      >
+        <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
+          Enter the slug of the scheduling poll to embed. You can find poll slugs in the Meeting Planner admin page.
+        </Typography.Text>
+        <Input
+          placeholder="e.g. team-meeting-march"
+          value={pollSlugInput}
+          onChange={(e) => setPollSlugInput(e.target.value)}
+          onPressEnter={handlePollInsert}
+          autoFocus
+        />
+      </Modal>
 
       {/* Custom right-click context menu with submenus */}
       {ctxMenu && (

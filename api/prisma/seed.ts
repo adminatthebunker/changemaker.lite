@@ -445,6 +445,23 @@ async function main() {
         showTitle: true,
       },
     },
+    {
+      id: 'default-scheduling-poll',
+      type: 'scheduling-poll',
+      label: 'Scheduling Poll',
+      category: 'Influence',
+      sortOrder: 17,
+      schema: {
+        pollSlug: { type: 'string', label: 'Poll Slug', required: true },
+        showComments: { type: 'boolean', label: 'Show Comments', default: true },
+        title: { type: 'string', label: 'Section Title', default: 'Vote on a Meeting Time' },
+      },
+      defaults: {
+        pollSlug: '',
+        showComments: true,
+        title: 'Vote on a Meeting Time',
+      },
+    },
   ];
 
   for (const block of defaultBlocks) {

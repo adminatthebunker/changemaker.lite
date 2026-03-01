@@ -95,9 +95,22 @@ The setup script automatically:
 - Saves the API key to `~/.bashrc`
 - Requests SMS and Contacts permissions (tap **Allow** when prompted)
 - Creates a Termux:Boot auto-start script (if Termux:Boot is installed)
-- Starts the SMS server with the watchdog (auto-restarts on crash)
+- Starts the SMS server
 
 When done, note the **Phone URL** displayed (e.g. `http://100.64.0.5:5001`).
+
+#### Recommended: Install Service Supervisor
+
+After initial setup, install `termux-services` for reliable process management. This uses runit, a proper UNIX service supervisor that automatically restarts the server if it crashes:
+
+```bash
+cd ~/sms-server && bash android/setup-services.sh
+```
+
+This registers two supervised services:
+
+- **sms-api** — Flask SMS API server (port 5001)
+- **sshd-custom** — SSH daemon for remote management (port 8022)
 
 ### Step 4: Prevent Android from Killing Termux
 
@@ -115,17 +128,35 @@ To pull the latest server code and re-run setup:
 cd ~/sms-server && git pull && bash android/setup.sh YOUR_API_KEY_HERE
 ```
 
-### Manual Control
+### Service Management
+
+If you installed `termux-services` (recommended):
 
 ```bash
-# Check if the server is running
-curl http://127.0.0.1:5001/health
+# Check status
+sv status sms-api
+
+# Restart
+sv restart sms-api
+
+# Stop
+sv down sms-api
+
+# Start
+sv up sms-api
 
 # View logs
 tail -f ~/logs/sms-api.log
 
-# Stop the server
-pkill -f sms-watchdog.sh && pkill -f termux-sms-api-server.py
+# Health check
+curl http://127.0.0.1:5001/health
+```
+
+Without `termux-services` (legacy watchdog):
+
+```bash
+# Check if the server is running
+curl http://127.0.0.1:5001/health
 
 # Restart manually
 cd ~/sms-server/android && bash sms-watchdog.sh
@@ -353,8 +384,8 @@ export SMS_API_SECRET='correct-key-from-admin-panel'
 echo 'export SMS_API_SECRET="correct-key-from-admin-panel"' >> ~/.bashrc
 
 # Restart the server
-pkill -f termux-sms-api-server.py
-cd ~/sms-server/android && python termux-sms-api-server.py
+sv restart sms-api
+# Or without termux-services: pkill -f termux-sms-api-server.py && cd ~/sms-server/android && python termux-sms-api-server.py
 ```
 
 ### SMS not sending
@@ -372,12 +403,13 @@ cd ~/sms-server/android && python termux-sms-api-server.py
 
 **Symptoms:** Server stops after some time, especially when phone screen is off.
 
-**Fix:** Disable battery optimization for Termux:
+**Fix:**
 
-1. Android Settings → Apps → Termux → Battery → **Unrestricted**
-2. Lock Termux in recent apps (long-press app card → Lock)
-3. Some phones: Settings → Battery → Battery Optimization → find Termux → Don't Optimize
-4. Samsung: Settings → Device Care → Battery → App Power Management → add Termux to "Never sleeping apps"
+1. **Install `termux-services`** (if not already): `bash ~/sms-server/android/setup-services.sh` — this uses runit, a proper service supervisor that auto-restarts the server immediately if it crashes
+2. **Disable battery optimization:** Android Settings → Apps → Termux → Battery → **Unrestricted**
+3. **Lock Termux in recent apps** — long-press the app card → Lock/Pin
+4. Samsung: also add Termux, Termux:API, and Termux:Boot to **Settings → Device Care → Battery → Never Sleeping Apps**
+5. **Acquire wake lock:** Run `termux-wake-lock` in Termux (included in boot script)
 
 ### Server won't start — "Missing SMS_API_SECRET"
 
@@ -425,6 +457,6 @@ cd ~/sms-server
 git pull
 
 # Restart the server
-pkill -f termux-sms-api-server.py
-cd android && python termux-sms-api-server.py
+sv restart sms-api
+# Or without termux-services: pkill -f termux-sms-api-server.py && cd android && python termux-sms-api-server.py
 ```

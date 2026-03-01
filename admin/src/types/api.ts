@@ -1149,6 +1149,7 @@ export interface SiteSettings {
   enablePeople: boolean;
   enableSocial: boolean;
   enableMeet: boolean;
+  enableMeetingPlanner: boolean;
   autoSyncPeopleToMap: boolean;
   // SMS connection config (only present from admin endpoint)
   smsTermuxApiUrl?: string;
@@ -2252,7 +2253,7 @@ export interface DashboardRecentSignupsResult {
 
 export interface UnifiedCalendarItem {
   id: string;
-  type: 'shift' | 'event';
+  type: 'shift' | 'event' | 'poll';
   title: string;
   date: string;
   startTime: string;
@@ -2264,6 +2265,10 @@ export interface UnifiedCalendarItem {
   currentVolunteers?: number;
   gancioEventId?: number;
   gancioUrl?: string;
+  pollId?: string;
+  pollSlug?: string;
+  pollStatus?: SchedulingPollStatus;
+  pollVoteCount?: number;
 }
 
 export interface UnifiedCalendarResponse {
@@ -2738,5 +2743,113 @@ export interface ListmonkCampaignsData {
     clickRate: number;
   }>;
   error?: string;
+}
+
+// --- Scheduling Polls (Meeting Planner) ---
+
+export type SchedulingPollStatus = 'OPEN' | 'CLOSED' | 'FINALIZED' | 'CANCELLED';
+export type PollVoteValue = 'YES' | 'IF_NEED_BE' | 'NO';
+
+export const POLL_STATUS_COLORS: Record<SchedulingPollStatus, string> = {
+  OPEN: 'green',
+  CLOSED: 'orange',
+  FINALIZED: 'blue',
+  CANCELLED: 'red',
+};
+
+export const POLL_STATUS_LABELS: Record<SchedulingPollStatus, string> = {
+  OPEN: 'Open',
+  CLOSED: 'Closed',
+  FINALIZED: 'Finalized',
+  CANCELLED: 'Cancelled',
+};
+
+export const VOTE_VALUE_COLORS: Record<PollVoteValue, string> = {
+  YES: '#52c41a',
+  IF_NEED_BE: '#faad14',
+  NO: '#d9d9d9',
+};
+
+export const VOTE_VALUE_LABELS: Record<PollVoteValue, string> = {
+  YES: 'Yes',
+  IF_NEED_BE: 'If Need Be',
+  NO: 'No',
+};
+
+export interface SchedulingPollOption {
+  id: string;
+  pollId: string;
+  date: string;       // YYYY-MM-DD
+  startTime: string;  // HH:MM
+  endTime: string;    // HH:MM
+  sortOrder: number;
+  votes?: SchedulingPollVote[];
+  _count?: { votes: number };
+  // Aggregated vote counts (from API)
+  yesCount?: number;
+  ifNeedBeCount?: number;
+  noCount?: number;
+  score?: number;
+}
+
+export interface SchedulingPollVote {
+  id: string;
+  pollId: string;
+  optionId: string;
+  userId: string | null;
+  voterName: string;
+  voterEmail: string | null;
+  voterToken: string | null;
+  value: PollVoteValue;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SchedulingPollComment {
+  id: string;
+  pollId: string;
+  userId: string | null;
+  authorName: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface SchedulingPoll {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  location: string | null;
+  status: SchedulingPollStatus;
+  timezone: string;
+  finalizedOptionId: string | null;
+  finalizedOption: SchedulingPollOption | null;
+  convertedShiftId: string | null;
+  convertedGancioEventId: number | null;
+  votingDeadline: string | null;
+  allowAnonymous: boolean;
+  notifyOnVote: boolean;
+  createdByUserId: string;
+  createdBy?: { id: string; name: string | null; email: string };
+  createdAt: string;
+  updatedAt: string;
+  options?: SchedulingPollOption[];
+  votes?: SchedulingPollVote[];
+  comments?: SchedulingPollComment[];
+  _count?: { options: number; votes: number; comments: number };
+}
+
+export interface PollsListResponse {
+  polls: SchedulingPoll[];
+  pagination: PaginationMeta;
+}
+
+export interface PollDetailResponse extends SchedulingPoll {
+  options: SchedulingPollOption[];
+  comments: SchedulingPollComment[];
+  voters: Array<{
+    name: string;
+    votes: Record<string, PollVoteValue>;
+  }>;
 }
 

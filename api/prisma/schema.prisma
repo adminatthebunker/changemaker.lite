@@ -155,6 +155,11 @@ model User {
   // People CRM
   contact                  Contact?               @relation("UserContact")
 
+  // Scheduling polls
+  schedulingPollsCreated   SchedulingPoll[]        @relation("PollCreator")
+  schedulingPollVotes      SchedulingPollVote[]    @relation("PollVoter")
+  schedulingPollComments   SchedulingPollComment[] @relation("PollCommenter")
+
   @@map("users")
 }
 
@@ -686,6 +691,9 @@ model Shift {
   canvassVisits    CanvassVisit[]
   canvassSessions  CanvassSession[]
 
+  // Scheduling poll conversion
+  convertedFromPoll SchedulingPoll? @relation("PollConvertedShift")
+
   @@index([cutId])
   @@index([seriesId])
   @@map("shifts")
@@ -889,6 +897,7 @@ model SiteSettings {
   enablePeople           Boolean  @default(false) @map("enable_people")
   enableSocial           Boolean  @default(false) @map("enable_social")
   enableMeet             Boolean  @default(false) @map("enable_meet")
+  enableMeetingPlanner   Boolean  @default(false) @map("enable_meeting_planner")
   autoSyncPeopleToMap    Boolean  @default(false) @map("auto_sync_people_to_map")
 
   // SMS connection config (overrides env vars when non-empty)
@@ -4293,4 +4302,104 @@ model Meeting {
   group           SocialGroup? @relation("GroupMeeting")
 
   @@map("meetings")
+}
+
+// ============================================================================
+// SCHEDULING POLLS (Meeting Planner)
+// ============================================================================
+
+enum SchedulingPollStatus {
+  OPEN
+  CLOSED
+  FINALIZED
+  CANCELLED
+}
+
+enum PollVoteValue {
+  YES
+  IF_NEED_BE
+  NO
+}
+
+model SchedulingPoll {
+  id                  String                @id @default(cuid())
+  slug                String                @unique
+  title               String
+  description         String?               @db.Text
+  location            String?
+  status              SchedulingPollStatus  @default(OPEN)
+  timezone            String                @default("America/Edmonton")
+  finalizedOptionId   String?               @unique @map("finalized_option_id")
+  finalizedOption     SchedulingPollOption? @relation("FinalizedOption", fields: [finalizedOptionId], references: [id], onDelete: SetNull)
+  convertedShiftId    String?               @unique @map("converted_shift_id")
+  convertedShift      Shift?                @relation("PollConvertedShift", fields: [convertedShiftId], references: [id], onDelete: SetNull)
+  convertedGancioEventId Int?               @map("converted_gancio_event_id")
+  votingDeadline      DateTime?             @map("voting_deadline")
+  allowAnonymous      Boolean               @default(true) @map("allow_anonymous")
+  notifyOnVote        Boolean               @default(true) @map("notify_on_vote")
+  createdByUserId     String                @map("created_by_user_id")
+  createdBy           User                  @relation("PollCreator", fields: [createdByUserId], references: [id])
+  createdAt           DateTime              @default(now()) @map("created_at")
+  updatedAt           DateTime              @updatedAt @map("updated_at")
+
+  options             SchedulingPollOption[] @relation("PollOptions")
+  votes               SchedulingPollVote[]   @relation("PollVotes")
+  comments            SchedulingPollComment[] @relation("PollComments")
+
+  @@index([createdByUserId])
+  @@index([status])
+  @@map("scheduling_polls")
+}
+
+model SchedulingPollOption {
+  id        String   @id @default(cuid())
+  pollId    String   @map("poll_id")
+  poll      SchedulingPoll @relation("PollOptions", fields: [pollId], references: [id], onDelete: Cascade)
+  date      DateTime @db.Date
+  startTime String   @map("start_time")  // HH:MM
+  endTime   String   @map("end_time")    // HH:MM
+  sortOrder Int      @default(0) @map("sort_order")
+
+  votes     SchedulingPollVote[] @relation("OptionVotes")
+
+  // Reverse 1:1 for finalized option
+  finalizedForPoll SchedulingPoll? @relation("FinalizedOption")
+
+  @@index([pollId])
+  @@map("scheduling_poll_options")
+}
+
+model SchedulingPollVote {
+  id         String        @id @default(cuid())
+  pollId     String        @map("poll_id")
+  poll       SchedulingPoll @relation("PollVotes", fields: [pollId], references: [id], onDelete: Cascade)
+  optionId   String        @map("option_id")
+  option     SchedulingPollOption @relation("OptionVotes", fields: [optionId], references: [id], onDelete: Cascade)
+  userId     String?       @map("user_id")
+  user       User?         @relation("PollVoter", fields: [userId], references: [id], onDelete: SetNull)
+  voterName  String        @map("voter_name")
+  voterEmail String?       @map("voter_email")
+  voterToken String?       @map("voter_token")  // anonymous edit access (cuid)
+  value      PollVoteValue
+  createdAt  DateTime      @default(now()) @map("created_at")
+  updatedAt  DateTime      @updatedAt @map("updated_at")
+
+  @@unique([optionId, userId])
+  @@unique([optionId, voterToken])
+  @@index([pollId])
+  @@map("scheduling_poll_votes")
+}
+
+model SchedulingPollComment {
+  id         String   @id @default(cuid())
+  pollId     String   @map("poll_id")
+  poll       SchedulingPoll @relation("PollComments", fields: [pollId], references: [id], onDelete: Cascade)
+  userId     String?  @map("user_id")
+  user       User?    @relation("PollCommenter", fields: [userId], references: [id], onDelete: SetNull)
+  authorName String   @map("author_name")
+  content    String   @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([pollId])
+  @@map("scheduling_poll_comments")
 }

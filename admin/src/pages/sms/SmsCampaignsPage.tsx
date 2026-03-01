@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Table, Button, Modal, Form, Input, Select, InputNumber, Space, Tag, Progress, App, Typography, Popconfirm, Divider, Alert } from 'antd';
+import { Table, Button, Drawer, Form, Input, Select, InputNumber, Space, Tag, Progress, App, Typography, Popconfirm, Divider, Alert } from 'antd';
 import { PlusOutlined, PlayCircleOutlined, PauseCircleOutlined, CaretRightOutlined, DeleteOutlined, EyeOutlined, SendOutlined, PhoneOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { api } from '@/lib/api';
@@ -26,9 +26,10 @@ export default function SmsCampaignsPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [contactLists, setContactLists] = useState<SmsContactList[]>([]);
   const [createForm] = Form.useForm();
+  const [saving, setSaving] = useState(false);
 
   // Preview & Test
   const [testPreview, setTestPreview] = useState('');
@@ -67,16 +68,21 @@ export default function SmsCampaignsPage() {
     return () => clearInterval(interval);
   }, [campaigns, fetchCampaigns]);
 
+  const closeDrawer = () => { setDrawerOpen(false); setTestPreview(''); };
+
   const handleCreate = async (values: { name: string; messageTemplate: string; contactListId: string; delayBetweenMs: number }) => {
+    setSaving(true);
     try {
       await api.post('/sms/campaigns', values);
       message.success('Campaign created');
-      setCreateOpen(false);
+      closeDrawer();
       createForm.resetFields();
       fetchCampaigns();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Create failed';
       message.error(msg);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -209,34 +215,47 @@ export default function SmsCampaignsPage() {
     },
   ];
 
+  const drawerWidth = 480;
+
   return (
     <>
-      <Space style={{ marginBottom: 16 }}>
-        <Button
-          type="primary"
-          icon={<PlusOutlined />}
-          onClick={() => { setCreateOpen(true); fetchContactLists(); }}
-        >
-          New Campaign
-        </Button>
-      </Space>
+      <div style={{ marginRight: drawerOpen ? drawerWidth : 0, transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)' }}>
+        <Space style={{ marginBottom: 16 }}>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => { setDrawerOpen(true); fetchContactLists(); }}
+          >
+            New Campaign
+          </Button>
+        </Space>
 
-      <Table
-        rowKey="id"
-        columns={columns}
-        dataSource={campaigns}
-        loading={loading}
-        pagination={{ current: page, total, pageSize: 50, onChange: setPage }}
-        size="middle"
-      />
+        <Table
+          rowKey="id"
+          columns={columns}
+          dataSource={campaigns}
+          loading={loading}
+          pagination={{ current: page, total, pageSize: 50, onChange: setPage }}
+          size="middle"
+        />
+      </div>
 
-      {/* Create Campaign Modal */}
-      <Modal
+      <Drawer
         title="New SMS Campaign"
-        open={createOpen}
-        onCancel={() => { setCreateOpen(false); setTestPreview(''); }}
-        onOk={() => createForm.submit()}
-        width={600}
+        open={drawerOpen}
+        onClose={closeDrawer}
+        destroyOnHidden
+        mask={false}
+        width={drawerWidth}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        extra={
+          <Space>
+            <Button onClick={closeDrawer}>Cancel</Button>
+            <Button type="primary" loading={saving} onClick={() => createForm.submit()}>
+              Create
+            </Button>
+          </Space>
+        }
       >
         <Form form={createForm} layout="vertical" onFinish={handleCreate} initialValues={{ delayBetweenMs: 3000 }}>
           <Form.Item name="name" label="Campaign Name" rules={[{ required: true }]}>
@@ -306,7 +325,7 @@ export default function SmsCampaignsPage() {
             <InputNumber min={1000} max={60000} step={500} style={{ width: '100%' }} />
           </Form.Item>
         </Form>
-      </Modal>
+      </Drawer>
     </>
   );
 }

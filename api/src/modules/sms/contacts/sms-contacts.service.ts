@@ -197,6 +197,32 @@ export const smsContactsService = {
     return entry;
   },
 
+  async addEntriesBulk(listId: string, entries: { phone: string; name?: string; email?: string }[]) {
+    let imported = 0;
+    let skipped = 0;
+
+    for (const entry of entries) {
+      const phone = normalizePhone(entry.phone);
+      if (!phone) { skipped++; continue; }
+
+      try {
+        await prisma.smsContactListEntry.upsert({
+          where: { listId_phone: { listId, phone } },
+          create: { listId, phone, name: entry.name, email: entry.email },
+          update: { name: entry.name, email: entry.email },
+        });
+        imported++;
+      } catch {
+        skipped++;
+      }
+    }
+
+    const total = await prisma.smsContactListEntry.count({ where: { listId } });
+    await prisma.smsContactList.update({ where: { id: listId }, data: { totalContacts: total } });
+
+    return { imported, skipped, total };
+  },
+
   async deleteEntry(id: string) {
     const entry = await prisma.smsContactListEntry.delete({ where: { id } });
     // Update total count

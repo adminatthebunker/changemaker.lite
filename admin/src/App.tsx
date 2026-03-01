@@ -115,6 +115,9 @@ import SocialDashboardPage from '@/pages/social/SocialDashboardPage';
 import SocialGraphPage from '@/pages/social/SocialGraphPage';
 import SocialModerationPage from '@/pages/social/SocialModerationPage';
 import MeetingJoinPage from '@/pages/public/MeetingJoinPage';
+import MeetingPlannerPage from '@/pages/MeetingPlannerPage';
+import SchedulingPollPage from '@/pages/public/SchedulingPollPage';
+import PollsListPage from '@/pages/public/PollsListPage';
 import JitsiAuthPage from '@/pages/JitsiAuthPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import CommandPalette from '@/components/command-palette/CommandPalette';
@@ -225,6 +228,14 @@ export default function App() {
             <Route path="/events" element={<FeatureGate feature="enableEvents"><PublicLayout /></FeatureGate>}>
               <Route index element={<EventsPage />} />
             </Route>
+            {/* Scheduling polls — feature-gated */}
+            <Route path="/polls" element={<FeatureGate feature="enableMeetingPlanner"><PublicLayout /></FeatureGate>}>
+              <Route index element={<PollsListPage />} />
+            </Route>
+            <Route path="/poll/:slug" element={<FeatureGate feature="enableMeetingPlanner"><PublicLayout /></FeatureGate>}>
+              <Route index element={<SchedulingPollPage />} />
+            </Route>
+
             {/* Public meeting join page — feature-gated */}
             <Route path="/meet/:slug" element={<FeatureGate feature="enableMeet"><PublicLayout /></FeatureGate>}>
               <Route index element={<MeetingJoinPage />} />
@@ -671,6 +682,14 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={ADMIN_ROLES}>
                     <ShiftsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="meeting-planner"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <MeetingPlannerPage />
                   </ProtectedRoute>
                 }
               />

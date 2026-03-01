@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Table, Button, Modal, Form, Input, Select, Space, Tag, App, Typography, Switch, Tooltip } from 'antd';
+import { Table, Button, Modal, Drawer, Form, Input, Select, Space, Tag, App, Typography, Switch, Tooltip } from 'antd';
 import { PlusOutlined, EditOutlined, CopyOutlined, DeleteOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { api } from '@/lib/api';
@@ -67,8 +67,8 @@ export default function SmsTemplatesPage() {
   const [categoryFilter, setCategoryFilter] = useState<string | undefined>();
   const [favoritesOnly, setFavoritesOnly] = useState(false);
 
-  // Modal
-  const [modalOpen, setModalOpen] = useState(false);
+  // Drawer
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
@@ -100,11 +100,13 @@ export default function SmsTemplatesPage() {
   // Reset to page 1 when filters change
   useEffect(() => { setPage(1); }, [debouncedSearch, categoryFilter, favoritesOnly]);
 
+  const closeDrawer = () => { setDrawerOpen(false); setLiveTemplate(''); };
+
   const openCreate = () => {
     setEditingId(null);
     form.resetFields();
     setLiveTemplate('');
-    setModalOpen(true);
+    setDrawerOpen(true);
   };
 
   const openEdit = (record: SmsMessageTemplate) => {
@@ -116,7 +118,7 @@ export default function SmsTemplatesPage() {
       category: record.category || undefined,
     });
     setLiveTemplate(record.template);
-    setModalOpen(true);
+    setDrawerOpen(true);
   };
 
   const openDuplicate = (record: SmsMessageTemplate) => {
@@ -128,7 +130,7 @@ export default function SmsTemplatesPage() {
       category: record.category || undefined,
     });
     setLiveTemplate(record.template);
-    setModalOpen(true);
+    setDrawerOpen(true);
   };
 
   const handleSave = async (values: { name: string; template: string; description?: string; category?: string }) => {
@@ -141,7 +143,7 @@ export default function SmsTemplatesPage() {
         await api.post('/sms/templates', values);
         message.success('Template created');
       }
-      setModalOpen(false);
+      closeDrawer();
       form.resetFields();
       fetchTemplates();
     } catch (err: unknown) {
@@ -171,7 +173,7 @@ export default function SmsTemplatesPage() {
     }
   };
 
-  // Computed values for modal
+  // Computed values for drawer
   const liveVars = useMemo(() => extractVars(liveTemplate), [liveTemplate]);
   const livePreview = useMemo(() => renderPreview(liveTemplate), [liveTemplate]);
   const charCount = liveTemplate.length;
@@ -199,17 +201,6 @@ export default function SmsTemplatesPage() {
       dataIndex: 'category',
       width: 120,
       render: (cat) => cat ? <Tag color={CATEGORY_COLORS[cat] || 'default'}>{cat}</Tag> : <Text type="secondary">-</Text>,
-    },
-    {
-      title: 'Template',
-      dataIndex: 'template',
-      ellipsis: true,
-      width: 300,
-      render: (tmpl) => (
-        <Text type="secondary" style={{ fontSize: 12, fontFamily: 'monospace' }}>
-          {tmpl.length > 80 ? `${tmpl.slice(0, 80)}...` : tmpl}
-        </Text>
-      ),
     },
     {
       title: 'Variables',
@@ -277,55 +268,66 @@ export default function SmsTemplatesPage() {
     },
   ];
 
+  const drawerWidth = 480;
+
   return (
     <>
-      <Space style={{ marginBottom: 16 }} wrap>
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-          New Template
-        </Button>
-        <Input.Search
-          placeholder="Search templates..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          allowClear
-          style={{ width: 220 }}
-        />
-        <Select
-          placeholder="Category"
-          value={categoryFilter}
-          onChange={setCategoryFilter}
-          allowClear
-          style={{ width: 140 }}
-          options={[
-            { value: 'notification', label: 'Notification' },
-            { value: 'campaign', label: 'Campaign' },
-            { value: 'custom', label: 'Custom' },
-          ]}
-        />
-        <Space>
-          <Switch size="small" checked={favoritesOnly} onChange={setFavoritesOnly} />
-          <Text type="secondary" style={{ fontSize: 12 }}>Favorites only</Text>
+      <div style={{ marginRight: drawerOpen ? drawerWidth : 0, transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)' }}>
+        <Space style={{ marginBottom: 16 }} wrap>
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            New Template
+          </Button>
+          <Input.Search
+            placeholder="Search templates..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            allowClear
+            style={{ width: 220 }}
+          />
+          <Select
+            placeholder="Category"
+            value={categoryFilter}
+            onChange={setCategoryFilter}
+            allowClear
+            style={{ width: 140 }}
+            options={[
+              { value: 'notification', label: 'Notification' },
+              { value: 'campaign', label: 'Campaign' },
+              { value: 'custom', label: 'Custom' },
+            ]}
+          />
+          <Space>
+            <Switch size="small" checked={favoritesOnly} onChange={setFavoritesOnly} />
+            <Text type="secondary" style={{ fontSize: 12 }}>Favorites only</Text>
+          </Space>
         </Space>
-      </Space>
 
-      <Table
-        rowKey="id"
-        columns={columns}
-        dataSource={templates}
-        loading={loading}
-        pagination={{ current: page, total, pageSize: 50, onChange: setPage, showSizeChanger: false }}
-        size="middle"
-      />
+        <Table
+          rowKey="id"
+          columns={columns}
+          dataSource={templates}
+          loading={loading}
+          pagination={{ current: page, total, pageSize: 50, onChange: setPage, showSizeChanger: false }}
+          size="middle"
+        />
+      </div>
 
-      {/* Create / Edit Modal */}
-      <Modal
+      <Drawer
         title={editingId ? 'Edit Template' : 'New Template'}
-        open={modalOpen}
-        onCancel={() => { setModalOpen(false); setLiveTemplate(''); }}
-        onOk={() => form.submit()}
-        confirmLoading={saving}
-        width={640}
-        destroyOnClose
+        open={drawerOpen}
+        onClose={closeDrawer}
+        destroyOnHidden
+        mask={false}
+        width={drawerWidth}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        extra={
+          <Space>
+            <Button onClick={closeDrawer}>Cancel</Button>
+            <Button type="primary" loading={saving} onClick={() => form.submit()}>
+              {editingId ? 'Save' : 'Create'}
+            </Button>
+          </Space>
+        }
       >
         <Form form={form} layout="vertical" onFinish={handleSave}>
           <Form.Item name="name" label="Name" rules={[{ required: true, message: 'Template name is required' }]}>
@@ -352,7 +354,7 @@ export default function SmsTemplatesPage() {
             }
           >
             <TextArea
-              rows={5}
+              rows={4}
               maxLength={1600}
               placeholder="Hi {name}, your shift {shiftTitle} is coming up on {shiftDate} at {shiftTime}."
               onChange={(e) => setLiveTemplate(e.target.value)}
@@ -400,7 +402,7 @@ export default function SmsTemplatesPage() {
             />
           </Form.Item>
         </Form>
-      </Modal>
+      </Drawer>
     </>
   );
 }

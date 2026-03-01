@@ -112,6 +112,7 @@ const DEFAULT_ADMIN_NAV_ITEMS: NavItem[] = [
   { id: 'campaigns', label: 'Campaigns', path: '/campaigns', icon: 'SendOutlined', enabled: true, order: 1, type: 'builtin', featureFlag: 'enableInfluence' },
   { id: 'map', label: 'Map', path: '/map', icon: 'EnvironmentOutlined', enabled: true, order: 2, type: 'builtin', featureFlag: 'enableMap' },
   { id: 'shifts', label: 'Shifts', path: '/shifts', icon: 'ScheduleOutlined', enabled: true, order: 3, type: 'builtin', featureFlag: 'enableMap' },
+  { id: 'polls', label: 'Polls', path: '/polls', icon: 'CalendarOutlined', enabled: true, order: 4, type: 'builtin', featureFlag: 'enableMeetingPlanner' },
   { id: 'gallery', label: 'Gallery', path: '/gallery', icon: 'PlayCircleOutlined', enabled: true, order: 5, type: 'builtin', featureFlag: 'enableMediaFeatures' },
   { id: 'pricing', label: 'Pricing', path: '/pricing', icon: 'DollarOutlined', enabled: true, order: 6, type: 'builtin', featureFlag: 'enablePayments' },
   { id: 'shop', label: 'Shop', path: '/shop', icon: 'ShoppingOutlined', enabled: true, order: 7, type: 'builtin', featureFlag: 'enablePayments' },
@@ -249,12 +250,30 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
       children: [
         { key: '/app/map', icon: <EnvironmentOutlined />, label: 'Locations' },
         { key: '/app/map/data-quality', icon: <BarChartOutlined />, label: 'Data Quality' },
-        { key: '/app/map/shifts', icon: <ScheduleOutlined />, label: 'Shifts' },
         { key: '/app/map/cuts', icon: <ScissorOutlined />, label: 'Areas' },
         { key: '/app/map/canvass', icon: <TeamOutlined />, label: 'Canvassing' },
         { key: '/app/map/settings', icon: <SettingOutlined />, label: 'Settings' },
       ],
     });
+  }
+
+  // Scheduling submenu — visible if either Shifts (enableMap) or Meeting Planner is enabled
+  if (settings?.enableMap !== false || settings?.enableMeetingPlanner) {
+    const schedulingChildren: any[] = [];
+    if (settings?.enableMap !== false) {
+      schedulingChildren.push({ key: '/app/map/shifts', icon: <ScheduleOutlined />, label: 'Shifts' });
+    }
+    if (settings?.enableMeetingPlanner) {
+      schedulingChildren.push({ key: '/app/meeting-planner', icon: <CalendarOutlined />, label: 'Meeting Planner' });
+    }
+    if (schedulingChildren.length > 0) {
+      items.push({
+        key: 'scheduling-submenu',
+        icon: <ScheduleOutlined />,
+        label: 'Scheduling',
+        children: schedulingChildren,
+      });
+    }
   }
 
   if (settings?.enableMediaFeatures !== false) {

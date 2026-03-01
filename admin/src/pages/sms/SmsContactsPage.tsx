@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Table, Button, Modal, Form, Input, Space, Upload, App, Typography, Popconfirm, Tabs, Select, Collapse, Tag } from 'antd';
-import { PlusOutlined, UploadOutlined, PhoneOutlined, DeleteOutlined, ImportOutlined, DatabaseOutlined, UserOutlined, EnvironmentOutlined, CalendarOutlined, MessageOutlined, ContactsOutlined, UnorderedListOutlined } from '@ant-design/icons';
+import { Table, Button, Drawer, Form, Input, Space, Upload, App, Typography, Popconfirm, Tabs, Select, Collapse, Tag, Modal } from 'antd';
+import { PlusOutlined, UploadOutlined, PhoneOutlined, DeleteOutlined, ImportOutlined, DatabaseOutlined, UserOutlined, EnvironmentOutlined, CalendarOutlined, MessageOutlined, ContactsOutlined, UnorderedListOutlined, UserAddOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { api } from '@/lib/api';
 import type { SmsContactList, SmsContactListEntry, SmsPaginatedResponse } from '@/types/sms';
@@ -35,14 +35,24 @@ export default function SmsContactsPage() {
   const [listsPage, setListsPage] = useState(1);
   const [listsLoading, setListsLoading] = useState(true);
 
-  // --- Modals ---
+  // --- Drawers ---
   const [createOpen, setCreateOpen] = useState(false);
+  const [addContactOpen, setAddContactOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [importListId, setImportListId] = useState<string | null>(null);
   const [csvText, setCsvText] = useState('');
   const [createForm] = Form.useForm();
+  const [addContactForm] = Form.useForm();
+  const [createSaving, setCreateSaving] = useState(false);
+  const [addContactSaving, setAddContactSaving] = useState(false);
 
-  // Import modal state
+  // --- Selection + bulk actions ---
+  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
+  const [addToListModalOpen, setAddToListModalOpen] = useState(false);
+  const [addToListTargetId, setAddToListTargetId] = useState<string | undefined>();
+  const [addToListLoading, setAddToListLoading] = useState(false);
+
+  // Import state
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
@@ -102,7 +112,7 @@ export default function SmsContactsPage() {
     fetchEntries(1);
   }, [fetchEntries]);
 
-  // Load shifts and SMS campaigns for filter dropdowns when import modal opens
+  // Load shifts and SMS campaigns for filter dropdowns when import drawer opens
   const loadFilterOptions = useCallback(async () => {
     try {
       const [shiftsRes, campaignsRes] = await Promise.all([
@@ -116,17 +126,71 @@ export default function SmsContactsPage() {
     }
   }, []);
 
+  const closeCreateDrawer = () => { setCreateOpen(false); };
+  const closeAddContactDrawer = () => { setAddContactOpen(false); };
+  const closeImportDrawer = () => { setImportOpen(false); resetImportState(); };
+
   const handleCreate = async (values: { name: string }) => {
+    setCreateSaving(true);
     try {
       const { data } = await api.post('/sms/contacts', values);
       message.success('Contact list created');
-      setCreateOpen(false);
+      closeCreateDrawer();
       createForm.resetFields();
       fetchLists();
       // Auto-select the new list in the filter
       setFilterListId(data.id);
     } catch {
       message.error('Failed to create list');
+    } finally {
+      setCreateSaving(false);
+    }
+  };
+
+  const handleAddContact = async (values: { listId: string; phone: string; name?: string; email?: string }) => {
+    setAddContactSaving(true);
+    try {
+      const { listId, ...body } = values;
+      await api.post(`/sms/contacts/${listId}/entries`, body);
+      message.success('Contact added');
+      closeAddContactDrawer();
+      addContactForm.resetFields();
+      fetchEntries(entriesPage);
+      fetchLists();
+    } catch {
+      message.error('Failed to add contact');
+    } finally {
+      setAddContactSaving(false);
+    }
+  };
+
+  const openAddContactDrawer = () => {
+    // Pre-fill the list if one is selected in the filter
+    if (filterListId) {
+      addContactForm.setFieldsValue({ listId: filterListId });
+    } else if (lists.length === 1) {
+      addContactForm.setFieldsValue({ listId: lists[0]!.id });
+    }
+    setAddContactOpen(true);
+  };
+
+  const handleAddToList = async () => {
+    if (!addToListTargetId || selectedRowKeys.length === 0) return;
+    setAddToListLoading(true);
+    try {
+      const selected = entries.filter(e => selectedRowKeys.includes(e.id));
+      const payload = selected.map(e => ({ phone: e.phone, name: e.name || undefined, email: e.email || undefined }));
+      const { data } = await api.post(`/sms/contacts/${addToListTargetId}/entries/bulk`, { entries: payload });
+      message.success(`Added ${data.imported} contact${data.imported !== 1 ? 's' : ''} to list${data.skipped ? ` (${data.skipped} skipped)` : ''}`);
+      setAddToListModalOpen(false);
+      setAddToListTargetId(undefined);
+      setSelectedRowKeys([]);
+      fetchEntries(entriesPage);
+      fetchLists();
+    } catch {
+      message.error('Failed to add contacts to list');
+    } finally {
+      setAddToListLoading(false);
     }
   };
 
@@ -149,8 +213,7 @@ export default function SmsContactsPage() {
     try {
       const { data } = await api.post(`/sms/contacts/${importListId}/import-csv`, { csv: csvText });
       message.success(`Imported ${data.imported} contacts (${data.skipped} skipped)`);
-      setImportOpen(false);
-      resetImportState();
+      closeImportDrawer();
       fetchLists();
       fetchEntries(entriesPage);
     } catch (err: unknown) {
@@ -167,8 +230,7 @@ export default function SmsContactsPage() {
     try {
       const { data } = await api.post(`/sms/contacts/${importListId}/import-phone`);
       message.success(`Imported ${data.imported} contacts from phone`);
-      setImportOpen(false);
-      resetImportState();
+      closeImportDrawer();
       fetchLists();
       fetchEntries(entriesPage);
     } catch {
@@ -189,13 +251,13 @@ export default function SmsContactsPage() {
     }
   };
 
-  const openImportModal = (listId?: string) => {
+  const openImportDrawer = (listId?: string) => {
     if (listId) {
       setImportListId(listId);
     } else if (filterListId) {
       setImportListId(filterListId);
     } else if (lists.length === 1) {
-      setImportListId(lists[0].id);
+      setImportListId(lists[0]!.id);
     } else {
       message.info('Select a list first, or use the filter dropdown to choose one');
       return;
@@ -277,8 +339,7 @@ export default function SmsContactsPage() {
       }
       const { data } = await api.post(`/sms/contacts/${importListId}/import-${source}`, body);
       message.success(`Imported ${data.imported} contacts (${data.skipped} skipped)`);
-      setImportOpen(false);
-      resetImportState();
+      closeImportDrawer();
       fetchLists();
       fetchEntries(entriesPage);
     } catch {
@@ -392,7 +453,7 @@ export default function SmsContactsPage() {
       width: 160,
       render: (_, record) => (
         <Space>
-          <Button size="small" icon={<DatabaseOutlined />} onClick={() => openImportModal(record.id)}>Import</Button>
+          <Button size="small" icon={<DatabaseOutlined />} onClick={() => openImportDrawer(record.id)}>Import</Button>
           <Popconfirm title="Archive this list?" onConfirm={() => handleArchive(record.id)}>
             <Button size="small" danger icon={<DeleteOutlined />} />
           </Popconfirm>
@@ -425,95 +486,209 @@ export default function SmsContactsPage() {
 
   const importListName = importListId ? lists.find(l => l.id === importListId)?.name : undefined;
 
+  // Either drawer being open shifts content
+  const anyDrawerOpen = createOpen || addContactOpen || importOpen;
+  const drawerWidth = 480;
+  const importDrawerWidth = 560;
+  const activeDrawerWidth = importOpen ? importDrawerWidth : drawerWidth;
+
   return (
     <>
-      {/* Top toolbar */}
-      <Space wrap style={{ marginBottom: 16, width: '100%' }}>
-        <Input.Search
-          placeholder="Search phone, name, or email..."
-          allowClear
-          value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
-          style={{ width: 260 }}
-        />
-        <Select
-          placeholder="All Lists"
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          style={{ width: 200 }}
-          value={filterListId}
-          onChange={(v) => setFilterListId(v)}
-          options={lists.map(l => ({ value: l.id, label: `${l.name} (${l.totalContacts})` }))}
-        />
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>New List</Button>
-        <Button icon={<ImportOutlined />} onClick={() => openImportModal()}>Import</Button>
-      </Space>
+      <div style={{ marginRight: anyDrawerOpen ? activeDrawerWidth : 0, transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)' }}>
+        {/* Top toolbar */}
+        <Space wrap style={{ marginBottom: 16, width: '100%' }}>
+          <Input.Search
+            placeholder="Search phone, name, or email..."
+            allowClear
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            style={{ width: 260 }}
+          />
+          <Select
+            placeholder="All Lists"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            style={{ width: 200 }}
+            value={filterListId}
+            onChange={(v) => setFilterListId(v)}
+            options={lists.map(l => ({ value: l.id, label: `${l.name} (${l.totalContacts})` }))}
+          />
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>New List</Button>
+          <Button icon={<UserAddOutlined />} onClick={openAddContactDrawer}>Add Contact</Button>
+          <Button icon={<ImportOutlined />} onClick={() => openImportDrawer()}>Import</Button>
+        </Space>
 
-      {/* Main contacts table */}
-      <Table
-        rowKey="id"
-        columns={contactColumns}
-        dataSource={entries}
-        loading={entriesLoading}
-        pagination={{
-          current: entriesPage,
-          total: entriesTotal,
-          pageSize: 50,
-          onChange: (p) => fetchEntries(p),
-          showTotal: (t) => `${t} contacts`,
-          showSizeChanger: false,
-        }}
-        size="middle"
-      />
+        {/* Lists management panel */}
+        <Collapse
+          style={{ marginBottom: 16 }}
+          items={[{
+            key: 'lists',
+            label: <span><UnorderedListOutlined /> Manage Lists ({listsTotal})</span>,
+            children: (
+              <Table
+                rowKey="id"
+                columns={listColumns}
+                dataSource={lists}
+                loading={listsLoading}
+                pagination={{
+                  current: listsPage,
+                  total: listsTotal,
+                  pageSize: 50,
+                  onChange: (p) => fetchLists(p),
+                  showSizeChanger: false,
+                }}
+                size="small"
+              />
+            ),
+          }]}
+        />
 
-      {/* Lists management panel */}
-      <Collapse
-        style={{ marginTop: 16 }}
-        items={[{
-          key: 'lists',
-          label: <span><UnorderedListOutlined /> Manage Lists ({listsTotal})</span>,
-          children: (
-            <Table
-              rowKey="id"
-              columns={listColumns}
-              dataSource={lists}
-              loading={listsLoading}
-              pagination={{
-                current: listsPage,
-                total: listsTotal,
-                pageSize: 50,
-                onChange: (p) => fetchLists(p),
-                showSizeChanger: false,
-              }}
+        {/* Selection action bar */}
+        {selectedRowKeys.length > 0 && (
+          <div style={{
+            marginBottom: 12,
+            padding: '8px 16px',
+            background: 'rgba(22, 119, 255, 0.08)',
+            borderRadius: 8,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+          }}>
+            <Text strong>{selectedRowKeys.length} selected</Text>
+            <Button
               size="small"
-            />
-          ),
-        }]}
-      />
+              icon={<PlusOutlined />}
+              onClick={() => setAddToListModalOpen(true)}
+            >
+              Add to List
+            </Button>
+            <Button size="small" type="link" onClick={() => setSelectedRowKeys([])}>
+              Clear
+            </Button>
+          </div>
+        )}
 
-      {/* Create List Modal */}
-      <Modal
+        {/* Main contacts table */}
+        <Table
+          rowKey="id"
+          columns={contactColumns}
+          dataSource={entries}
+          loading={entriesLoading}
+          rowSelection={{
+            selectedRowKeys,
+            onChange: setSelectedRowKeys,
+            preserveSelectedRowKeys: true,
+          }}
+          pagination={{
+            current: entriesPage,
+            total: entriesTotal,
+            pageSize: 50,
+            onChange: (p) => fetchEntries(p),
+            showTotal: (t) => `${t} contacts`,
+            showSizeChanger: false,
+          }}
+          size="middle"
+        />
+      </div>
+
+      {/* Create List Drawer */}
+      <Drawer
         title="New Contact List"
         open={createOpen}
-        onCancel={() => setCreateOpen(false)}
-        onOk={() => createForm.submit()}
+        onClose={closeCreateDrawer}
+        destroyOnHidden
+        mask={false}
+        width={drawerWidth}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        extra={
+          <Space>
+            <Button onClick={closeCreateDrawer}>Cancel</Button>
+            <Button type="primary" loading={createSaving} onClick={() => createForm.submit()}>
+              Create
+            </Button>
+          </Space>
+        }
       >
         <Form form={createForm} layout="vertical" onFinish={handleCreate}>
           <Form.Item name="name" label="List Name" rules={[{ required: true }]}>
             <Input placeholder="e.g. Ward 6 Supporters" />
           </Form.Item>
         </Form>
+      </Drawer>
+
+      {/* Add Single Contact Drawer */}
+      <Drawer
+        title="Add Contact"
+        open={addContactOpen}
+        onClose={closeAddContactDrawer}
+        destroyOnHidden
+        mask={false}
+        width={drawerWidth}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        extra={
+          <Space>
+            <Button onClick={closeAddContactDrawer}>Cancel</Button>
+            <Button type="primary" loading={addContactSaving} onClick={() => addContactForm.submit()}>
+              Add
+            </Button>
+          </Space>
+        }
+      >
+        <Form form={addContactForm} layout="vertical" onFinish={handleAddContact}>
+          <Form.Item name="listId" label="List" rules={[{ required: true, message: 'Select a contact list' }]}>
+            <Select
+              placeholder="Select a list"
+              showSearch
+              optionFilterProp="label"
+              options={lists.map(l => ({ value: l.id, label: l.name }))}
+            />
+          </Form.Item>
+          <Form.Item name="phone" label="Phone Number" rules={[{ required: true, message: 'Phone number is required' }]}>
+            <Input placeholder="e.g. 5551234567" />
+          </Form.Item>
+          <Form.Item name="name" label="Name">
+            <Input placeholder="e.g. Jane Doe" />
+          </Form.Item>
+          <Form.Item name="email" label="Email">
+            <Input placeholder="e.g. jane@example.com" type="email" />
+          </Form.Item>
+        </Form>
+      </Drawer>
+
+      {/* Add to List Modal */}
+      <Modal
+        title={`Add ${selectedRowKeys.length} contact${selectedRowKeys.length !== 1 ? 's' : ''} to list`}
+        open={addToListModalOpen}
+        onCancel={() => { setAddToListModalOpen(false); setAddToListTargetId(undefined); }}
+        onOk={handleAddToList}
+        okText="Add to List"
+        confirmLoading={addToListLoading}
+        okButtonProps={{ disabled: !addToListTargetId }}
+      >
+        <Select
+          placeholder="Select target list"
+          showSearch
+          optionFilterProp="label"
+          style={{ width: '100%', marginTop: 8 }}
+          value={addToListTargetId}
+          onChange={setAddToListTargetId}
+          options={lists.map(l => ({ value: l.id, label: `${l.name} (${l.totalContacts})` }))}
+        />
       </Modal>
 
-      {/* Unified Import Modal */}
-      <Modal
+      {/* Import Contacts Drawer */}
+      <Drawer
         title={`Import Contacts${importListName ? ` → ${importListName}` : ''}`}
         open={importOpen}
-        onCancel={() => { setImportOpen(false); resetImportState(); }}
-        footer={null}
-        width={640}
-        destroyOnClose
+        onClose={closeImportDrawer}
+        destroyOnHidden
+        mask={false}
+        width={importDrawerWidth}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        extra={
+          <Button onClick={closeImportDrawer}>Close</Button>
+        }
       >
         <Tabs
           onChange={() => setPreview(null)}
@@ -709,7 +884,7 @@ export default function SmsContactsPage() {
             },
           ]}
         />
-      </Modal>
+      </Drawer>
     </>
   );
 }

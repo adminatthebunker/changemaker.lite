@@ -87,6 +87,7 @@ extra_javascript:
   - assets/js/image-gallery.js
   - assets/js/gancio-events.js
   - assets/js/payment-widgets.js
+  - assets/js/scheduling-poll.js
   - javascripts/ad-widgets.js
   - javascripts/docs-comments.js
 

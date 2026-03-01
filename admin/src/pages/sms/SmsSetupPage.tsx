@@ -471,7 +471,7 @@ export default function SmsSetupPage() {
                         <li>Save the API key to ~/.bashrc and ~/.sms-api-key</li>
                         <li>Request SMS and Contacts permissions (tap <Text strong>Allow</Text>)</li>
                         <li>Set up Termux:Boot auto-start (if installed)</li>
-                        <li>Start the server with the watchdog</li>
+                        <li>Install runit service supervisor and start the server</li>
                       </ul>
                       <Paragraph style={{ marginTop: 8 }}>
                         When done, note the <Text strong>Phone URL</Text> displayed (e.g. <Text code>http://100.x.x.x:5001</Text>) — you'll need it in the next step.
@@ -514,10 +514,10 @@ export default function SmsSetupPage() {
                     <div>
                       <Paragraph style={{ marginBottom: 4 }}>If the server is already running but the API key needs updating, run this on the phone:</Paragraph>
                       <div style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6 }}>
-                        <CmdLine comment="Update key, restart server" cmd={`export SMS_API_SECRET="${generatedKey}" && sed -i '/SMS_API_SECRET/d' ~/.bashrc && echo 'export SMS_API_SECRET="${generatedKey}"' >> ~/.bashrc && pkill -f termux-sms-api-server.py && sleep 2 && cd ~/sms-server/android && bash sms-watchdog.sh`} />
+                        <CmdLine comment="Update key and restart service" cmd={`sed -i '/SMS_API_SECRET/d' ~/.bashrc && echo 'export SMS_API_SECRET="${generatedKey}"' >> ~/.bashrc && source ~/.bashrc && sv restart sms-api`} />
                       </div>
                       <Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
-                        Or pull latest code and re-run full setup: <Text code copyable={{ text: `cd ~/sms-server && git pull && bash android/setup.sh ${generatedKey}` }}>cd ~/sms-server && git pull && bash android/setup.sh {generatedKey.substring(0, 8)}...</Text>
+                        If <Text code>sv</Text> is not installed yet, run the full setup: <Text code copyable={{ text: `cd ~/sms-server && git pull && bash android/setup-services.sh` }}>cd ~/sms-server && git pull && bash android/setup-services.sh</Text>
                       </Paragraph>
                     </div>
                   }
@@ -898,7 +898,7 @@ export default function SmsSetupPage() {
                 The Termux API server is not responding. This can mean:
               </Paragraph>
               <ul style={{ marginLeft: 20, marginBottom: 8 }}>
-                <li><Text strong>Server not running</Text> — Android may have killed the Termux process. Restart it on the phone: <Text code>cd ~/sms-server/android && bash sms-watchdog.sh</Text></li>
+                <li><Text strong>Server not running</Text> — Android may have killed the Termux process. Open Termux on the phone and check: <Text code>sv status sms-api</Text>. If down, run: <Text code>sv up sms-api</Text></li>
                 <li><Text strong>API key mismatch</Text> — the key saved here doesn't match the phone's <Text code>SMS_API_SECRET</Text>. Click Reconfigure to generate a new key and update both sides.</li>
                 <li><Text strong>Network issue</Text> — the phone may not be reachable. Check Tailscale is connected on the phone.</li>
               </ul>

@@ -153,10 +153,11 @@ export default function UnifiedCalendar({ onShiftSignup, gancioUrl, onEventSubmi
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 3, padding: '0 2px' }}>
         {visible.map(item => {
+          const isPoll = item.type === 'poll';
           const isShift = item.type === 'shift';
-          const bg = isShift ? 'rgba(24, 144, 255, 0.2)' : 'rgba(82, 196, 26, 0.2)';
-          const border = isShift ? 'rgba(24, 144, 255, 0.5)' : 'rgba(82, 196, 26, 0.5)';
-          const accent = isShift ? '#1890ff' : '#52c41a';
+          const bg = isPoll ? 'rgba(250, 140, 22, 0.2)' : isShift ? 'rgba(24, 144, 255, 0.2)' : 'rgba(82, 196, 26, 0.2)';
+          const border = isPoll ? 'rgba(250, 140, 22, 0.5)' : isShift ? 'rgba(24, 144, 255, 0.5)' : 'rgba(82, 196, 26, 0.5)';
+          const accent = isPoll ? '#fa8c16' : isShift ? '#1890ff' : '#52c41a';
           return (
             <div
               key={item.id}
@@ -195,6 +196,7 @@ export default function UnifiedCalendar({ onShiftSignup, gancioUrl, onEventSubmi
 
   const renderItemCard = (item: UnifiedCalendarItem) => {
     const isShift = item.type === 'shift';
+    const isPoll = item.type === 'poll';
     const spotsLeft = isShift && item.maxVolunteers
       ? item.maxVolunteers - (item.currentVolunteers || 0)
       : null;
@@ -202,13 +204,16 @@ export default function UnifiedCalendar({ onShiftSignup, gancioUrl, onEventSubmi
     const pct = isShift && item.maxVolunteers && item.maxVolunteers > 0
       ? Math.round(((item.currentVolunteers || 0) / item.maxVolunteers) * 100)
       : 0;
+    const borderColor = isPoll ? '#fa8c16' : isShift ? '#1890ff' : '#52c41a';
+    const tagColor = isPoll ? 'orange' : isShift ? 'blue' : 'green';
+    const tagLabel = isPoll ? 'Poll' : isShift ? 'Shift' : 'Event';
 
     return (
       <Card
         key={item.id}
         size="small"
         style={{
-          borderLeft: `4px solid ${isShift ? '#1890ff' : '#52c41a'}`,
+          borderLeft: `4px solid ${borderColor}`,
           marginBottom: 8,
         }}
       >
@@ -221,8 +226,8 @@ export default function UnifiedCalendar({ onShiftSignup, gancioUrl, onEventSubmi
               </Tooltip>
             )}
           </Text>
-          <Tag color={isShift ? 'blue' : 'green'} style={{ margin: 0, fontSize: 11 }}>
-            {isShift ? 'Shift' : 'Event'}
+          <Tag color={tagColor} style={{ margin: 0, fontSize: 11 }}>
+            {tagLabel}
           </Tag>
         </div>
 
@@ -286,7 +291,7 @@ export default function UnifiedCalendar({ onShiftSignup, gancioUrl, onEventSubmi
             </Button>
           )}
 
-          {!isShift && item.gancioUrl && (
+          {!isShift && !isPoll && item.gancioUrl && (
             <Button
               type="link"
               size="small"
@@ -296,6 +301,19 @@ export default function UnifiedCalendar({ onShiftSignup, gancioUrl, onEventSubmi
               rel="noopener noreferrer"
             >
               View
+            </Button>
+          )}
+
+          {isPoll && item.pollSlug && (
+            <Button
+              type="primary"
+              size="small"
+              icon={<CalendarOutlined />}
+              href={`/poll/${item.pollSlug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Vote ({item.pollVoteCount ?? 0})
             </Button>
           )}
         </Space>

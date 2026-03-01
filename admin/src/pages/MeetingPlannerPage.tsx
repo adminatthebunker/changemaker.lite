@@ -1,0 +1,709 @@
+import { useState, useEffect, useCallback } from 'react';
+import {
+  Table,
+  Button,
+  Input,
+  Select,
+  Tag,
+  Space,
+  Form,
+  Switch,
+  Popconfirm,
+  message,
+  Typography,
+  Row,
+  Col,
+  DatePicker,
+  TimePicker,
+  Drawer,
+  Card,
+  Tooltip,
+  Grid,
+  Divider,
+  Modal,
+} from 'antd';
+import {
+  PlusOutlined,
+  DeleteOutlined,
+  SearchOutlined,
+  CalendarOutlined,
+  CopyOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  TeamOutlined,
+} from '@ant-design/icons';
+import type { ColumnsType } from 'antd/es/table';
+import dayjs from 'dayjs';
+import { api } from '@/lib/api';
+import type {
+  SchedulingPoll,
+  PollsListResponse,
+  PollDetailResponse,
+  SchedulingPollStatus,
+  PollVoteValue,
+} from '@/types/api';
+import {
+  POLL_STATUS_COLORS,
+  POLL_STATUS_LABELS,
+  VOTE_VALUE_COLORS,
+  VOTE_VALUE_LABELS,
+} from '@/types/api';
+
+const { Text, Title } = Typography;
+
+const TIMEZONE_OPTIONS = [
+  'America/Vancouver',
+  'America/Edmonton',
+  'America/Regina',
+  'America/Winnipeg',
+  'America/Toronto',
+  'America/Halifax',
+  'America/St_Johns',
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+];
+
+export default function MeetingPlannerPage() {
+  const screens = Grid.useBreakpoint();
+  const [polls, setPolls] = useState<SchedulingPoll[]>([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0 });
+  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<SchedulingPollStatus | undefined>();
+
+  // Create drawer
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm] = Form.useForm();
+  const [creating, setCreating] = useState(false);
+
+  // Detail drawer
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [selectedPoll, setSelectedPoll] = useState<PollDetailResponse | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  // Finalize modal
+  const [finalizeOpen, setFinalizeOpen] = useState(false);
+  const [selectedOptionId, setSelectedOptionId] = useState<string>('');
+  const [finalizing, setFinalizing] = useState(false);
+
+  // Convert modal
+  const [convertOpen, setConvertOpen] = useState(false);
+  const [convertForm] = Form.useForm();
+  const [converting, setConverting] = useState(false);
+
+  const fetchPolls = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params: Record<string, any> = { page: pagination.page, limit: pagination.limit };
+      if (search) params.search = search;
+      if (statusFilter) params.status = statusFilter;
+      const { data } = await api.get<PollsListResponse>('/meeting-planner', { params });
+      setPolls(data.polls);
+      setPagination((p) => ({ ...p, total: data.pagination.total }));
+    } catch {
+      message.error('Failed to load polls');
+    } finally {
+      setLoading(false);
+    }
+  }, [pagination.page, pagination.limit, search, statusFilter]);
+
+  useEffect(() => { fetchPolls(); }, [fetchPolls]);
+
+  const fetchPollDetail = async (id: string) => {
+    setDetailLoading(true);
+    try {
+      const { data } = await api.get<PollDetailResponse>(`/meeting-planner/${id}`);
+      setSelectedPoll(data);
+      setDetailOpen(true);
+    } catch {
+      message.error('Failed to load poll details');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const handleCreate = async (values: any) => {
+    setCreating(true);
+    try {
+      const options = values.options.map((opt: any) => ({
+        date: opt.date.format('YYYY-MM-DD'),
+        startTime: opt.startTime.format('HH:mm'),
+        endTime: opt.endTime.format('HH:mm'),
+      }));
+      await api.post('/meeting-planner', {
+        title: values.title,
+        description: values.description,
+        location: values.location,
+        timezone: values.timezone,
+        allowAnonymous: values.allowAnonymous ?? true,
+        notifyOnVote: values.notifyOnVote ?? true,
+        votingDeadline: values.votingDeadline?.toISOString(),
+        options,
+      });
+      message.success('Poll created');
+      setCreateOpen(false);
+      createForm.resetFields();
+      fetchPolls();
+    } catch {
+      message.error('Failed to create poll');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await api.delete(`/meeting-planner/${id}`);
+      message.success('Poll deleted');
+      fetchPolls();
+    } catch {
+      message.error('Failed to delete poll');
+    }
+  };
+
+  const handleFinalize = async () => {
+    if (!selectedPoll || !selectedOptionId) return;
+    setFinalizing(true);
+    try {
+      await api.post(`/meeting-planner/${selectedPoll.id}/finalize`, {
+        optionId: selectedOptionId,
+      });
+      message.success('Poll finalized');
+      setFinalizeOpen(false);
+      fetchPollDetail(selectedPoll.id);
+      fetchPolls();
+    } catch {
+      message.error('Failed to finalize poll');
+    } finally {
+      setFinalizing(false);
+    }
+  };
+
+  const handleConvertToShift = async (values: any) => {
+    if (!selectedPoll) return;
+    setConverting(true);
+    try {
+      await api.post(`/meeting-planner/${selectedPoll.id}/convert-to-shift`, {
+        maxVolunteers: values.maxVolunteers,
+        isPublic: values.isPublic ?? true,
+      });
+      message.success('Converted to shift');
+      setConvertOpen(false);
+      convertForm.resetFields();
+      fetchPollDetail(selectedPoll.id);
+    } catch {
+      message.error('Failed to convert to shift');
+    } finally {
+      setConverting(false);
+    }
+  };
+
+  const handleConvertToEvent = async () => {
+    if (!selectedPoll) return;
+    try {
+      await api.post(`/meeting-planner/${selectedPoll.id}/convert-to-event`);
+      message.success('Converted to Gancio event');
+      fetchPollDetail(selectedPoll.id);
+    } catch {
+      message.error('Failed to convert to event');
+    }
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    if (!selectedPoll) return;
+    try {
+      await api.delete(`/meeting-planner/${selectedPoll.id}/comments/${commentId}`);
+      message.success('Comment deleted');
+      fetchPollDetail(selectedPoll.id);
+    } catch {
+      message.error('Failed to delete comment');
+    }
+  };
+
+  const copyShareLink = (slug: string) => {
+    const url = `${window.location.origin}/poll/${slug}`;
+    navigator.clipboard.writeText(url);
+    message.success('Share link copied');
+  };
+
+  const columns: ColumnsType<SchedulingPoll> = [
+    {
+      title: 'Title',
+      dataIndex: 'title',
+      key: 'title',
+      render: (title: string, record) => (
+        <Button type="link" onClick={() => fetchPollDetail(record.id)} style={{ padding: 0 }}>
+          {title}
+        </Button>
+      ),
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      width: 110,
+      render: (status: SchedulingPollStatus) => (
+        <Tag color={POLL_STATUS_COLORS[status]}>{POLL_STATUS_LABELS[status]}</Tag>
+      ),
+    },
+    {
+      title: 'Options',
+      key: 'options',
+      width: 80,
+      render: (_, record) => record._count?.options ?? 0,
+    },
+    {
+      title: 'Votes',
+      key: 'votes',
+      width: 80,
+      render: (_, record) => record._count?.votes ?? 0,
+    },
+    {
+      title: 'Created',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      width: 120,
+      render: (date: string) => dayjs(date).format('MMM D, YYYY'),
+      responsive: ['md'],
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      width: 140,
+      render: (_, record) => (
+        <Space size="small">
+          <Tooltip title="Copy share link">
+            <Button size="small" icon={<CopyOutlined />} onClick={() => copyShareLink(record.slug)} />
+          </Tooltip>
+          <Popconfirm title="Delete this poll?" onConfirm={() => handleDelete(record.id)}>
+            <Button size="small" danger icon={<DeleteOutlined />} />
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
+
+  // --- Voting Matrix Component ---
+  const VotingMatrix = ({ poll }: { poll: PollDetailResponse }) => {
+    if (!poll.options?.length) return <Text type="secondary">No options yet</Text>;
+
+    const bestScore = Math.max(...poll.options.map((o) => o.score ?? 0));
+
+    return (
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <thead>
+            <tr>
+              <th style={{ padding: '8px 12px', borderBottom: '2px solid #303030', textAlign: 'left', minWidth: 120 }}>
+                Voter
+              </th>
+              {poll.options.map((opt) => (
+                <th
+                  key={opt.id}
+                  style={{
+                    padding: '8px 12px',
+                    borderBottom: '2px solid #303030',
+                    textAlign: 'center',
+                    minWidth: 100,
+                    background: opt.score === bestScore && bestScore > 0 ? 'rgba(82, 196, 26, 0.1)' : undefined,
+                  }}
+                >
+                  <div>{dayjs(opt.date).format('MMM D')}</div>
+                  <div style={{ fontSize: 11, opacity: 0.7 }}>{opt.startTime}–{opt.endTime}</div>
+                  {poll.finalizedOptionId === opt.id && (
+                    <Tag color="blue" style={{ marginTop: 4 }}>Selected</Tag>
+                  )}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {poll.voters?.map((voter, i) => (
+              <tr key={i}>
+                <td style={{ padding: '6px 12px', borderBottom: '1px solid #303030' }}>
+                  {voter.name}
+                </td>
+                {poll.options.map((opt) => {
+                  const value = voter.votes[opt.id] as PollVoteValue | undefined;
+                  return (
+                    <td
+                      key={opt.id}
+                      style={{
+                        padding: '6px 12px',
+                        borderBottom: '1px solid #303030',
+                        textAlign: 'center',
+                        background: value ? `${VOTE_VALUE_COLORS[value]}20` : undefined,
+                      }}
+                    >
+                      {value ? (
+                        <Tag
+                          color={value === 'YES' ? 'green' : value === 'IF_NEED_BE' ? 'gold' : 'default'}
+                          style={{ margin: 0 }}
+                        >
+                          {VOTE_VALUE_LABELS[value]}
+                        </Tag>
+                      ) : (
+                        <Text type="secondary">—</Text>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+            {/* Tally row */}
+            <tr style={{ fontWeight: 600 }}>
+              <td style={{ padding: '8px 12px', borderTop: '2px solid #303030' }}>Score</td>
+              {poll.options.map((opt) => (
+                <td
+                  key={opt.id}
+                  style={{
+                    padding: '8px 12px',
+                    borderTop: '2px solid #303030',
+                    textAlign: 'center',
+                    background: opt.score === bestScore && bestScore > 0 ? 'rgba(82, 196, 26, 0.15)' : undefined,
+                  }}
+                >
+                  <div>{opt.score ?? 0}</div>
+                  <div style={{ fontSize: 11, opacity: 0.7 }}>
+                    {opt.yesCount}Y / {opt.ifNeedBeCount}M / {opt.noCount}N
+                  </div>
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
+  };
+
+  return (
+    <div style={{ padding: screens.md ? 24 : 16 }}>
+      <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
+        <Col>
+          <Title level={4} style={{ margin: 0 }}>
+            <CalendarOutlined style={{ marginRight: 8 }} />
+            Meeting Planner
+          </Title>
+        </Col>
+        <Col>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+            {screens.md ? 'Create Poll' : 'New'}
+          </Button>
+        </Col>
+      </Row>
+
+      {/* Filters */}
+      <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+        <Col xs={24} sm={12} md={8}>
+          <Input
+            placeholder="Search polls..."
+            prefix={<SearchOutlined />}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            allowClear
+          />
+        </Col>
+        <Col xs={24} sm={12} md={6}>
+          <Select
+            placeholder="Filter by status"
+            style={{ width: '100%' }}
+            allowClear
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={Object.entries(POLL_STATUS_LABELS).map(([value, label]) => ({ value, label }))}
+          />
+        </Col>
+      </Row>
+
+      <Table
+        dataSource={polls}
+        columns={columns}
+        rowKey="id"
+        loading={loading}
+        pagination={{
+          current: pagination.page,
+          pageSize: pagination.limit,
+          total: pagination.total,
+          showSizeChanger: false,
+          onChange: (page) => setPagination((p) => ({ ...p, page })),
+        }}
+        size="small"
+      />
+
+      {/* Create Poll Drawer */}
+      <Drawer
+        title="Create Scheduling Poll"
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        width={screens.md ? 560 : '100%'}
+      >
+        <Form
+          form={createForm}
+          layout="vertical"
+          onFinish={handleCreate}
+          initialValues={{
+            timezone: 'America/Edmonton',
+            allowAnonymous: true,
+            notifyOnVote: true,
+            options: [
+              { date: null, startTime: null, endTime: null },
+              { date: null, startTime: null, endTime: null },
+            ],
+          }}
+        >
+          <Form.Item name="title" label="Title" rules={[{ required: true }]}>
+            <Input placeholder="e.g., Team Planning Meeting" />
+          </Form.Item>
+          <Form.Item name="description" label="Description">
+            <Input.TextArea rows={3} placeholder="What is this meeting about?" />
+          </Form.Item>
+          <Form.Item name="location" label="Location">
+            <Input placeholder="e.g., Community Centre Room 204" />
+          </Form.Item>
+          <Form.Item name="timezone" label="Timezone">
+            <Select options={TIMEZONE_OPTIONS.map((tz) => ({ value: tz, label: tz }))} />
+          </Form.Item>
+
+          <Divider>Date/Time Options</Divider>
+
+          <Form.List name="options">
+            {(fields, { add, remove }) => (
+              <>
+                {fields.map(({ key, name }) => (
+                  <Row key={key} gutter={8} align="middle" style={{ marginBottom: 8 }}>
+                    <Col flex="auto">
+                      <Space wrap>
+                        <Form.Item name={[name, 'date']} noStyle rules={[{ required: true, message: 'Date required' }]}>
+                          <DatePicker format="YYYY-MM-DD" placeholder="Date" />
+                        </Form.Item>
+                        <Form.Item name={[name, 'startTime']} noStyle rules={[{ required: true, message: 'Start required' }]}>
+                          <TimePicker format="HH:mm" minuteStep={15} placeholder="Start" />
+                        </Form.Item>
+                        <Form.Item name={[name, 'endTime']} noStyle rules={[{ required: true, message: 'End required' }]}>
+                          <TimePicker format="HH:mm" minuteStep={15} placeholder="End" />
+                        </Form.Item>
+                      </Space>
+                    </Col>
+                    <Col>
+                      {fields.length > 2 && (
+                        <Button size="small" danger icon={<DeleteOutlined />} onClick={() => remove(name)} />
+                      )}
+                    </Col>
+                  </Row>
+                ))}
+                <Button
+                  type="dashed"
+                  onClick={() => add({ date: null, startTime: null, endTime: null })}
+                  block
+                  icon={<PlusOutlined />}
+                  disabled={fields.length >= 20}
+                >
+                  Add Option
+                </Button>
+              </>
+            )}
+          </Form.List>
+
+          <Divider>Settings</Divider>
+
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item name="allowAnonymous" label="Allow Anonymous" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="notifyOnVote" label="Notify on Vote" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item name="votingDeadline" label="Voting Deadline (optional)">
+            <DatePicker showTime format="YYYY-MM-DD HH:mm" style={{ width: '100%' }} />
+          </Form.Item>
+
+          <Button type="primary" htmlType="submit" loading={creating} block>
+            Create Poll
+          </Button>
+        </Form>
+      </Drawer>
+
+      {/* Poll Detail Drawer */}
+      <Drawer
+        title={selectedPoll?.title || 'Poll Details'}
+        open={detailOpen}
+        onClose={() => { setDetailOpen(false); setSelectedPoll(null); }}
+        width={screens.md ? 720 : '100%'}
+        loading={detailLoading}
+        extra={
+          selectedPoll && (
+            <Space>
+              <Button
+                size="small"
+                icon={<CopyOutlined />}
+                onClick={() => copyShareLink(selectedPoll.slug)}
+              >
+                Share
+              </Button>
+            </Space>
+          )
+        }
+      >
+        {selectedPoll && (
+          <>
+            {/* Status + Meta */}
+            <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
+              <Col>
+                <Tag color={POLL_STATUS_COLORS[selectedPoll.status]}>
+                  {POLL_STATUS_LABELS[selectedPoll.status]}
+                </Tag>
+              </Col>
+              <Col>
+                <Text type="secondary">
+                  {selectedPoll._count?.votes ?? 0} votes across {selectedPoll._count?.options ?? 0} options
+                </Text>
+              </Col>
+            </Row>
+
+            {selectedPoll.description && (
+              <Text style={{ display: 'block', marginBottom: 16 }}>{selectedPoll.description}</Text>
+            )}
+            {selectedPoll.location && (
+              <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
+                Location: {selectedPoll.location}
+              </Text>
+            )}
+
+            {/* Voting Matrix */}
+            <Card size="small" title="Voting Matrix" style={{ marginBottom: 16 }}>
+              <VotingMatrix poll={selectedPoll} />
+            </Card>
+
+            {/* Actions */}
+            <Card size="small" title="Actions" style={{ marginBottom: 16 }}>
+              <Space wrap>
+                {selectedPoll.status === 'OPEN' && (
+                  <Button
+                    type="primary"
+                    icon={<CheckCircleOutlined />}
+                    onClick={() => {
+                      setSelectedOptionId('');
+                      setFinalizeOpen(true);
+                    }}
+                  >
+                    Finalize
+                  </Button>
+                )}
+                {selectedPoll.status === 'FINALIZED' && !selectedPoll.convertedShiftId && (
+                  <Button
+                    icon={<TeamOutlined />}
+                    onClick={() => {
+                      convertForm.resetFields();
+                      setConvertOpen(true);
+                    }}
+                  >
+                    Convert to Shift
+                  </Button>
+                )}
+                {selectedPoll.status === 'FINALIZED' && !selectedPoll.convertedGancioEventId && (
+                  <Popconfirm title="Convert to Gancio event?" onConfirm={handleConvertToEvent}>
+                    <Button icon={<CalendarOutlined />}>Convert to Event</Button>
+                  </Popconfirm>
+                )}
+                {selectedPoll.convertedShiftId && (
+                  <Tag color="blue" icon={<CheckCircleOutlined />}>Converted to Shift</Tag>
+                )}
+                {selectedPoll.convertedGancioEventId && (
+                  <Tag color="green" icon={<CheckCircleOutlined />}>Converted to Event</Tag>
+                )}
+                {selectedPoll.status === 'OPEN' && (
+                  <Popconfirm
+                    title="Close this poll?"
+                    onConfirm={async () => {
+                      await api.put(`/meeting-planner/${selectedPoll.id}`, { status: 'CLOSED' });
+                      message.success('Poll closed');
+                      fetchPollDetail(selectedPoll.id);
+                      fetchPolls();
+                    }}
+                  >
+                    <Button icon={<ClockCircleOutlined />}>Close</Button>
+                  </Popconfirm>
+                )}
+              </Space>
+            </Card>
+
+            {/* Comments */}
+            {selectedPoll.comments && selectedPoll.comments.length > 0 && (
+              <Card size="small" title={`Comments (${selectedPoll.comments.length})`}>
+                {selectedPoll.comments.map((comment) => (
+                  <div key={comment.id} style={{ marginBottom: 12, padding: '8px 0', borderBottom: '1px solid #303030' }}>
+                    <Row justify="space-between">
+                      <Col>
+                        <Text strong>{comment.authorName}</Text>
+                        <Text type="secondary" style={{ marginLeft: 8, fontSize: 12 }}>
+                          {dayjs(comment.createdAt).format('MMM D, h:mm A')}
+                        </Text>
+                      </Col>
+                      <Col>
+                        <Popconfirm title="Delete comment?" onConfirm={() => handleDeleteComment(comment.id)}>
+                          <Button size="small" danger type="text" icon={<DeleteOutlined />} />
+                        </Popconfirm>
+                      </Col>
+                    </Row>
+                    <Text style={{ display: 'block', marginTop: 4 }}>{comment.content}</Text>
+                  </div>
+                ))}
+              </Card>
+            )}
+          </>
+        )}
+      </Drawer>
+
+      {/* Finalize Modal */}
+      <Modal
+        title="Finalize Poll"
+        open={finalizeOpen}
+        onCancel={() => setFinalizeOpen(false)}
+        onOk={handleFinalize}
+        confirmLoading={finalizing}
+        okText="Finalize"
+        okButtonProps={{ disabled: !selectedOptionId }}
+      >
+        <Text style={{ display: 'block', marginBottom: 16 }}>
+          Select the winning date/time option:
+        </Text>
+        <Select
+          placeholder="Select option"
+          style={{ width: '100%' }}
+          value={selectedOptionId || undefined}
+          onChange={setSelectedOptionId}
+          options={selectedPoll?.options?.map((opt) => ({
+            value: opt.id,
+            label: `${dayjs(opt.date).format('MMM D, YYYY')} ${opt.startTime}–${opt.endTime} (score: ${opt.score ?? 0})`,
+          }))}
+        />
+      </Modal>
+
+      {/* Convert to Shift Modal */}
+      <Modal
+        title="Convert to Volunteer Shift"
+        open={convertOpen}
+        onCancel={() => setConvertOpen(false)}
+        onOk={() => convertForm.submit()}
+        confirmLoading={converting}
+        okText="Create Shift"
+      >
+        <Form form={convertForm} layout="vertical" onFinish={handleConvertToShift} initialValues={{ maxVolunteers: 10, isPublic: true }}>
+          <Form.Item name="maxVolunteers" label="Max Volunteers" rules={[{ required: true }]}>
+            <Input type="number" min={1} />
+          </Form.Item>
+          <Form.Item name="isPublic" label="Public" valuePropName="checked">
+            <Switch />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  );
+}

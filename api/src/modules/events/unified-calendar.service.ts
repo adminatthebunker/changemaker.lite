@@ -9,7 +9,7 @@ import { logger } from '../../utils/logger';
 
 export interface UnifiedCalendarItem {
   id: string;
-  type: 'shift' | 'event';
+  type: 'shift' | 'event' | 'poll';
   title: string;
   date: string;          // YYYY-MM-DD
   startTime: string;     // HH:MM
@@ -23,6 +23,11 @@ export interface UnifiedCalendarItem {
   // Event-specific
   gancioEventId?: number;
   gancioUrl?: string;
+  // Poll-specific
+  pollId?: string;
+  pollSlug?: string;
+  pollStatus?: string;
+  pollVoteCount?: number;
 }
 
 export interface UnifiedCalendarResponse {
@@ -50,10 +55,11 @@ export const unifiedCalendarService = {
     // Set end to end of day
     end.setHours(23, 59, 59, 999);
 
-    // Fetch shifts and Gancio events in parallel
-    const [shifts, gancioEvents] = await Promise.all([
+    // Fetch shifts, Gancio events, and polls in parallel
+    const [shifts, gancioEvents, pollItems] = await Promise.all([
       this.fetchShifts(start, end),
       this.fetchGancioEvents(start, end),
+      this.fetchPolls(start, end),
     ]);
 
     // Build set of Gancio event IDs that correspond to synced shifts (to deduplicate)
@@ -99,7 +105,7 @@ export const unifiedCalendarService = {
       });
 
     // Merge and group by date
-    const allItems = [...shiftItems, ...eventItems];
+    const allItems = [...shiftItems, ...eventItems, ...pollItems];
     allItems.sort((a, b) => a.startTime.localeCompare(b.startTime));
 
     const dates: Record<string, { count: number; items: UnifiedCalendarItem[] }> = {};
@@ -161,6 +167,53 @@ export const unifiedCalendarService = {
       },
       orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
     });
+  },
+
+  async fetchPolls(start: Date, end: Date): Promise<UnifiedCalendarItem[]> {
+    try {
+      const polls = await prisma.schedulingPoll.findMany({
+        where: {
+          status: { in: ['OPEN', 'FINALIZED'] },
+          options: {
+            some: { date: { gte: start, lte: end } },
+          },
+        },
+        include: {
+          options: { orderBy: { sortOrder: 'asc' } },
+          _count: { select: { votes: true } },
+        },
+      });
+
+      const items: UnifiedCalendarItem[] = [];
+      for (const poll of polls) {
+        // For finalized polls, only show the selected option
+        const optionsToShow = poll.finalizedOptionId
+          ? poll.options.filter(o => o.id === poll.finalizedOptionId)
+          : poll.options;
+
+        for (const opt of optionsToShow) {
+          const optDate = opt.date.toISOString().split('T')[0];
+          items.push({
+            id: `poll-${poll.id}-${opt.id}`,
+            type: 'poll',
+            title: poll.title,
+            date: optDate,
+            startTime: opt.startTime,
+            endTime: opt.endTime,
+            location: poll.location,
+            tags: ['scheduling', 'poll'],
+            pollId: poll.id,
+            pollSlug: poll.slug,
+            pollStatus: poll.status,
+            pollVoteCount: poll._count.votes,
+          });
+        }
+      }
+      return items;
+    } catch (err) {
+      logger.debug('Failed to fetch polls for calendar:', err);
+      return [];
+    }
   },
 
   async fetchGancioEvents(start: Date, end: Date): Promise<GancioEvent[]> {

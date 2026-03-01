@@ -10,6 +10,7 @@ import { DonationWidget } from '@/components/payments/DonationWidget';
 import { PricingWidget } from '@/components/payments/PricingWidget';
 import { ProductWidget } from '@/components/payments/ProductWidget';
 import { CampaignFormWidget } from '@/components/influence/CampaignFormWidget';
+import { SchedulingPollWidget } from '@/components/scheduling/SchedulingPollWidget';
 import GalleryAdCard from '@/components/media/GalleryAdCard';
 import type { GalleryAd } from '@/types/gallery-ads';
 
@@ -23,6 +24,7 @@ export default function PublicLandingPage() {
   const paymentRootsRef = useRef<Array<ReturnType<typeof createRoot>>>([]);
   const campaignFormRootsRef = useRef<Array<ReturnType<typeof createRoot>>>([]);
   const adRootsRef = useRef<Array<ReturnType<typeof createRoot>>>([]);
+  const pollRootsRef = useRef<Array<ReturnType<typeof createRoot>>>([]);
 
   // Track page view
   useEffect(() => {
@@ -322,12 +324,44 @@ export default function PublicLandingPage() {
       }
     };
 
+    // Hydrate scheduling poll blocks
+    const hydratePollBlocks = () => {
+      const pollBlocks = contentRef.current?.querySelectorAll('.scheduling-poll-block');
+      if (!pollBlocks) return;
+
+      pollRootsRef.current.forEach((root) => {
+        try { root.unmount(); } catch (err) { console.error('Failed to unmount poll root:', err); }
+      });
+      pollRootsRef.current = [];
+
+      pollBlocks.forEach((blockEl) => {
+        const pollSlug = blockEl.getAttribute('data-poll-slug');
+        if (!pollSlug) return;
+
+        const showComments = blockEl.getAttribute('data-show-comments') !== 'false';
+        const title = blockEl.getAttribute('data-title') || undefined;
+
+        const container = document.createElement('div');
+        blockEl.innerHTML = '';
+        blockEl.appendChild(container);
+
+        try {
+          const root = createRoot(container);
+          pollRootsRef.current.push(root);
+          root.render(<SchedulingPollWidget pollSlug={pollSlug} showComments={showComments} title={title} />);
+        } catch (err) {
+          console.error('Failed to render scheduling poll widget:', err);
+        }
+      });
+    };
+
     // Hydrate after DOM is ready
     setTimeout(hydrateVideoBlocks, 100);
     setTimeout(hydrateVideoCards, 200);
     setTimeout(hydratePaymentBlocks, 150);
     setTimeout(hydrateCampaignFormBlocks, 175);
     setTimeout(hydrateAdBlocks, 200);
+    setTimeout(hydratePollBlocks, 180);
 
     // Cleanup on unmount
     return () => {
@@ -350,6 +384,11 @@ export default function PublicLandingPage() {
         try { root.unmount(); } catch (err) { console.error('Failed to unmount ad root on cleanup:', err); }
       });
       adRootsRef.current = [];
+
+      pollRootsRef.current.forEach((root) => {
+        try { root.unmount(); } catch (err) { console.error('Failed to unmount poll root on cleanup:', err); }
+      });
+      pollRootsRef.current = [];
     };
   }, [page]);
 
