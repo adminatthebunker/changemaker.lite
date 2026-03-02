@@ -60,6 +60,12 @@ export const convertToShiftSchema = z.object({
   cutId: z.string().optional(),
 });
 
+export const updateOptionSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD').optional(),
+  startTime: z.string().regex(/^\d{2}:\d{2}$/, 'Start time must be HH:MM').optional(),
+  endTime: z.string().regex(/^\d{2}:\d{2}$/, 'End time must be HH:MM').optional(),
+});
+
 export const listPollsSchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().positive().max(100).default(20),
@@ -74,4 +80,5 @@ export type SubmitVotesInput = z.infer<typeof submitVotesSchema>;
 export type SubmitCommentInput = z.infer<typeof submitCommentSchema>;
 export type FinalizePollInput = z.infer<typeof finalizePollSchema>;
 export type ConvertToShiftInput = z.infer<typeof convertToShiftSchema>;
+export type UpdateOptionInput = z.infer<typeof updateOptionSchema>;
 export type ListPollsInput = z.infer<typeof listPollsSchema>;

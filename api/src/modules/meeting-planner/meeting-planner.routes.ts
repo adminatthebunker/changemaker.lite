@@ -5,6 +5,7 @@ import {
   createPollSchema,
   updatePollSchema,
   addOptionsSchema,
+  updateOptionSchema,
   submitVotesSchema,
   submitCommentSchema,
   finalizePollSchema,
@@ -72,6 +73,16 @@ adminRouter.post('/:id/options', validate(addOptionsSchema), async (req: Request
   try {
     const id = req.params.id as string;
     const poll = await meetingPlannerService.addOptions(id, req.body);
+    res.json(poll);
+  } catch (err) { next(err); }
+});
+
+// Update option
+adminRouter.put('/:id/options/:optionId', validate(updateOptionSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = req.params.id as string;
+    const optionId = req.params.optionId as string;
+    const poll = await meetingPlannerService.updateOption(id, optionId, req.body);
     res.json(poll);
   } catch (err) { next(err); }
 });

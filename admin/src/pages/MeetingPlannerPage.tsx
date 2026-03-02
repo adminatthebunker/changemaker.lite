@@ -281,6 +281,19 @@ export default function MeetingPlannerPage() {
     }
   };
 
+  const handleUpdateOption = async (optionId: string, field: string, value: string) => {
+    if (!editPoll) return;
+    try {
+      await api.put(`/meeting-planner/${editPoll.id}/options/${optionId}`, { [field]: value });
+      // Refresh edit poll data
+      const { data } = await api.get<PollDetailResponse>(`/meeting-planner/${editPoll.id}`);
+      setEditPoll(data);
+      message.success('Option updated');
+    } catch {
+      message.error('Failed to update option');
+    }
+  };
+
   const handleAddOption = async (option: { date: string; startTime: string; endTime: string }) => {
     if (!editPoll) return;
     try {
@@ -836,9 +849,31 @@ export default function MeetingPlannerPage() {
             {editPoll.options?.map((opt) => (
               <Row key={opt.id} gutter={8} align="middle" style={{ marginBottom: 8 }}>
                 <Col flex="auto">
-                  <Text>
-                    {dayjs(opt.date).format('MMM D, YYYY')} — {opt.startTime}–{opt.endTime}
-                  </Text>
+                  <Space wrap>
+                    <DatePicker
+                      format="YYYY-MM-DD"
+                      value={dayjs(opt.date)}
+                      onChange={(d) => {
+                        if (d) handleUpdateOption(opt.id, 'date', d.format('YYYY-MM-DD'));
+                      }}
+                    />
+                    <TimePicker
+                      format="HH:mm"
+                      minuteStep={15}
+                      value={dayjs(opt.startTime, 'HH:mm')}
+                      onChange={(t) => {
+                        if (t) handleUpdateOption(opt.id, 'startTime', t.format('HH:mm'));
+                      }}
+                    />
+                    <TimePicker
+                      format="HH:mm"
+                      minuteStep={15}
+                      value={dayjs(opt.endTime, 'HH:mm')}
+                      onChange={(t) => {
+                        if (t) handleUpdateOption(opt.id, 'endTime', t.format('HH:mm'));
+                      }}
+                    />
+                  </Space>
                 </Col>
                 <Col>
                   {(editPoll.options?.length ?? 0) > 1 && (

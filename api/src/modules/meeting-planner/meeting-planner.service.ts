@@ -8,6 +8,7 @@ import type {
   CreatePollInput,
   UpdatePollInput,
   AddOptionsInput,
+  UpdateOptionInput,
   SubmitVotesInput,
   SubmitCommentInput,
   FinalizePollInput,
@@ -214,6 +215,29 @@ export const meetingPlannerService = {
         endTime: opt.endTime,
         sortOrder: maxSort + 1 + i,
       })),
+    });
+
+    return this.findById(pollId);
+  },
+
+  async updateOption(pollId: string, optionId: string, data: UpdateOptionInput) {
+    const poll = await prisma.schedulingPoll.findUnique({ where: { id: pollId } });
+    if (!poll) throw new AppError(404, 'Poll not found');
+    if (poll.status !== 'OPEN') throw new AppError(400, 'Cannot update options on a non-open poll');
+
+    const option = await prisma.schedulingPollOption.findFirst({
+      where: { id: optionId, pollId },
+    });
+    if (!option) throw new AppError(404, 'Option not found');
+
+    const updateData: Prisma.SchedulingPollOptionUncheckedUpdateInput = {};
+    if (data.date !== undefined) updateData.date = new Date(data.date);
+    if (data.startTime !== undefined) updateData.startTime = data.startTime;
+    if (data.endTime !== undefined) updateData.endTime = data.endTime;
+
+    await prisma.schedulingPollOption.update({
+      where: { id: optionId },
+      data: updateData,
     });
 
     return this.findById(pollId);
