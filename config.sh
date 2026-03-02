@@ -559,6 +559,33 @@ configure_cors() {
   success "CORS origins set for $domain"
 }
 
+generate_nginx_configs() {
+  header "Nginx Configuration"
+
+  local domain="${CONFIGURED_DOMAIN:-cmlite.org}"
+  local template_dir="$SCRIPT_DIR/nginx/conf.d"
+  local templates_found=0
+
+  for template in "$template_dir"/*.conf.template; do
+    [[ -f "$template" ]] || continue
+    templates_found=$((templates_found + 1))
+    local conf_file="${template%.template}"
+    local conf_name
+    conf_name=$(basename "$conf_file")
+
+    # Substitute ${DOMAIN} while preserving nginx variables ($host, $scheme, etc.)
+    sed "s/\${DOMAIN}/$domain/g" "$template" > "$conf_file"
+    success "Generated $conf_name"
+  done
+
+  if [[ $templates_found -eq 0 ]]; then
+    warn "No nginx .conf.template files found — skipping"
+  else
+    success "Generated $templates_found nginx configs for domain: $domain"
+    info "Restart nginx to apply: docker compose restart nginx"
+  fi
+}
+
 # =============================================================================
 # Homepage services.yaml
 # =============================================================================
@@ -1053,6 +1080,7 @@ main() {
   configure_features
   configure_pangolin
   configure_cors
+  generate_nginx_configs
   generate_services_yaml
   fix_container_permissions
 
