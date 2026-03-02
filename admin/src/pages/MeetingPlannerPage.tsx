@@ -449,7 +449,6 @@ export default function MeetingPlannerPage() {
             notifyOnVote: true,
             options: [
               { date: null, startTime: null, endTime: null },
-              { date: null, startTime: null, endTime: null },
             ],
           }}
         >
@@ -487,7 +486,7 @@ export default function MeetingPlannerPage() {
                       </Space>
                     </Col>
                     <Col>
-                      {fields.length > 2 && (
+                      {fields.length > 1 && (
                         <Button size="small" danger icon={<DeleteOutlined />} onClick={() => remove(name)} />
                       )}
                     </Col>

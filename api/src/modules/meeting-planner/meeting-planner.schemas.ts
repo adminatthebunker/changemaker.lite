@@ -13,7 +13,7 @@ export const createPollSchema = z.object({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
     startTime: z.string().regex(/^\d{2}:\d{2}$/, 'Start time must be HH:MM'),
     endTime: z.string().regex(/^\d{2}:\d{2}$/, 'End time must be HH:MM'),
-  })).min(2, 'At least 2 options required').max(20, 'Maximum 20 options'),
+  })).min(1, 'At least 1 option required').max(20, 'Maximum 20 options'),
 });
 
 export const updatePollSchema = z.object({
