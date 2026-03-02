@@ -124,6 +124,16 @@ adminRouter.post('/:id/convert-to-event', async (req: Request, res: Response, ne
   } catch (err) { next(err); }
 });
 
+// Remove voter
+adminRouter.delete('/:id/voters/:voterKey', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = req.params.id as string;
+    const voterKey = decodeURIComponent(req.params.voterKey as string);
+    const poll = await meetingPlannerService.removeVoter(id, voterKey);
+    res.json(poll);
+  } catch (err) { next(err); }
+});
+
 // Delete comment
 adminRouter.delete('/:id/comments/:commentId', async (req: Request, res: Response, next: NextFunction) => {
   try {

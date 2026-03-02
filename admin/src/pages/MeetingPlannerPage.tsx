@@ -233,6 +233,17 @@ export default function MeetingPlannerPage() {
     }
   };
 
+  const handleRemoveVoter = async (voterKey: string) => {
+    if (!selectedPoll) return;
+    try {
+      await api.delete(`/meeting-planner/${selectedPoll.id}/voters/${encodeURIComponent(voterKey)}`);
+      message.success('Voter removed');
+      fetchPollDetail(selectedPoll.id);
+    } catch {
+      message.error('Failed to remove voter');
+    }
+  };
+
   const openEditDrawer = async (id: string) => {
     try {
       const { data } = await api.get<PollDetailResponse>(`/meeting-planner/${id}`);
@@ -283,13 +294,23 @@ export default function MeetingPlannerPage() {
 
   const handleUpdateOption = async (optionId: string, field: string, value: string) => {
     if (!editPoll) return;
+    // Optimistic update: immediately reflect the change in local state
+    const optimisticDate = field === 'date' ? value + 'T00:00:00.000Z' : undefined;
+    setEditPoll((prev) => prev ? {
+      ...prev,
+      options: prev.options.map((opt: any) =>
+        opt.id === optionId
+          ? { ...opt, [field]: optimisticDate ?? value }
+          : opt
+      ),
+    } : prev);
     try {
       await api.put(`/meeting-planner/${editPoll.id}/options/${optionId}`, { [field]: value });
-      // Refresh edit poll data
-      const { data } = await api.get<PollDetailResponse>(`/meeting-planner/${editPoll.id}`);
-      setEditPoll(data);
       message.success('Option updated');
     } catch {
+      // Revert on failure by refetching
+      const { data } = await api.get<PollDetailResponse>(`/meeting-planner/${editPoll.id}`);
+      setEditPoll(data);
       message.error('Failed to update option');
     }
   };
@@ -399,6 +420,7 @@ export default function MeetingPlannerPage() {
               <th style={{ padding: '8px 12px', borderBottom: '2px solid #303030', textAlign: 'left', minWidth: 120 }}>
                 Voter
               </th>
+              <th style={{ padding: '8px 4px', borderBottom: '2px solid #303030', width: 36 }} />
               {poll.options.map((opt) => (
                 <th
                   key={opt.id}
@@ -424,6 +446,14 @@ export default function MeetingPlannerPage() {
               <tr key={i}>
                 <td style={{ padding: '6px 12px', borderBottom: '1px solid #303030' }}>
                   {voter.name}
+                </td>
+                <td style={{ padding: '6px 4px', borderBottom: '1px solid #303030', textAlign: 'center' }}>
+                  <Popconfirm
+                    title={`Remove ${voter.name}'s votes?`}
+                    onConfirm={() => handleRemoveVoter(voter.voterKey)}
+                  >
+                    <Button size="small" type="text" danger icon={<DeleteOutlined />} />
+                  </Popconfirm>
                 </td>
                 {poll.options.map((opt) => {
                   const value = voter.votes[opt.id] as PollVoteValue | undefined;
@@ -455,6 +485,7 @@ export default function MeetingPlannerPage() {
             {/* Tally row */}
             <tr style={{ fontWeight: 600 }}>
               <td style={{ padding: '8px 12px', borderTop: '2px solid #303030' }}>Score</td>
+              <td style={{ borderTop: '2px solid #303030' }} />
               {poll.options.map((opt) => (
                 <td
                   key={opt.id}

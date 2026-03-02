@@ -2849,6 +2849,7 @@ export interface PollDetailResponse extends SchedulingPoll {
   comments: SchedulingPollComment[];
   voters: Array<{
     name: string;
+    voterKey: string;
     votes: Record<string, PollVoteValue>;
   }>;
 }

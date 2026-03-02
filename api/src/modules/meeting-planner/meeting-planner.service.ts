@@ -61,11 +61,11 @@ function groupVotesByVoter(votes: Array<{
   optionId: string;
   value: PollVoteValue;
 }>) {
-  const voterMap = new Map<string, { name: string; votes: Record<string, PollVoteValue> }>();
+  const voterMap = new Map<string, { name: string; voterKey: string; votes: Record<string, PollVoteValue> }>();
   for (const vote of votes) {
     const key = vote.userId || vote.voterToken || vote.voterName;
     if (!voterMap.has(key)) {
-      voterMap.set(key, { name: vote.voterName, votes: {} });
+      voterMap.set(key, { name: vote.voterName, voterKey: key, votes: {} });
     }
     voterMap.get(key)!.votes[vote.optionId] = vote.value;
   }
@@ -341,6 +341,25 @@ export const meetingPlannerService = {
         content: data.content,
       },
     });
+  },
+
+  async removeVoter(pollId: string, voterKey: string) {
+    const poll = await prisma.schedulingPoll.findUnique({ where: { id: pollId } });
+    if (!poll) throw new AppError(404, 'Poll not found');
+
+    const result = await prisma.schedulingPollVote.deleteMany({
+      where: {
+        pollId,
+        OR: [
+          { userId: voterKey },
+          { voterToken: voterKey },
+          { voterName: voterKey, userId: null, voterToken: null },
+        ],
+      },
+    });
+
+    if (result.count === 0) throw new AppError(404, 'Voter not found');
+    return this.findById(pollId);
   },
 
   async deleteComment(pollId: string, commentId: string) {
