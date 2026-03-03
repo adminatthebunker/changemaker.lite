@@ -184,6 +184,11 @@ export function SchedulingPollWidget({ pollSlug, showComments = true, title }: S
       setSubmitMsg({ type: 'error', text: 'Please vote on at least one option' });
       return;
     }
+    const trimmedEmail = voterEmail.trim();
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setSubmitMsg({ type: 'error', text: 'Please enter a valid email address, or leave the email field blank' });
+      return;
+    }
 
     setSubmitting(true);
     setSubmitMsg(null);
@@ -191,7 +196,7 @@ export function SchedulingPollWidget({ pollSlug, showComments = true, title }: S
       const storedToken = localStorage.getItem(VOTER_TOKEN_KEY + pollSlug);
       const { data } = await axios.post(`${apiBase}/meeting-planner/public/${pollSlug}/vote`, {
         voterName: voterName.trim(),
-        voterEmail: voterEmail.trim() || undefined,
+        voterEmail: trimmedEmail || undefined,
         voterToken: storedToken || undefined,
         votes: Object.entries(votes).map(([optionId, value]) => ({ optionId, value })),
       });

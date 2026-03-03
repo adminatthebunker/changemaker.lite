@@ -37,7 +37,10 @@ export const addOptionsSchema = z.object({
 
 export const submitVotesSchema = z.object({
   voterName: z.string().min(1, 'Name is required').max(100),
-  voterEmail: z.string().email().max(200).optional(),
+  voterEmail: z.preprocess(
+    (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+    z.string().email('Please enter a valid email address').max(200).optional(),
+  ),
   voterToken: z.string().optional(),
   votes: z.array(z.object({
     optionId: z.string().min(1),
