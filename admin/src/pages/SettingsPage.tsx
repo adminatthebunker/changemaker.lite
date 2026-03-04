@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useOutletContext, useLocation } from 'react-router-dom';
 import {
   Typography,
@@ -19,6 +19,12 @@ import {
   Collapse,
   Row,
   Col,
+  Slider,
+  Progress,
+  Steps,
+  Modal,
+  Checkbox,
+  Timeline,
   message,
   Spin,
 } from 'antd';
@@ -39,13 +45,21 @@ import {
   MailOutlined,
   RetweetOutlined,
   PhoneOutlined,
+  CloudSyncOutlined,
+  SyncOutlined,
+  BranchesOutlined,
+  HistoryOutlined,
+  RocketOutlined,
+  ExclamationCircleOutlined,
+  LoadingOutlined,
+  ReloadOutlined,
 } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
 import { api } from '@/lib/api';
 import type { AppOutletContext } from '@/components/AppLayout';
-import type { SmtpTestResult, SmtpSendTestResult } from '@/types/api';
+import type { SmtpTestResult, SmtpSendTestResult, UpgradeStatusResponse, UpgradeStatus, UpgradeProgress, UpgradeResult } from '@/types/api';
 
-const { Text } = Typography;
+const { Text, Paragraph } = Typography;
 
 export default function SettingsPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
@@ -204,8 +218,8 @@ export default function SettingsPage() {
             <Form.Item label="Container Color" name="publicColorBgContainer">
               <ColorPicker format="hex" showText />
             </Form.Item>
-            <Form.Item label="Header Gradient" name="publicHeaderGradient" extra="CSS gradient string, e.g. linear-gradient(135deg, #005a9c 0%, #007acc 100%)">
-              <Input placeholder="linear-gradient(135deg, #005a9c 0%, #007acc 100%)" />
+            <Form.Item label="Header Gradient" name="publicHeaderGradient">
+              <GradientPicker />
             </Form.Item>
           </div>
 
@@ -219,18 +233,6 @@ export default function SettingsPage() {
                 <Swatch label="Public Primary" color={settings.publicColorPrimary} />
                 <Swatch label="Public BG" color={settings.publicColorBgBase} />
                 <Swatch label="Public Container" color={settings.publicColorBgContainer} />
-              </div>
-              <div
-                style={{
-                  marginTop: 12,
-                  padding: '12px 24px',
-                  background: settings.publicHeaderGradient,
-                  borderRadius: 8,
-                  color: '#fff',
-                  fontWeight: 600,
-                }}
-              >
-                Header Gradient Preview
               </div>
             </div>
           )}
@@ -652,6 +654,12 @@ export default function SettingsPage() {
         </div>
       ),
     },
+    {
+      key: 'system',
+      label: 'System',
+      icon: <CloudSyncOutlined />,
+      children: <SystemUpgradeTab />,
+    },
   ];
 
   return (
@@ -663,6 +671,433 @@ export default function SettingsPage() {
         </Button>
       </div>
     </Form>
+  );
+}
+
+// =============================================================================
+// System Upgrade Tab
+// =============================================================================
+
+const UPGRADE_PHASES = [
+  'Pre-flight Checks',
+  'Backup',
+  'Code Update',
+  'Container Rebuild',
+  'Service Restart',
+  'Verification',
+];
+
+function SystemUpgradeTab() {
+  const [status, setStatus] = useState<UpgradeStatus | null>(null);
+  const [progress, setProgress] = useState<UpgradeProgress | null>(null);
+  const [result, setResult] = useState<UpgradeResult | null>(null);
+  const [running, setRunning] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [upgrading, setUpgrading] = useState(false);
+  const [apiOffline, setApiOffline] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [skipBackup, setSkipBackup] = useState(false);
+  const [pullServices, setPullServices] = useState(false);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const checkStartRef = useRef<string | null>(null);
+
+  const fetchStatus = useCallback(async () => {
+    try {
+      const { data } = await api.get<UpgradeStatusResponse>('/upgrade/status');
+      setStatus(data.status);
+      setProgress(data.progress);
+      setResult(data.result);
+      setRunning(data.running);
+      setApiOffline(false);
+      return data;
+    } catch {
+      setApiOffline(true);
+      return null;
+    }
+  }, []);
+
+  // Initial fetch on mount
+  useEffect(() => {
+    fetchStatus().then((data) => {
+      // If already running when we load, start polling
+      if (data?.running) {
+        setUpgrading(true);
+        startUpgradePoll();
+      }
+    });
+    return () => stopPoll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const stopPoll = () => {
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  };
+
+  const startCheckPoll = () => {
+    stopPoll();
+    checkStartRef.current = status?.checkedAt || null;
+    pollRef.current = setInterval(async () => {
+      const data = await fetchStatus();
+      if (!data) return;
+      // Check complete when checkedAt changes
+      if (data.status && data.status.checkedAt !== checkStartRef.current) {
+        setChecking(false);
+        stopPoll();
+        message.success('Update check complete');
+      }
+    }, 2000);
+    // Auto-stop after 30s
+    setTimeout(() => {
+      if (checking) {
+        setChecking(false);
+        stopPoll();
+      }
+    }, 30000);
+  };
+
+  const startUpgradePoll = () => {
+    stopPoll();
+    pollRef.current = setInterval(async () => {
+      const data = await fetchStatus();
+      // If API is offline, show restarting message (expected during upgrade)
+      if (!data) return;
+      // Upgrade complete when result appears or not running anymore
+      if (data.result && !data.running) {
+        setUpgrading(false);
+        stopPoll();
+        if (data.result.success) {
+          message.success('Upgrade completed successfully');
+        } else {
+          message.error('Upgrade failed');
+        }
+      }
+    }, 3000);
+  };
+
+  const handleCheckForUpdates = async () => {
+    setChecking(true);
+    try {
+      await api.post('/upgrade/check');
+      startCheckPoll();
+    } catch {
+      setChecking(false);
+      message.error('Failed to trigger update check');
+    }
+  };
+
+  const handleStartUpgrade = async () => {
+    setConfirmOpen(false);
+    setUpgrading(true);
+    setResult(null);
+    try {
+      await api.post('/upgrade/start', { skipBackup, pullServices });
+      startUpgradePoll();
+    } catch {
+      setUpgrading(false);
+      message.error('Failed to trigger upgrade');
+    }
+  };
+
+  const handleClearResult = async () => {
+    try {
+      await api.post('/upgrade/clear-result');
+      setResult(null);
+    } catch {
+      message.error('Failed to clear result');
+    }
+  };
+
+  const formatDate = (dateStr: string) => {
+    try {
+      return new Date(dateStr).toLocaleString();
+    } catch {
+      return dateStr;
+    }
+  };
+
+  const formatDuration = (seconds: number) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return m > 0 ? `${m}m ${s}s` : `${s}s`;
+  };
+
+  const formatRelativeTime = (dateStr: string) => {
+    const diff = Date.now() - new Date(dateStr).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    return `${days}d ago`;
+  };
+
+  const isUpgrading = upgrading || running;
+
+  return (
+    <div style={{ maxWidth: 800 }}>
+      {/* Current Version */}
+      <Card
+        size="small"
+        title={<Space><BranchesOutlined /> Current Version</Space>}
+        style={{ marginBottom: 16 }}
+      >
+        {status ? (
+          <Descriptions column={{ xs: 1, sm: 2 }} size="small">
+            <Descriptions.Item label="Branch">
+              <Tag color="blue">{status.branch}</Tag>
+            </Descriptions.Item>
+            <Descriptions.Item label="Commit">
+              <Text code>{status.currentCommit}</Text>
+            </Descriptions.Item>
+            <Descriptions.Item label="Last Commit Message" span={2}>
+              <Text>{status.currentMessage}</Text>
+            </Descriptions.Item>
+            <Descriptions.Item label="Commit Date">
+              {status.currentDate ? formatDate(status.currentDate) : '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Last Checked">
+              {status.checkedAt ? (
+                <Text type="secondary">{formatRelativeTime(status.checkedAt)}</Text>
+              ) : (
+                <Text type="secondary">Never</Text>
+              )}
+            </Descriptions.Item>
+          </Descriptions>
+        ) : (
+          <Paragraph type="secondary">
+            No version information available. Click "Check for Updates" to fetch the current status.
+          </Paragraph>
+        )}
+      </Card>
+
+      {/* Available Updates */}
+      {status && status.commitsBehind > 0 && (
+        <Card
+          size="small"
+          title={
+            <Space>
+              <HistoryOutlined />
+              Available Updates
+              <Tag color="orange">{status.commitsBehind} commit{status.commitsBehind !== 1 ? 's' : ''} behind</Tag>
+            </Space>
+          }
+          style={{ marginBottom: 16 }}
+        >
+          <div style={{ maxHeight: 240, overflowY: 'auto' }}>
+            <Timeline
+              items={status.changelog.map((entry) => ({
+                color: 'blue',
+                children: (
+                  <div>
+                    <Space size={4}>
+                      <Text code style={{ fontSize: 12 }}>{entry.hash}</Text>
+                      <Text type="secondary" style={{ fontSize: 12 }}>{entry.author}</Text>
+                    </Space>
+                    <div><Text style={{ fontSize: 13 }}>{entry.message}</Text></div>
+                  </div>
+                ),
+              }))}
+            />
+          </div>
+        </Card>
+      )}
+
+      {status && status.commitsBehind === 0 && status.checkedAt && !status.error && (
+        <Alert
+          type="success"
+          message="Up to date"
+          description={`Your installation is on the latest commit (${status.currentCommit}) of the ${status.branch} branch.`}
+          showIcon
+          style={{ marginBottom: 16 }}
+        />
+      )}
+
+      {status?.error && (
+        <Alert
+          type="error"
+          message="Update check failed"
+          description={status.error}
+          showIcon
+          style={{ marginBottom: 16 }}
+        />
+      )}
+
+      {/* Actions */}
+      <Space style={{ marginBottom: 16 }}>
+        <Button
+          icon={checking ? <LoadingOutlined /> : <SyncOutlined />}
+          loading={checking}
+          onClick={handleCheckForUpdates}
+          disabled={isUpgrading}
+        >
+          Check for Updates
+        </Button>
+        <Button
+          type="primary"
+          icon={<RocketOutlined />}
+          onClick={() => setConfirmOpen(true)}
+          disabled={isUpgrading || !status || status.commitsBehind === 0}
+        >
+          Start Upgrade
+        </Button>
+      </Space>
+
+      {/* Upgrade Progress */}
+      {isUpgrading && (
+        <Card
+          size="small"
+          title={<Space><LoadingOutlined spin /> Upgrade in Progress</Space>}
+          style={{ marginBottom: 16 }}
+        >
+          {apiOffline ? (
+            <Alert
+              type="warning"
+              message="Services restarting..."
+              description="The API is temporarily offline while containers are being rebuilt. This is expected. The page will automatically reconnect."
+              showIcon
+              icon={<ReloadOutlined spin />}
+              style={{ marginBottom: 12 }}
+            />
+          ) : progress ? (
+            <>
+              <Steps
+                size="small"
+                current={progress.phase - 1}
+                items={UPGRADE_PHASES.map((name, i) => ({
+                  title: name,
+                  status: progress.phase - 1 > i ? 'finish' : progress.phase - 1 === i ? 'process' : 'wait',
+                }))}
+                style={{ marginBottom: 16 }}
+              />
+              <Progress percent={progress.percentage} status="active" />
+              <Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
+                {progress.message}
+              </Paragraph>
+            </>
+          ) : (
+            <div style={{ textAlign: 'center', padding: 20 }}>
+              <Spin />
+              <Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
+                Waiting for upgrade to start...
+              </Paragraph>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* Last Result */}
+      {result && !isUpgrading && (
+        <Card
+          size="small"
+          title={<Space><HistoryOutlined /> Last Upgrade Result</Space>}
+          extra={
+            <Button size="small" type="text" onClick={handleClearResult}>
+              Dismiss
+            </Button>
+          }
+          style={{ marginBottom: 16 }}
+        >
+          <Alert
+            type={result.success ? 'success' : 'error'}
+            message={result.success ? 'Upgrade Successful' : 'Upgrade Failed'}
+            description={result.message}
+            showIcon
+            style={{ marginBottom: 12 }}
+          />
+          <Descriptions column={{ xs: 1, sm: 2 }} size="small">
+            <Descriptions.Item label="Previous">
+              <Text code>{result.previousCommit}</Text>
+            </Descriptions.Item>
+            <Descriptions.Item label="Current">
+              <Text code>{result.newCommit}</Text>
+            </Descriptions.Item>
+            <Descriptions.Item label="Commits">
+              {result.commitCount}
+            </Descriptions.Item>
+            <Descriptions.Item label="Duration">
+              {formatDuration(result.durationSeconds)}
+            </Descriptions.Item>
+            <Descriptions.Item label="Completed">
+              {formatDate(result.completedAt)}
+            </Descriptions.Item>
+          </Descriptions>
+          {result.warnings.length > 0 && (
+            <Alert
+              type="warning"
+              message="Warnings"
+              description={
+                <ul style={{ margin: 0, paddingLeft: 20 }}>
+                  {result.warnings.map((w, i) => <li key={i}>{w}</li>)}
+                </ul>
+              }
+              showIcon
+              style={{ marginTop: 12 }}
+            />
+          )}
+        </Card>
+      )}
+
+      {/* Systemd Setup Info */}
+      <Card
+        size="small"
+        title={<Space><InfoCircleOutlined /> Setup</Space>}
+        style={{ marginBottom: 16, opacity: 0.8 }}
+      >
+        <Paragraph type="secondary" style={{ marginBottom: 8 }}>
+          The upgrade system requires a systemd path watcher on the host. This is normally
+          installed by <Text code>./config.sh</Text> during initial setup. To install or
+          reinstall manually:
+        </Paragraph>
+        <Paragraph code copyable style={{ fontSize: 12, marginBottom: 0 }}>
+          {`cd ~/changemaker.lite && sudo cp scripts/systemd/changemaker-upgrade.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now changemaker-upgrade.path`}
+        </Paragraph>
+      </Card>
+
+      {/* Upgrade Confirmation Modal */}
+      <Modal
+        title={
+          <Space>
+            <ExclamationCircleOutlined style={{ color: '#faad14' }} />
+            Confirm System Upgrade
+          </Space>
+        }
+        open={confirmOpen}
+        onOk={handleStartUpgrade}
+        onCancel={() => setConfirmOpen(false)}
+        okText="Start Upgrade"
+        okButtonProps={{ danger: true }}
+      >
+        <Paragraph>
+          This will pull the latest code, rebuild containers, and restart all services.
+          The admin panel will be briefly unavailable during the restart.
+        </Paragraph>
+        {status && (
+          <Paragraph>
+            <Text strong>{status.commitsBehind}</Text> commit{status.commitsBehind !== 1 ? 's' : ''} will
+            be applied from <Text code>{status.currentCommit}</Text> to <Text code>{status.remoteCommit}</Text>.
+          </Paragraph>
+        )}
+        <Divider style={{ margin: '12px 0' }} />
+        <Space direction="vertical">
+          <Checkbox
+            checked={pullServices}
+            onChange={(e) => setPullServices(e.target.checked)}
+          >
+            Pull third-party images (PostgreSQL, Redis, etc.)
+          </Checkbox>
+          <Checkbox
+            checked={skipBackup}
+            onChange={(e) => setSkipBackup(e.target.checked)}
+          >
+            <Text type="danger">Skip backup (not recommended)</Text>
+          </Checkbox>
+        </Space>
+      </Modal>
+    </div>
   );
 }
 
@@ -680,6 +1115,142 @@ function Swatch({ label, color }: { label: string; color: string }) {
         }}
       />
       <Text style={{ fontSize: 11 }}>{label}</Text>
+    </div>
+  );
+}
+
+/** Parse "linear-gradient(135deg, #005a9c 0%, #007acc 100%)" into parts */
+function parseGradient(val: string): { angle: number; color1: string; color2: string } {
+  const defaults = { angle: 135, color1: '#005a9c', color2: '#007acc' };
+  if (!val || !val.includes('linear-gradient')) return defaults;
+  const inner = val.replace(/^linear-gradient\(/, '').replace(/\)$/, '');
+  // Match angle
+  const angleMatch = inner.match(/^(\d+)deg/);
+  const angle = angleMatch ? parseInt(angleMatch[1]!, 10) : defaults.angle;
+  // Match colors (hex, rgb, named)
+  const colorMatches = inner.match(/#[0-9a-fA-F]{3,8}|rgba?\([^)]+\)/g);
+  return {
+    angle,
+    color1: colorMatches?.[0] ?? defaults.color1,
+    color2: colorMatches?.[1] ?? colorMatches?.[0] ?? defaults.color2,
+  };
+}
+
+function buildGradient(angle: number, color1: string, color2: string): string {
+  return `linear-gradient(${angle}deg, ${color1} 0%, ${color2} 100%)`;
+}
+
+/** Custom form control — accepts value/onChange from Form.Item */
+function GradientPicker({ value, onChange }: { value?: string; onChange?: (val: string) => void }) {
+  const parsed = parseGradient(value || '');
+  const [angle, setAngle] = useState(parsed.angle);
+  const [color1, setColor1] = useState(parsed.color1);
+  const [color2, setColor2] = useState(parsed.color2);
+
+  // Sync from external value changes (e.g., form reset)
+  useEffect(() => {
+    const p = parseGradient(value || '');
+    setAngle(p.angle);
+    setColor1(p.color1);
+    setColor2(p.color2);
+  }, [value]);
+
+  const emit = useCallback(
+    (a: number, c1: string, c2: string) => {
+      onChange?.(buildGradient(a, c1, c2));
+    },
+    [onChange],
+  );
+
+  const gradient = buildGradient(angle, color1, color2);
+
+  return (
+    <div>
+      {/* Live preview */}
+      <div
+        style={{
+          background: gradient,
+          borderRadius: 8,
+          padding: '16px 24px',
+          color: '#fff',
+          fontWeight: 600,
+          fontSize: 14,
+          marginBottom: 16,
+          border: '1px solid rgba(255,255,255,0.1)',
+        }}
+      >
+        Header Gradient Preview
+      </div>
+
+      {/* Color pickers row */}
+      <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+        <div>
+          <Text style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>Start Color</Text>
+          <ColorPicker
+            value={color1}
+            format="hex"
+            showText
+            onChange={(_val, hex) => {
+              setColor1(hex);
+              emit(angle, hex, color2);
+            }}
+          />
+        </div>
+        <div>
+          <Text style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>End Color</Text>
+          <ColorPicker
+            value={color2}
+            format="hex"
+            showText
+            onChange={(_val, hex) => {
+              setColor2(hex);
+              emit(angle, color1, hex);
+            }}
+          />
+        </div>
+        <Button
+          size="small"
+          onClick={() => {
+            setColor1(color2);
+            setColor2(color1);
+            emit(angle, color2, color1);
+          }}
+          style={{ marginTop: 18 }}
+        >
+          Swap
+        </Button>
+      </div>
+
+      {/* Angle slider */}
+      <div style={{ marginBottom: 8 }}>
+        <Text style={{ fontSize: 12 }}>Angle: {angle}°</Text>
+        <Slider
+          min={0}
+          max={360}
+          value={angle}
+          onChange={(val) => {
+            setAngle(val);
+            emit(val, color1, color2);
+          }}
+          tooltip={{ formatter: (v) => `${v}°` }}
+          styles={{ track: { background: gradient } }}
+        />
+      </div>
+
+      {/* Raw CSS output (editable) */}
+      <Input
+        size="small"
+        value={gradient}
+        onChange={(e) => {
+          const raw = e.target.value;
+          onChange?.(raw);
+          const p = parseGradient(raw);
+          setAngle(p.angle);
+          setColor1(p.color1);
+          setColor2(p.color2);
+        }}
+        style={{ fontFamily: 'monospace', fontSize: 12 }}
+      />
     </div>
   );
 }

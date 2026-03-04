@@ -2854,3 +2854,52 @@ export interface PollDetailResponse extends SchedulingPoll {
   }>;
 }
 
+// --- System Upgrade ---
+
+export interface UpgradeChangelogEntry {
+  hash: string;
+  message: string;
+  date: string;
+  author: string;
+}
+
+export interface UpgradeStatus {
+  branch: string;
+  currentCommit: string;
+  currentCommitFull: string;
+  currentMessage: string;
+  currentDate: string;
+  remoteCommit: string | null;
+  remoteCommitFull?: string | null;
+  commitsBehind: number;
+  changelog: UpgradeChangelogEntry[];
+  checkedAt: string;
+  error: string | null;
+}
+
+export interface UpgradeProgress {
+  phase: number;
+  phaseName: string;
+  percentage: number;
+  message: string;
+  lastUpdate: string;
+}
+
+export interface UpgradeResult {
+  success: boolean;
+  message: string;
+  previousCommit: string;
+  newCommit: string;
+  commitCount: number;
+  durationSeconds: number;
+  warnings: string[];
+  completedAt: string;
+}
+
+export interface UpgradeStatusResponse {
+  status: UpgradeStatus | null;
+  progress: UpgradeProgress | null;
+  result: UpgradeResult | null;
+  running: boolean;
+}
+

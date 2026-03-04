@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch for Changemaker Lite upgrade triggers
+Documentation=https://docs.cmlite.org/docs/admin/services/
+
+[Path]
+PathExists=__PROJECT_DIR__/data/upgrade/trigger.json
+MakeDirectory=yes
+
+[Install]
+WantedBy=multi-user.target

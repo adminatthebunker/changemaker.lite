@@ -31,7 +31,9 @@ node_modules/
 /influence/app/public/uploadsdata/
 
 # NAR data directory (large voter registry files)
-/data/
+/data/*
+!/data/upgrade/
+/data/upgrade/*.json
 
 # Media files (managed by Docker volumes, not git)
 /media/

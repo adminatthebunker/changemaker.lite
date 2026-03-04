@@ -1,0 +1,13 @@
+[Unit]
+Description=Changemaker Lite upgrade dispatcher
+Documentation=https://docs.cmlite.org/docs/admin/services/
+
+[Service]
+Type=oneshot
+User=__USER__
+Group=__USER__
+WorkingDirectory=__PROJECT_DIR__
+ExecStart=__PROJECT_DIR__/scripts/upgrade-watcher.sh
+TimeoutStartSec=900
+StandardOutput=journal
+StandardError=journal

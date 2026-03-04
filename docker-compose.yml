@@ -102,6 +102,7 @@ services:
       - ./assets/uploads:/app/uploads
       - ./mkdocs:/mkdocs:rw
       - ./data:/data:ro
+      - ./data/upgrade:/app/upgrade:rw
       - ./configs:/app/configs:ro
     deploy:
       resources:

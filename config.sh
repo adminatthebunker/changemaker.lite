@@ -1005,6 +1005,63 @@ fix_container_permissions() {
 }
 
 # =============================================================================
+# Upgrade Watcher (systemd)
+# =============================================================================
+
+install_upgrade_watcher() {
+  header "System Upgrade Watcher"
+
+  info "The upgrade watcher lets you trigger upgrades from the admin Settings page."
+  info "It installs a systemd path watcher that monitors for trigger files."
+  echo ""
+
+  # Ensure upgrade IPC directory exists
+  mkdir -p "$SCRIPT_DIR/data/upgrade"
+
+  local unit_src="$SCRIPT_DIR/scripts/systemd"
+  if [[ ! -f "$unit_src/changemaker-upgrade.path" ]] || [[ ! -f "$unit_src/changemaker-upgrade.service" ]]; then
+    warn "Systemd unit templates not found in scripts/systemd/ — skipping"
+    UPGRADE_WATCHER="skipped"
+    return
+  fi
+
+  if ! command -v systemctl &>/dev/null; then
+    warn "systemctl not found — skipping (not a systemd host?)"
+    UPGRADE_WATCHER="skipped"
+    return
+  fi
+
+  if prompt_yes_no "Install the upgrade watcher (requires sudo)?"; then
+    # Generate units with correct paths substituted
+    local tmp_path tmp_service
+    tmp_path=$(mktemp)
+    tmp_service=$(mktemp)
+
+    sed -e "s|__PROJECT_DIR__|$SCRIPT_DIR|g" "$unit_src/changemaker-upgrade.path" > "$tmp_path"
+    sed -e "s|__PROJECT_DIR__|$SCRIPT_DIR|g" -e "s|__USER__|$(whoami)|g" "$unit_src/changemaker-upgrade.service" > "$tmp_service"
+
+    if sudo cp "$tmp_path" /etc/systemd/system/changemaker-upgrade.path \
+       && sudo cp "$tmp_service" /etc/systemd/system/changemaker-upgrade.service \
+       && sudo systemctl daemon-reload \
+       && sudo systemctl enable --now changemaker-upgrade.path; then
+      success "Upgrade watcher installed and enabled"
+      UPGRADE_WATCHER="yes"
+    else
+      warn "Failed to install systemd units (sudo may have failed)"
+      warn "Install manually later:"
+      echo -e "  ${CYAN}sudo cp scripts/systemd/changemaker-upgrade.* /etc/systemd/system/${NC}"
+      echo -e "  ${CYAN}sudo systemctl daemon-reload && sudo systemctl enable --now changemaker-upgrade.path${NC}"
+      UPGRADE_WATCHER="manual"
+    fi
+
+    rm -f "$tmp_path" "$tmp_service"
+  else
+    info "Skipped. You can install it later from Settings > System."
+    UPGRADE_WATCHER="skipped"
+  fi
+}
+
+# =============================================================================
 # Summary & Next Steps
 # =============================================================================
 
@@ -1025,6 +1082,7 @@ print_summary() {
   echo -e "  ${BOLD}Docs Comments:${NC}   ${DOCS_COMMENTS_ENABLED:-no}"
   echo -e "  ${BOLD}Bunker Ops:${NC}      ${BUNKER_OPS_ENABLED:-no}"
   echo -e "  ${BOLD}Pangolin:${NC}        ${PANGOLIN_CONFIGURED:-no}"
+  echo -e "  ${BOLD}Upgrade watcher:${NC} ${UPGRADE_WATCHER:-skipped}"
   echo -e "  ${BOLD}Secrets:${NC}         21 auto-generated"
   echo ""
   echo -e "  ${DIM}Config file: $ENV_FILE${NC}"
@@ -1083,6 +1141,7 @@ main() {
   generate_nginx_configs
   generate_services_yaml
   fix_container_permissions
+  install_upgrade_watcher
 
   print_summary
   print_next_steps

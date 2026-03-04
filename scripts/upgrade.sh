@@ -46,6 +46,7 @@ DRY_RUN=false
 FORCE=false
 BRANCH=""
 ROLLBACK=false
+API_MODE=false
 
 # --- Colors (respects NO_COLOR convention) ---
 if [[ -t 1 ]] && [[ -z "${NO_COLOR:-}" ]]; then
@@ -71,6 +72,52 @@ phase() {
   echo -e "${BOLD}${BLUE}  Phase $1: $2${NC}"
   echo -e "${BOLD}${BLUE}═══════════════════════════════════════════════${NC}"
   echo ""
+}
+
+# --- API mode: JSON progress/result writing ---
+UPGRADE_DIR="${PROJECT_DIR}/data/upgrade"
+PROGRESS_FILE="${UPGRADE_DIR}/progress.json"
+RESULT_FILE="${UPGRADE_DIR}/result.json"
+
+write_progress() {
+  [[ "$API_MODE" != "true" ]] && return
+  local phase_num="$1" phase_name="$2" pct="$3" msg="$4"
+  mkdir -p "$UPGRADE_DIR"
+  cat > "$PROGRESS_FILE" <<PEOF
+{
+  "phase": ${phase_num},
+  "phaseName": "${phase_name}",
+  "percentage": ${pct},
+  "message": "$(echo "$msg" | sed 's/"/\\"/g')",
+  "lastUpdate": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+}
+PEOF
+}
+
+write_result() {
+  [[ "$API_MODE" != "true" ]] && return
+  local success="$1" msg="$2"
+  local duration_secs=$((SECONDS - START_TIME))
+  local warnings_json="${3:-[]}"
+  mkdir -p "$UPGRADE_DIR"
+  cat > "$RESULT_FILE" <<REOF
+{
+  "success": ${success},
+  "message": "$(echo "$msg" | sed 's/"/\\"/g')",
+  "previousCommit": "${PRE_UPGRADE_SHORT:-unknown}",
+  "newCommit": "$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")",
+  "commitCount": ${COMMIT_COUNT:-0},
+  "durationSeconds": ${duration_secs},
+  "warnings": ${warnings_json},
+  "completedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+}
+REOF
+  # Clean up progress file
+  rm -f "$PROGRESS_FILE"
+  # Update status.json with new commit info
+  if [[ -x "$SCRIPT_DIR/upgrade-check.sh" ]]; then
+    "$SCRIPT_DIR/upgrade-check.sh" 2>/dev/null || true
+  fi
 }
 
 elapsed() {
@@ -213,6 +260,7 @@ on_failure() {
   release_lock
   if [[ $exit_code -ne 0 ]] && [[ "$DRY_RUN" != "true" ]]; then
     error "Upgrade failed at line ${BASH_LINENO[0]} (exit code $exit_code)"
+    write_result "false" "Upgrade failed at line ${BASH_LINENO[0]} (exit code ${exit_code})"
     print_rollback_help
     info "Log file: $LOG_FILE"
   fi
@@ -235,6 +283,7 @@ Options:
   --force             Continue past non-critical warnings
   --branch BRANCH     Git branch to pull (default: current branch)
   --rollback          Rollback to pre-upgrade commit
+  --api-mode          Write progress/result JSON for admin UI
   --help              Show this help message
 
 Examples:
@@ -254,6 +303,7 @@ while [[ $# -gt 0 ]]; do
     --force)          FORCE=true; shift ;;
     --branch)         BRANCH="$2"; shift 2 ;;
     --rollback)       ROLLBACK=true; shift ;;
+    --api-mode)       API_MODE=true; shift ;;
     --help|-h)        show_help ;;
     *) error "Unknown option: $1"; echo "Run with --help for usage."; exit 1 ;;
   esac
@@ -350,6 +400,7 @@ fi
 # =============================================================================
 
 phase "1" "Pre-flight Checks"
+write_progress 1 "Pre-flight Checks" 5 "Verifying system requirements..."
 
 # Docker
 if command -v docker &>/dev/null; then
@@ -454,6 +505,7 @@ fi
 # =============================================================================
 
 phase "2" "Backup"
+write_progress 2 "Backup" 15 "Creating backup..."
 
 if [[ "$SKIP_BACKUP" == "true" ]]; then
   warn "Backup skipped (--skip-backup --force)"
@@ -512,6 +564,7 @@ fi
 # =============================================================================
 
 phase "3" "Code Update"
+write_progress 3 "Code Update" 30 "Pulling latest code..."
 
 if [[ "$DRY_RUN" == "true" ]]; then
   info "[DRY RUN] Would fetch and show incoming changes:"
@@ -640,6 +693,7 @@ fi
 # =============================================================================
 
 phase "4" "Container Rebuild"
+write_progress 4 "Container Rebuild" 50 "Rebuilding containers..."
 
 # Always rebuild source-built containers
 info "Rebuilding source containers: $SOURCE_CONTAINERS"
@@ -683,6 +737,7 @@ fi
 # =============================================================================
 
 phase "5" "Service Restart"
+write_progress 5 "Service Restart" 70 "Restarting services..."
 
 # Stop application containers
 info "Stopping application containers..."
@@ -773,6 +828,7 @@ fi
 # =============================================================================
 
 phase "6" "Post-Upgrade Verification"
+write_progress 6 "Verification" 90 "Running health checks..."
 
 VERIFY_FAILED=false
 
@@ -845,6 +901,15 @@ fi
 
 ELAPSED="$(elapsed)"
 FINAL_COMMIT="$(git rev-parse --short HEAD)"
+
+# Collect warnings for API mode result
+UPGRADE_WARNINGS="[]"
+if [[ "$VERIFY_FAILED" == "true" ]]; then
+  UPGRADE_WARNINGS='["Some health checks failed after upgrade — services may still be starting"]'
+fi
+
+write_progress 6 "Verification" 100 "Upgrade complete!"
+write_result "true" "Upgraded ${PRE_UPGRADE_SHORT} → ${FINAL_COMMIT} (${COMMIT_COUNT} commits)" "$UPGRADE_WARNINGS"
 
 echo ""
 echo -e "${BOLD}${GREEN}══════════════════════════════════════════════════${NC}"

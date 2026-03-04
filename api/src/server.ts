@@ -53,6 +53,7 @@ import { narImportRouter } from './modules/map/locations/nar-import.routes';
 import { areaImportRouter } from './modules/map/locations/area-import.routes';
 import emailTemplatesRouter from './modules/email-templates/email-templates-admin.routes';
 import { observabilityRouter } from './modules/observability/observability.routes';
+import { upgradeRouter } from './modules/upgrade/upgrade.routes';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes';
 import { initEncryption } from './utils/crypto';
 import { emailService } from './services/email.service';
@@ -104,6 +105,7 @@ import { socialRouter } from './modules/social/social.routes';
 import { errorReportRouter } from './modules/reports/error-report.routes';
 import { sseService } from './modules/social/sse.service';
 import { presenceService } from './modules/social/presence.service';
+import { upgradeService } from './modules/upgrade/upgrade.service';
 
 const app = express();
 
@@ -233,6 +235,7 @@ app.use('/api/pangolin', pangolinRouter);                  // Pangolin tunnel ma
 app.use('/api/rocketchat', rocketchatRouter);              // Rocket.Chat SSO + status (auth required)
 app.use('/api/jitsi', jitsiRouter);                        // Jitsi Meet JWT + status (auth required)
 app.use('/api/observability', observabilityRouter);        // Observability / monitoring (SUPER_ADMIN)
+app.use('/api/upgrade', upgradeRouter);                      // System upgrade management (SUPER_ADMIN)
 app.use('/api/dashboard', dashboardRouter);                  // Dashboard summary (ADMIN roles)
 app.use('/api/donation-pages', donationPagesPublicRouter);    // Public donation pages (no auth)
 app.use('/api/payments', paymentsPublicRouter);              // Public payment routes (plans, checkout, my subscription)
@@ -365,6 +368,9 @@ async function start() {
     presenceService.markAllOffline().catch(() => {});
     sseService.startHeartbeat();
     setInterval(() => presenceService.cleanupStale().catch(() => {}), 60 * 1000); // every 1 min
+
+    // Clean up stale upgrade progress on startup
+    upgradeService.clearStaleProgress();
 
     // Setup Rocket.Chat notification channels (non-blocking)
     rocketchatWebhookService.setupChannels().catch(() => {});
