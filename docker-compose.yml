@@ -290,6 +290,31 @@ services:
     networks:
       - changemaker-lite
 
+  # NocoDB Init — auto-registers changemaker_v2 as a browsable data source
+  nocodb-init:
+    image: alpine:3
+    container_name: nocodb-init
+    depends_on:
+      nocodb-v2:
+        condition: service_healthy
+      v2-postgres:
+        condition: service_healthy
+    restart: "no"
+    environment:
+      NOCODB_URL: http://changemaker-v2-nocodb:8080
+      NC_ADMIN_EMAIL: ${NC_ADMIN_EMAIL:-admin@cmlite.org}
+      NC_ADMIN_PASSWORD: ${NC_ADMIN_PASSWORD:?NC_ADMIN_PASSWORD must be set in .env}
+      DB_HOST: changemaker-v2-postgres
+      DB_PORT: "5432"
+      DB_USER: ${V2_POSTGRES_USER:-changemaker}
+      DB_PASSWORD: ${V2_POSTGRES_PASSWORD:-changemaker}
+      DB_NAME: ${V2_POSTGRES_DB:-changemaker_v2}
+    volumes:
+      - ./scripts/nocodb-init.sh:/init.sh:ro
+    entrypoint: ["/bin/sh", "/init.sh"]
+    networks:
+      - changemaker-lite
+
   # =========================================================================
   # SHARED INFRASTRUCTURE (kept from v1)
   # =========================================================================
