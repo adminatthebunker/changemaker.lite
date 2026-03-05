@@ -108,4 +108,9 @@ resources:
     subdomain: vault
     target: http://{{containerPrefix}}-nginx:80
     isBaseDomain: false
+
+  - name: draw
+    subdomain: draw
+    target: http://{{containerPrefix}}-nginx:80
+    isBaseDomain: false
 {{/if}}

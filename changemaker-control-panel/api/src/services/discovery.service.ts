@@ -19,7 +19,7 @@ export interface DiscoveredInstance {
   domain: string;
   basePath: string;
   composeProject: string;
-  portConfig: { api: number; admin: number; postgres: number; nginx: number };
+  portConfig: { api: number; admin: number; postgres: number; nginx: number; embed: number };
   adminEmail: string;
   enableMedia: boolean;
   enableChat: boolean;
@@ -78,11 +78,13 @@ async function parseCmlEnv(envPath: string): Promise<Record<string, string> | nu
 }
 
 function extractPortConfig(envVars: Record<string, string>): DiscoveredInstance['portConfig'] {
+  const nginx = parseInt(envVars.NGINX_HTTP_PORT || '80', 10);
   return {
     api: parseInt(envVars.API_PORT || '4000', 10),
     admin: parseInt(envVars.ADMIN_PORT || '3000', 10),
     postgres: parseInt(envVars.V2_POSTGRES_PORT || '5433', 10),
-    nginx: parseInt(envVars.NGINX_HTTP_PORT || '80', 10),
+    nginx,
+    embed: parseInt(envVars.NOCODB_EMBED_PORT || String(nginx + 1), 10),
   };
 }
 
@@ -385,6 +387,7 @@ export async function autoDiscoverOnStartup(): Promise<void> {
           enableSms: inst.enableSms,
           enableSocial: inst.enableSocial,
           enablePeople: inst.enablePeople,
+          emailTestMode: inst.emailTestMode,
         },
         userId,
         'auto-discovery'

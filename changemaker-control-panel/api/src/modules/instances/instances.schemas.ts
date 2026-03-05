@@ -62,6 +62,7 @@ export const registerInstanceSchema = z.object({
     admin: z.coerce.number().int().min(1).max(65535),
     postgres: z.coerce.number().int().min(1).max(65535),
     nginx: z.coerce.number().int().min(1).max(65535),
+    embed: z.coerce.number().int().min(1).max(65535).optional(),
   }),
   adminEmail: z.string().email().optional().default('admin@localhost'),
   enableMedia: z.boolean().default(false),
@@ -75,6 +76,7 @@ export const registerInstanceSchema = z.object({
   enableSms: z.boolean().default(false),
   enableSocial: z.boolean().default(false),
   enablePeople: z.boolean().default(false),
+  emailTestMode: z.boolean().default(true),
   notes: z.string().optional(),
 });
 

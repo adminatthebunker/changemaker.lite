@@ -148,7 +148,7 @@ export function buildTemplateContext(
       admin: ports.admin,
       postgres: ports.postgres,
       nginx: ports.nginx,
-      embed: ports.embed,
+      embed: ports.embed || (ports.nginx || 80) + 1,
     },
     secrets: {
       postgresPassword: secrets.postgresPassword,
@@ -233,6 +233,7 @@ export async function renderAllTemplates(context: TemplateContext, outputDir: st
     { template: 'nginx/conf.d/services.conf.hbs', output: 'nginx/conf.d/services.conf' },
     { template: 'configs/pangolin/resources.yml.hbs', output: 'configs/pangolin/resources.yml' },
     { template: 'configs/prometheus/prometheus.yml.hbs', output: 'configs/prometheus/prometheus.yml' },
+    { template: 'configs/grafana/datasources/datasources.yml.hbs', output: 'configs/grafana/datasources/datasources.yml' },
   ];
 
   for (const { template, output } of templateFiles) {
@@ -253,8 +254,16 @@ export async function renderAllTemplates(context: TemplateContext, outputDir: st
     logger.debug(`Rendered ${template} → ${outputPath}`);
   }
 
-  // Copy static files (nginx.conf doesn't need templating)
-  const staticFiles = ['nginx/nginx.conf'];
+  // Copy static files (no templating needed)
+  const staticFiles = [
+    'nginx/nginx.conf',
+    'configs/prometheus/alerts.yml',
+    'configs/alertmanager/alertmanager.yml',
+    'configs/grafana/dashboards/dashboards.yml',
+    'configs/grafana/dashboards/application-overview.json',
+    'configs/grafana/dashboards/api-performance.json',
+    'configs/grafana/dashboards/system-health.json',
+  ];
   for (const file of staticFiles) {
     const srcPath = path.join(templatesDir, file);
     try {
