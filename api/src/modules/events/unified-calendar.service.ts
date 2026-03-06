@@ -9,7 +9,7 @@ import { logger } from '../../utils/logger';
 
 export interface UnifiedCalendarItem {
   id: string;
-  type: 'shift' | 'event' | 'poll';
+  type: 'shift' | 'event' | 'poll' | 'ticketed_event';
   title: string;
   date: string;          // YYYY-MM-DD
   startTime: string;     // HH:MM
@@ -28,6 +28,14 @@ export interface UnifiedCalendarItem {
   pollSlug?: string;
   pollStatus?: string;
   pollVoteCount?: number;
+  // Ticketed event-specific
+  ticketedEventId?: string;
+  eventSlug?: string;
+  eventFormat?: string;
+  hasPaidTiers?: boolean;
+  isSoldOut?: boolean;
+  maxAttendees?: number | null;
+  currentAttendees?: number;
 }
 
 export interface UnifiedCalendarResponse {
@@ -55,19 +63,23 @@ export const unifiedCalendarService = {
     // Set end to end of day
     end.setHours(23, 59, 59, 999);
 
-    // Fetch shifts, Gancio events, and polls in parallel
-    const [shifts, gancioEvents, pollItems] = await Promise.all([
+    // Fetch shifts, Gancio events, polls, and ticketed events in parallel
+    const [shifts, gancioEvents, pollItems, ticketedEventItems] = await Promise.all([
       this.fetchShifts(start, end),
       this.fetchGancioEvents(start, end),
       this.fetchPolls(start, end),
+      this.fetchTicketedEvents(start, end),
     ]);
 
-    // Build set of Gancio event IDs that correspond to synced shifts (to deduplicate)
-    const syncedGancioIds = new Set(
-      shifts
+    // Build set of Gancio event IDs that correspond to synced shifts or ticketed events (to deduplicate)
+    const syncedGancioIds = new Set([
+      ...shifts
         .filter(s => s.gancioEventId !== null)
         .map(s => s.gancioEventId!),
-    );
+      ...ticketedEventItems
+        .filter(te => te.gancioEventId)
+        .map(te => te.gancioEventId!),
+    ]);
 
     // Normalize shifts into calendar items
     const shiftItems: UnifiedCalendarItem[] = shifts.map(s => ({
@@ -105,7 +117,7 @@ export const unifiedCalendarService = {
       });
 
     // Merge and group by date
-    const allItems = [...shiftItems, ...eventItems, ...pollItems];
+    const allItems = [...shiftItems, ...eventItems, ...pollItems, ...ticketedEventItems];
     allItems.sort((a, b) => a.startTime.localeCompare(b.startTime));
 
     const dates: Record<string, { count: number; items: UnifiedCalendarItem[] }> = {};
@@ -212,6 +224,64 @@ export const unifiedCalendarService = {
       return items;
     } catch (err) {
       logger.debug('Failed to fetch polls for calendar:', err);
+      return [];
+    }
+  },
+
+  async fetchTicketedEvents(start: Date, end: Date): Promise<UnifiedCalendarItem[]> {
+    try {
+      const events = await prisma.ticketedEvent.findMany({
+        where: {
+          status: 'PUBLISHED',
+          date: { gte: start, lte: end },
+        },
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          date: true,
+          startTime: true,
+          endTime: true,
+          eventFormat: true,
+          venueName: true,
+          maxAttendees: true,
+          currentAttendees: true,
+          gancioEventId: true,
+          ticketTiers: {
+            select: { tierType: true, soldCount: true, maxQuantity: true },
+          },
+        },
+        orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
+      });
+
+      return events.map(e => {
+        const hasPaidTiers = e.ticketTiers.some(t => t.tierType === 'PAID');
+        const isSoldOut = e.maxAttendees ? e.currentAttendees >= e.maxAttendees : false;
+        const formatTags: string[] = [];
+        if (e.eventFormat === 'ONLINE') formatTags.push('online');
+        if (e.eventFormat === 'HYBRID') formatTags.push('hybrid');
+        const location = e.eventFormat === 'ONLINE' ? 'Online Event' : e.venueName;
+        return {
+          id: `ticketed-${e.id}`,
+          type: 'ticketed_event' as const,
+          title: e.title,
+          date: e.date.toISOString().split('T')[0],
+          startTime: e.startTime,
+          endTime: e.endTime,
+          location,
+          tags: ['ticketed', ...(hasPaidTiers ? ['paid'] : ['free']), ...formatTags],
+          ticketedEventId: e.id,
+          eventSlug: e.slug,
+          eventFormat: e.eventFormat,
+          gancioEventId: e.gancioEventId ?? undefined,
+          hasPaidTiers,
+          isSoldOut,
+          maxAttendees: e.maxAttendees,
+          currentAttendees: e.currentAttendees,
+        };
+      });
+    } catch (err) {
+      logger.debug('Failed to fetch ticketed events for calendar:', err);
       return [];
     }
   },

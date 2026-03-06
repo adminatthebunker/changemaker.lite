@@ -15,6 +15,10 @@ import { groupRouter } from './group.routes';
 import { achievementsRouter } from './achievements.routes';
 import { sseRouter } from './sse.routes';
 import { socialAdminRouter } from './social-admin.routes';
+import { referralRouter } from './referral.routes';
+import { impactStoriesRouter } from './impact-stories.routes';
+import { spotlightRouter } from './spotlight.routes';
+import { challengeRouter } from './challenge.routes';
 
 const router = Router();
 
@@ -47,5 +51,9 @@ router.use('/integration', integrationRouter);
 router.use('/groups', groupRouter);
 router.use('/achievements', achievementsRouter);
 router.use('/sse', sseRouter);
+router.use('/referrals', referralRouter);
+router.use('/stories', impactStoriesRouter);
+router.use('/spotlight', spotlightRouter);
+router.use('/challenges', challengeRouter);
 
 export { router as socialRouter };

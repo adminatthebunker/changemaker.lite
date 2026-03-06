@@ -8,6 +8,8 @@ import {
   NodeIndexOutlined,
   MessageOutlined,
   TeamOutlined,
+  TagOutlined,
+  CalendarOutlined,
   MenuOutlined,
 } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
@@ -33,6 +35,12 @@ export default function VolunteerFooterNav({ style, onMenuOpen, menuActive = fal
 
   const NAV_ITEMS = useMemo(() => {
     const items = [...BASE_NAV_ITEMS];
+    if (settings?.enableSocialCalendar) {
+      items.push({ key: '/volunteer/calendar', icon: CalendarOutlined, label: 'Calendar' });
+    }
+    if (settings?.enableTicketedEvents) {
+      items.push({ key: '/volunteer/tickets', icon: TagOutlined, label: 'Tickets' });
+    }
     if (settings?.enableSocial) {
       items.push({ key: '/volunteer/feed', icon: TeamOutlined, label: 'Social' });
     }
@@ -40,7 +48,7 @@ export default function VolunteerFooterNav({ style, onMenuOpen, menuActive = fal
       items.push({ key: '/volunteer/chat', icon: MessageOutlined, label: 'Chat' });
     }
     return items;
-  }, [settings?.enableChat, settings?.enableSocial]);
+  }, [settings?.enableChat, settings?.enableSocial, settings?.enableSocialCalendar, settings?.enableTicketedEvents]);
 
   const activeKey = (() => {
     const path = location.pathname;

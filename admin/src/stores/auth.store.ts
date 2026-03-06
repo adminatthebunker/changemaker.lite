@@ -16,7 +16,7 @@ interface AuthState {
 
 interface AuthActions {
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<{ requiresVerification?: boolean }>;
+  register: (name: string, email: string, password: string, inviteCode?: string) => Promise<{ requiresVerification?: boolean }>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   fetchMe: () => Promise<void>;
@@ -61,13 +61,14 @@ export const useAuthStore = create<AuthState & AuthActions>()(
         }
       },
 
-      register: async (name: string, email: string, password: string) => {
+      register: async (name: string, email: string, password: string, inviteCode?: string) => {
         set({ error: null, errorCode: null, isLoading: true, registrationMessage: null });
         try {
           const { data } = await api.post<AuthResponse>('/auth/register', {
             name,
             email,
             password,
+            ...(inviteCode ? { inviteCode } : {}),
           });
 
           // If verification is required, don't set tokens — user needs to verify email first

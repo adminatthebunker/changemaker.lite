@@ -39,6 +39,17 @@ The Newt container runs alongside nginx and tunnels traffic to your services:
 
 ---
 
+## Security
+
+The Pangolin server runs CrowdSec for intrusion detection with a web management UI protected by Tinyauth forward-auth. See **[CrowdSec & Security](crowdsec.md)** for details on:
+
+- CrowdSec Manager dashboard (`crowdsec.bnkserve.org`)
+- Tinyauth authentication (`auth.bnkserve.org`)
+- Canadian ISP whitelisting and crawl detection tuning
+- Cloudflare Turnstile captcha integration
+
+---
+
 ## Admin Routes
 
 - `/app/pangolin` — tunnel status, setup wizard, and resource management

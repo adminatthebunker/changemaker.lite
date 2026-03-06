@@ -41,10 +41,13 @@ import {
   SettingOutlined,
   UserAddOutlined,
   ContactsOutlined,
+  DatabaseOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { api } from '@/lib/api';
+import { buildServiceUrl } from '@/lib/service-url';
+import { useAuthStore } from '@/stores/auth.store';
 import { getUserRoles } from '@/utils/roles';
 import type {
   User,
@@ -62,6 +65,7 @@ import type {
   LinkedContactResponse,
   Contact,
   SupportLevel,
+  ServicesConfig,
 } from '@/types/api';
 import { SUPPORT_LEVEL_LABELS, SUPPORT_LEVEL_COLORS, CONTACT_SOURCE_LABELS, CONTACT_SOURCE_COLORS } from '@/types/api';
 
@@ -102,6 +106,9 @@ const statusOptions: { value: UserStatus; label: string }[] = [
 
 export default function UsersPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
+  const { user: currentUser } = useAuthStore();
+  const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
+  const [nocodbUrl, setNocodbUrl] = useState<string | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
@@ -129,9 +136,26 @@ export default function UsersPage() {
   const isMobile = !screens.md;
 
   useEffect(() => {
-    setPageHeader({ title: 'Users' });
+    if (isSuperAdmin) {
+      api.get<ServicesConfig>('/services/config')
+        .then(({ data }) => setNocodbUrl(buildServiceUrl(data.nocodbSubdomain, data.domain, data.nocodbPort)))
+        .catch(() => {});
+    }
+  }, [isSuperAdmin]);
+
+  useEffect(() => {
+    setPageHeader({
+      title: 'Users',
+      actions: isSuperAdmin && nocodbUrl ? (
+        <Tooltip title="Browse users in NocoDB for advanced filtering & export">
+          <Button icon={<DatabaseOutlined />} href={nocodbUrl} target="_blank" size="small">
+            Browse in NocoDB
+          </Button>
+        </Tooltip>
+      ) : undefined,
+    });
     return () => setPageHeader(null);
-  }, [setPageHeader]);
+  }, [setPageHeader, isSuperAdmin, nocodbUrl]);
 
   const getActiveDrawerWidth = () => {
     if (createDrawerOpen) return 520;

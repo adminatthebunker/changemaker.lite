@@ -5,7 +5,7 @@ import { friendshipService } from './friendship.service';
 /** A unified feed item representing any activity type */
 export interface FeedItem {
   id: string;
-  type: 'shift_signup' | 'campaign_email' | 'canvass_session' | 'response_submitted';
+  type: 'shift_signup' | 'campaign_email' | 'canvass_session' | 'response_submitted' | 'impact_story' | 'volunteer_featured' | 'referral_completed' | 'challenge_completed';
   userId: string;
   userName: string | null;
   userEmail: string;
@@ -56,11 +56,15 @@ export const feedService = {
     since.setDate(since.getDate() - FEED_MAX_AGE_DAYS);
 
     // Query all activity types in parallel
-    const [shiftSignups, campaignEmails, canvassSessions, responses] = await Promise.all([
+    const [shiftSignups, campaignEmails, canvassSessions, responses, impactStories, spotlights, referrals, challenges] = await Promise.all([
       this.getShiftSignupActivities(visibleFriendIds, since),
       this.getCampaignEmailActivities(visibleFriendIds, since),
       this.getCanvassSessionActivities(visibleFriendIds, since),
       this.getResponseActivities(visibleFriendIds, since),
+      this.getImpactStoryActivities(since),
+      this.getSpotlightActivities(since),
+      this.getReferralActivities(visibleFriendIds, since),
+      this.getChallengeActivities(since),
     ]);
 
     // Merge and sort by timestamp descending
@@ -69,6 +73,10 @@ export const feedService = {
       ...campaignEmails,
       ...canvassSessions,
       ...responses,
+      ...impactStories,
+      ...spotlights,
+      ...referrals,
+      ...challenges,
     ].sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
 
     // Cap total items
@@ -94,11 +102,12 @@ export const feedService = {
     const since = new Date();
     since.setDate(since.getDate() - FEED_MAX_AGE_DAYS);
 
-    const [shiftSignups, campaignEmails, canvassSessions, responses] = await Promise.all([
+    const [shiftSignups, campaignEmails, canvassSessions, responses, referrals] = await Promise.all([
       this.getShiftSignupActivities([userId], since),
       this.getCampaignEmailActivities([userId], since),
       this.getCanvassSessionActivities([userId], since),
       this.getResponseActivities([userId], since),
+      this.getReferralActivities([userId], since),
     ]);
 
     const allItems: FeedItem[] = [
@@ -106,6 +115,7 @@ export const feedService = {
       ...campaignEmails,
       ...canvassSessions,
       ...responses,
+      ...referrals,
     ].sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
 
     const total = allItems.length;
@@ -234,5 +244,122 @@ export const feedService = {
         metadata: { campaignId: r.campaign.id, representativeName: r.representativeName },
         timestamp: r.createdAt,
       }));
+  },
+
+  async getImpactStoryActivities(since: Date): Promise<FeedItem[]> {
+    const stories = await prisma.impactStory.findMany({
+      where: {
+        status: 'PUBLISHED',
+        publishedAt: { gte: since },
+      },
+      include: {
+        campaign: { select: { id: true, title: true, slug: true } },
+        createdBy: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: { publishedAt: 'desc' },
+      take: FEED_MAX_ITEMS,
+    });
+
+    return stories.map((s) => ({
+      id: `impact_story:${s.id}`,
+      type: 'impact_story' as const,
+      userId: s.createdBy?.id || '',
+      userName: s.createdBy?.name || null,
+      userEmail: s.createdBy?.email || '',
+      title: s.title,
+      description: `${s.campaign.title}${s.milestoneValue ? ` — ${s.milestoneValue} ${s.milestoneMetric || 'milestone'}` : ''}`,
+      metadata: { campaignId: s.campaign.id, campaignSlug: s.campaign.slug, storyType: s.type },
+      timestamp: s.publishedAt || s.createdAt,
+    }));
+  },
+
+  async getSpotlightActivities(since: Date): Promise<FeedItem[]> {
+    const spotlights = await prisma.volunteerSpotlight.findMany({
+      where: {
+        status: 'FEATURED',
+        updatedAt: { gte: since },
+      },
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: FEED_MAX_ITEMS,
+    });
+
+    return spotlights.map((s) => ({
+      id: `spotlight:${s.id}`,
+      type: 'volunteer_featured' as const,
+      userId: s.user.id,
+      userName: s.user.name,
+      userEmail: s.user.email,
+      title: 'Featured as Volunteer Spotlight',
+      description: s.headline || `Spotlight for ${s.featuredMonth || 'this month'}`,
+      metadata: { spotlightId: s.id, featuredMonth: s.featuredMonth },
+      timestamp: s.updatedAt,
+    }));
+  },
+
+  async getReferralActivities(userIds: string[], since: Date): Promise<FeedItem[]> {
+    const referrals = await prisma.referral.findMany({
+      where: {
+        referrerId: { in: userIds },
+        completedAt: { gte: since },
+      },
+      include: {
+        referrer: { select: { id: true, name: true, email: true } },
+        referredUser: { select: { id: true, name: true } },
+      },
+      orderBy: { completedAt: 'desc' },
+      take: FEED_MAX_ITEMS,
+    });
+
+    return referrals.map((r) => ({
+      id: `referral:${r.id}`,
+      type: 'referral_completed' as const,
+      userId: r.referrer.id,
+      userName: r.referrer.name,
+      userEmail: r.referrer.email,
+      title: 'Referred a new member',
+      description: `${r.referredUser.name || 'A new member'} joined the platform`,
+      metadata: { referredUserId: r.referredUser.id },
+      timestamp: r.completedAt,
+    }));
+  },
+
+  async getChallengeActivities(since: Date): Promise<FeedItem[]> {
+    const challenges = await prisma.challenge.findMany({
+      where: {
+        status: 'COMPLETED',
+        updatedAt: { gte: since },
+      },
+      include: {
+        teams: {
+          orderBy: { score: 'desc' },
+          take: 1,
+          include: {
+            captain: { select: { id: true, name: true, email: true } },
+          },
+        },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: FEED_MAX_ITEMS,
+    });
+
+    return challenges
+      .filter((c) => c.teams.length > 0)
+      .map((c) => {
+        const winner = c.teams[0];
+        return {
+          id: `challenge:${c.id}`,
+          type: 'challenge_completed' as const,
+          userId: winner.captain.id,
+          userName: winner.captain.name,
+          userEmail: winner.captain.email,
+          title: `Challenge completed: ${c.title}`,
+          description: `Team "${winner.name}" won with ${winner.score} points`,
+          metadata: { challengeId: c.id, winningTeamId: winner.id, metric: c.metric },
+          timestamp: c.updatedAt,
+        };
+      });
   },
 };

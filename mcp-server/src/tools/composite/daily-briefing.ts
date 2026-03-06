@@ -4,10 +4,11 @@ import type { ApiClient } from '../../api-client.js';
 
 async function handler(_args: Record<string, unknown>, api: ApiClient): Promise<string> {
   // Fire multiple requests in parallel for speed
-  const [summary, connectivity, shifts, activity] = await Promise.allSettled([
+  const [summary, connectivity, shifts, events, activity] = await Promise.allSettled([
     api.request('GET', '/api/dashboard/summary'),
     api.request('GET', '/api/dashboard/connectivity'),
     api.request('GET', '/api/dashboard/upcoming-shifts'),
+    api.request('GET', '/api/ticketed-events/admin', { status: 'PUBLISHED', limit: 5 }),
     api.request('GET', '/api/dashboard/activity', { limit: 10 }),
   ]);
 
@@ -34,6 +35,13 @@ async function handler(_args: Record<string, unknown>, api: ApiClient): Promise<
     sections.push('## Upcoming Shifts\n(Failed to fetch)');
   }
 
+  // Upcoming ticketed events
+  if (events.status === 'fulfilled') {
+    sections.push('## Upcoming Ticketed Events\n' + JSON.stringify(events.value, null, 2));
+  } else {
+    sections.push('## Upcoming Ticketed Events\n(Failed to fetch)');
+  }
+
   // Recent activity
   if (activity.status === 'fulfilled') {
     sections.push('## Recent Activity\n' + JSON.stringify(activity.value, null, 2));
@@ -48,7 +56,7 @@ export const dailyBriefing: CompositeToolDef = {
   name: 'daily_briefing',
   description:
     'Get a comprehensive daily briefing: platform summary (campaign/user/location counts), ' +
-    'service health checks, upcoming volunteer shifts, and recent activity feed. ' +
+    'service health checks, upcoming volunteer shifts, upcoming ticketed events, and recent activity feed. ' +
     'Use this as the first call to understand the current state of everything.',
   inputSchema: {},
   handler,

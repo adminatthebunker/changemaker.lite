@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Card, Typography, Progress, Tag, Skeleton, Empty, Tabs, List, Statistic, Row, Col } from 'antd';
+import { Card, Typography, Progress, Tag, Skeleton, Empty, Tabs, List, Statistic, Row, Col, Switch, message } from 'antd';
 import {
   TrophyOutlined, ScheduleOutlined, EnvironmentOutlined, MailOutlined,
   TeamOutlined, FireOutlined, StarOutlined, HomeOutlined, UserAddOutlined,
-  CrownOutlined,
+  CrownOutlined, EyeOutlined,
 } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import UserAvatar from '@/components/social/UserAvatar';
@@ -37,9 +37,12 @@ export default function AchievementsPage() {
   const [leaderboardType, setLeaderboardType] = useState<string>('canvass');
   const [myRank, setMyRank] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [leaderboardOptIn, setLeaderboardOptIn] = useState(true);
+  const [optInLoading, setOptInLoading] = useState(false);
 
   useEffect(() => {
     fetchData();
+    fetchOptInStatus();
   }, []);
 
   useEffect(() => {
@@ -57,6 +60,26 @@ export default function AchievementsPage() {
       setStats(statsRes.data.stats);
     } catch {}
     setLoading(false);
+  };
+
+  const fetchOptInStatus = async () => {
+    try {
+      const { data } = await api.get('/social/spotlight/opt-in-status');
+      setLeaderboardOptIn(data.showOnLeaderboard ?? true);
+    } catch {}
+  };
+
+  const handleOptInToggle = async (checked: boolean) => {
+    setOptInLoading(true);
+    try {
+      await api.post(checked ? '/social/spotlight/opt-in' : '/social/spotlight/opt-out');
+      setLeaderboardOptIn(checked);
+      message.success(checked ? 'You are now visible on public leaderboards' : 'You are now hidden from public leaderboards');
+    } catch {
+      message.error('Failed to update preference');
+    } finally {
+      setOptInLoading(false);
+    }
   };
 
   const fetchLeaderboard = async (type: string) => {
@@ -148,7 +171,24 @@ export default function AchievementsPage() {
       </Card>
 
       {/* Leaderboard */}
-      <Card title="Leaderboard" size="small">
+      <Card
+        title="Leaderboard"
+        size="small"
+        extra={
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+            <EyeOutlined />
+            <Switch
+              size="small"
+              checked={leaderboardOptIn}
+              loading={optInLoading}
+              onChange={handleOptInToggle}
+            />
+            <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+              {leaderboardOptIn ? 'Visible' : 'Hidden'}
+            </Typography.Text>
+          </span>
+        }
+      >
         <Tabs
           activeKey={leaderboardType}
           onChange={setLeaderboardType}

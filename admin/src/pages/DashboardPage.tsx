@@ -38,6 +38,7 @@ import {
   LockOutlined,
   MessageOutlined,
   CalendarOutlined,
+  LineChartOutlined,
 } from '@ant-design/icons';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip,
@@ -196,6 +197,7 @@ export default function DashboardPage() {
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [activeView, setActiveView] = useState<'dashboard' | 'homepage'>('dashboard');
   const [homepageUrl, setHomepageUrl] = useState<string | null>(null);
+  const [grafanaUrl, setGrafanaUrl] = useState<string | null>(null);
   const [onboardingDismissed, setOnboardingDismissed] = useState(() =>
     localStorage.getItem('cml-onboarding-dismissed') === 'true'
   );
@@ -216,6 +218,7 @@ export default function DashboardPage() {
         api.get<ServicesStatus>('/services/status').then(({ data }) => setServices(data)).catch(() => {}),
         api.get<ServicesConfig>('/services/config').then(({ data }) => {
           setHomepageUrl(buildServiceUrl(data.homepageSubdomain, data.domain, data.homepagePort));
+          setGrafanaUrl(buildServiceUrl(data.grafanaSubdomain, data.domain, data.grafanaPort));
         }).catch(() => {}),
         api.get<SystemInfo>('/dashboard/system').then(({ data }) => setSystemInfo(data)).catch(() => {}),
         api.get<ContainerInfo[]>('/dashboard/containers').then(({ data }) => setContainers(data)).catch(() => {}),
@@ -439,6 +442,9 @@ export default function DashboardPage() {
               {showInfluence && <QuickStat icon={<MailOutlined />} color="#faad14" value={summary.emails.sent} label="sent" onClick={() => navigate('/app/email-queue')} />}
               {showMedia && <QuickStat icon={<VideoCameraOutlined />} color="#13c2c2" value={summary.videos.published} label={`of ${summary.videos.total}`} onClick={() => navigate('/app/media/library')} />}
               {showMap && <QuickStat icon={<ScheduleOutlined />} color="#eb2f96" value={summary.shifts.upcoming} label={`${summary.shifts.open} open`} onClick={() => navigate('/app/map/shifts')} />}
+              {isSuperAdmin && grafanaUrl && (
+                <QuickStat icon={<BarChartOutlined />} color="#f5222d" value="Metrics" label="" onClick={() => window.open(`${grafanaUrl}/d/changemaker-overview?from=now-24h&to=now`, '_blank')} />
+              )}
               {/* Pending action tags */}
               {summary.responses.pending > 0 && (
                 <Tag color="orange" style={{ cursor: 'pointer', margin: '0 0 0 4px' }} onClick={() => navigate('/app/responses')}>
@@ -515,7 +521,16 @@ export default function DashboardPage() {
                 </Flex>
               }
               size="small"
-              extra={<Button type="link" onClick={() => navigate('/app/campaigns')}>View</Button>}
+              extra={
+                <Space size={4}>
+                  {grafanaUrl && (
+                    <Tooltip title="View email trends in Grafana">
+                      <Button type="text" size="small" icon={<LineChartOutlined />} onClick={() => window.open(`${grafanaUrl}/d/changemaker-overview?viewPanel=2&from=now-7d&to=now`, '_blank')} />
+                    </Tooltip>
+                  )}
+                  <Button type="link" onClick={() => navigate('/app/campaigns')}>View</Button>
+                </Space>
+              }
             >
               {summary && (
                 <Flex gap={8} align="flex-start">
@@ -562,7 +577,16 @@ export default function DashboardPage() {
                 </Flex>
               }
               size="small"
-              extra={<Button type="link" onClick={() => navigate('/app/map')}>View</Button>}
+              extra={
+                <Space size={4}>
+                  {grafanaUrl && (
+                    <Tooltip title="View canvass trends in Grafana">
+                      <Button type="text" size="small" icon={<LineChartOutlined />} onClick={() => window.open(`${grafanaUrl}/d/changemaker-overview?viewPanel=10&from=now-7d&to=now`, '_blank')} />
+                    </Tooltip>
+                  )}
+                  <Button type="link" onClick={() => navigate('/app/map')}>View</Button>
+                </Space>
+              }
             >
               {summary && (
                 <Space direction="vertical" style={{ width: '100%' }} size={6}>
@@ -599,7 +623,16 @@ export default function DashboardPage() {
               </Flex>
             }
             size="small"
-            extra={<Button type="link" onClick={() => navigate('/app/users')}>Manage</Button>}
+            extra={
+              <Space size={4}>
+                {grafanaUrl && (
+                  <Tooltip title="View login trends in Grafana">
+                    <Button type="text" size="small" icon={<LineChartOutlined />} onClick={() => window.open(`${grafanaUrl}/d/changemaker-overview?viewPanel=5&from=now-7d&to=now`, '_blank')} />
+                  </Tooltip>
+                )}
+                <Button type="link" onClick={() => navigate('/app/users')}>Manage</Button>
+              </Space>
+            }
           >
             {summary && (
               <Space direction="vertical" style={{ width: '100%' }} size={6}>

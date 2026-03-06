@@ -20,10 +20,12 @@ const FEATURE_LABELS: Record<string, string> = {
   enableSocial: 'Social Connections',
   enableMeet: 'Video Meetings',
   enableMeetingPlanner: 'Meeting Planner',
+  enableTicketedEvents: 'Ticketed Events',
+  enableSocialCalendar: 'Social Calendar',
 };
 
 interface FeatureGateProps {
-  feature: keyof Pick<SiteSettings, 'enableInfluence' | 'enableMap' | 'enableLandingPages' | 'enableNewsletter' | 'enableMediaFeatures' | 'enablePayments' | 'enableGalleryAds' | 'enablePeople' | 'enableEvents' | 'enableSocial' | 'enableMeet' | 'enableMeetingPlanner'>;
+  feature: keyof Pick<SiteSettings, 'enableInfluence' | 'enableMap' | 'enableLandingPages' | 'enableNewsletter' | 'enableMediaFeatures' | 'enablePayments' | 'enableGalleryAds' | 'enablePeople' | 'enableEvents' | 'enableSocial' | 'enableMeet' | 'enableMeetingPlanner' | 'enableTicketedEvents' | 'enableSocialCalendar'>;
   children: ReactNode;
 }
 

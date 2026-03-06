@@ -13,6 +13,12 @@ const TYPE_TO_PREF: Record<string, string> = {
   achievement: 'enableAchievements',
   system: 'enableSystemUpdates',
   group_call: 'enableSystemUpdates',
+  impact_story: 'enableSystemUpdates',
+  referral_completed: 'enableSystemUpdates',
+  challenge_update: 'enableSystemUpdates',
+  shared_view_invite: 'enableFriendRequests',
+  shared_view_accepted: 'enableFriendRequests',
+  calendar_event_invite: 'enableFriendRequests',
 };
 
 export const notificationService = {

@@ -155,9 +155,10 @@ export default function UnifiedCalendar({ onShiftSignup, gancioUrl, onEventSubmi
         {visible.map(item => {
           const isPoll = item.type === 'poll';
           const isShift = item.type === 'shift';
-          const bg = isPoll ? 'rgba(250, 140, 22, 0.2)' : isShift ? 'rgba(24, 144, 255, 0.2)' : 'rgba(82, 196, 26, 0.2)';
-          const border = isPoll ? 'rgba(250, 140, 22, 0.5)' : isShift ? 'rgba(24, 144, 255, 0.5)' : 'rgba(82, 196, 26, 0.5)';
-          const accent = isPoll ? '#fa8c16' : isShift ? '#1890ff' : '#52c41a';
+          const isTicketed = item.type === 'ticketed_event';
+          const bg = isTicketed ? 'rgba(114, 46, 209, 0.2)' : isPoll ? 'rgba(250, 140, 22, 0.2)' : isShift ? 'rgba(24, 144, 255, 0.2)' : 'rgba(82, 196, 26, 0.2)';
+          const border = isTicketed ? 'rgba(114, 46, 209, 0.5)' : isPoll ? 'rgba(250, 140, 22, 0.5)' : isShift ? 'rgba(24, 144, 255, 0.5)' : 'rgba(82, 196, 26, 0.5)';
+          const accent = isTicketed ? '#722ed1' : isPoll ? '#fa8c16' : isShift ? '#1890ff' : '#52c41a';
           return (
             <div
               key={item.id}
@@ -178,7 +179,7 @@ export default function UnifiedCalendar({ onShiftSignup, gancioUrl, onEventSubmi
               <span style={{ color: 'rgba(255,255,255,0.5)', marginRight: 3, fontSize: 10 }}>
                 {item.startTime}
               </span>
-              {item.tags?.includes('video-meeting') && (
+              {(item.tags?.includes('video-meeting') || item.eventFormat === 'ONLINE' || item.eventFormat === 'HYBRID') && (
                 <VideoCameraOutlined style={{ fontSize: 9, marginRight: 3, color: 'rgba(255,255,255,0.5)' }} />
               )}
               {item.title}
@@ -197,6 +198,7 @@ export default function UnifiedCalendar({ onShiftSignup, gancioUrl, onEventSubmi
   const renderItemCard = (item: UnifiedCalendarItem) => {
     const isShift = item.type === 'shift';
     const isPoll = item.type === 'poll';
+    const isTicketed = item.type === 'ticketed_event';
     const spotsLeft = isShift && item.maxVolunteers
       ? item.maxVolunteers - (item.currentVolunteers || 0)
       : null;
@@ -204,9 +206,9 @@ export default function UnifiedCalendar({ onShiftSignup, gancioUrl, onEventSubmi
     const pct = isShift && item.maxVolunteers && item.maxVolunteers > 0
       ? Math.round(((item.currentVolunteers || 0) / item.maxVolunteers) * 100)
       : 0;
-    const borderColor = isPoll ? '#fa8c16' : isShift ? '#1890ff' : '#52c41a';
-    const tagColor = isPoll ? 'orange' : isShift ? 'blue' : 'green';
-    const tagLabel = isPoll ? 'Poll' : isShift ? 'Shift' : 'Event';
+    const borderColor = isTicketed ? '#722ed1' : isPoll ? '#fa8c16' : isShift ? '#1890ff' : '#52c41a';
+    const tagColor = isTicketed ? 'purple' : isPoll ? 'orange' : isShift ? 'blue' : 'green';
+    const tagLabel = isTicketed ? 'Ticketed' : isPoll ? 'Poll' : isShift ? 'Shift' : 'Event';
 
     return (
       <Card
@@ -220,9 +222,9 @@ export default function UnifiedCalendar({ onShiftSignup, gancioUrl, onEventSubmi
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 4 }}>
           <Text strong style={{ color: '#fff', fontSize: 14 }}>
             {item.title}
-            {item.tags?.includes('video-meeting') && (
-              <Tooltip title="Video Meeting">
-                <VideoCameraOutlined style={{ marginLeft: 6, fontSize: 13, color: '#52c41a' }} />
+            {(item.tags?.includes('video-meeting') || item.eventFormat === 'ONLINE' || item.eventFormat === 'HYBRID') && (
+              <Tooltip title={item.eventFormat === 'HYBRID' ? 'Hybrid (Online + In-Person)' : 'Online Event'}>
+                <VideoCameraOutlined style={{ marginLeft: 6, fontSize: 13, color: '#722ed1' }} />
               </Tooltip>
             )}
           </Text>
@@ -249,6 +251,27 @@ export default function UnifiedCalendar({ onShiftSignup, gancioUrl, onEventSubmi
             {item.tags.map(tag => (
               <Tag key={tag} style={{ margin: '0 4px 4px 0', fontSize: 11 }}>{tag}</Tag>
             ))}
+          </div>
+        )}
+
+        {/* Ticketed event: capacity bar */}
+        {isTicketed && item.maxAttendees != null && (
+          <div style={{ marginBottom: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                <TeamOutlined style={{ marginRight: 4 }} />
+                Attendees
+              </Text>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                {item.currentAttendees || 0}/{item.maxAttendees}
+              </Text>
+            </div>
+            <Progress
+              percent={Math.round(((item.currentAttendees || 0) / item.maxAttendees) * 100)}
+              size="small"
+              status={item.isSoldOut ? 'exception' : 'active'}
+              showInfo={false}
+            />
           </div>
         )}
 
@@ -314,6 +337,16 @@ export default function UnifiedCalendar({ onShiftSignup, gancioUrl, onEventSubmi
               rel="noopener noreferrer"
             >
               Vote ({item.pollVoteCount ?? 0})
+            </Button>
+          )}
+
+          {isTicketed && item.eventSlug && (
+            <Button
+              type="primary"
+              size="small"
+              href={`/event/${item.eventSlug}`}
+            >
+              {item.isSoldOut ? 'Sold Out' : 'Get Tickets'}
             </Button>
           )}
         </Space>

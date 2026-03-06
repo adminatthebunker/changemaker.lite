@@ -11,6 +11,7 @@ const DEFAULTS: Omit<PrivacySettings, 'id' | 'userId' | 'createdAt' | 'updatedAt
   hidePublicFinishes: false,
   allowFriendRequests: true,
   closeFriendsOnlyWatching: false,
+  showOnLeaderboard: true,
 };
 
 export const privacyService = {

@@ -1150,6 +1150,9 @@ export interface SiteSettings {
   enableSocial: boolean;
   enableMeet: boolean;
   enableMeetingPlanner: boolean;
+  enableTicketedEvents: boolean;
+  enableSocialCalendar: boolean;
+  requireEventApproval: boolean;
   autoSyncPeopleToMap: boolean;
   // SMS connection config (only present from admin endpoint)
   smsTermuxApiUrl?: string;
@@ -1352,6 +1355,61 @@ export interface PangolinConnectedClient {
   bytesIn: number;
   bytesOut: number;
   online: boolean;
+}
+
+// --- Pangolin Resource Status ---
+
+export interface ResourceStatusItem {
+  name: string;
+  subdomain: string | null;
+  fullDomain: string;
+  required: boolean;
+  container: string | null;
+  profile: string | null;
+  expectedTargetIp: string | null;
+  expectedTargetPort: number | null;
+  exists: boolean;
+  resourceId: string | number | null;
+  hasTarget: boolean;
+  targetCorrect: boolean;
+  actualTargetIp: string | null;
+  actualTargetPort: number | null;
+  targetId: string | null;
+  targetEnabled: boolean | null;
+  ssl: boolean | null;
+  sso: boolean | null;
+  blockAccess: boolean | null;
+  enabled: boolean | null;
+}
+
+export interface ResourceStatusResponse {
+  resources: ResourceStatusItem[];
+  extras: ResourceStatusItem[];
+  summary: {
+    total: number;
+    healthy: number;
+    misconfigured: number;
+    missing: number;
+    extras: number;
+  };
+  siteId: string;
+  domain: string;
+}
+
+export interface SyncResult {
+  success: boolean;
+  created: number;
+  targetFixed: number;
+  skipped: number;
+  warnings: number;
+  errors: number;
+  details: {
+    created: string[];
+    targetFixed: string[];
+    skipped: string[];
+    warnings: string[];
+    errors: string[];
+  };
 }
 
 // --- Listmonk ---
@@ -2253,7 +2311,7 @@ export interface DashboardRecentSignupsResult {
 
 export interface UnifiedCalendarItem {
   id: string;
-  type: 'shift' | 'event' | 'poll';
+  type: 'shift' | 'event' | 'poll' | 'ticketed_event';
   title: string;
   date: string;
   startTime: string;
@@ -2269,6 +2327,13 @@ export interface UnifiedCalendarItem {
   pollSlug?: string;
   pollStatus?: SchedulingPollStatus;
   pollVoteCount?: number;
+  ticketedEventId?: string;
+  eventSlug?: string;
+  eventFormat?: string;
+  hasPaidTiers?: boolean;
+  isSoldOut?: boolean;
+  maxAttendees?: number | null;
+  currentAttendees?: number;
 }
 
 export interface UnifiedCalendarResponse {
@@ -2901,5 +2966,158 @@ export interface UpgradeStatusResponse {
   progress: UpgradeProgress | null;
   result: UpgradeResult | null;
   running: boolean;
+}
+
+// --- Social Calendar Types ---
+
+export type CalendarLayerType = 'SYSTEM' | 'USER' | 'EXTERNAL';
+export type CalendarSystemType = 'SHIFTS' | 'TICKETS' | 'POLLS' | 'PUBLIC_EVENTS';
+export type CalendarVisibility = 'PRIVATE' | 'FRIENDS' | 'PUBLIC';
+export type CalendarItemType = 'EVENT' | 'TIME_BLOCK' | 'REMINDER';
+export type CalendarBusyStatus = 'BUSY' | 'TENTATIVE' | 'FREE';
+export type CalendarShowDetailsTo = 'NOBODY' | 'FRIENDS' | 'EVERYONE';
+export type CalendarRecurrenceFrequency = 'DAILY' | 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY';
+export type SeriesEditScope = 'THIS_ONLY' | 'THIS_AND_FUTURE' | 'ALL';
+
+export interface CalendarRecurrenceRule {
+  frequency: CalendarRecurrenceFrequency;
+  daysOfWeek?: number[];  // 1=Mon...7=Sun
+  dayOfMonth?: number;
+  interval?: number;
+}
+
+export interface CalendarLayer {
+  id: string;
+  userId: string;
+  name: string;
+  layerType: CalendarLayerType;
+  systemType: CalendarSystemType | null;
+  color: string;
+  visibility: CalendarVisibility;
+  isEnabled: boolean;
+  sortOrder: number;
+}
+
+export interface CalendarItemData {
+  id: string;
+  userId: string;
+  layerId: string;
+  title: string;
+  description: string | null;
+  date: string;
+  startTime: string;
+  endTime: string;
+  isAllDay: boolean;
+  itemType: CalendarItemType;
+  location: string | null;
+  color: string | null;
+  visibility: CalendarVisibility | null;
+  busyStatus: CalendarBusyStatus;
+  showDetailsTo: CalendarShowDetailsTo;
+  recurrenceRule: CalendarRecurrenceRule | null;
+  recurrenceEnd: string | null;
+  seriesId: string | null;
+  isException: boolean;
+  sourceType: 'MANUAL' | 'ICS_FEED';
+  sourceId: string | null;
+}
+
+export interface PersonalCalendarResponse {
+  dates: Record<string, { count: number; items: PersonalCalendarItem[] }>;
+}
+
+export interface PersonalCalendarItem {
+  id: string;
+  type: 'shift' | 'event' | 'ticket' | 'poll' | 'personal';
+  layerId: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  isAllDay: boolean;
+  location: string | null;
+  color: string;
+  itemType: CalendarItemType;
+  busyStatus: CalendarBusyStatus;
+  showDetailsTo: CalendarShowDetailsTo;
+  // For personal items
+  calendarItemId?: string;
+  seriesId?: string | null;
+  isRecurring?: boolean;
+  // For system items
+  shiftId?: string;
+  ticketId?: string;
+  pollId?: string;
+}
+
+// --- Shared Calendar Types ---
+
+export type SharedViewType = 'MANUAL' | 'ROLE_BASED';
+export type SharedViewScope = 'MEMBERS' | 'PUBLIC';
+export type SharedViewMemberStatus = 'INVITED' | 'ACCEPTED' | 'DECLINED';
+
+export interface SharedCalendarView {
+  id: string;
+  name: string;
+  description: string | null;
+  ownerId: string;
+  viewType: SharedViewType;
+  includedLayerTypes: string[];
+  shareScope: SharedViewScope;
+  shareToken: string | null;
+  createdAt: string;
+  updatedAt: string;
+  owner?: { id: string; name: string | null; email: string };
+  _count?: { members: number };
+  myStatus?: SharedViewMemberStatus;
+}
+
+export interface SharedCalendarMember {
+  id: string;
+  viewId: string;
+  userId: string;
+  status: SharedViewMemberStatus;
+  color: string;
+  joinedAt: string | null;
+  user: { id: string; name: string | null; email: string };
+}
+
+export interface SharedViewComment {
+  id: string;
+  viewId: string;
+  userId: string;
+  itemDate: string;
+  itemId: string | null;
+  content: string;
+  createdAt: string;
+  user: { id: string; name: string | null; email: string };
+}
+
+export interface SharedViewReactionGroup {
+  itemId: string;
+  emoji: string;
+  count: number;
+  users: { id: string; name: string | null }[];
+  hasReacted: boolean;
+}
+
+export interface SharedCalendarItem extends PersonalCalendarItem {
+  memberColor: string;
+  memberName: string;
+  memberId: string;
+}
+
+export interface AvailabilitySlot {
+  time: string;
+  members: { userId: string; userName: string; status: 'free' | 'busy' | 'tentative' }[];
+  allFree: boolean;
+}
+
+export interface AvailabilityDay {
+  slots: AvailabilitySlot[];
+}
+
+export interface AvailabilityResponse {
+  dates: Record<string, AvailabilityDay>;
 }
 

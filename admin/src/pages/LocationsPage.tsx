@@ -23,6 +23,7 @@ import {
   InputNumber,
   Tabs,
   Grid,
+  Tooltip,
 } from 'antd';
 import {
   PlusOutlined,
@@ -41,12 +42,15 @@ import {
   ClockCircleOutlined,
   ScissorOutlined,
   EyeOutlined,
+  DatabaseOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import type { UploadFile } from 'antd/es/upload';
 import dayjs from 'dayjs';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { api } from '@/lib/api';
+import { buildServiceUrl } from '@/lib/service-url';
+import { useAuthStore } from '@/stores/auth.store';
 import type { AppOutletContext } from '@/components/AppLayout';
 import type {
   Location,
@@ -66,6 +70,7 @@ import type {
   NarImportProgress,
   LocationHistory,
   LocationHistoryResponse,
+  ServicesConfig,
 } from '@/types/api';
 import {
   LOCATION_HISTORY_ACTION_LABELS,
@@ -101,6 +106,9 @@ function formatNarSize(bytes: number): string {
 
 export default function LocationsPage() {
   const navigate = useNavigate();
+  const { user } = useAuthStore();
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+  const [nocodbUrl, setNocodbUrl] = useState<string | null>(null);
   const [locations, setLocations] = useState<Location[]>([]);
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
@@ -981,9 +989,26 @@ export default function LocationsPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
 
   useEffect(() => {
-    setPageHeader({ title: 'Map Locations' });
+    if (isSuperAdmin) {
+      api.get<ServicesConfig>('/services/config')
+        .then(({ data }) => setNocodbUrl(buildServiceUrl(data.nocodbSubdomain, data.domain, data.nocodbPort)))
+        .catch(() => {});
+    }
+  }, [isSuperAdmin]);
+
+  useEffect(() => {
+    setPageHeader({
+      title: 'Map Locations',
+      actions: isSuperAdmin && nocodbUrl ? (
+        <Tooltip title="Browse locations in NocoDB for advanced filtering & export">
+          <Button icon={<DatabaseOutlined />} href={nocodbUrl} target="_blank" size="small">
+            Browse in NocoDB
+          </Button>
+        </Tooltip>
+      ) : undefined,
+    });
     return () => setPageHeader(null);
-  }, [setPageHeader]);
+  }, [setPageHeader, isSuperAdmin, nocodbUrl]);
 
   const anyDrawerOpen = createDrawerOpen || editDrawerOpen || importDrawerOpen || bulkGeocodeDrawerOpen;
   const activeDrawerWidth = isMobile ? 0 : (createDrawerOpen ? 600 : editDrawerOpen ? 700 : importDrawerOpen ? 700 : bulkGeocodeDrawerOpen ? 600 : 0);

@@ -103,6 +103,10 @@ import { homepageRouter } from './modules/homepage/homepage.routes';
 import { ogRouter } from './modules/og/og.routes';
 import { socialRouter } from './modules/social/social.routes';
 import { errorReportRouter } from './modules/reports/error-report.routes';
+import calendarRoutes from './modules/calendar/calendar.routes';
+import { ticketedEventsPublicRouter } from './modules/ticketed-events/ticketed-events-public.routes';
+import { ticketedEventsAdminRouter } from './modules/ticketed-events/ticketed-events-admin.routes';
+import { checkinRouter } from './modules/ticketed-events/checkin.routes';
 import { sseService } from './modules/social/sse.service';
 import { presenceService } from './modules/social/presence.service';
 import { upgradeService } from './modules/upgrade/upgrade.service';
@@ -265,7 +269,11 @@ app.use('/api/events', eventsListPublicRouter);                  // Public event
 app.use('/api/homepage', homepageRouter);                        // Public homepage aggregation (no auth, cached)
 app.use('/api/og', ogRouter);                                    // OG meta tags for social sharing bots (no auth, cached)
 app.use('/api/social', socialRouter);                              // Social connections (auth required)
+app.use('/api/ticketed-events/admin', ticketedEventsAdminRouter);   // Admin ticketed event CRUD (auth + permission) — MUST be before public /:slug
+app.use('/api/ticketed-events/checkin', checkinRouter);             // Check-in scanner routes (auth required)
+app.use('/api/ticketed-events', ticketedEventsPublicRouter);         // Public ticketed event listing + checkout (no auth)
 app.use('/api/public/error-report', errorReportRouter);            // Public 404 error reporting (rate-limited)
+app.use('/api/calendar', calendarRoutes);                            // Personal calendar layers + items (auth required)
 
 // --- API 404 Handler (catch unmatched /api/* routes) ---
 app.use('/api/*', (_req, res) => {
@@ -368,6 +376,13 @@ async function start() {
     presenceService.markAllOffline().catch(() => {});
     sseService.startHeartbeat();
     setInterval(() => presenceService.cleanupStale().catch(() => {}), 60 * 1000); // every 1 min
+
+    // Challenge lifecycle: activate/complete/score every 5 minutes
+    import('./services/challenge-scoring.service').then(({ challengeScoringService }) => {
+      challengeScoringService.processLifecycle().catch(() => {});
+      setInterval(() => challengeScoringService.processLifecycle().catch(() => {}), 5 * 60 * 1000);
+      logger.info('Challenge lifecycle processor started (every 5min)');
+    }).catch(() => {});
 
     // Clean up stale upgrade progress on startup
     upgradeService.clearStaleProgress();

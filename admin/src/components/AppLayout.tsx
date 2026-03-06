@@ -52,6 +52,9 @@ import {
   SafetyOutlined,
   StarFilled,
   StarOutlined,
+  TrophyOutlined,
+  FlagOutlined,
+  UserAddOutlined,
 } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { api } from '@/lib/api';
@@ -171,6 +174,9 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
         { key: '/app/social', icon: <HeartOutlined />, label: 'Social Dashboard' },
         { key: '/app/social/graph', icon: <ApartmentOutlined />, label: 'Social Graph' },
         { key: '/app/social/moderation', icon: <SafetyOutlined />, label: 'Social Moderation' },
+        { key: '/app/social/referrals', icon: <UserAddOutlined />, label: 'Referrals' },
+        { key: '/app/social/spotlights', icon: <StarOutlined />, label: 'Spotlights' },
+        { key: '/app/social/challenges', icon: <FlagOutlined />, label: 'Challenges' },
       );
     }
     items.push({
@@ -193,6 +199,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
         { key: '/app/email-queue', icon: <MailOutlined />, label: badges?.pendingEmails ? <Badge count={badges.pendingEmails} size="small" offset={[8, 0]}>Outgoing Emails</Badge> : 'Outgoing Emails' },
         { key: '/app/responses', icon: <MessageOutlined />, label: badges?.pendingResponses ? <Badge count={badges.pendingResponses} size="small" offset={[8, 0]}>Responses</Badge> : 'Responses' },
         { key: '/app/influence/effectiveness', icon: <LineChartOutlined />, label: 'Effectiveness' },
+        { key: '/app/influence/stories', icon: <TrophyOutlined />, label: 'Impact Stories' },
       ],
     });
   }
@@ -257,8 +264,8 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
     });
   }
 
-  // Scheduling submenu — visible if either Shifts (enableMap) or Meeting Planner is enabled
-  if (settings?.enableMap !== false || settings?.enableMeetingPlanner) {
+  // Scheduling submenu — visible if Shifts, Meeting Planner, or Ticketed Events is enabled
+  if (settings?.enableMap !== false || settings?.enableMeetingPlanner || settings?.enableTicketedEvents) {
     const schedulingChildren: any[] = [];
     if (settings?.enableMap !== false) {
       schedulingChildren.push({ key: '/app/map/shifts', icon: <ScheduleOutlined />, label: 'Shifts' });
@@ -266,6 +273,11 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
     if (settings?.enableMeetingPlanner) {
       schedulingChildren.push({ key: '/app/meeting-planner', icon: <CalendarOutlined />, label: 'Meeting Planner' });
     }
+    if (settings?.enableTicketedEvents) {
+      schedulingChildren.push({ key: '/app/events', icon: <TagOutlined />, label: 'Events' });
+    }
+    // Always add Calendar as the last item in scheduling
+    schedulingChildren.push({ key: '/app/scheduling/calendar', icon: <CalendarOutlined />, label: 'Calendar' });
     if (schedulingChildren.length > 0) {
       items.push({
         key: 'scheduling-submenu',

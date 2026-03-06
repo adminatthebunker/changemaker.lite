@@ -17,6 +17,7 @@ import { smsPack } from './tools/packs/sms.js';
 import { paymentsPack } from './tools/packs/payments.js';
 import { mediaPack } from './tools/packs/media.js';
 import { adminPack } from './tools/packs/admin.js';
+import { eventsPack } from './tools/packs/events.js';
 
 // Tier 3 composite workflows
 import { dailyBriefing } from './tools/composite/daily-briefing.js';
@@ -76,8 +77,9 @@ export async function createServer(config: ServerConfig) {
   registry.registerPack(paymentsPack);
   registry.registerPack(mediaPack);
   registry.registerPack(adminPack);
+  registry.registerPack(eventsPack);
 
-  console.error('[MCP] Server initialized with core tools + 5 on-demand packs');
+  console.error('[MCP] Server initialized with core tools + 6 on-demand packs');
 
   return server;
 }

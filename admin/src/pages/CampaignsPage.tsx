@@ -29,11 +29,14 @@ import {
   QuestionCircleOutlined,
   ExportOutlined,
   QrcodeOutlined,
+  DatabaseOutlined,
 } from '@ant-design/icons';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
+import { buildServiceUrl } from '@/lib/service-url';
+import { useAuthStore } from '@/stores/auth.store';
 import type { AppOutletContext } from '@/components/AppLayout';
 import type {
   Campaign,
@@ -44,6 +47,7 @@ import type {
   CreateCampaignPayload,
   UpdateCampaignPayload,
   Cut,
+  ServicesConfig,
 } from '@/types/api';
 import CampaignEmailsDrawer from '@/pages/CampaignEmailsDrawer';
 import ExportContactsModal from '@/components/canvass/ExportContactsModal';
@@ -123,6 +127,9 @@ export default function CampaignsPage() {
   const [createSelectedVideo, setCreateSelectedVideo] = useState<Video | null>(null);
   const [editSelectedVideo, setEditSelectedVideo] = useState<Video | null>(null);
   const { settings: siteSettings } = useSettingsStore();
+  const { user: currentUser } = useAuthStore();
+  const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
+  const [nocodbUrl, setNocodbUrl] = useState<string | null>(null);
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
 
@@ -491,14 +498,31 @@ export default function CampaignsPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    if (isSuperAdmin) {
+      api.get<ServicesConfig>('/services/config')
+        .then(({ data }) => setNocodbUrl(buildServiceUrl(data.nocodbSubdomain, data.domain, data.nocodbPort)))
+        .catch(() => {});
+    }
+  }, [isSuperAdmin]);
+
   const headerActions = useMemo(() => (
-    <Button
-      icon={<MailOutlined />}
-      onClick={() => navigate('/app/email-queue')}
-    >
-      Email Queue
-    </Button>
-  ), [navigate]);
+    <Space>
+      {isSuperAdmin && nocodbUrl && (
+        <Tooltip title="Browse campaigns in NocoDB for advanced filtering & export">
+          <Button icon={<DatabaseOutlined />} href={nocodbUrl} target="_blank" size="small">
+            Browse in NocoDB
+          </Button>
+        </Tooltip>
+      )}
+      <Button
+        icon={<MailOutlined />}
+        onClick={() => navigate('/app/email-queue')}
+      >
+        Email Queue
+      </Button>
+    </Space>
+  ), [navigate, isSuperAdmin, nocodbUrl]);
 
   useEffect(() => {
     setPageHeader({ title: 'Campaigns', actions: headerActions });

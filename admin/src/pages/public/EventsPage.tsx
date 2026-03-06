@@ -88,6 +88,10 @@ export default function EventsPage() {
             <div style={{ width: 12, height: 12, borderRadius: 2, background: '#52c41a' }} />
             <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 13 }}>Events</Text>
           </Space>
+          <Space size={4}>
+            <div style={{ width: 12, height: 12, borderRadius: 2, background: '#722ed1' }} />
+            <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 13 }}>Ticketed</Text>
+          </Space>
         </Space>
 
         {/* Submit button — opens side panel with form for tomorrow */}

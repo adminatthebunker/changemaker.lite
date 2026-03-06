@@ -169,6 +169,113 @@ const ACHIEVEMENTS: AchievementDef[] = [
         where: { userId },
       }),
   },
+  // Referral achievements
+  {
+    id: 'FIRST_REFERRAL',
+    name: 'Ambassador',
+    description: 'Refer your first friend to the platform',
+    icon: 'usergroup-add',
+    category: 'social',
+    threshold: 1,
+    getProgress: async (userId) =>
+      prisma.referral.count({ where: { referrerId: userId } }),
+  },
+  {
+    id: 'REFERRAL_5',
+    name: 'Recruiter',
+    description: 'Refer 5 friends to the platform',
+    icon: 'usergroup-add',
+    category: 'social',
+    threshold: 5,
+    getProgress: async (userId) =>
+      prisma.referral.count({ where: { referrerId: userId } }),
+  },
+  {
+    id: 'REFERRAL_25',
+    name: 'Movement Builder',
+    description: 'Refer 25 friends to the platform',
+    icon: 'star',
+    category: 'social',
+    threshold: 25,
+    getProgress: async (userId) =>
+      prisma.referral.count({ where: { referrerId: userId } }),
+  },
+  // Campaign milestone achievement
+  {
+    id: 'MILESTONE_CONTRIBUTOR',
+    name: 'Milestone Maker',
+    description: 'Participate in a campaign that reaches a milestone',
+    icon: 'trophy',
+    category: 'campaigns',
+    threshold: 1,
+    getProgress: async (userId) => {
+      const result = await prisma.campaignEmail.findMany({
+        where: {
+          userId,
+          campaign: { milestones: { some: {} } },
+        },
+        distinct: ['campaignId'],
+        select: { campaignId: true },
+      });
+      return result.length;
+    },
+  },
+  // Spotlight achievement
+  {
+    id: 'SPOTLIGHT_STAR',
+    name: 'Spotlight Star',
+    description: 'Be featured as a volunteer spotlight',
+    icon: 'star',
+    category: 'social',
+    threshold: 1,
+    getProgress: async (userId) =>
+      prisma.volunteerSpotlight.count({
+        where: { userId, status: 'FEATURED' },
+      }),
+  },
+  // Challenge achievements
+  {
+    id: 'FIRST_CHALLENGE',
+    name: 'Challenger',
+    description: 'Join your first team challenge',
+    icon: 'trophy',
+    category: 'social',
+    threshold: 1,
+    getProgress: async (userId) =>
+      prisma.challengeTeamMember.count({ where: { userId } }),
+  },
+  {
+    id: 'CHALLENGE_WINNER',
+    name: 'Champion',
+    description: 'Win a team challenge',
+    icon: 'crown',
+    category: 'social',
+    threshold: 1,
+    getProgress: async (userId) => {
+      // Count challenges where user's team has the highest score and challenge is COMPLETED
+      const teams = await prisma.challengeTeamMember.findMany({
+        where: { userId },
+        include: {
+          team: {
+            include: {
+              challenge: { select: { id: true, status: true } },
+            },
+          },
+        },
+      });
+      let wins = 0;
+      for (const membership of teams) {
+        if (membership.team.challenge.status !== 'COMPLETED') continue;
+        const topTeam = await prisma.challengeTeam.findFirst({
+          where: { challengeId: membership.team.challenge.id },
+          orderBy: { score: 'desc' },
+          select: { id: true },
+        });
+        if (topTeam?.id === membership.teamId) wins++;
+      }
+      return wins;
+    },
+  },
 ];
 
 /** Achievement map for quick lookup */

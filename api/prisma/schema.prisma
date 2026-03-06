@@ -160,6 +160,39 @@ model User {
   schedulingPollVotes      SchedulingPollVote[]    @relation("PollVoter")
   schedulingPollComments   SchedulingPollComment[] @relation("PollCommenter")
 
+  // Referral system
+  inviteCodesCreated       InviteCode[]            @relation("InviteCodesCreated")
+  referralsMade            Referral[]              @relation("ReferralsMade")
+  referredBy               Referral?               @relation("ReferredBy")
+
+  // Impact Stories
+  impactStoriesCreated     ImpactStory[]           @relation("ImpactStoryCreator")
+
+  // Volunteer Spotlight
+  spotlights               VolunteerSpotlight[]    @relation("SpotlightUser")
+  spotlightNominations     VolunteerSpotlight[]    @relation("SpotlightNominator")
+  spotlightApprovals       VolunteerSpotlight[]    @relation("SpotlightApprover")
+
+  // Team Challenges
+  challengesCreated        Challenge[]             @relation("ChallengesCreated")
+  challengeTeamsCaptained  ChallengeTeam[]         @relation("ChallengeTeamsCaptained")
+  challengeParticipations  ChallengeTeamMember[]   @relation("ChallengeParticipations")
+
+  // Ticketed Events
+  ticketedEventsCreated    TicketedEvent[]          @relation("EventCreator")
+  ticketsHeld              Ticket[]                 @relation("TicketHolder")
+  checkInsMade             CheckIn[]                @relation("CheckInUser")
+
+  // Social Calendar
+  calendarLayers           CalendarLayer[]          @relation("CalendarLayerOwner")
+  calendarItems            CalendarItem[]           @relation("CalendarItemOwner")
+  calendarFeeds            CalendarFeed[]           @relation("CalendarFeedOwner")
+  sharedCalendarViewsOwned SharedCalendarView[]     @relation("SharedViewOwner")
+  sharedCalendarMemberships SharedCalendarMember[]  @relation("SharedViewMember")
+  sharedViewComments       SharedViewComment[]      @relation("SharedViewCommentUser")
+  sharedViewReactions      SharedViewReaction[]     @relation("SharedViewReactionUser")
+  calendarExportTokens     CalendarExportToken[]    @relation("CalendarExportTokenOwner")
+
   @@map("users")
 }
 
@@ -249,6 +282,8 @@ model Campaign {
   customRecipients       CustomRecipient[]
   calls                  Call[]
   smsCampaigns           SmsCampaign[]          @relation("SmsCampaigns")
+  stories                ImpactStory[]          @relation("CampaignStories")
+  milestones             CampaignMilestone[]    @relation("CampaignMilestones")
 
   @@index([moderationStatus])
   @@index([isUserGenerated])
@@ -898,6 +933,9 @@ model SiteSettings {
   enableSocial           Boolean  @default(false) @map("enable_social")
   enableMeet             Boolean  @default(false) @map("enable_meet")
   enableMeetingPlanner   Boolean  @default(false) @map("enable_meeting_planner")
+  enableTicketedEvents   Boolean  @default(false) @map("enable_ticketed_events")
+  enableSocialCalendar   Boolean  @default(false) @map("enable_social_calendar")
+  requireEventApproval   Boolean  @default(true)  @map("require_event_approval")
   autoSyncPeopleToMap    Boolean  @default(false) @map("auto_sync_people_to_map")
 
   // SMS connection config (overrides env vars when non-empty)
@@ -1465,6 +1503,12 @@ enum NotificationType {
   achievement
   system
   group_call
+  impact_story
+  referral_completed
+  challenge_update
+  shared_view_invite
+  shared_view_accepted
+  calendar_event_invite
 }
 
 // ============================================================================
@@ -2356,6 +2400,7 @@ model PrivacySettings {
   hidePublicFinishes       Boolean?  @default(false) @map("hide_public_finishes")
   allowFriendRequests      Boolean?  @default(true) @map("allow_friend_requests")
   closeFriendsOnlyWatching Boolean?  @default(false) @map("close_friends_only_watching")
+  showOnLeaderboard        Boolean?  @default(true) @map("show_on_leaderboard")
   createdAt                DateTime  @default(now()) @map("created_at")
   updatedAt                DateTime? @map("updated_at")
 
@@ -3414,6 +3459,7 @@ model Order {
   product                   Product?        @relation(fields: [productId], references: [id])
   donationPageId            String?         @map("donation_page_id")
   donationPage              DonationPage?   @relation("DonationPageOrders", fields: [donationPageId], references: [id], onDelete: SetNull)
+  tickets                   Ticket[]        @relation("TicketOrder")
 
   @@index([userId], map: "idx_orders_user")
   @@index([productId], map: "idx_orders_product")
@@ -4298,8 +4344,9 @@ model Meeting {
   endTime         DateTime? @map("end_time")
 
   // Reverse relations (one-to-one)
-  shift           Shift?       @relation("ShiftMeeting")
-  group           SocialGroup? @relation("GroupMeeting")
+  shift           Shift?         @relation("ShiftMeeting")
+  group           SocialGroup?   @relation("GroupMeeting")
+  ticketedEvent   TicketedEvent? @relation("EventMeeting")
 
   @@map("meetings")
 }
@@ -4402,4 +4449,647 @@ model SchedulingPollComment {
 
   @@index([pollId])
   @@map("scheduling_poll_comments")
+}
+
+// ============================================================================
+// SOCIAL: INVITE / REFERRAL SYSTEM
+// ============================================================================
+
+model InviteCode {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  createdByUserId String    @map("created_by_user_id")
+  maxUses         Int       @default(0) @map("max_uses") // 0 = unlimited
+  usedCount       Int       @default(0) @map("used_count")
+  expiresAt       DateTime? @map("expires_at")
+  isActive        Boolean   @default(true) @map("is_active")
+  note            String?
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  // Relations
+  createdBy       User      @relation("InviteCodesCreated", fields: [createdByUserId], references: [id])
+  referrals       Referral[] @relation("InviteCodeReferrals")
+
+  @@index([code], map: "idx_invite_codes_code")
+  @@index([createdByUserId], map: "idx_invite_codes_created_by")
+  @@map("invite_codes")
+}
+
+model Referral {
+  id              Int       @id @default(autoincrement())
+  referrerId      String    @map("referrer_id")
+  referredUserId  String    @unique @map("referred_user_id")
+  inviteCodeId    String?   @map("invite_code_id")
+  referralSource  String?   @map("referral_source")
+  completedAt     DateTime  @default(now()) @map("completed_at")
+
+  // Relations
+  referrer        User      @relation("ReferralsMade", fields: [referrerId], references: [id])
+  referredUser    User      @relation("ReferredBy", fields: [referredUserId], references: [id])
+  inviteCode      InviteCode? @relation("InviteCodeReferrals", fields: [inviteCodeId], references: [id])
+
+  @@index([referrerId], map: "idx_referrals_referrer")
+  @@map("referrals")
+}
+
+// ============================================================================
+// SOCIAL: IMPACT STORIES / CAMPAIGN VICTORIES
+// ============================================================================
+
+enum ImpactStoryType {
+  MILESTONE
+  VICTORY
+  RESPONSE
+  CUSTOM
+}
+
+enum ImpactStoryStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model ImpactStory {
+  id              String           @id @default(cuid())
+  campaignId      String           @map("campaign_id")
+  type            ImpactStoryType
+  status          ImpactStoryStatus @default(DRAFT)
+  title           String
+  body            String           @db.Text
+  coverImageUrl   String?          @map("cover_image_url")
+  milestoneValue  Int?             @map("milestone_value")
+  milestoneMetric String?          @map("milestone_metric")
+  createdByUserId String?          @map("created_by_user_id")
+  publishedAt     DateTime?        @map("published_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  // Relations
+  campaign        Campaign         @relation("CampaignStories", fields: [campaignId], references: [id])
+  createdBy       User?            @relation("ImpactStoryCreator", fields: [createdByUserId], references: [id])
+
+  @@index([campaignId], map: "idx_impact_stories_campaign")
+  @@index([status], map: "idx_impact_stories_status")
+  @@index([type], map: "idx_impact_stories_type")
+  @@map("impact_stories")
+}
+
+model CampaignMilestone {
+  id             Int      @id @default(autoincrement())
+  campaignId     String   @map("campaign_id")
+  metric         String   // "emails_sent", "verified_responses"
+  threshold      Int
+  reachedAt      DateTime @default(now()) @map("reached_at")
+  storyGenerated Boolean  @default(false) @map("story_generated")
+
+  // Relations
+  campaign       Campaign @relation("CampaignMilestones", fields: [campaignId], references: [id])
+
+  @@unique([campaignId, metric, threshold])
+  @@map("campaign_milestones")
+}
+
+// ============================================================================
+// SOCIAL: VOLUNTEER SPOTLIGHT / WALL OF FAME
+// ============================================================================
+
+enum SpotlightStatus {
+  NOMINATED
+  APPROVED
+  FEATURED
+  ARCHIVED
+}
+
+model VolunteerSpotlight {
+  id                String          @id @default(cuid())
+  userId            String          @map("user_id")
+  status            SpotlightStatus @default(NOMINATED)
+  headline          String?
+  story             String?         @db.Text
+  featuredMonth     String?         @map("featured_month") // "2026-03"
+  nominatedByUserId String?         @map("nominated_by_user_id")
+  approvedByUserId  String?         @map("approved_by_user_id")
+  approvedAt        DateTime?       @map("approved_at")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  // Relations
+  user              User            @relation("SpotlightUser", fields: [userId], references: [id])
+  nominatedBy       User?           @relation("SpotlightNominator", fields: [nominatedByUserId], references: [id])
+  approvedBy        User?           @relation("SpotlightApprover", fields: [approvedByUserId], references: [id])
+
+  @@index([userId], map: "idx_volunteer_spotlights_user")
+  @@index([status], map: "idx_volunteer_spotlights_status")
+  @@index([featuredMonth], map: "idx_volunteer_spotlights_month")
+  @@map("volunteer_spotlights")
+}
+
+// ============================================================================
+// SOCIAL: TEAM CHALLENGES
+// ============================================================================
+
+enum ChallengeStatus {
+  DRAFT
+  UPCOMING
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum ChallengeMetric {
+  DOORS_KNOCKED
+  EMAILS_SENT
+  SHIFTS_ATTENDED
+  RESPONSES_SUBMITTED
+  REFERRALS_MADE
+}
+
+model Challenge {
+  id              String          @id @default(cuid())
+  title           String
+  description     String?         @db.Text
+  metric          ChallengeMetric
+  status          ChallengeStatus @default(DRAFT)
+  startsAt        DateTime        @map("starts_at")
+  endsAt          DateTime        @map("ends_at")
+  minTeamSize     Int             @default(2) @map("min_team_size")
+  maxTeamSize     Int             @default(10) @map("max_team_size")
+  maxTeams        Int?            @map("max_teams") // null = unlimited
+  createdByUserId String          @map("created_by_user_id")
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  // Relations
+  createdBy       User            @relation("ChallengesCreated", fields: [createdByUserId], references: [id])
+  teams           ChallengeTeam[] @relation("ChallengeTeams")
+
+  @@index([status], map: "idx_challenges_status")
+  @@index([startsAt], map: "idx_challenges_starts_at")
+  @@map("challenges")
+}
+
+model ChallengeTeam {
+  id              String              @id @default(cuid())
+  challengeId     String              @map("challenge_id")
+  name            String
+  captainUserId   String              @map("captain_user_id")
+  score           Int                 @default(0)
+  lastScoredAt    DateTime?           @map("last_scored_at")
+  createdAt       DateTime            @default(now()) @map("created_at")
+
+  // Relations
+  challenge       Challenge           @relation("ChallengeTeams", fields: [challengeId], references: [id])
+  captain         User                @relation("ChallengeTeamsCaptained", fields: [captainUserId], references: [id])
+  members         ChallengeTeamMember[] @relation("ChallengeTeamMembers")
+
+  @@unique([challengeId, name])
+  @@index([challengeId], map: "idx_challenge_teams_challenge")
+  @@index([score], map: "idx_challenge_teams_score")
+  @@map("challenge_teams")
+}
+
+model ChallengeTeamMember {
+  id              Int             @id @default(autoincrement())
+  teamId          String          @map("team_id")
+  userId          String          @map("user_id")
+  score           Int             @default(0)
+  joinedAt        DateTime        @default(now()) @map("joined_at")
+
+  // Relations
+  team            ChallengeTeam   @relation("ChallengeTeamMembers", fields: [teamId], references: [id], onDelete: Cascade)
+  user            User            @relation("ChallengeParticipations", fields: [userId], references: [id])
+
+  @@unique([teamId, userId])
+  @@index([userId], map: "idx_challenge_team_members_user")
+  @@map("challenge_team_members")
+}
+
+// ============================================================================
+// TICKETED EVENTS
+// ============================================================================
+
+enum TicketedEventStatus {
+  DRAFT
+  PENDING_APPROVAL
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum TicketedEventVisibility {
+  PUBLIC
+  UNLISTED
+  PRIVATE
+}
+
+enum TicketTierType {
+  PAID
+  FREE
+  DONATION
+}
+
+enum TicketStatus {
+  VALID
+  CHECKED_IN
+  CANCELLED
+  REFUNDED
+}
+
+enum EventFormat {
+  IN_PERSON
+  ONLINE
+  HYBRID
+}
+
+model TicketedEvent {
+  id                String                  @id @default(cuid())
+  slug              String                  @unique
+  title             String
+  description       String?                 @db.Text
+  richDescription   String?                 @db.Text @map("rich_description")
+
+  // Schedule
+  date              DateTime                @db.Date
+  startTime         String                  @map("start_time")
+  endTime           String                  @map("end_time")
+  doorsOpenTime     String?                 @map("doors_open_time")
+
+  // Venue
+  venueName         String?                 @map("venue_name")
+  venueAddress      String?                 @map("venue_address")
+  latitude          Decimal?                @db.Decimal(10, 7)
+  longitude         Decimal?                @db.Decimal(10, 7)
+
+  // Status
+  status            TicketedEventStatus     @default(DRAFT)
+  visibility        TicketedEventVisibility  @default(PUBLIC)
+  inviteCode        String?                 @unique @map("invite_code")
+
+  // Media
+  coverImageUrl     String?                 @map("cover_image_url")
+
+  // Capacity
+  maxAttendees      Int?                    @map("max_attendees")
+  currentAttendees  Int                     @default(0) @map("current_attendees")
+
+  // Gancio sync
+  gancioEventId     Int?                    @map("gancio_event_id")
+
+  // Format & Meeting
+  eventFormat       EventFormat             @default(IN_PERSON) @map("event_format")
+  meetingId         String?                 @unique @map("meeting_id")
+
+  // Creator
+  createdByUserId   String                  @map("created_by_user_id")
+  organizerName     String?                 @map("organizer_name")
+  organizerEmail    String?                 @map("organizer_email")
+
+  createdAt         DateTime                @default(now()) @map("created_at")
+  updatedAt         DateTime                @updatedAt @map("updated_at")
+
+  // Relations
+  createdBy         User                    @relation("EventCreator", fields: [createdByUserId], references: [id])
+  meeting           Meeting?                @relation("EventMeeting", fields: [meetingId], references: [id], onDelete: SetNull)
+  ticketTiers       TicketTier[]            @relation("EventTiers")
+  tickets           Ticket[]                @relation("EventTickets")
+  checkIns          CheckIn[]               @relation("EventCheckIns")
+
+  @@index([status], map: "idx_ticketed_events_status")
+  @@index([date], map: "idx_ticketed_events_date")
+  @@index([visibility], map: "idx_ticketed_events_visibility")
+  @@index([createdByUserId], map: "idx_ticketed_events_creator")
+  @@map("ticketed_events")
+}
+
+model TicketTier {
+  id              String          @id @default(cuid())
+  eventId         String          @map("event_id")
+  name            String
+  description     String?
+  tierType        TicketTierType  @map("tier_type")
+  priceCAD        Int             @default(0) @map("price_cad")   // In cents
+  minDonationCAD  Int?            @map("min_donation_cad")        // In cents
+  maxQuantity     Int?            @map("max_quantity")
+  soldCount       Int             @default(0) @map("sold_count")
+  maxPerOrder     Int             @default(10) @map("max_per_order")
+  salesStartAt    DateTime?       @map("sales_start_at")
+  salesEndAt      DateTime?       @map("sales_end_at")
+  sortOrder       Int             @default(0) @map("sort_order")
+  isActive        Boolean         @default(true) @map("is_active")
+
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  // Relations
+  event           TicketedEvent   @relation("EventTiers", fields: [eventId], references: [id], onDelete: Cascade)
+  tickets         Ticket[]        @relation("TierTickets")
+
+  @@index([eventId], map: "idx_ticket_tiers_event")
+  @@map("ticket_tiers")
+}
+
+model Ticket {
+  id                String        @id @default(cuid())
+  ticketCode        String        @unique @map("ticket_code")
+  tokenHash         String        @unique @map("token_hash")
+  eventId           String        @map("event_id")
+  tierId            String        @map("tier_id")
+  orderId           String?       @map("order_id")
+  holderEmail       String        @map("holder_email")
+  holderName        String?       @map("holder_name")
+  userId            String?       @map("user_id")
+  status            TicketStatus  @default(VALID)
+  checkedInAt       DateTime?     @map("checked_in_at")
+  checkedInByUserId String?       @map("checked_in_by_user_id")
+  issuedAt          DateTime      @default(now()) @map("issued_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  // Relations
+  event             TicketedEvent @relation("EventTickets", fields: [eventId], references: [id])
+  tier              TicketTier    @relation("TierTickets", fields: [tierId], references: [id])
+  order             Order?        @relation("TicketOrder", fields: [orderId], references: [id])
+  holder            User?         @relation("TicketHolder", fields: [userId], references: [id])
+  checkIns          CheckIn[]     @relation("TicketCheckIns")
+
+  @@index([eventId], map: "idx_tickets_event")
+  @@index([tierId], map: "idx_tickets_tier")
+  @@index([orderId], map: "idx_tickets_order")
+  @@index([holderEmail], map: "idx_tickets_holder_email")
+  @@index([status], map: "idx_tickets_status")
+  @@map("tickets")
+}
+
+model CheckIn {
+  id                String        @id @default(cuid())
+  ticketId          String        @map("ticket_id")
+  eventId           String        @map("event_id")
+  checkedInByUserId String?       @map("checked_in_by_user_id")
+  method            String        // "QR" | "MANUAL" | "CODE"
+  checkedInAt       DateTime      @default(now()) @map("checked_in_at")
+  notes             String?
+
+  // Relations
+  ticket            Ticket        @relation("TicketCheckIns", fields: [ticketId], references: [id])
+  event             TicketedEvent @relation("EventCheckIns", fields: [eventId], references: [id])
+  checkedInBy       User?         @relation("CheckInUser", fields: [checkedInByUserId], references: [id])
+
+  @@index([eventId], map: "idx_checkins_event")
+  @@index([ticketId], map: "idx_checkins_ticket")
+  @@map("check_ins")
+}
+
+// ============================================================================
+// SOCIAL CALENDAR
+// ============================================================================
+
+enum CalendarLayerType {
+  SYSTEM
+  USER
+  EXTERNAL
+}
+
+enum CalendarSystemType {
+  SHIFTS
+  TICKETS
+  POLLS
+  PUBLIC_EVENTS
+}
+
+enum CalendarVisibility {
+  PRIVATE
+  FRIENDS
+  PUBLIC
+}
+
+enum CalendarItemType {
+  EVENT
+  TIME_BLOCK
+  REMINDER
+}
+
+enum CalendarBusyStatus {
+  BUSY
+  TENTATIVE
+  FREE
+}
+
+enum CalendarShowDetailsTo {
+  NOBODY
+  FRIENDS
+  EVERYONE
+}
+
+enum CalendarItemSource {
+  MANUAL
+  ICS_FEED
+}
+
+enum CalendarRecurrenceFrequency {
+  DAILY
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+}
+
+enum CalendarFeedStatus {
+  OK
+  ERROR
+  PENDING
+}
+
+enum CalendarFeedInterval {
+  FIFTEEN_MIN
+  HOURLY
+  SIX_HOUR
+  DAILY
+}
+
+enum SharedViewType {
+  MANUAL
+  ROLE_BASED
+}
+
+enum SharedViewScope {
+  MEMBERS
+  PUBLIC
+}
+
+enum SharedViewMemberStatus {
+  INVITED
+  ACCEPTED
+  DECLINED
+}
+
+model CalendarLayer {
+  id          String             @id @default(cuid())
+  userId      String             @map("user_id")
+  name        String
+  layerType   CalendarLayerType  @map("layer_type")
+  systemType  CalendarSystemType? @map("system_type")
+  color       String             @default("#1890ff")
+  visibility  CalendarVisibility @default(PRIVATE)
+  isEnabled   Boolean            @default(true) @map("is_enabled")
+  sortOrder   Int                @default(0) @map("sort_order")
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+
+  // Relations
+  user        User               @relation("CalendarLayerOwner", fields: [userId], references: [id], onDelete: Cascade)
+  items       CalendarItem[]     @relation("CalendarLayerItems")
+  feed        CalendarFeed?      @relation("CalendarFeedLayer")
+
+  @@unique([userId, systemType], map: "idx_calendar_layers_user_system")
+  @@index([userId], map: "idx_calendar_layers_user")
+  @@map("calendar_layers")
+}
+
+model CalendarItem {
+  id              String                      @id @default(cuid())
+  userId          String                      @map("user_id")
+  layerId         String                      @map("layer_id")
+  title           String
+  description     String?                     @db.Text
+  date            DateTime                    @db.Date
+  startTime       String                      @map("start_time")  // HH:MM
+  endTime         String                      @map("end_time")    // HH:MM
+  isAllDay        Boolean                     @default(false) @map("is_all_day")
+  itemType        CalendarItemType            @default(EVENT) @map("item_type")
+  location        String?
+  color           String?
+  visibility      CalendarVisibility?         // null = inherit from layer
+  busyStatus      CalendarBusyStatus          @default(BUSY) @map("busy_status")
+  showDetailsTo   CalendarShowDetailsTo       @default(FRIENDS) @map("show_details_to")
+
+  // Recurrence
+  recurrenceRule  Json?                       @map("recurrence_rule")
+  recurrenceEnd   DateTime?                   @map("recurrence_end")
+  seriesId        String?                     @map("series_id")
+  isException     Boolean                     @default(false) @map("is_exception")
+
+  // Source tracking
+  sourceType      CalendarItemSource          @default(MANUAL) @map("source_type")
+  sourceId        String?                     @map("source_id")
+
+  createdAt       DateTime                    @default(now()) @map("created_at")
+  updatedAt       DateTime                    @updatedAt @map("updated_at")
+
+  // Relations
+  user            User                        @relation("CalendarItemOwner", fields: [userId], references: [id], onDelete: Cascade)
+  layer           CalendarLayer               @relation("CalendarLayerItems", fields: [layerId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date], map: "idx_calendar_items_user_date")
+  @@index([layerId, date], map: "idx_calendar_items_layer_date")
+  @@index([seriesId], map: "idx_calendar_items_series")
+  @@index([sourceType, sourceId], map: "idx_calendar_items_source")
+  @@map("calendar_items")
+}
+
+model CalendarFeed {
+  id              String              @id @default(cuid())
+  userId          String              @map("user_id")
+  name            String
+  url             String
+  layerId         String              @unique @map("layer_id")
+  refreshInterval CalendarFeedInterval @default(HOURLY) @map("refresh_interval")
+  lastFetchedAt   DateTime?           @map("last_fetched_at")
+  lastStatus      CalendarFeedStatus  @default(PENDING) @map("last_status")
+  lastError       String?             @map("last_error")
+  itemCount       Int                 @default(0) @map("item_count")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+
+  // Relations
+  user            User                @relation("CalendarFeedOwner", fields: [userId], references: [id], onDelete: Cascade)
+  layer           CalendarLayer       @relation("CalendarFeedLayer", fields: [layerId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_calendar_feeds_user")
+  @@map("calendar_feeds")
+}
+
+model SharedCalendarView {
+  id                 String           @id @default(cuid())
+  name               String
+  description        String?          @db.Text
+  ownerId            String           @map("owner_id")
+  viewType           SharedViewType   @default(MANUAL) @map("view_type")
+  autoIncludeRoles   Json?            @map("auto_include_roles")
+  includedLayerTypes Json             @default("[]") @map("included_layer_types")
+  shareScope         SharedViewScope  @default(MEMBERS) @map("share_scope")
+  shareToken         String?          @unique @map("share_token")
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+
+  // Relations
+  owner              User                   @relation("SharedViewOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members            SharedCalendarMember[] @relation("SharedViewMembers")
+  comments           SharedViewComment[]    @relation("SharedViewComments")
+  reactions          SharedViewReaction[]   @relation("SharedViewReactions")
+
+  @@index([ownerId], map: "idx_shared_views_owner")
+  @@map("shared_calendar_views")
+}
+
+model SharedCalendarMember {
+  id       String                  @id @default(cuid())
+  viewId   String                  @map("view_id")
+  userId   String                  @map("user_id")
+  status   SharedViewMemberStatus  @default(INVITED)
+  color    String                  @default("#1890ff")
+  joinedAt DateTime?               @map("joined_at")
+
+  // Relations
+  view     SharedCalendarView      @relation("SharedViewMembers", fields: [viewId], references: [id], onDelete: Cascade)
+  user     User                    @relation("SharedViewMember", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([viewId, userId], map: "idx_shared_members_view_user")
+  @@index([userId], map: "idx_shared_members_user")
+  @@map("shared_calendar_members")
+}
+
+model SharedViewComment {
+  id        String             @id @default(cuid())
+  viewId    String             @map("view_id")
+  userId    String             @map("user_id")
+  itemDate  String             @map("item_date")  // YYYY-MM-DD
+  itemId    String?            @map("item_id")     // specific item reference
+  content   String             @db.Text
+  createdAt DateTime           @default(now()) @map("created_at")
+
+  // Relations
+  view      SharedCalendarView @relation("SharedViewComments", fields: [viewId], references: [id], onDelete: Cascade)
+  user      User               @relation("SharedViewCommentUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([viewId, itemDate], map: "idx_shared_comments_view_date")
+  @@map("shared_view_comments")
+}
+
+model SharedViewReaction {
+  id        String             @id @default(cuid())
+  viewId    String             @map("view_id")
+  userId    String             @map("user_id")
+  itemId    String             @map("item_id")
+  emoji     String
+  createdAt DateTime           @default(now()) @map("created_at")
+
+  // Relations
+  view      SharedCalendarView @relation("SharedViewReactions", fields: [viewId], references: [id], onDelete: Cascade)
+  user      User               @relation("SharedViewReactionUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([viewId, userId, itemId, emoji], map: "idx_shared_reactions_unique")
+  @@map("shared_view_reactions")
+}
+
+model CalendarExportToken {
+  id              String   @id @default(cuid())
+  userId          String   @map("user_id")
+  token           String   @unique
+  includePersonal Boolean  @default(false) @map("include_personal")
+  includeLayers   Json?    @map("include_layers")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  // Relations
+  user            User     @relation("CalendarExportTokenOwner", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "idx_calendar_export_tokens_user")
+  @@map("calendar_export_tokens")
 }

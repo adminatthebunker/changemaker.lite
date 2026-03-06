@@ -45,6 +45,7 @@ import { usePostalCode } from '@/hooks/usePostalCode';
 import RelatedContent from '@/components/public/RelatedContent';
 import { VideoPlayer } from '@/components/media/VideoPlayer';
 import FriendsCampaignBadge from '@/components/social/FriendsCampaignBadge';
+import CampaignCelebration from '@/components/social/CampaignCelebration';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -282,6 +283,9 @@ export default function CampaignPage() {
         {/* Friends who participated */}
         {campaign?.id && <FriendsCampaignBadge campaignId={campaign.id} />}
       </div>
+
+      {/* Campaign Milestones / Impact Stories */}
+      {campaign?.id && <CampaignCelebration campaignId={campaign.id} />}
 
       {/* Cover Video */}
       {campaign.coverVideoId && siteSettings?.enableMediaFeatures !== false && (

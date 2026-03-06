@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, Form, Input, Button, Alert, Typography, Segmented, Modal, App } from 'antd';
-import { MailOutlined, LockOutlined, UserOutlined, CheckCircleOutlined } from '@ant-design/icons';
+import { MailOutlined, LockOutlined, UserOutlined, CheckCircleOutlined, GiftOutlined } from '@ant-design/icons';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import { isAdmin } from '@/utils/roles';
@@ -31,7 +31,16 @@ export default function LoginPage() {
   const [resendLoading, setResendLoading] = useState(false);
 
   const redirectTo = searchParams.get('redirect');
+  const refCode = searchParams.get('ref') || '';
   const showRegister = settings?.enablePublicRegistration !== false;
+
+  // Auto-switch to register mode when ref code is present
+  useEffect(() => {
+    if (refCode && showRegister) {
+      setMode('register');
+      registerForm.setFieldValue('inviteCode', refCode);
+    }
+  }, [refCode, showRegister]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (isAuthenticated && user) {
@@ -62,9 +71,9 @@ export default function LoginPage() {
     }
   };
 
-  const handleRegister = async (values: { name: string; email: string; password: string }) => {
+  const handleRegister = async (values: { name: string; email: string; password: string; inviteCode?: string }) => {
     try {
-      const result = await register(values.name, values.email, values.password);
+      const result = await register(values.name, values.email, values.password, values.inviteCode);
       if (result?.requiresVerification) {
         // Don't navigate — show the verification message
         return;
@@ -262,6 +271,13 @@ export default function LoginPage() {
               ]}
             >
               <Input.Password prefix={<LockOutlined />} placeholder="Password (12+ chars)" />
+            </Form.Item>
+
+            <Form.Item
+              name="inviteCode"
+              extra="Have an invite code? Enter it here"
+            >
+              <Input prefix={<GiftOutlined />} placeholder="Invite Code (optional)" />
             </Form.Item>
 
             <Form.Item

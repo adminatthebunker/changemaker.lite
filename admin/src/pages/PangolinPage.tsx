@@ -2,15 +2,18 @@ import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
   Card, Button, Form, Input, Space, Table, Tag, Typography, Spin, Alert, Descriptions, App,
-  Drawer, Checkbox, Select, Popconfirm, Grid,
+  Drawer, Checkbox, Select, Popconfirm, Grid, Steps, Tooltip, Collapse,
 } from 'antd';
 import {
   CloudServerOutlined, SyncOutlined, CheckCircleOutlined, CloseCircleOutlined,
-  RocketOutlined, CopyOutlined, EyeOutlined, EyeInvisibleOutlined,
+  RocketOutlined, ExclamationCircleOutlined, ReloadOutlined, PoweroffOutlined,
 } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import type { AppOutletContext } from '@/components/AppLayout';
-import type { PangolinStatus, PangolinConfig, PangolinResource, PangolinNewtStatus, PangolinSite, PangolinExitNode } from '@/types/api';
+import type {
+  PangolinStatus, PangolinConfig, PangolinResource, PangolinNewtStatus, PangolinExitNode,
+  ResourceStatusResponse, ResourceStatusItem, SyncResult,
+} from '@/types/api';
 
 const { Text, Paragraph } = Typography;
 
@@ -29,42 +32,29 @@ const sanitizeText = (text: string | undefined): string => {
   });
 };
 
-// Helper to calculate next available subnet from existing sites
-const suggestNextSubnet = (sites: PangolinSite[]): string => {
-  if (!sites || sites.length === 0) {
-    return '100.90.128.0/24'; // Default first subnet
-  }
-
-  // Extract subnet or address field from existing sites (e.g., "100.90.128.2/24")
-  const subnets = sites
-    .map(s => s.address || s.subnet)
-    .filter(Boolean)
-    .sort();
-
-  if (subnets.length === 0) {
-    return '100.90.128.0/24';
-  }
-
-  // Parse the last subnet to get the network octet
-  const lastSubnet = subnets[subnets.length - 1];
-  if (!lastSubnet) {
-    return '100.90.128.3/24';
-  }
-
-  const match = lastSubnet.match(/^100\.90\.128\.(\d+)\/24$/);
-
-  if (match && match[1]) {
-    const lastOctet = parseInt(match[1], 10);
-    const nextOctet = lastOctet + 1;
-
-    if (nextOctet <= 255) {
-      return `100.90.128.${nextOctet}/24`;
-    }
-  }
-
-  // Fallback if parsing fails
-  return '100.90.128.3/24';
-};
+interface SetupResult {
+  success: boolean;
+  site?: { siteId: string; name: string };
+  newt?: {
+    newtId: string | null;
+    credentialsAutoWritten: boolean;
+    containerRestarted: boolean;
+  };
+  resources?: {
+    created: number;
+    total: number;
+    items: Array<{ subdomain: string; name: string; resourceId: string; targetCreated: boolean }>;
+    errors: string[];
+    warnings: string[];
+  };
+  envUpdate?: {
+    success: boolean;
+    updated: string[];
+    added: string[];
+    error?: string;
+  };
+  manualInstructions?: string[];
+}
 
 export default function PangolinPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
@@ -76,26 +66,30 @@ export default function PangolinPage() {
   const [config, setConfig] = useState<PangolinConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
-  const [setupResult, setSetupResult] = useState<Record<string, unknown> | null>(null);
+  const [setupResult, setSetupResult] = useState<SetupResult | null>(null);
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
   const [editingResource, setEditingResource] = useState<PangolinResource | null>(null);
   const [editForm] = Form.useForm();
   const [newtStatus, setNewtStatus] = useState<PangolinNewtStatus | null>(null);
   const [newtLoading, setNewtLoading] = useState(false);
   const [restartLoading, setRestartLoading] = useState(false);
-  const [suggestedSubnet, setSuggestedSubnet] = useState<string>('100.90.128.3/24');
   const [setupForm] = Form.useForm();
   const [exitNodes, setExitNodes] = useState<PangolinExitNode[]>([]);
   const [exitNodesLoading, setExitNodesLoading] = useState(false);
-  const [showCredentials, setShowCredentials] = useState(false);
+  const [setupStep, setSetupStep] = useState(-1); // -1 = not started
   const [resourceDefinitions, setResourceDefinitions] = useState<Array<{
     name: string;
     subdomain: string;
     fullDomain: string;
     port: number;
     container: string;
+    target_ip: string;
+    target_port: number;
     required: boolean;
   }>>([]);
+  const [resourceStatus, setResourceStatus] = useState<ResourceStatusResponse | null>(null);
+  const [statusLoading, setStatusLoading] = useState(false);
+  const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
 
   useEffect(() => {
     setPageHeader({ title: 'Tunnel Management' });
@@ -108,19 +102,11 @@ export default function PangolinPage() {
       const [statusRes, configRes, resourceDefsRes] = await Promise.all([
         api.get<PangolinStatus>('/pangolin/status'),
         api.get<PangolinConfig>('/pangolin/config'),
-        api.get<{ domain: string; resources: Array<{ name: string; subdomain: string; fullDomain: string; port: number; container: string; required: boolean }> }>('/pangolin/resource-definitions'),
+        api.get<{ domain: string; resources: Array<{ name: string; subdomain: string; fullDomain: string; port: number; container: string; target_ip: string; target_port: number; required: boolean }> }>('/pangolin/resource-definitions'),
       ]);
       setStatus(statusRes.data);
       setConfig(configRes.data);
       setResourceDefinitions(resourceDefsRes.data.resources);
-
-      if (statusRes.data.configured) {
-        try {
-          await api.get<{ resources: PangolinResource[] }>('/pangolin/resources');
-        } catch {
-          // Resources may not load if site isn't set up
-        }
-      }
     } catch {
       message.error('Failed to load Pangolin status');
     } finally {
@@ -131,86 +117,125 @@ export default function PangolinPage() {
   useEffect(() => { fetchData(); }, [fetchData]);
 
   const fetchNewtStatus = useCallback(async () => {
-    if (!status?.newtConfigured) return; // Don't check if not configured
+    if (!status?.newtConfigured) return;
 
     setNewtLoading(true);
     try {
       const res = await api.get<PangolinNewtStatus>('/pangolin/newt-status');
       setNewtStatus(res.data);
     } catch {
-      // Silently fail - status card will show "unknown"
+      // Silently fail
     } finally {
       setNewtLoading(false);
     }
   }, [status?.newtConfigured]);
 
-  // Fetch newt status after main data loads
   useEffect(() => {
     if (status?.newtConfigured) {
       fetchNewtStatus();
     }
   }, [status?.newtConfigured, fetchNewtStatus]);
 
-  // Fetch existing sites and auto-suggest next subnet
-  useEffect(() => {
-    if (status?.configured && !config?.siteId) {
-      api.get<{ sites: PangolinSite[] }>('/pangolin/sites')
-        .then(res => {
-          const suggested = suggestNextSubnet(res.data.sites);
-          setSuggestedSubnet(suggested);
-          setupForm.setFieldsValue({ subnet: suggested });
-        })
-        .catch(() => {
-          // Ignore errors, use default suggestion
-          setupForm.setFieldsValue({ subnet: '100.90.128.3/24' });
-        });
+  // Fetch live resource status (cross-referenced YAML vs Pangolin)
+  const fetchResourceStatus = useCallback(async () => {
+    setStatusLoading(true);
+    try {
+      const res = await api.get<ResourceStatusResponse>('/pangolin/resource-status');
+      setResourceStatus(res.data);
+    } catch {
+      // Silently fail — status card will show loading state
+    } finally {
+      setStatusLoading(false);
     }
-  }, [status?.configured, config?.siteId, setupForm]);
+  }, []);
 
-  // Fetch available exit nodes for site creation
+  useEffect(() => {
+    if (status?.configured && config?.siteId) {
+      fetchResourceStatus();
+    }
+  }, [status?.configured, config?.siteId, fetchResourceStatus]);
+
+  // Fetch exit nodes for site creation
   useEffect(() => {
     if (status?.configured && !config?.siteId) {
       setExitNodesLoading(true);
       api.get<{ exitNodes: PangolinExitNode[] }>('/pangolin/exit-nodes')
         .then(res => {
           setExitNodes(res.data.exitNodes);
-
-          // Auto-select if only one ONLINE exit node available
           const onlineNodes = res.data.exitNodes.filter(n => n.online);
           if (onlineNodes.length === 1 && onlineNodes[0]) {
             setupForm.setFieldsValue({ exitNodeId: onlineNodes[0].exitNodeId });
-          } else if (onlineNodes.length > 1 && onlineNodes.length < res.data.exitNodes.length) {
-            // Some nodes are offline, but others are available
-            message.info('Some exit nodes are offline. Select from available nodes.');
           }
         })
         .catch(() => {
-          // Exit nodes not available - this is OK for self-hosted setups
-          // Don't show error messages, just leave the list empty
+          // Exit nodes not available - OK for self-hosted
         })
         .finally(() => setExitNodesLoading(false));
     }
-  }, [status?.configured, config?.siteId, setupForm, message]);
+  }, [status?.configured, config?.siteId, setupForm]);
 
-  const handleSetup = async (values: { siteName?: string; subnet?: string; exitNodeId?: string }) => {
+  const handleSetup = async (values: { siteName?: string; exitNodeId?: string }) => {
     setActionLoading(true);
+    setSetupStep(0);
     try {
-      const res = await api.post('/pangolin/setup', {
+      const res = await api.post<SetupResult>('/pangolin/setup', {
         siteName: values.siteName,
-        subnet: values.subnet,
         exitNodeId: values.exitNodeId,
+        autoWriteEnv: true,
       });
-      setSetupResult(res.data ?? {});
-      message.success('Setup complete! See credentials below.');
-      fetchData();
+
+      const result = res.data;
+      setSetupResult(result);
+
+      // Animate through steps based on result
+      if (result.site?.siteId) setSetupStep(1);
+      if (result.resources && result.resources.created > 0) setSetupStep(2);
+      if (result.envUpdate?.success) setSetupStep(3);
+      if (result.newt?.containerRestarted) setSetupStep(4);
+
+      if (result.newt?.credentialsAutoWritten) {
+        message.success('Setup complete! Credentials auto-written to .env and Newt restarted.');
+      } else if (result.manualInstructions) {
+        message.warning('Site created but .env auto-write failed. See manual instructions below.');
+      } else {
+        message.success('Setup complete!');
+      }
+
+      // Refresh data after setup
+      setTimeout(() => {
+        fetchData();
+        fetchNewtStatus();
+      }, 3000);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message ?? 'Setup failed';
       message.error(msg);
+      setSetupStep(-1);
     } finally {
       setActionLoading(false);
     }
   };
 
+  const handleSync = async () => {
+    setActionLoading(true);
+    setSyncResult(null);
+    try {
+      const res = await api.post<SyncResult>('/pangolin/sync');
+      const data = res.data;
+      setSyncResult(data);
+      if (data.errors > 0) {
+        message.warning(`Sync complete with ${data.errors} error(s)`);
+      } else {
+        message.success(`Sync complete: ${data.created} created, ${data.targetFixed} targets fixed, ${data.skipped} unchanged`);
+      }
+      // Auto-refresh resource status after sync
+      setTimeout(() => fetchResourceStatus(), 1500);
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message ?? 'Sync failed';
+      message.error(msg);
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   const handleUpdateResource = async (values: Record<string, unknown>) => {
     if (!editingResource) return;
@@ -234,12 +259,8 @@ export default function PangolinPage() {
     setRestartLoading(true);
     try {
       await api.post('/pangolin/newt-restart');
-      message.success('Newt container restarted successfully. Checking status...');
-
-      // Poll status after restart (container takes a few seconds to start)
-      setTimeout(() => {
-        fetchNewtStatus();
-      }, 3000);
+      message.success('Newt container restarted. Checking status...');
+      setTimeout(() => fetchNewtStatus(), 3000);
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message || 'Failed to restart container';
       message.error(msg);
@@ -254,7 +275,6 @@ export default function PangolinPage() {
 
   const isConfigured = status?.configured;
   const isHealthy = status?.healthy;
-
   const drawerWidth = isMobile ? 0 : 600;
 
   return (
@@ -297,352 +317,101 @@ export default function PangolinPage() {
         </Descriptions>
       </Card>
 
-      {/* Setup Wizard — shown when not configured or no site */}
-      {(!isConfigured || !config?.siteId) && (
-        <Card title={<><RocketOutlined /> Setup Instructions</>}>
-          {!isConfigured ? (
-            <Alert
-              type="info"
-              showIcon
-              message="Step 1: Configure Pangolin Credentials"
-              description={
-                <div>
-                  <Paragraph>Add the following variables to your <Text code>.env</Text> file:</Paragraph>
-                  <pre style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6, fontSize: 12 }}>
-                    PANGOLIN_API_URL=https://api.bnkserve.org/v1{'\n'}
-                    PANGOLIN_API_KEY=your_api_key_here{'\n'}
-                    PANGOLIN_ORG_ID=your_org_id
-                  </pre>
-                  <Paragraph>Then restart the API container:</Paragraph>
-                  <pre style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6, fontSize: 12 }}>
-                    docker compose restart api
-                  </pre>
-                </div>
-              }
-              style={{ marginBottom: 16 }}
-            />
-          ) : (
-            <>
-              <Alert
-                type="info"
-                showIcon
-                message="Manual Setup Instructions"
-                description={
-                  <div>
-                    <Paragraph><strong>Follow these steps to set up your Pangolin tunnel:</strong></Paragraph>
-
-                    <Paragraph strong style={{ marginTop: 16 }}>Step 1: Create a Site in Pangolin</Paragraph>
-                    <ol style={{ marginLeft: 20 }}>
-                      <li>Log in to your Pangolin dashboard at <Text code>{config?.pangolinApiUrl?.replace('/v1', '') || 'https://api.bnkserve.org'}</Text></li>
-                      <li>Navigate to <strong>Sites</strong> → <strong>Create New Site</strong></li>
-                      <li>Choose site type: <strong>Newt</strong></li>
-                      <li>Enter a site name (e.g., <Text code>changemaker-{config?.domain || 'cmlite.org'}</Text>)</li>
-                      <li>Choose a subnet (suggested: <Text code>{suggestedSubnet}</Text>)</li>
-                      <li>Select an exit node (if using multi-node setup)</li>
-                      <li>Click <strong>Create Site</strong></li>
-                      <li>Copy the generated <strong>Newt ID</strong> and <strong>Newt Secret</strong> credentials</li>
-                    </ol>
-
-                    <Paragraph strong style={{ marginTop: 16 }}>Step 2: Update Your .env File</Paragraph>
-                    <Paragraph>Add these variables to your <Text code>.env</Text> file with the credentials from Step 1:</Paragraph>
-                    <pre style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6, fontSize: 12 }}>
-                      PANGOLIN_SITE_ID=your_site_id_here{'\n'}
-                      PANGOLIN_NEWT_ID=your_newt_id_here{'\n'}
-                      PANGOLIN_NEWT_SECRET=your_newt_secret_here{'\n'}
-                      PANGOLIN_ENDPOINT={config?.pangolinEndpoint || 'https://api.bnkserve.org'}
-                    </pre>
-
-                    <Paragraph strong style={{ marginTop: 16 }}>Step 3: Start the Newt Container</Paragraph>
-                    <pre style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6, fontSize: 12 }}>
-                      docker compose up -d newt
-                    </pre>
-
-                    <Paragraph strong style={{ marginTop: 16 }}>Step 4: Create Public HTTP Resources</Paragraph>
-                    <Paragraph>
-                      In your Pangolin dashboard, navigate to <strong>Resources</strong> → <strong>Public</strong> → <strong>Add Resource</strong>.
-                      Create an HTTP resource for each service below:
-                    </Paragraph>
-
-                    <Table
-                      dataSource={resourceDefinitions}
-                      rowKey="fullDomain"
-                      size="small"
-                      pagination={false}
-                      style={{ marginTop: 12, marginBottom: 12 }}
-                      columns={[
-                        {
-                          title: 'Service Name',
-                          dataIndex: 'name',
-                          key: 'name',
-                          render: (name: string, record) => (
-                            <Space>
-                              <Text strong>{name}</Text>
-                              {record.required && <Tag color="red">Required</Tag>}
-                            </Space>
-                          ),
-                        },
-                        {
-                          title: 'Domain',
-                          dataIndex: 'fullDomain',
-                          key: 'fullDomain',
-                          render: (domain: string) => <Text code copyable>{domain}</Text>,
-                        },
-                        {
-                          title: 'Target',
-                          key: 'target',
-                          render: () => <Text code>nginx:80</Text>,
-                        },
-                        {
-                          title: 'Container',
-                          dataIndex: 'container',
-                          key: 'container',
-                          render: (container: string) => <Text type="secondary" style={{ fontSize: 12 }}>{container}</Text>,
-                        },
-                      ]}
-                    />
-
-                    <Alert
-                      type="info"
-                      showIcon
-                      message="Resource Configuration"
-                      description={
-                        <div>
-                          <p><strong>For each resource:</strong></p>
-                          <ul style={{ marginBottom: 0, paddingLeft: 20 }}>
-                            <li><strong>Protocol:</strong> HTTPS (SSL enabled)</li>
-                            <li><strong>Target:</strong> nginx (all services route through nginx on port 80)</li>
-                            <li><strong>Authentication:</strong> None (set as "Not Protected" for public access)</li>
-                          </ul>
-                        </div>
-                      }
-                      style={{ marginTop: 12 }}
-                    />
-                  </div>
-                }
-                style={{ marginBottom: 16 }}
-              />
-            </>
-          )}
-
-          {isConfigured && (
-            <Alert
-              type="success"
-              showIcon
-              message="Alternative: API-Based Setup"
-              description={
-                <div>
-                  <Paragraph>
-                    You can also use the form below to create a site and resources via the API.
-                    This still requires manually updating your <Text code>.env</Text> file with the credentials.
-                  </Paragraph>
-                  <div style={{ maxWidth: 600, marginTop: 16 }}>
-                    <Form form={setupForm} layout="vertical" onFinish={handleSetup}>
-                      <Form.Item name="siteName" label="Site Name">
-                        <Input placeholder={`changemaker-${config?.domain || 'cmlite.org'}`} />
-                      </Form.Item>
-                      <Form.Item
-                        name="subnet"
-                        label="Subnet (CIDR notation)"
-                        tooltip="Network subnet for this site. Auto-suggested based on existing allocations. You can override if needed."
-                        initialValue={suggestedSubnet}
-                      >
-                        <Input placeholder="100.90.128.3/24" />
-                      </Form.Item>
-                      {/* Only show exit node field if exit nodes are available */}
-                      {exitNodes.length > 0 && (
-                        <Form.Item
-                          name="exitNodeId"
-                          label="Exit Node (optional)"
-                          tooltip="Network exit point for tunneled traffic. Only needed for multi-node Pangolin setups."
-                        >
-                          <Select
-                            placeholder="Select an exit node (optional)"
-                            allowClear
-                            loading={exitNodesLoading}
-                            disabled={exitNodesLoading}
-                            showSearch
-                            optionFilterProp="children"
-                          >
-                            {exitNodes.map(node => (
-                              <Select.Option
-                                key={node.exitNodeId}
-                                value={node.exitNodeId}
-                                disabled={!node.online}
-                              >
-                                {sanitizeText(node.name)}
-                                {node.location && ` (${sanitizeText(node.location)})`}
-                                {!node.online && ' [OFFLINE]'}
-                              </Select.Option>
-                            ))}
-                          </Select>
-                        </Form.Item>
-                      )}
-
-                      {/* Show help text if no exit nodes available */}
-                      {exitNodes.length === 0 && (
-                        <Alert
-                          message="Exit Nodes Not Required"
-                          description="Your self-hosted Pangolin setup doesn't use separate exit nodes. You can proceed with site creation without selecting one."
-                          type="info"
-                          showIcon
-                          style={{ marginBottom: 16 }}
-                        />
-                      )}
-                      <Form.Item>
-                        <Button
-                          type="primary"
-                          htmlType="submit"
-                          loading={actionLoading}
-                          icon={<RocketOutlined />}
-                        >
-                          Create Site + Resources
-                        </Button>
-                      </Form.Item>
-                    </Form>
-                  </div>
-                </div>
-              }
-              style={{ marginTop: 16 }}
-            />
-          )}
-
-          {setupResult && (
-            <Alert
-              type="success"
-              showIcon
-              closable
-              onClose={() => {
-                setSetupResult(null);
-                setShowCredentials(false);
-              }}
-              message="Setup Complete"
-              description={
-                <div>
-                  <Paragraph>
-                    <strong>Step 1:</strong> Add these to your <Text code>.env</Text> file:
-                  </Paragraph>
-                  <Space style={{ marginBottom: 12 }}>
-                    <Button
-                      size="small"
-                      icon={showCredentials ? <EyeInvisibleOutlined /> : <EyeOutlined />}
-                      onClick={() => setShowCredentials(!showCredentials)}
-                    >
-                      {showCredentials ? 'Hide' : 'Show'} Credentials
-                    </Button>
-                    <Button
-                      size="small"
-                      icon={<CopyOutlined />}
-                      onClick={() => {
-                        const text = ((setupResult as Record<string, unknown>).instructions as string[] || []).slice(1, -1).join('\n');
-                        navigator.clipboard.writeText(text);
-                        message.success('Copied to clipboard');
-                      }}
-                    >
-                      Copy to Clipboard
-                    </Button>
-                    <Button
-                      size="small"
-                      danger
-                      onClick={() => {
-                        setSetupResult(null);
-                        setShowCredentials(false);
-                      }}
-                    >
-                      Clear Credentials
-                    </Button>
-                  </Space>
-
-                  {showCredentials && (
-                    <pre style={{ background: 'rgba(0,0,0,0.2)', padding: 12, borderRadius: 6, fontSize: 12, overflow: 'auto' }}>
-                      {((setupResult as Record<string, unknown>).instructions as string[] || []).slice(1, -1).join('\n')}
-                    </pre>
-                  )}
-
-                  <Paragraph style={{ marginTop: 16 }}>
-                    <strong>Step 2:</strong> After updating .env, restart the Newt container:
-                  </Paragraph>
-                  <Popconfirm
-                    title="Restart Newt container?"
-                    description="This will briefly drop all tunnel connections."
-                    onConfirm={handleRestartNewt}
-                  >
-                    <Button
-                      type="primary"
-                      icon={<SyncOutlined />}
-                      loading={restartLoading}
-                    >
-                      Restart Newt Container
-                    </Button>
-                  </Popconfirm>
-                  {newtStatus?.ready && (
-                    <Alert
-                      type="success"
-                      message="Tunnel Ready!"
-                      description="The Newt container is running and connected to Pangolin."
-                      style={{ marginTop: 12 }}
-                      showIcon
-                    />
-                  )}
-                </div>
-              }
-              style={{ marginTop: 16 }}
-            />
-          )}
-        </Card>
-      )}
-
-      {/* Tunnel Management — shown when configured */}
-      {isConfigured && config?.siteId && (
-        <Card
-          title="Tunnel Management"
-          extra={
-            <Popconfirm
-              title="Restart Newt container?"
-              description="This will briefly drop all tunnel connections."
-              onConfirm={handleRestartNewt}
-            >
-              <Button
-                icon={<SyncOutlined />}
-                loading={restartLoading}
-              >
-                Restart Newt Container
-              </Button>
-            </Popconfirm>
-          }
-        >
+      {/* Setup Card — shown when API credentials configured but no site yet */}
+      {isConfigured && !config?.siteId && (
+        <Card title={<><RocketOutlined /> Automated Setup</>}>
           <Alert
-            type="success"
+            type="info"
             showIcon
-            message="Tunnel Active"
-            description={
-              <div>
-                <Paragraph>
-                  Your Pangolin tunnel is configured and running. Create public HTTP resources for your services in the Pangolin dashboard.
-                </Paragraph>
-                <Paragraph style={{ marginTop: 12, marginBottom: 0 }}>
-                  <a href={`${config?.pangolinApiUrl?.replace('/v1', '') || 'https://api.bnkserve.org'}/the-bunker-operations/settings/resources/proxy`} target="_blank" rel="noopener noreferrer">
-                    Open Pangolin Dashboard →
-                  </a>
-                </Paragraph>
-              </div>
-            }
+            message="One-Click Setup"
+            description="This will automatically create a Pangolin site, configure all resources with targets, write credentials to .env, and restart the Newt container."
             style={{ marginBottom: 16 }}
           />
 
-          <Paragraph strong style={{ marginTop: 16 }}>Resources to Create</Paragraph>
-          <Paragraph type="secondary">
-            Create these public HTTP resources in the Pangolin dashboard (Resources → Public → Add Resource):
-          </Paragraph>
+          <div style={{ maxWidth: 600 }}>
+            <Form form={setupForm} layout="vertical" onFinish={handleSetup}>
+              <Form.Item name="siteName" label="Site Name">
+                <Input placeholder={`changemaker-${config?.domain || 'cmlite.org'}`} />
+              </Form.Item>
 
+              {exitNodes.length > 0 && (
+                <Form.Item
+                  name="exitNodeId"
+                  label="Exit Node (optional)"
+                  tooltip="Network exit point for tunneled traffic. Only needed for multi-node setups."
+                >
+                  <Select
+                    placeholder="Select an exit node (optional)"
+                    allowClear
+                    loading={exitNodesLoading}
+                    disabled={exitNodesLoading}
+                    showSearch
+                    optionFilterProp="children"
+                  >
+                    {exitNodes.map(node => (
+                      <Select.Option
+                        key={node.exitNodeId}
+                        value={node.exitNodeId}
+                        disabled={!node.online}
+                      >
+                        {sanitizeText(node.name)}
+                        {node.location && ` (${sanitizeText(node.location)})`}
+                        {!node.online && ' [OFFLINE]'}
+                      </Select.Option>
+                    ))}
+                  </Select>
+                </Form.Item>
+              )}
+
+              {exitNodes.length === 0 && (
+                <Alert
+                  message="Self-Hosted Mode"
+                  description="No exit nodes detected. Site will be created without an exit node (standard for self-hosted Pangolin)."
+                  type="info"
+                  showIcon
+                  style={{ marginBottom: 16 }}
+                />
+              )}
+
+              <Form.Item>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  loading={actionLoading}
+                  icon={<RocketOutlined />}
+                  size="large"
+                >
+                  Run Automated Setup
+                </Button>
+              </Form.Item>
+            </Form>
+          </div>
+
+          {/* Progress Steps */}
+          {setupStep >= 0 && (
+            <Steps
+              current={setupStep}
+              style={{ marginTop: 24 }}
+              items={[
+                { title: 'Fetch Credentials', description: 'pickSiteDefaults' },
+                { title: 'Create Site', description: 'Newt tunnel site' },
+                { title: 'Create Resources', description: 'HTTP proxy + targets' },
+                { title: 'Write .env', description: 'Auto-configure' },
+                { title: 'Restart Newt', description: 'Apply changes' },
+              ]}
+            />
+          )}
+
+          {/* Resources Preview */}
+          <Paragraph strong style={{ marginTop: 24 }}>Resources to Create ({resourceDefinitions.length})</Paragraph>
           <Table
             dataSource={resourceDefinitions}
             rowKey="fullDomain"
             size="small"
             pagination={false}
-            style={{ marginTop: 12 }}
             columns={[
               {
-                title: 'Service Name',
+                title: 'Service',
                 dataIndex: 'name',
                 key: 'name',
                 render: (name: string, record) => (
@@ -656,38 +425,329 @@ export default function PangolinPage() {
                 title: 'Domain',
                 dataIndex: 'fullDomain',
                 key: 'fullDomain',
-                render: (domain: string) => <Text code copyable>{domain}</Text>,
+                render: (domain: string) => <Text code>{domain}</Text>,
               },
               {
                 title: 'Target',
                 key: 'target',
-                render: () => <Text code>nginx:80</Text>,
-              },
-              {
-                title: 'Container',
-                dataIndex: 'container',
-                key: 'container',
-                render: (container: string) => <Text type="secondary" style={{ fontSize: 12 }}>{container}</Text>,
+                render: (_: unknown, record) => (
+                  <Text code>{record.target_ip}:{record.target_port}</Text>
+                ),
               },
             ]}
           />
+        </Card>
+      )}
 
+      {/* Step 1 Instructions — shown when NOT configured at all */}
+      {!isConfigured && (
+        <Card title={<><RocketOutlined /> Setup Required</>}>
           <Alert
             type="info"
             showIcon
-            message="Configuration Details"
+            message="Step 1: Configure Pangolin API Credentials"
             description={
               <div>
-                <p><strong>For each resource:</strong></p>
-                <ul style={{ marginBottom: 0, paddingLeft: 20 }}>
-                  <li><strong>Protocol:</strong> HTTPS (SSL enabled)</li>
-                  <li><strong>Target:</strong> nginx (all services route through nginx on port 80)</li>
-                  <li><strong>Authentication:</strong> None (set as "Not Protected" for public access)</li>
-                </ul>
+                <Paragraph>Add these variables to your <Text code>.env</Text> file:</Paragraph>
+                <pre style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6, fontSize: 12 }}>
+                  PANGOLIN_API_URL=https://api.bnkserve.org/v1{'\n'}
+                  PANGOLIN_API_KEY=your_api_key_here{'\n'}
+                  PANGOLIN_ORG_ID=your_org_id
+                </pre>
+                <Paragraph>Then restart the API container:</Paragraph>
+                <pre style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6, fontSize: 12 }}>
+                  docker compose restart api
+                </pre>
+                <Paragraph type="secondary">
+                  Once configured, return here to run the automated setup.
+                </Paragraph>
               </div>
             }
-            style={{ marginTop: 16 }}
           />
+        </Card>
+      )}
+
+      {/* Setup Result */}
+      {setupResult && (
+        <Card title="Setup Result">
+          {setupResult.newt?.credentialsAutoWritten ? (
+            <Alert
+              type="success"
+              showIcon
+              message="Setup Complete — Fully Automated"
+              description={
+                <div>
+                  <Paragraph>
+                    Site <Text code>{setupResult.site?.siteId}</Text> created with{' '}
+                    <Text strong>{setupResult.resources?.created || 0}</Text> resources and targets.
+                  </Paragraph>
+                  <Paragraph>
+                    Credentials have been automatically written to <Text code>.env</Text> and
+                    the Newt container has been restarted.
+                  </Paragraph>
+                  {setupResult.resources?.items && setupResult.resources.items.length > 0 && (
+                    <Table
+                      dataSource={setupResult.resources.items}
+                      rowKey="resourceId"
+                      size="small"
+                      pagination={false}
+                      style={{ marginTop: 12 }}
+                      columns={[
+                        { title: 'Service', dataIndex: 'name', key: 'name' },
+                        { title: 'Subdomain', dataIndex: 'subdomain', key: 'subdomain', render: (s: string) => <Text code>{s}</Text> },
+                        {
+                          title: 'Target',
+                          key: 'target',
+                          render: (_: unknown, record) => (
+                            record.targetCreated
+                              ? <Tag icon={<CheckCircleOutlined />} color="success">Created</Tag>
+                              : <Tag icon={<CloseCircleOutlined />} color="error">Failed</Tag>
+                          ),
+                        },
+                      ]}
+                    />
+                  )}
+                  {setupResult.resources?.errors && setupResult.resources.errors.length > 0 && (
+                    <Alert
+                      type="warning"
+                      message={`${setupResult.resources.errors.length} error(s) during setup`}
+                      description={setupResult.resources.errors.join('\n')}
+                      style={{ marginTop: 12 }}
+                    />
+                  )}
+                </div>
+              }
+            />
+          ) : setupResult.manualInstructions ? (
+            <Alert
+              type="warning"
+              showIcon
+              message="Setup Partially Complete — Manual Steps Required"
+              description={
+                <div>
+                  <Paragraph>
+                    Site and resources were created, but credentials could not be auto-written to .env.
+                  </Paragraph>
+                  <pre style={{ background: 'rgba(0,0,0,0.1)', padding: 12, borderRadius: 6, fontSize: 12, overflow: 'auto' }}>
+                    {setupResult.manualInstructions.slice(1).join('\n')}
+                  </pre>
+                  <Paragraph style={{ marginTop: 12 }}>After updating .env:</Paragraph>
+                  <Popconfirm
+                    title="Restart Newt container?"
+                    description="This will briefly drop all tunnel connections."
+                    onConfirm={handleRestartNewt}
+                  >
+                    <Button type="primary" icon={<SyncOutlined />} loading={restartLoading}>
+                      Restart Newt Container
+                    </Button>
+                  </Popconfirm>
+                </div>
+              }
+            />
+          ) : (
+            <Alert
+              type="success"
+              showIcon
+              message="Setup Complete"
+              description={`Site ${setupResult.site?.siteId} created with ${setupResult.resources?.created || 0} resources.`}
+            />
+          )}
+        </Card>
+      )}
+
+      {/* Tunnel Management — shown when fully configured */}
+      {isConfigured && config?.siteId && (
+        <Card
+          title="Tunnel Management"
+          extra={
+            <Space>
+              <Button
+                icon={<ReloadOutlined />}
+                loading={statusLoading}
+                onClick={fetchResourceStatus}
+              >
+                Refresh
+              </Button>
+              <Button
+                type="primary"
+                icon={<SyncOutlined />}
+                loading={actionLoading}
+                onClick={handleSync}
+              >
+                Sync Resources
+              </Button>
+              <Popconfirm
+                title="Restart Newt container?"
+                description="This will briefly drop all tunnel connections."
+                onConfirm={handleRestartNewt}
+              >
+                <Button
+                  danger
+                  icon={<PoweroffOutlined />}
+                  loading={restartLoading}
+                >
+                  Restart Newt
+                </Button>
+              </Popconfirm>
+            </Space>
+          }
+        >
+          {/* Summary badges */}
+          {resourceStatus && (
+            <Space style={{ marginBottom: 16 }} wrap>
+              <Tag color="success" style={{ fontSize: 13, padding: '2px 10px' }}>
+                <CheckCircleOutlined /> {resourceStatus.summary.healthy} Healthy
+              </Tag>
+              {resourceStatus.summary.misconfigured > 0 && (
+                <Tag color="warning" style={{ fontSize: 13, padding: '2px 10px' }}>
+                  <ExclamationCircleOutlined /> {resourceStatus.summary.misconfigured} Issues
+                </Tag>
+              )}
+              {resourceStatus.summary.missing > 0 && (
+                <Tag color="error" style={{ fontSize: 13, padding: '2px 10px' }}>
+                  <CloseCircleOutlined /> {resourceStatus.summary.missing} Missing
+                </Tag>
+              )}
+              {resourceStatus.summary.extras > 0 && (
+                <Tag color="default" style={{ fontSize: 13, padding: '2px 10px' }}>
+                  {resourceStatus.summary.extras} Unmanaged
+                </Tag>
+              )}
+            </Space>
+          )}
+
+          {/* Sync result alert */}
+          {syncResult && (
+            <Alert
+              type={syncResult.errors > 0 ? 'warning' : 'success'}
+              showIcon
+              closable
+              onClose={() => setSyncResult(null)}
+              message={`Sync: ${syncResult.created} created, ${syncResult.targetFixed} targets fixed, ${syncResult.skipped} unchanged`}
+              description={syncResult.details.errors.length > 0 ? (
+                <ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>
+                  {syncResult.details.errors.map((e, i) => <li key={i}>{e}</li>)}
+                </ul>
+              ) : undefined}
+              style={{ marginBottom: 16 }}
+            />
+          )}
+
+          {/* Live resources table */}
+          {statusLoading && !resourceStatus ? (
+            <Spin style={{ display: 'block', margin: '24px auto' }} />
+          ) : (
+            <Table<ResourceStatusItem>
+              dataSource={resourceStatus?.resources || []}
+              rowKey="fullDomain"
+              size="small"
+              pagination={false}
+              loading={statusLoading}
+              columns={[
+                {
+                  title: 'Service',
+                  dataIndex: 'name',
+                  key: 'name',
+                  render: (name: string, record) => (
+                    <Space>
+                      <Text strong>{name}</Text>
+                      {record.required && <Tag color="red" style={{ fontSize: 11 }}>Required</Tag>}
+                    </Space>
+                  ),
+                },
+                {
+                  title: 'Domain',
+                  dataIndex: 'fullDomain',
+                  key: 'fullDomain',
+                  ellipsis: true,
+                  render: (domain: string) => <Text code copyable={{ text: domain }}>{domain}</Text>,
+                },
+                {
+                  title: 'Status',
+                  key: 'status',
+                  width: 120,
+                  render: (_: unknown, record) => {
+                    if (!record.exists) {
+                      return <Tag color="error">Missing</Tag>;
+                    }
+                    if (!record.hasTarget) {
+                      return <Tag color="warning">No Target</Tag>;
+                    }
+                    if (!record.targetCorrect) {
+                      return (
+                        <Tooltip title={`Expected ${record.expectedTargetIp}:${record.expectedTargetPort}, got ${record.actualTargetIp}:${record.actualTargetPort}`}>
+                          <Tag color="warning">Mismatch</Tag>
+                        </Tooltip>
+                      );
+                    }
+                    return <Tag color="success">OK</Tag>;
+                  },
+                },
+                {
+                  title: 'Target',
+                  key: 'target',
+                  render: (_: unknown, record) => {
+                    if (!record.exists || !record.hasTarget) return <Text type="secondary">—</Text>;
+                    const actual = `${record.actualTargetIp}:${record.actualTargetPort}`;
+                    if (!record.targetCorrect) {
+                      return (
+                        <Tooltip title={`Expected: ${record.expectedTargetIp}:${record.expectedTargetPort}`}>
+                          <Text code type="warning">{actual}</Text>
+                        </Tooltip>
+                      );
+                    }
+                    return <Text code>{actual}</Text>;
+                  },
+                },
+                ...(!isMobile ? [{
+                  title: 'Auth',
+                  key: 'auth',
+                  width: 80,
+                  render: (_: unknown, record: ResourceStatusItem) => {
+                    if (!record.exists) return null;
+                    return record.blockAccess
+                      ? <Tag color="orange">SSO</Tag>
+                      : <Tag color="green">Public</Tag>;
+                  },
+                }] : []),
+              ]}
+            />
+          )}
+
+          {/* Unmanaged resources (extras in Pangolin not in YAML) */}
+          {resourceStatus && resourceStatus.extras.length > 0 && (
+            <Collapse
+              style={{ marginTop: 16 }}
+              items={[{
+                key: 'extras',
+                label: `${resourceStatus.extras.length} Unmanaged Resource${resourceStatus.extras.length > 1 ? 's' : ''} (not in YAML)`,
+                children: (
+                  <Table<ResourceStatusItem>
+                    dataSource={resourceStatus.extras}
+                    rowKey="fullDomain"
+                    size="small"
+                    pagination={false}
+                    columns={[
+                      { title: 'Name', dataIndex: 'name', key: 'name' },
+                      {
+                        title: 'Domain',
+                        dataIndex: 'fullDomain',
+                        key: 'fullDomain',
+                        render: (d: string) => <Text code>{d}</Text>,
+                      },
+                      {
+                        title: 'Target',
+                        key: 'target',
+                        render: (_: unknown, r) => r.hasTarget
+                          ? <Text code>{r.actualTargetIp}:{r.actualTargetPort}</Text>
+                          : <Text type="secondary">—</Text>,
+                      },
+                    ]}
+                  />
+                ),
+              }]}
+            />
+          )}
         </Card>
       )}
 

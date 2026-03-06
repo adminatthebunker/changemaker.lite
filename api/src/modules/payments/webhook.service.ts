@@ -47,6 +47,9 @@ export const webhookService = {
       case 'charge.refunded':
         await this.handleChargeRefunded(event.data.object as Stripe.Charge);
         break;
+      case 'checkout.session.expired':
+        await this.handleCheckoutExpired(event.data.object as Stripe.Checkout.Session);
+        break;
       default:
         logger.debug(`Unhandled Stripe event type: ${event.type}`);
     }
@@ -61,6 +64,8 @@ export const webhookService = {
       await this.handleProductCheckout(session);
     } else if (type === 'donation') {
       await this.handleDonationCheckout(session);
+    } else if (type === 'event_ticket') {
+      await this.handleEventTicketCheckout(session);
     } else {
       logger.warn(`Unknown checkout type: ${type}`);
     }
@@ -359,6 +364,87 @@ export const webhookService = {
     logger.info(`Subscription cancelled: ${subscription.id}`);
   },
 
+  async handleEventTicketCheckout(session: Stripe.Checkout.Session) {
+    const order = await prisma.order.findUnique({
+      where: { stripeCheckoutSessionId: session.id },
+    });
+    if (!order) {
+      logger.error('Order not found for event ticket checkout', { sessionId: session.id });
+      return;
+    }
+    if (order.status === 'COMPLETED') return; // idempotent
+
+    const { eventId, tierId, quantity, buyerEmail, buyerName, userId } = session.metadata || {};
+    if (!eventId || !tierId || !quantity) {
+      logger.error('Missing metadata in event ticket checkout', { sessionId: session.id });
+      return;
+    }
+
+    const paymentIntentId = typeof session.payment_intent === 'string'
+      ? session.payment_intent
+      : (session.payment_intent as { id: string } | null)?.id || null;
+
+    // Complete the order
+    await prisma.order.update({
+      where: { id: order.id },
+      data: {
+        status: 'COMPLETED',
+        stripePaymentIntentId: paymentIntentId,
+        completedAt: new Date(),
+      },
+    });
+
+    // Create tickets
+    try {
+      const { ticketsService } = await import('../ticketed-events/tickets.service');
+      const { ticketEmailService } = await import('../ticketed-events/ticket-email.service');
+
+      const tickets = await ticketsService.createTickets({
+        eventId,
+        tierId,
+        quantity: parseInt(quantity, 10),
+        holderEmail: buyerEmail || order.buyerEmail,
+        holderName: buyerName || order.buyerName || undefined,
+        userId: userId || order.userId || undefined,
+        orderId: order.id,
+      });
+
+      // Fetch event + tier for email
+      const event = await prisma.ticketedEvent.findUnique({ where: { id: eventId } });
+      const tier = await prisma.ticketTier.findUnique({ where: { id: tierId } });
+
+      if (event && tier) {
+        for (const ticket of tickets) {
+          ticketEmailService.sendTicketConfirmation({
+            holderEmail: ticket.holderEmail,
+            holderName: ticket.holderName,
+            ticketCode: ticket.ticketCode,
+            token: (ticket as Record<string, unknown>).token as string,
+            eventTitle: event.title,
+            eventDate: event.date,
+            eventStartTime: event.startTime,
+            eventEndTime: event.endTime,
+            eventSlug: event.slug,
+            venueName: event.venueName,
+            venueAddress: event.venueAddress,
+            tierName: tier.name,
+          }).catch(() => {});
+        }
+      }
+
+      await this.createAuditLog('event_ticket_purchased', {
+        orderId: order.id,
+        eventId,
+        tierId,
+        ticketCount: tickets.length,
+        amount: order.amountCAD,
+      });
+      logger.info(`Event ticket order completed: ${order.id}, ${tickets.length} tickets`);
+    } catch (err) {
+      logger.error('Failed to create tickets after checkout:', err);
+    }
+  },
+
   async handleChargeRefunded(charge: Stripe.Charge) {
     const paymentIntentId = typeof charge.payment_intent === 'string'
       ? charge.payment_intent
@@ -375,6 +461,30 @@ export const webhookService = {
         data: { status: 'REFUNDED' },
       });
       await this.createAuditLog('order_refunded', { orderId: order.id });
+
+      // If this was an event ticket order, refund the linked tickets
+      if (order.type === 'event_ticket') {
+        const tickets = await prisma.ticket.findMany({
+          where: { orderId: order.id, status: 'VALID' },
+        });
+        for (const ticket of tickets) {
+          await prisma.ticket.update({
+            where: { id: ticket.id },
+            data: { status: 'REFUNDED' },
+          });
+          await prisma.ticketTier.update({
+            where: { id: ticket.tierId },
+            data: { soldCount: { decrement: 1 } },
+          });
+          await prisma.ticketedEvent.update({
+            where: { id: ticket.eventId },
+            data: { currentAttendees: { decrement: 1 } },
+          });
+        }
+        if (tickets.length > 0) {
+          logger.info(`Refunded ${tickets.length} event tickets for order ${order.id}`);
+        }
+      }
     }
 
     // Check payments
@@ -386,6 +496,20 @@ export const webhookService = {
         where: { id: payment.id },
         data: { status: 'refunded' },
       });
+    }
+  },
+
+  async handleCheckoutExpired(session: Stripe.Checkout.Session) {
+    // Clean up pending orders for expired checkout sessions
+    const order = await prisma.order.findUnique({
+      where: { stripeCheckoutSessionId: session.id },
+    });
+    if (order && order.status === 'PENDING') {
+      await prisma.order.update({
+        where: { id: order.id },
+        data: { status: 'FAILED' },
+      });
+      logger.info(`Checkout expired, order marked failed: ${order.id}`);
     }
   },
 

@@ -132,6 +132,15 @@ export const authService = {
       },
     });
 
+    // Fire-and-forget: process referral if invite code provided
+    if (data.inviteCode) {
+      import('../social/referral.service').then(({ referralService }) => {
+        referralService.processRegistrationReferral(user.id, data.inviteCode).catch(err => {
+          logger.warn('Referral processing failed:', err);
+        });
+      }).catch(() => {});
+    }
+
     // Fire-and-forget: auto-link or create Contact if People feature is enabled
     siteSettingsService.get().then(async (s) => {
       if (!s.enablePeople) return;

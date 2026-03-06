@@ -15,6 +15,7 @@ export const registerSchema = z.object({
     .regex(/[0-9]/, 'Password must contain at least one digit'),
   name: z.string().optional(),
   phone: z.string().optional(),
+  inviteCode: z.string().max(20).optional(),
   // Role removed from public registration - must be set server-side only
 });
 

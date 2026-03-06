@@ -114,11 +114,27 @@ import ContactProfilePage from '@/pages/public/ContactProfilePage';
 import SocialDashboardPage from '@/pages/social/SocialDashboardPage';
 import SocialGraphPage from '@/pages/social/SocialGraphPage';
 import SocialModerationPage from '@/pages/social/SocialModerationPage';
+import ReferralAdminPage from '@/pages/social/ReferralAdminPage';
+import SpotlightAdminPage from '@/pages/social/SpotlightAdminPage';
+import ChallengesAdminPage from '@/pages/social/ChallengesAdminPage';
+import ImpactStoriesPage from '@/pages/influence/ImpactStoriesPage';
+import ReferralsPage from '@/pages/volunteer/ReferralsPage';
+import ChallengesPage from '@/pages/volunteer/ChallengesPage';
+import ChallengeDetailPage from '@/pages/volunteer/ChallengeDetailPage';
+import WallOfFamePage from '@/pages/public/WallOfFamePage';
 import MeetingJoinPage from '@/pages/public/MeetingJoinPage';
 import MeetingPlannerPage from '@/pages/MeetingPlannerPage';
 import SchedulingPollPage from '@/pages/public/SchedulingPollPage';
 import PollsListPage from '@/pages/public/PollsListPage';
 import JitsiAuthPage from '@/pages/JitsiAuthPage';
+import SchedulingCalendarPage from '@/pages/SchedulingCalendarPage';
+import TicketedEventsPage from '@/pages/events/TicketedEventsPage';
+import EventDetailPage from '@/pages/events/EventDetailPage';
+import CheckInScannerPage from '@/pages/events/CheckInScannerPage';
+import TicketedEventDetailPage from '@/pages/public/TicketedEventDetailPage';
+import TicketConfirmationPage from '@/pages/public/TicketConfirmationPage';
+import MyTicketsPage from '@/pages/volunteer/MyTicketsPage';
+import MyCalendarPage from '@/pages/volunteer/MyCalendarPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import CommandPalette from '@/components/command-palette/CommandPalette';
 
@@ -228,12 +244,23 @@ export default function App() {
             <Route path="/events" element={<FeatureGate feature="enableEvents"><PublicLayout /></FeatureGate>}>
               <Route index element={<EventsPage />} />
             </Route>
+            <Route path="/wall-of-fame" element={<FeatureGate feature="enableSocial"><PublicLayout /></FeatureGate>}>
+              <Route index element={<WallOfFamePage />} />
+            </Route>
             {/* Scheduling polls — feature-gated */}
             <Route path="/polls" element={<FeatureGate feature="enableMeetingPlanner"><PublicLayout /></FeatureGate>}>
               <Route index element={<PollsListPage />} />
             </Route>
             <Route path="/poll/:slug" element={<FeatureGate feature="enableMeetingPlanner"><PublicLayout /></FeatureGate>}>
               <Route index element={<SchedulingPollPage />} />
+            </Route>
+
+            {/* Public ticketed event pages — feature-gated */}
+            <Route path="/event/:slug" element={<FeatureGate feature="enableTicketedEvents"><PublicLayout /></FeatureGate>}>
+              <Route index element={<TicketedEventDetailPage />} />
+            </Route>
+            <Route path="/event/:slug/ticket/:ticketCode" element={<FeatureGate feature="enableTicketedEvents"><PublicLayout /></FeatureGate>}>
+              <Route index element={<TicketConfirmationPage />} />
             </Route>
 
             {/* Public meeting join page — feature-gated */}
@@ -318,6 +345,11 @@ export default function App() {
               <Route path="/volunteer/notifications" element={<NotificationsPage />} />
               <Route path="/volunteer/groups/:id" element={<GroupDetailPage />} />
               <Route path="/volunteer/achievements" element={<AchievementsPage />} />
+              <Route path="/volunteer/referrals" element={<ReferralsPage />} />
+              <Route path="/volunteer/challenges" element={<ChallengesPage />} />
+              <Route path="/volunteer/challenges/:id" element={<ChallengeDetailPage />} />
+              <Route path="/volunteer/tickets" element={<MyTicketsPage />} />
+              <Route path="/volunteer/calendar" element={<MyCalendarPage />} />
               <Route path="/volunteer/chat" element={<VolunteerChatPage />} />
               <Route path="/volunteer/*" element={<NotFoundPage />} />
             </Route>
@@ -326,6 +358,18 @@ export default function App() {
             <Route
               path="/volunteer/canvass/:cutId"
               element={<NavigateToCutMap />}
+            />
+
+            {/* Full-screen check-in scanner (outside AppLayout) */}
+            <Route
+              path="/app/events/:id/checkin"
+              element={
+                <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <FeatureGate feature="enableTicketedEvents">
+                    <CheckInScannerPage />
+                  </FeatureGate>
+                </ProtectedRoute>
+              }
             />
 
             <Route path="/join" element={<QuickJoinPage />} />
@@ -389,6 +433,36 @@ export default function App() {
                 }
               />
               <Route
+                path="social/referrals"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <FeatureGate feature="enableSocial">
+                      <ReferralAdminPage />
+                    </FeatureGate>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="social/spotlights"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <FeatureGate feature="enableSocial">
+                      <SpotlightAdminPage />
+                    </FeatureGate>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="social/challenges"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <FeatureGate feature="enableSocial">
+                      <ChallengesAdminPage />
+                    </FeatureGate>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="campaigns"
                 element={
                   <ProtectedRoute requiredRoles={ADMIN_ROLES}>
@@ -441,6 +515,14 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={ADMIN_ROLES}>
                     <CampaignEffectivenessPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="influence/stories"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <ImpactStoriesPage />
                   </ProtectedRoute>
                 }
               />
@@ -690,6 +772,34 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={ADMIN_ROLES}>
                     <MeetingPlannerPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="scheduling/calendar"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <SchedulingCalendarPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="events"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <FeatureGate feature="enableTicketedEvents">
+                      <TicketedEventsPage />
+                    </FeatureGate>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="events/:id"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <FeatureGate feature="enableTicketedEvents">
+                      <EventDetailPage />
+                    </FeatureGate>
                   </ProtectedRoute>
                 }
               />

@@ -99,6 +99,11 @@ export const campaignEmailsService = {
       })
       .catch(() => {});
 
+    // Fire-and-forget: check campaign milestones
+    import('../../social/impact-stories.service').then(({ impactStoriesService }) => {
+      impactStoriesService.checkMilestones(campaign.id).catch(() => {});
+    }).catch(() => {});
+
     return {
       id: campaignEmail.id,
       status: campaignEmail.status,
@@ -149,6 +154,11 @@ export const campaignEmailsService = {
 
     // Social group sync (fire-and-forget)
     groupService.syncCampaignTeam(campaign.id).catch(() => {});
+
+    // Fire-and-forget: check campaign milestones
+    import('../../social/impact-stories.service').then(({ impactStoriesService }) => {
+      impactStoriesService.checkMilestones(campaign.id).catch(() => {});
+    }).catch(() => {});
 
     return {
       id: campaignEmail.id,

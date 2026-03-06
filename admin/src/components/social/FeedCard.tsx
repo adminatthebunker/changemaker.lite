@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Card, Typography, theme } from 'antd';
-import { ScheduleOutlined, MailOutlined, EnvironmentOutlined, MessageOutlined } from '@ant-design/icons';
+import { ScheduleOutlined, MailOutlined, EnvironmentOutlined, MessageOutlined, TrophyOutlined, StarOutlined, UserAddOutlined, FlagOutlined } from '@ant-design/icons';
 import UserAvatar from './UserAvatar';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -26,6 +26,24 @@ const TYPE_CONFIG: Record<string, { icon: React.ReactNode; color: string; getLin
     icon: <MessageOutlined />,
     color: '#722ed1',
     getLink: (meta) => `/campaigns/${meta.campaignId as string}`,
+  },
+  impact_story: {
+    icon: <TrophyOutlined />,
+    color: '#faad14',
+    getLink: (meta) => `/campaign/${meta.campaignSlug as string}`,
+  },
+  volunteer_featured: {
+    icon: <StarOutlined />,
+    color: '#eb2f96',
+    getLink: () => `/wall-of-fame`,
+  },
+  referral_completed: {
+    icon: <UserAddOutlined />,
+    color: '#13c2c2',
+  },
+  challenge_completed: {
+    icon: <FlagOutlined />,
+    color: '#52c41a',
   },
 };
 

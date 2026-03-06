@@ -211,6 +211,7 @@ nav:
           - Services:
               - docs/admin/services/index.md
               - Tunnel: docs/admin/services/tunnel.md
+              - CrowdSec & Security: docs/admin/services/crowdsec.md
               - Monitoring: docs/admin/services/monitoring.md
               - Integrations: docs/admin/services/integrations.md
               - User Provisioning: docs/admin/services/user-provisioning.md

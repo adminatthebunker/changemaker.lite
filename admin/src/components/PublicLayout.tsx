@@ -32,6 +32,7 @@ export default function PublicLayout() {
       }
       if (settings?.enableMediaFeatures !== false) links.push({ label: 'Gallery', path: '/gallery' });
       if (settings?.enablePayments) links.push({ label: 'Donate', path: '/donate' });
+      if (settings?.enableSocial) links.push({ label: 'Wall of Fame', path: '/wall-of-fame' });
       return links;
     }
 
