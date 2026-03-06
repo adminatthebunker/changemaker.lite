@@ -371,7 +371,7 @@ server {
 
     # Social media bot detection for OG meta tags
     set $is_bot 0;
-    if ($http_user_agent ~* "(Twitterbot|facebookexternalhit|LinkedInBot|Slackbot|TelegramBot|WhatsApp|Discordbot|Googlebot|bingbot|Pinterest)") {
+    if ($http_user_agent ~* "(Twitterbot|facebookexternalhit|LinkedInBot|Slackbot|TelegramBot|WhatsApp|Discordbot|Googlebot|bingbot|Pinterest|Embedly|Quora Link Preview|Showyoubot|outbrain|vkShare|W3C_Validator)") {
         set $is_bot 1;
     }
 
@@ -430,11 +430,13 @@ server {
         proxy_set_header Connection "upgrade";
     }
 
-    # Media API routes rewrite (matches Vite dev proxy behavior)
-    # Rewrites /media/* to /api/* on media-api (port 4100)
+    # Media API (direct path - used by admin GUI media-api.ts client)
+    # Rewrites /media/* to /api/* (matches Vite dev proxy behavior)
+    # Uses variable proxy_pass for runtime DNS resolution after container restarts
     location /media/ {
         rewrite ^/media/(.*) /api/$1 break;
-        proxy_pass http://changemaker-media-api:4100;
+        set $upstream_media_app http://changemaker-media-api:4100;
+        proxy_pass $upstream_media_app;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -469,6 +471,17 @@ server {
         # WebSocket support
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
+    }
+
+    # MkDocs proxy (docs search index for volunteer map)
+    location /mkdocs-proxy/ {
+        set $upstream_mkdocs http://mkdocs-changemaker:8000;
+        rewrite ^/mkdocs-proxy/(.*) /$1 break;
+        proxy_pass $upstream_mkdocs;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 
     # API (Express)

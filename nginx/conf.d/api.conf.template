@@ -4,10 +4,10 @@ server {
     add_header X-Frame-Options "SAMEORIGIN" always;
 
     # Media API endpoints (must come BEFORE / for longest prefix match)
-    # Rewrites /media/* to /api/* on media-api (port 4100)
+    # Uses variable proxy_pass for runtime DNS resolution after container restarts
     location /media/ {
-        rewrite ^/media/(.*) /api/$1 break;
-        proxy_pass http://changemaker-media-api:4100;
+        set $upstream_media http://changemaker-media-api:4100/api/;
+        proxy_pass $upstream_media;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
