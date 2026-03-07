@@ -128,6 +128,8 @@ import SchedulingPollPage from '@/pages/public/SchedulingPollPage';
 import PollsListPage from '@/pages/public/PollsListPage';
 import JitsiAuthPage from '@/pages/JitsiAuthPage';
 import SchedulingCalendarPage from '@/pages/SchedulingCalendarPage';
+import AdminCalendarPage from '@/pages/AdminCalendarPage';
+import AdminCalendarViewPage from '@/pages/AdminCalendarViewPage';
 import TicketedEventsPage from '@/pages/events/TicketedEventsPage';
 import EventDetailPage from '@/pages/events/EventDetailPage';
 import CheckInScannerPage from '@/pages/events/CheckInScannerPage';
@@ -135,6 +137,9 @@ import TicketedEventDetailPage from '@/pages/public/TicketedEventDetailPage';
 import TicketConfirmationPage from '@/pages/public/TicketConfirmationPage';
 import MyTicketsPage from '@/pages/volunteer/MyTicketsPage';
 import MyCalendarPage from '@/pages/volunteer/MyCalendarPage';
+import SharedCalendarsPage from '@/pages/volunteer/SharedCalendarsPage';
+import SharedCalendarViewPage from '@/pages/volunteer/SharedCalendarViewPage';
+import FriendCalendarPage from '@/pages/volunteer/FriendCalendarPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import CommandPalette from '@/components/command-palette/CommandPalette';
 
@@ -326,6 +331,16 @@ export default function App() {
               }
             />
 
+            {/* Full-screen volunteer chat — outside VolunteerLayout for max screen space */}
+            <Route
+              path="/volunteer/chat"
+              element={
+                <ProtectedRoute>
+                  <VolunteerChatPage />
+                </ProtectedRoute>
+              }
+            />
+
             {/* Volunteer pages with VolunteerLayout */}
             <Route
               element={
@@ -349,8 +364,10 @@ export default function App() {
               <Route path="/volunteer/challenges" element={<ChallengesPage />} />
               <Route path="/volunteer/challenges/:id" element={<ChallengeDetailPage />} />
               <Route path="/volunteer/tickets" element={<MyTicketsPage />} />
+              <Route path="/volunteer/calendar/shared/:id" element={<SharedCalendarViewPage />} />
+              <Route path="/volunteer/calendar/shared" element={<SharedCalendarsPage />} />
+              <Route path="/volunteer/calendar/friend/:userId" element={<FriendCalendarPage />} />
               <Route path="/volunteer/calendar" element={<MyCalendarPage />} />
-              <Route path="/volunteer/chat" element={<VolunteerChatPage />} />
               <Route path="/volunteer/*" element={<NotFoundPage />} />
             </Route>
 
@@ -772,6 +789,22 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={ADMIN_ROLES}>
                     <MeetingPlannerPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="scheduling/calendar-views/:id"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <AdminCalendarViewPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="scheduling/calendar-views"
+                element={
+                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                    <AdminCalendarPage />
                   </ProtectedRoute>
                 }
               />

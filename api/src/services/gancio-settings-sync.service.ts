@@ -95,9 +95,10 @@ interface NavConfigItem {
   icon: string;
   enabled: boolean;
   order: number;
-  type: 'builtin' | 'custom';
+  type: 'builtin' | 'custom' | 'group';
   featureFlag?: string;
   external?: boolean;
+  children?: NavConfigItem[];
 }
 
 /** Map navConfig icon IDs to the SVG NAV_ICONS keys */
@@ -106,12 +107,18 @@ const ICON_ID_TO_KEY: Record<string, string> = {
   SendOutlined: 'Campaigns',
   EnvironmentOutlined: 'Map',
   CalendarOutlined: 'Shifts',
+  ScheduleOutlined: 'Shifts',
+  BarChartOutlined: 'Events',
   PlayCircleOutlined: 'Gallery',
   HeartOutlined: 'Donate',
   DollarOutlined: 'Donate',
   ShoppingOutlined: 'Donate',
   GlobalOutlined: 'Website',
   BookOutlined: 'Docs',
+  TagOutlined: 'Events',
+  VideoCameraOutlined: 'Events',
+  FileTextOutlined: 'Docs',
+  TrophyOutlined: 'Home',
 };
 
 function buildCustomJs(settings: {
@@ -122,6 +129,12 @@ function buildCustomJs(settings: {
   enableMap?: boolean | null;
   enableMediaFeatures?: boolean | null;
   enablePayments?: boolean | null;
+  enableEvents?: boolean | null;
+  enableMeetingPlanner?: boolean | null;
+  enableTicketedEvents?: boolean | null;
+  enableSocial?: boolean | null;
+  enableMeet?: boolean | null;
+  enableLandingPages?: boolean | null;
   navConfig?: { items: NavConfigItem[] } | null;
 }, appUrl: string, homeUrl: string): string {
   const orgName = settings.organizationName || 'Changemaker Lite';
@@ -139,9 +152,25 @@ function buildCustomJs(settings: {
       enableMap: settings.enableMap,
       enableMediaFeatures: settings.enableMediaFeatures,
       enablePayments: settings.enablePayments,
+      enableEvents: settings.enableEvents,
+      enableMeetingPlanner: settings.enableMeetingPlanner,
+      enableTicketedEvents: settings.enableTicketedEvents,
+      enableSocial: settings.enableSocial,
+      enableMeet: settings.enableMeet,
+      enableLandingPages: settings.enableLandingPages,
     };
 
-    const sorted = [...settings.navConfig.items]
+    // Flatten groups: Gancio uses a flat HTML nav bar, no dropdown support
+    const flatItems: NavConfigItem[] = [];
+    for (const item of settings.navConfig.items) {
+      if (item.type === 'group' && item.children) {
+        for (const child of item.children) flatItems.push(child);
+      } else {
+        flatItems.push(item);
+      }
+    }
+
+    const sorted = flatItems
       .filter(item => item.enabled)
       .filter(item => !item.featureFlag || featureFlagMap[item.featureFlag] !== false)
       .sort((a, b) => a.order - b.order);

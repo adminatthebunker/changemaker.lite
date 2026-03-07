@@ -23,6 +23,7 @@ router.get('/', async (req, res, next) => {
 
     res.set('Content-Type', 'image/png');
     res.set('Cache-Control', 'public, max-age=3600');
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
     res.send(buffer);
   } catch (err) {
     next(err);

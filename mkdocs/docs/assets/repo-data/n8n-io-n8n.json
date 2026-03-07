@@ -4,13 +4,13 @@
   "description": "Fair-code workflow automation platform with native AI capabilities. Combine visual building with custom code, self-host or cloud, 400+ integrations.",
   "html_url": "https://github.com/n8n-io/n8n",
   "language": "TypeScript",
-  "stars_count": 177388,
-  "forks_count": 55378,
-  "open_issues_count": 1397,
-  "updated_at": "2026-03-03T21:42:29Z",
+  "stars_count": 178014,
+  "forks_count": 55521,
+  "open_issues_count": 1413,
+  "updated_at": "2026-03-07T19:43:47Z",
   "created_at": "2019-06-22T09:24:21Z",
   "clone_url": "https://github.com/n8n-io/n8n.git",
   "ssh_url": "git@github.com:n8n-io/n8n.git",
   "default_branch": "master",
-  "last_build_update": "2026-03-03T21:30:53Z"
+  "last_build_update": "2026-03-07T18:51:26Z"
 }

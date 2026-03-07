@@ -116,7 +116,12 @@ router.put(
       }
 
       // If navConfig or theme colors changed, trigger MkDocs header rebuild + docs build
-      const headerTriggerFields = ['navConfig', 'publicHeaderGradient', 'publicColorBgBase', 'publicColorBgContainer'];
+      const headerTriggerFields = [
+        'navConfig', 'publicHeaderGradient', 'publicColorBgBase', 'publicColorBgContainer',
+        'enableInfluence', 'enableMap', 'enableMediaFeatures', 'enablePayments',
+        'enableEvents', 'enableMeetingPlanner', 'enableTicketedEvents', 'enableSocial',
+        'enableMeet', 'enableLandingPages',
+      ];
       if (headerTriggerFields.some((f) => f in req.body)) {
         if ('navConfig' in req.body) {
           gancioSettingsSyncService.syncAll().catch(() => {});
@@ -130,6 +135,16 @@ router.put(
               publicHeaderGradient: settings.publicHeaderGradient ?? undefined,
               publicColorBgBase: settings.publicColorBgBase ?? undefined,
               publicColorBgContainer: settings.publicColorBgContainer ?? undefined,
+              enableInfluence: settings.enableInfluence,
+              enableMap: settings.enableMap,
+              enableMediaFeatures: settings.enableMediaFeatures,
+              enablePayments: settings.enablePayments,
+              enableEvents: settings.enableEvents,
+              enableMeetingPlanner: settings.enableMeetingPlanner,
+              enableTicketedEvents: settings.enableTicketedEvents,
+              enableSocial: settings.enableSocial,
+              enableMeet: settings.enableMeet,
+              enableLandingPages: settings.enableLandingPages,
             },
           ).then(() => {
             // Fire-and-forget docs build so the static site picks up the new header

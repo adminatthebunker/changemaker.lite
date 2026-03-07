@@ -11,6 +11,9 @@ import {
   message,
   theme,
   Modal,
+  Segmented,
+  Drawer,
+  Divider,
 } from 'antd';
 import {
   CalendarOutlined,
@@ -19,14 +22,18 @@ import {
   EnvironmentOutlined,
   DeleteOutlined,
   EditOutlined,
+  SettingOutlined,
 } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
+import { useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
 import FeatureGate from '@/components/FeatureGate';
 import CalendarLayerPanel from '@/components/calendar/CalendarLayerPanel';
 import PersonalCalendarView from '@/components/calendar/PersonalCalendarView';
 import MobileDayView from '@/components/calendar/MobileDayView';
 import CalendarItemModal, { type CalendarItemFormData } from '@/components/calendar/CalendarItemModal';
+import CalendarFeedsPanel from '@/components/calendar/CalendarFeedsPanel';
+import CalendarExportPanel from '@/components/calendar/CalendarExportPanel';
 import type {
   CalendarLayer,
   PersonalCalendarItem,
@@ -34,9 +41,10 @@ import type {
   SeriesEditScope,
 } from '@/types/api';
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 export default function MyCalendarPage() {
+  const navigate = useNavigate();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const { token } = theme.useToken();
@@ -53,6 +61,7 @@ export default function MyCalendarPage() {
   // Modal state
   const [itemModalOpen, setItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<PersonalCalendarItem | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Derived: enabled layer IDs for filtering
   const enabledLayerIds = new Set(layers.filter((l) => l.isEnabled).map((l) => l.id));
@@ -68,8 +77,8 @@ export default function MyCalendarPage() {
   // Fetch layers
   const fetchLayers = useCallback(async () => {
     try {
-      const { data } = await api.get<CalendarLayer[]>('/calendar/layers');
-      setLayers(data);
+      const { data } = await api.get<{ layers: CalendarLayer[] }>('/calendar/layers');
+      setLayers(data.layers);
     } catch {
       // Layers may not exist yet
     }
@@ -361,17 +370,29 @@ export default function MyCalendarPage() {
             marginBottom: 16,
           }}
         >
-          <Title level={4} style={{ margin: 0 }}>
-            <CalendarOutlined style={{ marginRight: 8 }} />
-            My Calendar
-          </Title>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => handleAddItem(selectedDate ?? dayjs().format('YYYY-MM-DD'))}
-          >
-            {!isMobile && 'Add Event'}
-          </Button>
+          <Space>
+            <CalendarOutlined style={{ fontSize: 20 }} />
+            <Segmented
+              options={['My Calendar', 'Shared']}
+              value="My Calendar"
+              onChange={(val) => {
+                if (val === 'Shared') navigate('/volunteer/calendar/shared');
+              }}
+            />
+          </Space>
+          <Space>
+            <Button
+              icon={<SettingOutlined />}
+              onClick={() => setSettingsOpen(true)}
+            />
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => handleAddItem(selectedDate ?? dayjs().format('YYYY-MM-DD'))}
+            >
+              {!isMobile && 'Add Event'}
+            </Button>
+          </Space>
         </div>
 
         {isMobile ? (
@@ -421,6 +442,21 @@ export default function MyCalendarPage() {
             {dateDetailPanel}
           </div>
         )}
+
+        {/* Settings drawer */}
+        <Drawer
+          title="Calendar Settings"
+          open={settingsOpen}
+          onClose={() => {
+            setSettingsOpen(false);
+            fetchItems();
+          }}
+          width={400}
+        >
+          <CalendarFeedsPanel />
+          <Divider />
+          <CalendarExportPanel layers={layers} />
+        </Drawer>
 
         {/* Item create/edit modal */}
         <CalendarItemModal

@@ -48,7 +48,7 @@ export default function MyTicketsPage() {
   const fetchTickets = async () => {
     setLoading(true);
     try {
-      const { data } = await api.get('/api/ticketed-events/my-tickets');
+      const { data } = await api.get('/ticketed-events/my-tickets');
       setTickets(data.tickets);
     } catch {
       // silent

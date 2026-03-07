@@ -33,6 +33,7 @@ Visit **Settings** (`/app/settings`) to:
 - Choose theme colors for admin and public interfaces
 - Enable feature modules (campaigns, map, media, payments, etc.)
 - Configure email delivery (MailHog for testing, production SMTP for live use)
+- Check the **System** tab to verify your installation and check for updates
 
 ---
 
@@ -75,6 +76,8 @@ Share the shifts page link or generate QR codes for in-person events. Volunteers
 
 ## Next Steps
 
+- [Services Overview](services.md) — complete catalog of all 30+ Docker services
+- [Updates & Upgrades](upgrades.md) — keep your installation current
 - [Features at a Glance](features.md) — visual overview of every module
 - [Admin Guide](../admin/index.md) — full administration reference
 - [Deployment](../deployment/index.md) — production setup with tunneling and SSL

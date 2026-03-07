@@ -163,8 +163,11 @@ nav:
       - Getting Started:
           - docs/getting-started/index.md
           - Installation: docs/getting-started/installation.md
+          - Services Overview: docs/getting-started/services.md
           - Environment Variables: docs/getting-started/environment-variables.md
           - First Steps: docs/getting-started/first-steps.md
+          - Updates & Upgrades: docs/getting-started/upgrades.md
+          - Control Panel (CCP): docs/getting-started/control-panel.md
           - Features at a Glance: docs/getting-started/features.md
       - Admin Guide:
           - docs/admin/index.md

@@ -979,6 +979,7 @@ export interface LandingPage {
   mkdocsHideToc: boolean;
   mkdocsSkipExport: boolean;
   published: boolean;
+  listed: boolean;
   seoTitle: string | null;
   seoDescription: string | null;
   seoImage: string | null;
@@ -1209,13 +1210,14 @@ export interface Meeting {
 export interface NavItem {
   id: string;
   label: string;
-  path: string;
+  path: string;           // Empty string '' for group items
   icon: string;
   enabled: boolean;
   order: number;
-  type: 'builtin' | 'custom';
+  type: 'builtin' | 'custom' | 'group';
   featureFlag?: string;
   external?: boolean;
+  children?: NavItem[];   // One level deep only (for groups)
 }
 
 export interface NavConfig {
@@ -3119,5 +3121,75 @@ export interface AvailabilityDay {
 
 export interface AvailabilityResponse {
   dates: Record<string, AvailabilityDay>;
+}
+
+// --- Calendar Feed Types ---
+
+export type CalendarFeedStatus = 'OK' | 'ERROR' | 'PENDING';
+export type CalendarFeedInterval = 'FIFTEEN_MIN' | 'HOURLY' | 'SIX_HOUR' | 'DAILY';
+
+export interface CalendarFeed {
+  id: string;
+  userId: string;
+  name: string;
+  url: string;
+  layerId: string;
+  refreshInterval: CalendarFeedInterval;
+  lastFetchedAt: string | null;
+  lastStatus: CalendarFeedStatus;
+  lastError: string | null;
+  itemCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// --- Admin Calendar View Types ---
+
+export interface AdminCalendarView {
+  id: string;
+  name: string;
+  description: string | null;
+  autoIncludeRoles: string[];
+  includedLayerTypes: string[];
+  ownerId: string;
+  owner: { id: string; name: string | null; email: string };
+  userCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminCalendarUser {
+  id: string;
+  name: string | null;
+  email: string;
+  role: string;
+  color: string;
+}
+
+export interface AdminCalendarItem {
+  id: string;
+  type: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  location: string | null;
+  color: string;
+  itemType: string;
+  layerId: string;
+  layerName: string;
+  layerColor: string;
+  userId: string;
+  userName: string;
+  userColor: string;
+}
+
+export interface CalendarExportToken {
+  id: string;
+  userId: string;
+  token: string;
+  includePersonal: boolean;
+  includeLayers: string[] | null;
+  createdAt: string;
 }
 

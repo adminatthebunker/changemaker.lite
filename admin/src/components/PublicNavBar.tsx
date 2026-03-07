@@ -1,68 +1,37 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Typography, Space, Grid, Drawer, Button, Tooltip, message } from 'antd';
+import { Typography, Space, Grid, Drawer, Dropdown, Button, Tooltip, message } from 'antd';
 import {
-  HomeOutlined,
-  SendOutlined,
-  EnvironmentOutlined,
-  CalendarOutlined,
-  ScheduleOutlined,
-  PlayCircleOutlined,
-  HeartOutlined,
-  DollarOutlined,
-  ShoppingOutlined,
   MenuOutlined,
   CloseOutlined,
   LoginOutlined,
   LogoutOutlined,
   AppstoreOutlined,
   TeamOutlined,
-  LinkOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  EllipsisOutlined,
   SearchOutlined,
   UserOutlined,
-  GlobalOutlined,
-  BookOutlined,
+  DownOutlined,
+  UpOutlined,
 } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
 import { useAuthStore } from '@/stores/auth.store';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import PublicSearchModal from '@/components/PublicSearchModal';
+import NotificationBell from '@/components/social/NotificationBell';
 import { api } from '@/lib/api';
 import { resolveNavUrl } from '@/lib/service-url';
+import {
+  DEFAULT_NAV_ITEMS,
+  ICON_MAP,
+  mergeNavDefaults,
+  filterNavItems,
+  buildFeatureFlags,
+  isItemActive,
+} from '@/lib/nav-defaults';
 import type { NavItem } from '@/types/api';
-
-// Map icon string IDs to Ant Design icon components
-const ICON_MAP: Record<string, React.ReactNode> = {
-  HomeOutlined: <HomeOutlined />,
-  SendOutlined: <SendOutlined />,
-  EnvironmentOutlined: <EnvironmentOutlined />,
-  CalendarOutlined: <CalendarOutlined />,
-  ScheduleOutlined: <ScheduleOutlined />,
-  PlayCircleOutlined: <PlayCircleOutlined />,
-  HeartOutlined: <HeartOutlined />,
-  DollarOutlined: <DollarOutlined />,
-  ShoppingOutlined: <ShoppingOutlined />,
-  LinkOutlined: <LinkOutlined />,
-  GlobalOutlined: <GlobalOutlined />,
-  BookOutlined: <BookOutlined />,
-};
-
-/** Default nav items used when navConfig is null (matches plan's builtin items) */
-const DEFAULT_NAV_ITEMS: NavItem[] = [
-  { id: 'home', label: 'Home', path: '/home', icon: 'HomeOutlined', enabled: true, order: 0, type: 'builtin' },
-  { id: 'campaigns', label: 'Campaigns', path: '/campaigns', icon: 'SendOutlined', enabled: true, order: 1, type: 'builtin', featureFlag: 'enableInfluence' },
-  { id: 'map', label: 'Map', path: '/map', icon: 'EnvironmentOutlined', enabled: true, order: 2, type: 'builtin', featureFlag: 'enableMap' },
-  { id: 'shifts', label: 'Shifts', path: '/shifts', icon: 'ScheduleOutlined', enabled: true, order: 3, type: 'builtin', featureFlag: 'enableMap' },
-  { id: 'events', label: 'Calendar', path: '/events', icon: 'CalendarOutlined', enabled: true, order: 4, type: 'builtin', featureFlag: 'enableEvents' },
-  { id: 'gallery', label: 'Gallery', path: '/gallery', icon: 'PlayCircleOutlined', enabled: true, order: 5, type: 'builtin', featureFlag: 'enableMediaFeatures' },
-  { id: 'pricing', label: 'Pricing', path: '/pricing', icon: 'DollarOutlined', enabled: true, order: 6, type: 'builtin', featureFlag: 'enablePayments' },
-  { id: 'shop', label: 'Shop', path: '/shop', icon: 'ShoppingOutlined', enabled: true, order: 7, type: 'builtin', featureFlag: 'enablePayments' },
-  { id: 'donate', label: 'Donate', path: '/donate', icon: 'HeartOutlined', enabled: true, order: 8, type: 'builtin', featureFlag: 'enablePayments' },
-  { id: 'landing', label: 'Website', path: '$landing', icon: 'GlobalOutlined', enabled: false, order: 9, type: 'builtin', external: true },
-  { id: 'docs', label: 'Docs', path: '$docs', icon: 'BookOutlined', enabled: false, order: 10, type: 'builtin', external: true },
-];
 
 const navItemStyle: React.CSSProperties = {
   color: 'rgba(255, 255, 255, 0.85)',
@@ -87,19 +56,6 @@ function resolveItemUrl(item: NavItem): string {
   return item.path;
 }
 
-/** Merge missing builtin defaults into stored navConfig items and sync icons */
-function mergeNavDefaults(stored: NavItem[]): NavItem[] {
-  const defaultMap = new Map(DEFAULT_NAV_ITEMS.filter(d => d.type === 'builtin').map(d => [d.id, d]));
-  // Sync icon for existing builtin items so code-level icon changes propagate
-  const synced = stored.map(item => {
-    const def = defaultMap.get(item.id);
-    return (def && item.type === 'builtin') ? { ...item, icon: def.icon } : item;
-  });
-  const ids = new Set(synced.map(i => i.id));
-  const missing = DEFAULT_NAV_ITEMS.filter(d => d.type === 'builtin' && !ids.has(d.id));
-  return missing.length > 0 ? [...synced, ...missing] : synced;
-}
-
 interface PublicNavBarProps {
   activePath?: string;
   showAuth?: boolean;
@@ -116,6 +72,7 @@ export default function PublicNavBar({ activePath, showAuth = true, onSignInClic
   const [searchOpen, setSearchOpen] = useState(false);
   const [navCollapsed, setNavCollapsed] = useLocalStorage('public_nav_collapsed', false);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const handleSignIn = onSignInClick ?? (() => navigate('/login'));
 
   const handleMyProfile = async () => {
@@ -166,46 +123,32 @@ export default function PublicNavBar({ activePath, showAuth = true, onSignInClic
   const colorBgContainer = settings?.publicColorBgContainer ?? '#1b2838';
 
   // Determine active route for nav highlight
-  const currentActive = activePath ?? (() => {
-    const p = location.pathname;
-    if (p === '/home') return '/home';
-    if (p.startsWith('/campaign')) return '/campaigns';
-    if (p.startsWith('/map')) return '/map';
-    if (p.startsWith('/shifts') || p.startsWith('/volunteer')) return '/shifts';
-    if (p.startsWith('/events')) return '/events';
-    if (p.startsWith('/gallery')) return '/gallery';
-    if (p.startsWith('/donate')) return '/donate';
-    if (p.startsWith('/pricing')) return '/pricing';
-    if (p.startsWith('/shop')) return '/shop';
-    return '';
-  })();
+  const currentActive = activePath ?? location.pathname;
 
-  // Feature flag map for filtering
-  const featureFlags: Record<string, boolean | undefined> = useMemo(() => ({
-    enableInfluence: settings?.enableInfluence,
-    enableMap: settings?.enableMap,
-    enableMediaFeatures: settings?.enableMediaFeatures,
-    enablePayments: settings?.enablePayments,
-    enableEvents: settings?.enableEvents,
-  }), [settings]);
+  const featureFlags = useMemo(() => buildFeatureFlags(settings), [settings]);
 
-  // Get filtered, sorted nav items
+  // Get filtered, sorted nav items (with group support)
   const navItems = useMemo(() => {
-    const items = mergeNavDefaults(settings?.navConfig?.items ?? DEFAULT_NAV_ITEMS);
-    return items
-      .filter(item => item.enabled)
-      .filter(item => {
-        if (!item.featureFlag) return true;
-        // For payments flag, enablePayments defaults to false (opt-in)
-        if (item.featureFlag === 'enablePayments') return featureFlags[item.featureFlag] === true;
-        // Other flags default to true
-        return featureFlags[item.featureFlag] !== false;
-      })
-      .sort((a, b) => a.order - b.order);
+    const merged = mergeNavDefaults(settings?.navConfig?.items ?? DEFAULT_NAV_ITEMS);
+    return filterNavItems(merged, featureFlags);
   }, [settings?.navConfig, featureFlags]);
 
+  // Desktop overflow: group items beyond MAX_VISIBLE into "More" dropdown
+  const MAX_VISIBLE_NAV = 7;
+  const visibleNavItems = navCollapsed ? navItems : navItems.slice(0, MAX_VISIBLE_NAV);
+  const overflowNavItems = navCollapsed ? [] : navItems.slice(MAX_VISIBLE_NAV);
+
+  const toggleGroup = (groupId: string) => {
+    setExpandedGroups(prev => {
+      const next = new Set(prev);
+      if (next.has(groupId)) next.delete(groupId);
+      else next.add(groupId);
+      return next;
+    });
+  };
+
   const renderDesktopLink = (item: NavItem) => {
-    const isActive = currentActive === item.path;
+    const isActive = isItemActive(item, currentActive);
     const icon = ICON_MAP[item.icon] ?? null;
     const linkStyle: React.CSSProperties = {
       ...navItemStyle,
@@ -215,6 +158,38 @@ export default function PublicNavBar({ activePath, showAuth = true, onSignInClic
       borderBottom: isActive ? '2px solid #fff' : '2px solid transparent',
       paddingBottom: 2,
     };
+
+    // Group item: render as Dropdown trigger
+    if (item.type === 'group' && item.children) {
+      const menuItems = item.children.map(child => ({
+        key: child.id,
+        icon: ICON_MAP[child.icon],
+        label: child.external ? (
+          <a href={resolveItemUrl(child)} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>{child.label}</a>
+        ) : child.label,
+        onClick: child.external ? undefined : () => navigate(child.path),
+      }));
+
+      return (
+        <Dropdown
+          key={item.id}
+          menu={{ items: menuItems }}
+          placement="bottomRight"
+        >
+          <Tooltip title={navCollapsed ? item.label : ''}>
+            <span
+              style={linkStyle}
+              onMouseEnter={(e) => { e.currentTarget.style.color = '#fff'; }}
+              onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.color = 'rgba(255, 255, 255, 0.85)'; }}
+            >
+              {icon}
+              <NavLabel label={item.label} />
+              {!navCollapsed && <DownOutlined style={{ fontSize: 10, marginLeft: -2 }} />}
+            </span>
+          </Tooltip>
+        </Dropdown>
+      );
+    }
 
     if (item.external) {
       return (
@@ -249,17 +224,17 @@ export default function PublicNavBar({ activePath, showAuth = true, onSignInClic
     );
   };
 
-  const renderMobileLink = (item: NavItem) => {
-    const isActive = currentActive === item.path;
+  const renderMobileLink = (item: NavItem, indent = false) => {
+    const isActive = isItemActive(item, currentActive);
     const icon = ICON_MAP[item.icon] ?? null;
     const style: React.CSSProperties = {
       display: 'flex',
       alignItems: 'center',
       gap: 10,
-      padding: '12px 24px',
+      padding: indent ? '10px 24px 10px 44px' : '12px 24px',
       color: isActive ? '#fff' : 'rgba(255,255,255,0.85)',
       textDecoration: 'none',
-      fontSize: 15,
+      fontSize: indent ? 14 : 15,
       fontWeight: isActive ? 600 : 400,
       background: isActive ? 'rgba(255,255,255,0.1)' : 'transparent',
       borderRadius: 4,
@@ -294,6 +269,70 @@ export default function PublicNavBar({ activePath, showAuth = true, onSignInClic
     );
   };
 
+  const renderMobileGroup = (item: NavItem) => {
+    const isActive = isItemActive(item, currentActive);
+    const icon = ICON_MAP[item.icon] ?? null;
+    const expanded = expandedGroups.has(item.id);
+
+    return (
+      <div key={item.id}>
+        <span
+          role="button"
+          tabIndex={0}
+          onClick={() => toggleGroup(item.id)}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleGroup(item.id); } }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '12px 24px',
+            color: isActive ? '#fff' : 'rgba(255,255,255,0.85)',
+            fontSize: 15,
+            fontWeight: isActive ? 600 : 400,
+            cursor: 'pointer',
+            background: 'none',
+            border: 'none',
+            font: 'inherit',
+            width: '100%',
+            textAlign: 'left',
+          }}
+        >
+          {icon}
+          <span style={{ flex: 1 }}>{item.label}</span>
+          {expanded ? <UpOutlined style={{ fontSize: 10 }} /> : <DownOutlined style={{ fontSize: 10 }} />}
+        </span>
+        {expanded && item.children?.map(child => renderMobileLink(child, true))}
+      </div>
+    );
+  };
+
+  // Build overflow menu items with group support (nested children)
+  const overflowMenuItems = overflowNavItems.map(item => {
+    if (item.type === 'group' && item.children) {
+      return {
+        key: item.id,
+        icon: ICON_MAP[item.icon],
+        label: item.label,
+        children: item.children.map(child => ({
+          key: child.id,
+          icon: ICON_MAP[child.icon],
+          label: child.external ? (
+            <a href={resolveItemUrl(child)} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>{child.label}</a>
+          ) : child.label,
+          onClick: child.external ? undefined : () => navigate(child.path),
+        })),
+      };
+    }
+    return {
+      key: item.id,
+      icon: ICON_MAP[item.icon],
+      label: item.external ? (
+        <a href={resolveItemUrl(item)} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>{item.label}</a>
+      ) : item.label,
+      onClick: item.external ? undefined : () => navigate(item.path),
+    };
+  });
+
   return (
     <>
       <div
@@ -323,16 +362,34 @@ export default function PublicNavBar({ activePath, showAuth = true, onSignInClic
 
         {/* Right: Navigation */}
         {isMobile ? (
-          <Button
-            type="text"
-            icon={<MenuOutlined style={{ color: '#fff', fontSize: 20 }} />}
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Open navigation menu"
-            style={{ padding: '4px 8px' }}
-          />
+          <Space size={4}>
+            {isAuthenticated && settings?.enableSocial && <NotificationBell />}
+            <Button
+              type="text"
+              icon={<MenuOutlined style={{ color: '#fff', fontSize: 20 }} />}
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open navigation menu"
+              style={{ padding: '4px 8px' }}
+            />
+          </Space>
         ) : (
           <Space size={navCollapsed ? 8 : 16}>
-            {navItems.map(renderDesktopLink)}
+            {visibleNavItems.map(renderDesktopLink)}
+            {overflowMenuItems.length > 0 && (
+              <Dropdown
+                menu={{ items: overflowMenuItems }}
+                placement="bottomRight"
+              >
+                <span
+                  style={{ ...navItemStyle, cursor: 'pointer' }}
+                  onMouseEnter={(e) => { e.currentTarget.style.color = '#fff'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255, 255, 255, 0.85)'; }}
+                >
+                  <EllipsisOutlined />
+                  <NavLabel label="More" />
+                </span>
+              </Dropdown>
+            )}
 
             {/* Search button */}
             <Tooltip title={navCollapsed ? 'Search (Ctrl+K)' : 'Search'}>
@@ -371,55 +428,73 @@ export default function PublicNavBar({ activePath, showAuth = true, onSignInClic
               </span>
             </Tooltip>
 
-            {/* Auth buttons: always show Admin/Logout when logged in; show Sign In when not */}
+            {/* Notification bell (authenticated + social enabled) */}
+            {isAuthenticated && settings?.enableSocial && <NotificationBell />}
+
+            {/* Auth: user dropdown when logged in, Sign In when not */}
             {isAuthenticated ? (
-              <>
-                <Tooltip title={navCollapsed ? 'My Profile' : ''}>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    onClick={handleMyProfile}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleMyProfile(); } }}
-                    style={{ ...navItemStyle, gap: navCollapsed ? 0 : 6, opacity: profileLoading ? 0.5 : 1 }}
-                    onMouseEnter={(e) => { e.currentTarget.style.color = '#fff'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255, 255, 255, 0.85)'; }}
-                  >
-                    <UserOutlined /><NavLabel label="My Profile" />
+              <Dropdown
+                menu={{
+                  items: [
+                    ...(isAdmin ? [{
+                      key: 'admin',
+                      icon: <AppstoreOutlined />,
+                      label: 'Admin Panel',
+                      onClick: () => navigate('/app'),
+                      style: { fontWeight: 600 },
+                    }] : []),
+                    {
+                      key: 'volunteer',
+                      icon: <TeamOutlined />,
+                      label: 'Volunteer Portal',
+                      onClick: () => navigate('/volunteer'),
+                      style: isAdmin ? undefined : { fontWeight: 600 },
+                    },
+                    { type: 'divider' as const },
+                    {
+                      key: 'profile',
+                      icon: <UserOutlined />,
+                      label: 'My Profile',
+                      disabled: profileLoading,
+                      onClick: handleMyProfile,
+                    },
+                    { type: 'divider' as const },
+                    {
+                      key: 'logout',
+                      icon: <LogoutOutlined />,
+                      label: 'Logout',
+                      onClick: () => logout(),
+                    },
+                  ],
+                }}
+                placement="bottomRight"
+                trigger={['click']}
+              >
+                <span
+                  style={{
+                    ...navItemStyle,
+                    gap: 6,
+                    cursor: 'pointer',
+                    borderLeft: '1px solid rgba(255,255,255,0.2)',
+                    paddingLeft: 12,
+                    marginLeft: 4,
+                  }}
+                  onMouseEnter={(e) => { e.currentTarget.style.color = '#fff'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255, 255, 255, 0.85)'; }}
+                >
+                  <UserOutlined />
+                  <span style={{
+                    maxWidth: navCollapsed ? 0 : 120,
+                    opacity: navCollapsed ? 0 : 1,
+                    overflow: 'hidden',
+                    transition: 'max-width 0.25s ease, opacity 0.2s ease',
+                    whiteSpace: 'nowrap',
+                    textOverflow: 'ellipsis',
+                  }}>
+                    {user?.name || user?.email || 'Account'}
                   </span>
-                </Tooltip>
-                {isAdmin ? (
-                  <Tooltip title={navCollapsed ? 'Admin' : ''}>
-                    <Link to="/app" style={{ ...navItemStyle, gap: navCollapsed ? 0 : 6 }}
-                      onMouseEnter={(e) => { e.currentTarget.style.color = '#fff'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255, 255, 255, 0.85)'; }}
-                    >
-                      <AppstoreOutlined /><NavLabel label="Admin" />
-                    </Link>
-                  </Tooltip>
-                ) : (
-                  <Tooltip title={navCollapsed ? 'Volunteer Portal' : ''}>
-                    <Link to="/volunteer" style={{ ...navItemStyle, gap: navCollapsed ? 0 : 6 }}
-                      onMouseEnter={(e) => { e.currentTarget.style.color = '#fff'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255, 255, 255, 0.85)'; }}
-                    >
-                      <TeamOutlined /><NavLabel label="Volunteer Portal" />
-                    </Link>
-                  </Tooltip>
-                )}
-                <Tooltip title={navCollapsed ? 'Logout' : ''}>
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => logout()}
-                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); logout(); } }}
-                    style={{ ...navItemStyle, gap: navCollapsed ? 0 : 6 }}
-                    onMouseEnter={(e) => { e.currentTarget.style.color = '#fff'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.color = 'rgba(255, 255, 255, 0.85)'; }}
-                  >
-                    <LogoutOutlined /><NavLabel label="Logout" />
-                  </span>
-                </Tooltip>
-              </>
+                </span>
+              </Dropdown>
             ) : showAuth && (
               <Tooltip title={navCollapsed ? 'Sign In' : ''}>
                 <span
@@ -453,22 +528,38 @@ export default function PublicNavBar({ activePath, showAuth = true, onSignInClic
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {navItems.map(renderMobileLink)}
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', margin: '8px 24px' }} />
-          {/* Auth buttons: always show Admin/Logout when logged in; show Sign In when not */}
-          {isAuthenticated ? (
+          {/* Highlighted portal/admin link at top when authenticated */}
+          {isAuthenticated && (
             <>
-              <span
-                role="button"
-                tabIndex={0}
-                onClick={() => { handleMyProfile(); setDrawerOpen(false); }}
-                onKeyDown={(e) => { if (e.key === 'Enter') { handleMyProfile(); setDrawerOpen(false); } }}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 24px', color: 'rgba(255,255,255,0.85)', cursor: 'pointer', fontSize: 15, background: 'none', border: 'none', font: 'inherit', opacity: profileLoading ? 0.5 : 1 }}
-              >
-                <UserOutlined /> <span>My Profile</span>
-              </span>
               <Link
                 to={isAdmin ? '/app' : '/volunteer'}
+                onClick={() => setDrawerOpen(false)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 10,
+                  padding: '12px 24px',
+                  color: '#fff',
+                  textDecoration: 'none', fontSize: 15,
+                  fontWeight: 600,
+                  borderRadius: 4,
+                  margin: '0 8px 4px',
+                  background: 'rgba(52,152,219,0.15)',
+                }}
+              >
+                {isAdmin ? <AppstoreOutlined /> : <TeamOutlined />}
+                <span>{isAdmin ? 'Open Admin Panel' : 'Open Volunteer Portal'}</span>
+              </Link>
+            </>
+          )}
+          {navItems.map(item =>
+            item.type === 'group' && item.children
+              ? renderMobileGroup(item)
+              : renderMobileLink(item)
+          )}
+          <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', margin: '8px 24px' }} />
+          {isAuthenticated ? (
+            <>
+              <Link
+                to="/volunteer"
                 onClick={() => setDrawerOpen(false)}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 10,
@@ -478,9 +569,17 @@ export default function PublicNavBar({ activePath, showAuth = true, onSignInClic
                   borderRadius: 4,
                 }}
               >
-                {isAdmin ? <AppstoreOutlined /> : <TeamOutlined />}
-                <span>{isAdmin ? 'Admin Panel' : 'Volunteer Portal'}</span>
+                <TeamOutlined /> <span>Volunteer Portal</span>
               </Link>
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={() => { handleMyProfile(); setDrawerOpen(false); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { handleMyProfile(); setDrawerOpen(false); } }}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 24px', color: 'rgba(255,255,255,0.85)', cursor: 'pointer', fontSize: 15, background: 'none', border: 'none', font: 'inherit', opacity: profileLoading ? 0.5 : 1 }}
+              >
+                <UserOutlined /> <span>My Profile</span>
+              </span>
               <span
                 role="button"
                 tabIndex={0}

@@ -5,6 +5,15 @@ server {
     server_name localhost _;
     add_header X-Frame-Options "SAMEORIGIN" always;
 
+    # Auth check iframe — allows cross-origin login state detection (MkDocs header)
+    location = /auth-check.html {
+        add_header Content-Security-Policy "frame-ancestors *" always;
+        set $upstream_admin_authcheck http://changemaker-v2-admin:3000;
+        proxy_pass $upstream_admin_authcheck;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
     # Social media bot detection for OG meta tags
     set $is_bot 0;
     if ($http_user_agent ~* "(Twitterbot|facebookexternalhit|LinkedInBot|Slackbot|TelegramBot|WhatsApp|Discordbot|Googlebot|bingbot|Pinterest|Embedly|Quora Link Preview|Showyoubot|outbrain|vkShare|W3C_Validator)") {

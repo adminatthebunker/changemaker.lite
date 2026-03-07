@@ -66,6 +66,8 @@ import type { editor as monacoEditor } from 'monaco-editor';
 import { api } from '@/lib/api';
 import { buildServiceUrl } from '@/lib/service-url';
 import { useMkDocsBuild } from '@/hooks/useMkDocsBuild';
+import { useDocsEditor } from '@/hooks/useDocsEditor';
+import { MobileDocsEditor } from '@/components/docs/MobileDocsEditor';
 import type { FileNode, ServicesConfig } from '@/types/api';
 import type { AppOutletContext } from '@/components/AppLayout';
 import { VideoPickerModal } from '@/components/media/VideoPickerModal';
@@ -544,6 +546,12 @@ function applySnippet(
   }
 
   ed.focus();
+}
+
+/** Wrapper component so useDocsEditor() hook only runs on mobile */
+function MobileDocsEditorWrapper() {
+  const editor = useDocsEditor();
+  return <MobileDocsEditor editor={editor} />;
 }
 
 export default function DocsPage() {
@@ -1576,9 +1584,7 @@ export default function DocsPage() {
   }, [handleUploadFiles]);
 
   if (isMobile) {
-    return (
-      <Result status="info" title="Desktop Required" subTitle="The documentation editor requires a desktop browser with a larger screen." />
-    );
+    return <MobileDocsEditorWrapper />;
   }
 
   if (loading) {

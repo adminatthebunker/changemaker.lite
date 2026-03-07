@@ -1,0 +1,285 @@
+---
+title: Updates & Upgrades
+description: Keep Changemaker Lite up to date via the admin GUI or command line.
+icon: material/update
+---
+
+# Updates & Upgrades
+
+Changemaker Lite includes a built-in upgrade system that pulls code updates, rebuilds containers, runs database migrations, and restarts services — all while preserving your customizations.
+
+There are two ways to upgrade:
+
+1. **Admin GUI** — Check for updates and run upgrades from **Settings > System**
+2. **CLI** — Run `./scripts/upgrade.sh` directly from the command line
+
+Both methods execute the same 6-phase upgrade process.
+
+---
+
+## Prerequisites
+
+### Upgrade Watcher (Required for GUI Method)
+
+The admin GUI triggers upgrades via a **systemd path watcher** that monitors for trigger files. This must be installed on the host system.
+
+**Install during initial setup:**
+
+The `config.sh` wizard offers to install the watcher automatically (Step 13). If you skipped it, install manually:
+
+```bash
+# Edit the systemd units to set your project path and user
+sed -e "s|__PROJECT_DIR__|$(pwd)|g" scripts/systemd/changemaker-upgrade.path > /tmp/changemaker-upgrade.path
+sed -e "s|__PROJECT_DIR__|$(pwd)|g" -e "s|__USER__|$(whoami)|g" scripts/systemd/changemaker-upgrade.service > /tmp/changemaker-upgrade.service
+
+# Install and enable
+sudo cp /tmp/changemaker-upgrade.path /tmp/changemaker-upgrade.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now changemaker-upgrade.path
+```
+
+**Verify it's running:**
+
+```bash
+sudo systemctl status changemaker-upgrade.path
+```
+
+!!! note "How the watcher works"
+    The API container writes a `trigger.json` file to a shared `data/upgrade/` volume. The systemd path watcher detects the file and runs `scripts/upgrade-watcher.sh` on the host, which dispatches to the appropriate script (check or upgrade). Progress and results are communicated back via JSON files that the API reads.
+
+---
+
+## Method 1: Admin GUI
+
+### Checking for Updates
+
+1. Navigate to **Settings** (`/app/settings`)
+2. Click the **System** tab
+3. Click **Check for Updates**
+
+The system fetches from the git remote and shows:
+
+- Current commit hash and message
+- Remote commit hash (if different)
+- Number of commits behind
+- Changelog of incoming changes
+
+### Starting an Upgrade
+
+1. Review the changelog to understand what's changing
+2. Click **Start Upgrade**
+3. Optionally configure:
+    - **Skip backup** — skip the database backup phase (not recommended)
+    - **Pull images** — also update third-party Docker images (PostgreSQL, Redis, etc.)
+    - **Dry run** — preview what would happen without making changes
+4. Monitor the 6-phase progress indicator
+
+The GUI polls for progress updates and displays the current phase, percentage, and status message in real time.
+
+---
+
+## The 6 Upgrade Phases
+
+Both the GUI and CLI methods execute the same 6-phase process:
+
+| Phase | % | Name | What Happens |
+|-------|---|------|-------------|
+| **1** | 5% | Pre-flight Checks | Verifies Docker, git, disk space (2 GB minimum), remote reachability, and clean working directory |
+| **2** | 15% | Backup | Runs `scripts/backup.sh` (pg_dump + archive), backs up user-modifiable content, saves pre-upgrade commit hash |
+| **3** | 30% | Code Update | Saves user paths, stashes local changes, `git pull`, pops stash with auto-conflict resolution, detects new `.env` variables |
+| **4** | 50% | Container Rebuild | Rebuilds `api`, `admin`, `media-api`; conditionally rebuilds `nginx` and `code-server` if their configs changed; optionally pulls third-party images |
+| **5** | 70% | Service Restart | Stops app containers, force-recreates LSIO containers, verifies Gancio config, starts infrastructure, waits for PostgreSQL, starts API (runs migrations), starts everything else, restarts Newt tunnel and monitoring if they were running |
+| **6** | 90% | Verification | Health checks for API, Admin, Media API, Gancio, MkDocs; detects containers in restart loops |
+
+---
+
+## What Gets Preserved
+
+The upgrade script automatically preserves **user-modifiable paths** that you may have customized:
+
+| Path | What It Contains |
+|------|-----------------|
+| `mkdocs/docs/` | Your documentation content |
+| `mkdocs/mkdocs.yml` | MkDocs configuration |
+| `mkdocs/site/` | Built documentation site |
+| `configs/` | Prometheus, Grafana, Alertmanager, Homepage configs |
+| `nginx/conf.d/services.conf` | Custom nginx service proxies |
+
+These files are saved before `git pull` and unconditionally restored afterward, even if the pull introduces changes to them. Your versions always win.
+
+!!! tip
+    The `.env` file is never touched by `git pull` (it's in `.gitignore`). However, if new environment variables are added in `.env.example`, the upgrade script automatically appends them to your `.env` with their default values and warns you to review them.
+
+---
+
+## Method 2: CLI
+
+Run the upgrade script directly:
+
+```bash
+./scripts/upgrade.sh
+```
+
+### Options
+
+| Flag | Description |
+|------|-------------|
+| `--skip-backup` | Skip the backup phase (requires `--force`) |
+| `--pull-services` | Also pull new third-party Docker images |
+| `--dry-run` | Show what would happen without executing |
+| `--force` | Continue past non-critical warnings |
+| `--branch BRANCH` | Git branch to pull (default: current branch) |
+| `--rollback` | Rollback to pre-upgrade commit |
+| `--api-mode` | Write progress/result JSON for admin GUI (used internally) |
+
+### Examples
+
+```bash
+# Standard upgrade
+./scripts/upgrade.sh
+
+# Preview changes without executing
+./scripts/upgrade.sh --dry-run
+
+# Full upgrade including third-party image updates
+./scripts/upgrade.sh --pull-services
+
+# Rollback to the last pre-upgrade state
+./scripts/upgrade.sh --rollback
+```
+
+---
+
+## Rollback
+
+### Automatic Rollback
+
+If the upgrade fails at any phase, the script prints detailed rollback instructions including the pre-upgrade commit hash. Use the `--rollback` flag:
+
+```bash
+./scripts/upgrade.sh --rollback
+```
+
+This:
+
+1. Finds the latest backup archive
+2. Extracts the pre-upgrade commit hash from `git-commit.txt` inside the archive
+3. Checks out that commit
+4. Rebuilds and restarts all containers
+
+!!! warning
+    `--rollback` restores the **code** to the pre-upgrade state but does **not** automatically restore the database. If database migrations were applied during the failed upgrade, you may need to manually restore from the backup archive.
+
+### Manual Rollback
+
+```bash
+# 1. Restore code
+cd /path/to/changemaker.lite
+git checkout <pre-upgrade-commit-hash>
+
+# 2. Rebuild and restart
+docker compose build api admin media-api
+docker compose up -d
+
+# 3. Database restore (if needed — destructive!)
+ls -lt backups/changemaker-v2-backup-*.tar.gz | head -5
+tar xzf backups/<backup>.tar.gz -C /tmp
+gunzip -c /tmp/<backup>/v2-postgres.sql.gz | \
+  docker exec -i changemaker-v2-postgres psql -U changemaker -d changemaker_v2
+```
+
+---
+
+## New Environment Variables
+
+When upstream code adds new environment variables to `.env.example`, the upgrade script automatically:
+
+1. Compares `.env.example` against your `.env`
+2. Appends any missing variables with their default values
+3. Warns you to review the new additions
+
+```
+[WARN] New env vars added to .env (review defaults):
+    NEW_FEATURE_FLAG
+    NEW_API_KEY
+```
+
+Always review new variables after an upgrade — some may need manual configuration.
+
+---
+
+## Update Checker
+
+A separate lightweight script checks for available updates without performing any changes:
+
+```bash
+./scripts/upgrade-check.sh
+```
+
+This writes `data/upgrade/status.json` with:
+
+- Current and remote commit hashes
+- Number of commits behind
+- Changelog (last 30 commits)
+- Timestamp of last check
+
+The admin GUI reads this file to display update availability.
+
+---
+
+## Troubleshooting
+
+### Stale Progress Indicator
+
+If the GUI shows an upgrade "in progress" but nothing is happening, the upgrade script may have crashed. The system automatically detects stale progress (no update for 10+ minutes) and treats it as not running.
+
+To manually clear:
+
+```bash
+rm -f data/upgrade/progress.json
+```
+
+### Merge Conflicts
+
+If `git pull` encounters merge conflicts in **user-modifiable paths** (docs, configs), the upgrade script auto-resolves by keeping your version. If conflicts occur in **project-owned files** (api/, admin/), the upgrade fails and asks you to resolve manually.
+
+### Lock File
+
+The upgrade script uses `.upgrade.lock` to prevent concurrent upgrades. If a previous upgrade crashed without cleaning up:
+
+```bash
+# Verify no upgrade is actually running
+ps aux | grep upgrade.sh
+
+# Remove stale lock
+rm -f .upgrade.lock
+```
+
+### Health Check Failures
+
+If Phase 6 health checks fail, services may still be starting. Wait 1-2 minutes and check manually:
+
+```bash
+# API health
+curl -s http://localhost:4000/api/health
+
+# Container status
+docker compose ps
+
+# Recent logs
+docker compose logs api --tail 50
+docker compose logs admin --tail 50
+```
+
+### Systemd Watcher Not Triggering
+
+```bash
+# Check watcher status
+sudo systemctl status changemaker-upgrade.path
+
+# Check service logs
+sudo journalctl -u changemaker-upgrade.service --tail 20
+
+# Re-enable if stopped
+sudo systemctl enable --now changemaker-upgrade.path
+```

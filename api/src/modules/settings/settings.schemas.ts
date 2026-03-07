@@ -86,7 +86,7 @@ export const updateSiteSettingsSchema = z.object({
   provisionListmonk: z.boolean().optional(),
   provisionListmonkTiming: z.enum(['lazy', 'eager']).optional(),
 
-  // Navigation configuration
+  // Navigation configuration (supports one level of nesting via groups)
   navConfig: z.object({
     items: z.array(z.object({
       id: z.string(),
@@ -95,9 +95,20 @@ export const updateSiteSettingsSchema = z.object({
       icon: z.string(),
       enabled: z.boolean(),
       order: z.number(),
-      type: z.enum(['builtin', 'custom']),
+      type: z.enum(['builtin', 'custom', 'group']),
       featureFlag: z.string().optional(),
       external: z.boolean().optional(),
+      children: z.array(z.object({
+        id: z.string(),
+        label: z.string(),
+        path: z.string(),
+        icon: z.string(),
+        enabled: z.boolean(),
+        order: z.number(),
+        type: z.enum(['builtin', 'custom']),
+        featureFlag: z.string().optional(),
+        external: z.boolean().optional(),
+      })).optional(),
     })),
   }).optional(),
 

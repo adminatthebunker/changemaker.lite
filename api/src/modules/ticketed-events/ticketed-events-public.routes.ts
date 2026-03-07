@@ -60,8 +60,8 @@ router.get('/:slug', async (req: Request, res: Response, next: NextFunction) => 
       }
     }
 
-    // Only show published events publicly
-    if (event.status !== 'PUBLISHED') {
+    // Only show published or completed events publicly
+    if (event.status !== 'PUBLISHED' && event.status !== 'COMPLETED') {
       throw new AppError(404, 'Event not found', 'NOT_FOUND');
     }
 

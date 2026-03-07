@@ -30,8 +30,8 @@ export default function EventDetailPage() {
     if (!id) return;
     try {
       const [eventRes, statsRes] = await Promise.all([
-        api.get(`/api/ticketed-events/admin/${id}`),
-        api.get(`/api/ticketed-events/admin/${id}/stats`),
+        api.get(`/ticketed-events/admin/${id}`),
+        api.get(`/ticketed-events/admin/${id}/stats`),
       ]);
       setEvent(eventRes.data);
       setStats(statsRes.data);
@@ -49,7 +49,7 @@ export default function EventDetailPage() {
         limit: ticketPagination.limit,
       };
       if (ticketSearch) params.search = ticketSearch;
-      const { data } = await api.get(`/api/ticketed-events/admin/${id}/tickets`, { params });
+      const { data } = await api.get(`/ticketed-events/admin/${id}/tickets`, { params });
       setTickets(data.tickets);
       setTicketPagination(p => ({ ...p, total: data.pagination.total }));
     } catch {
@@ -62,7 +62,7 @@ export default function EventDetailPage() {
   const fetchCheckIns = useCallback(async () => {
     if (!id) return;
     try {
-      const { data } = await api.get(`/api/ticketed-events/admin/${id}/checkins`, { params: { limit: 50 } });
+      const { data } = await api.get(`/ticketed-events/admin/${id}/checkins`, { params: { limit: 50 } });
       setCheckIns(data.checkIns);
     } catch { /* silent */ }
   }, [id]);
@@ -73,7 +73,7 @@ export default function EventDetailPage() {
 
   const handleResend = async (ticketId: string) => {
     try {
-      await api.post(`/api/ticketed-events/admin/${id}/resend-ticket/${ticketId}`);
+      await api.post(`/ticketed-events/admin/${id}/resend-ticket/${ticketId}`);
       message.success('Ticket email resent');
     } catch {
       message.error('Failed to resend');
@@ -82,7 +82,7 @@ export default function EventDetailPage() {
 
   const handleCancelTicket = async (ticketId: string) => {
     try {
-      await api.post(`/api/ticketed-events/admin/${id}/tickets/${ticketId}/cancel`);
+      await api.post(`/ticketed-events/admin/${id}/tickets/${ticketId}/cancel`);
       message.success('Ticket cancelled');
       fetchTickets();
       fetchEvent();
@@ -95,7 +95,7 @@ export default function EventDetailPage() {
   const handleJoinAsModerator = async () => {
     setJoiningMeeting(true);
     try {
-      const { data } = await api.post(`/api/ticketed-events/admin/${id}/meeting-token`);
+      const { data } = await api.post(`/ticketed-events/admin/${id}/meeting-token`);
       window.open(data.jitsiUrl, '_blank');
     } catch {
       message.error('Failed to generate meeting token');

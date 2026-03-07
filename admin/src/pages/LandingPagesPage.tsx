@@ -241,7 +241,7 @@ export default function LandingPagesPage() {
     settingsForm.setFieldsValue({
       title: page.title,
       description: page.description,
-      listed: (page as any).listed ?? false,
+      listed: page.listed ?? false,
       mkdocsPath: page.mkdocsPath,
       mkdocsExportMode: page.mkdocsExportMode,
       mkdocsHideNav: page.mkdocsHideNav,
@@ -284,7 +284,7 @@ export default function LandingPagesPage() {
       render: (published: boolean, record: LandingPage) => (
         <Space size={4}>
           <Tag color={published ? 'green' : 'default'}>{published ? 'Published' : 'Draft'}</Tag>
-          {(record as any).listed && <Tag color="blue">Listed</Tag>}
+          {record.listed && <Tag color="blue">Listed</Tag>}
         </Space>
       ),
     },

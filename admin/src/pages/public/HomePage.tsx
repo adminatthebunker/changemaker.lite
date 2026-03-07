@@ -141,11 +141,9 @@ export default function HomePage() {
               <Button type="primary" size="large" icon={<SendOutlined />}>Browse Campaigns</Button>
             </Link>
           )}
-          {data.enabledModules.map && (
-            <Link to="/shifts">
-              <Button size="large" icon={<ScheduleOutlined />}>Volunteer</Button>
-            </Link>
-          )}
+          <Link to="/volunteer">
+            <Button size="large" icon={<ScheduleOutlined />}>Volunteer</Button>
+          </Link>
         </Space>
       </div>
 

@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
-  Button, Space, Badge, Table, Modal, Form, Input, DatePicker,
+  Button, Space, Badge, Table, Form, Input, DatePicker, Drawer,
   App, Popconfirm, Typography, Tag, Tooltip, Grid, Result,
 } from 'antd';
 import {
   ReloadOutlined, PlusOutlined, VideoCameraOutlined,
   CopyOutlined, DeleteOutlined, LoginOutlined, LinkOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { api } from '@/lib/api';
@@ -28,6 +29,7 @@ export default function JitsiMeetPage() {
   const [config, setConfig] = useState<ServicesConfig | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [fastMeetLoading, setFastMeetLoading] = useState(false);
   const [form] = Form.useForm();
 
   const fetchStatus = useCallback(async () => {
@@ -130,6 +132,32 @@ export default function JitsiMeetPage() {
     }
   }, [meetUrl, message]);
 
+  const handleFastMeeting = useCallback(async () => {
+    if (!meetUrl) {
+      message.error('Jitsi service not configured');
+      return;
+    }
+    setFastMeetLoading(true);
+    try {
+      const title = `Quick Meeting — ${dayjs().format('MMM D, h:mm A')}`;
+      const createRes = await api.post<Meeting>('/jitsi/meetings', { title });
+      const slug = createRes.data.slug;
+
+      const tokenRes = await api.post<{ token: string; jitsiRoom: string }>(`/jitsi/meetings/${slug}/token`);
+
+      const guestLink = `${window.location.origin}/meet/${slug}`;
+      await navigator.clipboard.writeText(guestLink);
+
+      message.success('Guest link copied — opening meeting...');
+      window.open(`${meetUrl}/${tokenRes.data.jitsiRoom}?jwt=${tokenRes.data.token}`, '_blank');
+      fetchMeetings();
+    } catch {
+      message.error('Failed to create fast meeting');
+    } finally {
+      setFastMeetLoading(false);
+    }
+  }, [meetUrl, message, fetchMeetings]);
+
   const headerActions = useMemo(() => (
     <Space>
       <Badge
@@ -139,11 +167,14 @@ export default function JitsiMeetPage() {
       <Button icon={<ReloadOutlined />} onClick={handleRefresh} size="small">
         Refresh
       </Button>
+      <Button icon={<ThunderboltOutlined />} onClick={handleFastMeeting} loading={fastMeetLoading} size="small">
+        Fast Meeting
+      </Button>
       <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)} size="small">
         New Meeting
       </Button>
     </Space>
-  ), [online, handleRefresh]);
+  ), [online, handleRefresh, handleFastMeeting, fastMeetLoading]);
 
   useEffect(() => {
     setPageHeader({ title: 'Video Meet', actions: headerActions });
@@ -247,25 +278,46 @@ export default function JitsiMeetPage() {
     },
   ];
 
+  const drawerWidth = 480;
+
   return (
     <>
-      <Table
-        dataSource={meetings}
-        columns={columns}
-        rowKey="id"
-        loading={loading}
-        pagination={false}
-        locale={{ emptyText: 'No meetings yet. Create one to get started.' }}
-      />
+      <div
+        style={{
+          marginRight: createOpen ? drawerWidth : 0,
+          transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)',
+        }}
+      >
+        <Table
+          dataSource={meetings}
+          columns={columns}
+          rowKey="id"
+          loading={loading}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+          locale={{ emptyText: 'No meetings yet. Create one to get started.' }}
+        />
+      </div>
 
-      <Modal
+      <Drawer
         title="Create Meeting"
         open={createOpen}
-        onCancel={() => { setCreateOpen(false); form.resetFields(); }}
-        onOk={() => form.submit()}
-        confirmLoading={creating}
-        okText="Create"
-        destroyOnClose
+        placement="right"
+        width={drawerWidth}
+        mask={false}
+        destroyOnHidden
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        onClose={() => { setCreateOpen(false); form.resetFields(); }}
+        extra={
+          <Space>
+            <Button onClick={() => { setCreateOpen(false); form.resetFields(); }} disabled={creating}>
+              Cancel
+            </Button>
+            <Button type="primary" loading={creating} onClick={() => form.submit()}>
+              Create
+            </Button>
+          </Space>
+        }
       >
         <Form form={form} layout="vertical" onFinish={handleCreate}>
           <Form.Item
@@ -282,11 +334,11 @@ export default function JitsiMeetPage() {
             <DatePicker.RangePicker showTime format="YYYY-MM-DD HH:mm" style={{ width: '100%' }} />
           </Form.Item>
         </Form>
-        <Paragraph type="secondary" style={{ fontSize: 12, marginTop: 8 }}>
+        <Paragraph type="secondary" style={{ fontSize: 12 }}>
           A unique guest link will be generated. Share it with anyone — they can join without an account.
           Authenticated users join as moderators with full meeting controls.
         </Paragraph>
-      </Modal>
+      </Drawer>
     </>
   );
 }

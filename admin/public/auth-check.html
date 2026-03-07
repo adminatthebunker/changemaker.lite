@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html><head><title>Auth Check</title></head>
+<body>
+<script>
+// This page is loaded in a hidden iframe from the MkDocs header.
+// It reads the auth state from this origin's localStorage and
+// posts it back to the parent window via postMessage.
+(function() {
+  var authenticated = false;
+  try {
+    var stored = localStorage.getItem('cml-auth');
+    if (stored) {
+      var parsed = JSON.parse(stored);
+      if (parsed && parsed.state && parsed.state.accessToken) {
+        authenticated = true;
+      }
+    }
+  } catch(e) {}
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage({
+      type: 'cml-auth-status',
+      authenticated: authenticated
+    }, '*');
+  }
+})();
+</script>
+</body>
+</html>

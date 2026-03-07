@@ -104,12 +104,16 @@ import { ogRouter } from './modules/og/og.routes';
 import { socialRouter } from './modules/social/social.routes';
 import { errorReportRouter } from './modules/reports/error-report.routes';
 import calendarRoutes from './modules/calendar/calendar.routes';
+import feedRoutes from './modules/calendar/feed.routes';
+import sharedCalendarRoutes from './modules/calendar/shared-calendar.routes';
+import { adminCalendarRouter } from './modules/calendar/admin-calendar.routes';
 import { ticketedEventsPublicRouter } from './modules/ticketed-events/ticketed-events-public.routes';
 import { ticketedEventsAdminRouter } from './modules/ticketed-events/ticketed-events-admin.routes';
 import { checkinRouter } from './modules/ticketed-events/checkin.routes';
 import { sseService } from './modules/social/sse.service';
 import { presenceService } from './modules/social/presence.service';
 import { upgradeService } from './modules/upgrade/upgrade.service';
+import { calendarFeedQueueService } from './services/calendar-feed-queue.service';
 
 const app = express();
 
@@ -273,6 +277,9 @@ app.use('/api/ticketed-events/admin', ticketedEventsAdminRouter);   // Admin tic
 app.use('/api/ticketed-events/checkin', checkinRouter);             // Check-in scanner routes (auth required)
 app.use('/api/ticketed-events', ticketedEventsPublicRouter);         // Public ticketed event listing + checkout (no auth)
 app.use('/api/public/error-report', errorReportRouter);            // Public 404 error reporting (rate-limited)
+app.use('/api/admin/calendar/shared', adminCalendarRouter);          // Admin calendar views (SUPER_ADMIN/MAP_ADMIN)
+app.use('/api/calendar/shared', sharedCalendarRoutes);              // Shared calendar views + collaboration (public share + auth)
+app.use('/api/calendar', feedRoutes);                                // ICS feed subscriptions + export (public .ics + auth)
 app.use('/api/calendar', calendarRoutes);                            // Personal calendar layers + items (auth required)
 
 // --- API 404 Handler (catch unmatched /api/* routes) ---
@@ -313,6 +320,7 @@ async function start() {
     emailQueueService.startWorker();
     notificationQueueService.startWorker();
     geocodeQueueService.startWorker();
+    calendarFeedQueueService.startWorker();
     startProxy();
 
     // Load SMS config from DB (env fallback for empty fields)
@@ -459,6 +467,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
     await notificationQueueService.close();
     await geocodeQueueService.close();
     await smsQueueService.close();
+    await calendarFeedQueueService.close();
     await prisma.$disconnect();
     redis.disconnect();
     process.exit(0);

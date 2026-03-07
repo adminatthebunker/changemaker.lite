@@ -88,7 +88,7 @@ export default function TicketedEventsPage() {
       if (search) params.search = search;
       if (statusFilter) params.status = statusFilter;
 
-      const { data } = await api.get('/api/ticketed-events/admin', { params });
+      const { data } = await api.get('/ticketed-events/admin', { params });
       setEvents(data.events);
       setPagination(p => ({ ...p, total: data.pagination.total }));
     } catch {
@@ -100,7 +100,7 @@ export default function TicketedEventsPage() {
 
   useEffect(() => { fetchEvents(); }, [fetchEvents]);
   useEffect(() => {
-    api.get('/api/settings').then(({ data }) => setEnableMeet(!!data.enableMeet)).catch(() => {});
+    api.get('/settings').then(({ data }) => setEnableMeet(!!data.enableMeet)).catch(() => {});
   }, []);
 
   const handleCreate = () => {
@@ -143,7 +143,7 @@ export default function TicketedEventsPage() {
         const { tiers, ...eventData } = payload;
         await api.put(`/api/ticketed-events/admin/${editingEvent.id}`, eventData);
       } else {
-        await api.post('/api/ticketed-events/admin', payload);
+        await api.post('/ticketed-events/admin', payload);
       }
 
       message.success(editingEvent ? 'Event updated' : 'Event created');

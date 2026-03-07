@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Card, Typography, Statistic, Row, Col, Skeleton, Space, Tag, Alert } from 'antd';
-import { TeamOutlined, ScheduleOutlined, EnvironmentOutlined, TrophyOutlined } from '@ant-design/icons';
+import { Card, Typography, Statistic, Row, Col, Skeleton, Space, Tag, Alert, Button } from 'antd';
+import { TeamOutlined, ScheduleOutlined, EnvironmentOutlined, TrophyOutlined, CalendarOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth.store';
 import UserAvatar from '@/components/social/UserAvatar';
@@ -145,6 +145,11 @@ export default function SocialProfilePage() {
                 friendId={user.id}
                 isFriend={friendshipStatus.status === 'accepted'}
               />
+              {friendshipStatus.status === 'accepted' && (
+                <Link to={`/volunteer/calendar/friend/${user.id}`}>
+                  <Button icon={<CalendarOutlined />}>View Calendar</Button>
+                </Link>
+              )}
             </Space>
           </Space>
         </Card>

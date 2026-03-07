@@ -23,6 +23,7 @@ const landingPageSelect = {
   mkdocsHideToc: true,
   mkdocsSkipExport: true,
   published: true,
+  listed: true,
   seoTitle: true,
   seoDescription: true,
   seoImage: true,

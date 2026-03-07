@@ -65,7 +65,7 @@ export default function VolunteerFooterNav({ style, onMenuOpen, menuActive = fal
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-around',
-        minHeight: 56,
+        minHeight: 44,
         background: 'rgba(13, 27, 42, 0.95)',
         borderTop: '1px solid rgba(255,255,255,0.1)',
         backdropFilter: 'blur(10px)',
@@ -80,24 +80,20 @@ export default function VolunteerFooterNav({ style, onMenuOpen, menuActive = fal
           onClick={onMenuOpen}
           style={{
             display: 'flex',
-            flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             flex: 1,
             cursor: 'pointer',
-            padding: '6px 0',
+            padding: '10px 0',
             color: menuActive ? token.colorPrimary : 'rgba(255,255,255,0.5)',
             transition: 'color 0.2s',
           }}
         >
-          <MenuOutlined style={{ fontSize: 22, marginBottom: 2 }} />
-          <span style={{ fontSize: 12, lineHeight: '16px', fontWeight: menuActive ? 600 : 400 }}>
-            Menu
-          </span>
+          <MenuOutlined style={{ fontSize: 22 }} />
         </div>
       )}
 
-      {NAV_ITEMS.map(({ key, icon: Icon, label }) => {
+      {NAV_ITEMS.map(({ key, icon: Icon }) => {
         const isActive = activeKey === key;
         return (
           <div
@@ -105,20 +101,16 @@ export default function VolunteerFooterNav({ style, onMenuOpen, menuActive = fal
             onClick={() => navigate(key)}
             style={{
               display: 'flex',
-              flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
               flex: 1,
               cursor: 'pointer',
-              padding: '6px 0',
+              padding: '10px 0',
               color: isActive ? token.colorPrimary : 'rgba(255,255,255,0.5)',
               transition: 'color 0.2s',
             }}
           >
-            <Icon style={{ fontSize: 22, marginBottom: 2 }} />
-            <span style={{ fontSize: 12, lineHeight: '16px', fontWeight: isActive ? 600 : 400 }}>
-              {label}
-            </span>
+            <Icon style={{ fontSize: 22 }} />
           </div>
         );
       })}

@@ -5,6 +5,13 @@ import { useSettingsStore } from '@/stores/settings.store';
 import AuthModal from '@/components/AuthModal';
 import PublicNavBar from '@/components/PublicNavBar';
 import NewsletterSignup from '@/components/public/NewsletterSignup';
+import {
+  DEFAULT_NAV_ITEMS,
+  mergeNavDefaults,
+  filterNavItems,
+  flattenNavItems,
+  buildFeatureFlags,
+} from '@/lib/nav-defaults';
 
 const { Content, Footer } = Layout;
 
@@ -19,39 +26,14 @@ export default function PublicLayout() {
   const colorBgContainer = settings?.publicColorBgContainer ?? '#1b2838';
   const footerText = settings?.footerText ?? 'Powered by Changemaker Lite';
 
-  // Build footer links from navConfig (or defaults)
+  // Build footer links from navConfig (or defaults) — flatten groups for flat footer
   const footerLinks = useMemo(() => {
-    const items = settings?.navConfig?.items;
-    if (!items) {
-      // Legacy fallback: hardcoded links
-      const links: { label: string; path: string; external?: boolean }[] = [];
-      if (settings?.enableInfluence !== false) links.push({ label: 'Campaigns', path: '/campaigns' });
-      if (settings?.enableMap !== false) {
-        links.push({ label: 'Map', path: '/map' });
-        links.push({ label: 'Shifts', path: '/shifts' });
-      }
-      if (settings?.enableMediaFeatures !== false) links.push({ label: 'Gallery', path: '/gallery' });
-      if (settings?.enablePayments) links.push({ label: 'Donate', path: '/donate' });
-      if (settings?.enableSocial) links.push({ label: 'Wall of Fame', path: '/wall-of-fame' });
-      return links;
-    }
-
-    const featureFlags: Record<string, boolean | undefined> = {
-      enableInfluence: settings?.enableInfluence,
-      enableMap: settings?.enableMap,
-      enableMediaFeatures: settings?.enableMediaFeatures,
-      enablePayments: settings?.enablePayments,
-      enableEvents: settings?.enableEvents,
-    };
-
-    return items
-      .filter(item => item.enabled && item.id !== 'home') // Skip home in footer
-      .filter(item => {
-        if (!item.featureFlag) return true;
-        if (item.featureFlag === 'enablePayments') return featureFlags[item.featureFlag] === true;
-        return featureFlags[item.featureFlag] !== false;
-      })
-      .sort((a, b) => a.order - b.order)
+    const featureFlags = buildFeatureFlags(settings);
+    const merged = mergeNavDefaults(settings?.navConfig?.items ?? DEFAULT_NAV_ITEMS);
+    const filtered = filterNavItems(merged, featureFlags);
+    const flat = flattenNavItems(filtered);
+    return flat
+      .filter(item => item.id !== 'home')
       .map(item => ({ label: item.label, path: item.path, external: item.external }));
   }, [settings]);
 

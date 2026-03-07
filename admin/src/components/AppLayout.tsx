@@ -15,7 +15,6 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   MenuOutlined,
-  HomeOutlined,
   ScissorOutlined,
   CalendarOutlined,
   ScheduleOutlined,
@@ -64,6 +63,14 @@ import { hasAnyRole } from '@/utils/roles';
 import type { PageHeaderConfig, AppOutletContext } from '@/types/api';
 import { buildHomeUrl, resolveNavUrl } from '@/lib/service-url';
 import type { NavItem } from '@/types/api';
+import {
+  DEFAULT_NAV_ITEMS,
+  ICON_MAP,
+  mergeNavDefaults,
+  filterNavItems,
+  buildFeatureFlags,
+  applyAdminOverrides,
+} from '@/lib/nav-defaults';
 import { useCommandPaletteStore } from '@/stores/command-palette.store';
 import { useFavoritesStore } from '@/stores/favorites.store';
 import { resolveValidFavorites, collectLeafKeys } from '@/utils/menu-items';
@@ -109,49 +116,11 @@ const { Header, Sider, Content } = Layout;
 const { Text } = Typography;
 const { useBreakpoint } = Grid;
 
-/** Default nav items for the admin header when navConfig is null */
-const DEFAULT_ADMIN_NAV_ITEMS: NavItem[] = [
-  { id: 'home', label: 'Home', path: '/', icon: 'HomeOutlined', enabled: true, order: 0, type: 'builtin', external: true },
-  { id: 'campaigns', label: 'Campaigns', path: '/campaigns', icon: 'SendOutlined', enabled: true, order: 1, type: 'builtin', featureFlag: 'enableInfluence' },
-  { id: 'map', label: 'Map', path: '/map', icon: 'EnvironmentOutlined', enabled: true, order: 2, type: 'builtin', featureFlag: 'enableMap' },
-  { id: 'shifts', label: 'Shifts', path: '/shifts', icon: 'ScheduleOutlined', enabled: true, order: 3, type: 'builtin', featureFlag: 'enableMap' },
-  { id: 'polls', label: 'Polls', path: '/polls', icon: 'CalendarOutlined', enabled: true, order: 4, type: 'builtin', featureFlag: 'enableMeetingPlanner' },
-  { id: 'gallery', label: 'Gallery', path: '/gallery', icon: 'PlayCircleOutlined', enabled: true, order: 5, type: 'builtin', featureFlag: 'enableMediaFeatures' },
-  { id: 'pricing', label: 'Pricing', path: '/pricing', icon: 'DollarOutlined', enabled: true, order: 6, type: 'builtin', featureFlag: 'enablePayments' },
-  { id: 'shop', label: 'Shop', path: '/shop', icon: 'ShoppingOutlined', enabled: true, order: 7, type: 'builtin', featureFlag: 'enablePayments' },
-  { id: 'donate', label: 'Donate', path: '/donate', icon: 'HeartOutlined', enabled: true, order: 8, type: 'builtin', featureFlag: 'enablePayments' },
-  { id: 'landing', label: 'Website', path: '$landing', icon: 'GlobalOutlined', enabled: false, order: 9, type: 'builtin', external: true },
-  { id: 'docs', label: 'Docs', path: '$docs', icon: 'BookOutlined', enabled: false, order: 10, type: 'builtin', external: true },
-];
-
-/** Map icon string IDs to Ant Design icon components for the admin header */
-const ADMIN_ICON_MAP: Record<string, React.ReactNode> = {
-  HomeOutlined: <HomeOutlined />,
+/** Admin icon overrides: some icons differ in the admin header context */
+const ADMIN_ICON_OVERRIDES: Record<string, React.ReactNode> = {
   SendOutlined: <SoundOutlined />,
-  EnvironmentOutlined: <EnvironmentOutlined />,
-  CalendarOutlined: <CalendarOutlined />,
-  ScheduleOutlined: <ScheduleOutlined />,
   PlayCircleOutlined: <PlaySquareOutlined />,
-  HeartOutlined: <HeartOutlined />,
-  DollarOutlined: <DollarOutlined />,
-  ShoppingOutlined: <ShoppingOutlined />,
-  LinkOutlined: <GlobalOutlined />,
-  GlobalOutlined: <GlobalOutlined />,
-  BookOutlined: <BookOutlined />,
 };
-
-/** Merge missing builtin defaults into stored navConfig items and sync icons */
-function mergeAdminNavDefaults(stored: NavItem[]): NavItem[] {
-  const defaultMap = new Map(DEFAULT_ADMIN_NAV_ITEMS.filter(d => d.type === 'builtin').map(d => [d.id, d]));
-  // Sync icon for existing builtin items so code-level icon changes propagate
-  const synced = stored.map(item => {
-    const def = defaultMap.get(item.id);
-    return (def && item.type === 'builtin') ? { ...item, icon: def.icon } : item;
-  });
-  const ids = new Set(synced.map(i => i.id));
-  const missing = DEFAULT_ADMIN_NAV_ITEMS.filter(d => d.type === 'builtin' && !ids.has(d.id));
-  return missing.length > 0 ? [...synced, ...missing] : synced;
-}
 
 function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isSuperAdmin: boolean, badges?: { pendingResponses?: number; pendingEmails?: number; pendingCampaignReview?: number; pendingComments?: number }): MenuProps['items'] {
   const items: MenuProps['items'] = [
@@ -209,6 +178,9 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
       { key: '/app/listmonk', icon: <MailOutlined />, label: 'Newsletter' },
       { key: '/app/email-templates', icon: <FileTextOutlined />, label: 'Email Templates' },
     ];
+    if (settings?.enableChat) {
+      broadcastChildren.push({ key: '/app/services/rocketchat', icon: <MessageOutlined />, label: 'Team Chat' });
+    }
     if (settings?.enableSms || isSuperAdmin) {
       broadcastChildren.push(
         { key: '/app/sms/setup', icon: <SettingOutlined />, label: 'SMS Setup' },
@@ -265,17 +237,24 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
   }
 
   // Scheduling submenu — visible if Shifts, Meeting Planner, or Ticketed Events is enabled
-  if (settings?.enableMap !== false || settings?.enableMeetingPlanner || settings?.enableTicketedEvents) {
+  if (settings?.enableMap !== false || settings?.enableMeetingPlanner || settings?.enableTicketedEvents || settings?.enableMeet || settings?.enableEvents) {
     const schedulingChildren: any[] = [];
     if (settings?.enableMap !== false) {
       schedulingChildren.push({ key: '/app/map/shifts', icon: <ScheduleOutlined />, label: 'Shifts' });
     }
     if (settings?.enableMeetingPlanner) {
-      schedulingChildren.push({ key: '/app/meeting-planner', icon: <CalendarOutlined />, label: 'Meeting Planner' });
+      schedulingChildren.push({ key: '/app/meeting-planner', icon: <ScheduleOutlined />, label: 'Meeting Planner' });
     }
     if (settings?.enableTicketedEvents) {
       schedulingChildren.push({ key: '/app/events', icon: <TagOutlined />, label: 'Events' });
     }
+    if (settings?.enableMeet) {
+      schedulingChildren.push({ key: '/app/services/jitsi', icon: <VideoCameraOutlined />, label: 'Video Meet' });
+    }
+    if (settings?.enableEvents) {
+      schedulingChildren.push({ key: '/app/services/gancio', icon: <GlobalOutlined />, label: 'Gancio' });
+    }
+    schedulingChildren.push({ key: '/app/scheduling/calendar-views', icon: <TeamOutlined />, label: 'Calendar Views' });
     // Always add Calendar as the last item in scheduling
     schedulingChildren.push({ key: '/app/scheduling/calendar', icon: <CalendarOutlined />, label: 'Calendar' });
     if (schedulingChildren.length > 0) {
@@ -338,9 +317,6 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
           { key: '/app/services/n8n', icon: <ApiOutlined />, label: 'Workflows' },
           { key: '/app/services/gitea', icon: <BranchesOutlined />, label: 'Git' },
           { key: '/app/services/excalidraw', icon: <EditOutlined />, label: 'Whiteboard' },
-          ...(settings?.enableChat ? [{ key: '/app/services/rocketchat', icon: <MessageOutlined />, label: 'Team Chat' }] : []),
-          ...(settings?.enableMeet ? [{ key: '/app/services/jitsi', icon: <VideoCameraOutlined />, label: 'Video Meet' }] : []),
-          { key: '/app/services/gancio', icon: <CalendarOutlined />, label: 'Events' },
           { key: '/app/services/miniqr', icon: <QrcodeOutlined />, label: 'QR Codes' },
         ]},
       ],
@@ -626,58 +602,70 @@ export default function AppLayout() {
           </Tooltip>
           {pageHeader?.actions}
           {(() => {
-            const items = mergeAdminNavDefaults(settings?.navConfig?.items ?? DEFAULT_ADMIN_NAV_ITEMS);
-            const featureFlags: Record<string, boolean | undefined> = {
-              enableInfluence: settings?.enableInfluence,
-              enableMap: settings?.enableMap,
-              enableMediaFeatures: settings?.enableMediaFeatures,
-              enablePayments: settings?.enablePayments,
-              enableEvents: settings?.enableEvents,
+            const merged = mergeNavDefaults(settings?.navConfig?.items ?? DEFAULT_NAV_ITEMS);
+            const withOverrides = applyAdminOverrides(merged);
+            const flags = buildFeatureFlags(settings);
+            const filtered = filterNavItems(withOverrides, flags);
+
+            const getIcon = (iconName: string) => ADMIN_ICON_OVERRIDES[iconName] ?? ICON_MAP[iconName] ?? <GlobalOutlined />;
+            const handleItemClick = (item: NavItem) => {
+              if (item.path.startsWith('$')) {
+                window.open(resolveNavUrl(item.path), '_blank');
+              } else if (item.external && item.id === 'home') {
+                window.open(buildHomeUrl(), '_blank');
+              } else if (item.external) {
+                window.open(item.path, '_blank');
+              } else {
+                navigate(item.path);
+              }
             };
-            return items
-              .filter(item => item.enabled)
-              .filter(item => {
-                if (!item.featureFlag) return true;
-                if (item.featureFlag === 'enablePayments') return featureFlags[item.featureFlag] === true;
-                return featureFlags[item.featureFlag] !== false;
-              })
-              .sort((a, b) => a.order - b.order)
-              .map(item => (
+
+            return filtered.map(item => {
+              if (item.type === 'group' && item.children) {
+                return (
+                  <Dropdown
+                    key={item.id}
+                    menu={{
+                      items: item.children.map(child => ({
+                        key: child.id,
+                        icon: getIcon(child.icon),
+                        label: child.label,
+                        onClick: () => handleItemClick(child),
+                      })),
+                    }}
+                    placement="bottomRight"
+                  >
+                    <Button type="text" size="small" icon={getIcon(item.icon)}>
+                      {!isMobile && !collapsed && item.label}
+                    </Button>
+                  </Dropdown>
+                );
+              }
+              return (
                 <Tooltip key={item.id} title={item.label}>
                   <Button
                     type="text"
                     size="small"
-                    icon={ADMIN_ICON_MAP[item.icon] ?? <GlobalOutlined />}
-                    onClick={() => {
-                      if (item.path.startsWith('$')) {
-                        window.open(resolveNavUrl(item.path), '_blank');
-                      } else if (item.external && item.id === 'home') {
-                        window.open(buildHomeUrl(), '_blank');
-                      } else if (item.external) {
-                        window.open(item.path, '_blank');
-                      } else {
-                        navigate(item.path);
-                      }
-                    }}
+                    icon={getIcon(item.icon)}
+                    onClick={() => handleItemClick(item)}
                   >
                     {!isMobile && !collapsed && item.label}
                   </Button>
                 </Tooltip>
-              ));
+              );
+            });
           })()}
-          {/* Canvass button — always tied to enableMap, not in navConfig */}
-          {settings?.enableMap !== false && (
-            <Tooltip title="Switch to Volunteer Portal">
-              <Button
-                type="text"
-                size="small"
-                icon={<TeamOutlined />}
-                onClick={() => navigate('/volunteer')}
-              >
-                {!isMobile && !collapsed && 'Canvass'}
-              </Button>
-            </Tooltip>
-          )}
+          {/* Volunteer Portal button — always visible for quick switching */}
+          <Tooltip title="Switch to Volunteer Portal">
+            <Button
+              type="text"
+              size="small"
+              icon={<TeamOutlined />}
+              onClick={() => navigate('/volunteer')}
+            >
+              {!isMobile && !collapsed && 'Volunteer'}
+            </Button>
+          </Tooltip>
           <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
             <Button type="text" icon={<UserOutlined />}>
               {!isMobile && !collapsed && (

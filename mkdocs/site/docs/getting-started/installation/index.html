@@ -7,7 +7,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="System requirements, installation methods, and initial service startup.">
+        <meta name="description" content="System requirements, configuration wizard walkthrough, and initial service startup.">
       
       
         <meta name="author" content="Bunker Operations">
@@ -19,7 +19,7 @@
         <link rel="prev" href="../">
       
       
-        <link rel="next" href="../environment-variables/">
+        <link rel="next" href="../services/">
       
       
         
@@ -138,7 +138,7 @@
   
 <meta property="og:type" content="website" />
 <meta property="og:title" content="Installation - Changemaker Lite" />
-<meta property="og:description" content="System requirements, installation methods, and initial service startup." />
+<meta property="og:description" content="System requirements, configuration wizard walkthrough, and initial service startup." />
 <meta property="og:image" content="https://bnkserve.org/assets/images/social/docs/getting-started/installation.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
@@ -146,7 +146,7 @@
 <meta property="og:url" content="https://bnkserve.org/docs/getting-started/installation/" />
 <meta property="twitter:card" content="summary_large_image" />
 <meta property="twitter:title" content="Installation - Changemaker Lite" />
-<meta property="twitter:description" content="System requirements, installation methods, and initial service startup." />
+<meta property="twitter:description" content="System requirements, configuration wizard walkthrough, and initial service startup." />
 <meta property="twitter:image" content="https://bnkserve.org/assets/images/social/docs/getting-started/installation.png" />
 </head>
   
@@ -192,19 +192,57 @@
   </div>
   <div class="cm-header-nav__links">
     <div class="cm-header-nav__links-inner">
-      <a href="#" data-path="/" class="cm-header-nav__link" data-nav-id="home" target="_blank" rel="noopener noreferrer"><span class="material-icons-outlined">home</span><span class="cm-header-nav__label">Home</span></a>
+      <a href="#" data-path="/home" class="cm-header-nav__link" data-nav-id="home"><span class="material-icons-outlined">home</span><span class="cm-header-nav__label">Home</span></a>
       <a href="#" data-path="/campaigns" class="cm-header-nav__link" data-nav-id="campaigns"><span class="material-icons-outlined">send</span><span class="cm-header-nav__label">Campaigns</span></a>
-      <a href="#" data-path="/shifts" class="cm-header-nav__link" data-nav-id="shifts"><span class="material-icons-outlined">schedule</span><span class="cm-header-nav__label">Shifts</span></a>
-      <a href="#" data-path="/events" class="cm-header-nav__link" data-nav-id="events" target="_blank" rel="noopener noreferrer"><span class="material-icons-outlined">event</span><span class="cm-header-nav__label">Events</span></a>
+      <a href="#" data-path="/map" class="cm-header-nav__link" data-nav-id="map"><span class="material-icons-outlined">place</span><span class="cm-header-nav__label">Map</span></a>
+      <div class="cm-header-nav__dropdown">
+        <span class="cm-header-nav__link cm-header-nav__dropdown-trigger">
+          <span class="material-icons-outlined">apps</span>
+          <span class="cm-header-nav__label">Scheduling</span>
+          <span class="material-icons-outlined cm-header-nav__chevron">expand_more</span>
+        </span>
+        <div class="cm-header-nav__dropdown-menu">
+      <a href="#" data-path="/shifts" class="cm-header-nav__dropdown-item" data-nav-id="shifts"><span class="material-icons-outlined">schedule</span><span>Shifts</span></a>
+      <a href="#" data-path="/events" class="cm-header-nav__dropdown-item" data-nav-id="events"><span class="material-icons-outlined">event</span><span>Calendar</span></a>
+      <a href="#" data-path="/polls" class="cm-header-nav__dropdown-item" data-nav-id="polls"><span class="material-icons-outlined">bar_chart</span><span>Polls</span></a>
+      <a href="#" data-path="/events/tickets" class="cm-header-nav__dropdown-item" data-nav-id="tickets"><span class="material-icons-outlined">sell</span><span>Tickets</span></a>
+      <a href="#" data-path="/meet" class="cm-header-nav__dropdown-item" data-nav-id="meet"><span class="material-icons-outlined">videocam</span><span>Meet</span></a>
+        </div>
+      </div>
       <a href="#" data-path="/gallery" class="cm-header-nav__link" data-nav-id="gallery"><span class="material-icons-outlined">play_circle</span><span class="cm-header-nav__label">Gallery</span></a>
-      <a href="#" data-path="/shop" class="cm-header-nav__link" data-nav-id="shop"><span class="material-icons-outlined">shopping_bag</span><span class="cm-header-nav__label">Shop</span></a>
-      <a href="#" data-path="/donate" class="cm-header-nav__link" data-nav-id="donate"><span class="material-icons-outlined">favorite_border</span><span class="cm-header-nav__label">Donate</span></a>
+      <div class="cm-header-nav__dropdown">
+        <span class="cm-header-nav__link cm-header-nav__dropdown-trigger">
+          <span class="material-icons-outlined">account_balance_wallet</span>
+          <span class="cm-header-nav__label">Commerce</span>
+          <span class="material-icons-outlined cm-header-nav__chevron">expand_more</span>
+        </span>
+        <div class="cm-header-nav__dropdown-menu">
+      <a href="#" data-path="/pricing" class="cm-header-nav__dropdown-item" data-nav-id="pricing"><span class="material-icons-outlined">attach_money</span><span>Pricing</span></a>
+      <a href="#" data-path="/shop" class="cm-header-nav__dropdown-item" data-nav-id="shop"><span class="material-icons-outlined">shopping_bag</span><span>Shop</span></a>
+      <a href="#" data-path="/donate" class="cm-header-nav__dropdown-item" data-nav-id="donate"><span class="material-icons-outlined">favorite_border</span><span>Donate</span></a>
+        </div>
+      </div>
+      <a href="#" data-path="/wall-of-fame" class="cm-header-nav__link" data-nav-id="wall-of-fame"><span class="material-icons-outlined">emoji_events</span><span class="cm-header-nav__label">Wall of Fame</span></a>
+      <a href="#" data-path="/pages" class="cm-header-nav__link" data-nav-id="pages"><span class="material-icons-outlined">description</span><span class="cm-header-nav__label">Pages</span></a>
       <a href="/" class="cm-header-nav__link" data-nav-id="landing"><span class="material-icons-outlined">language</span><span class="cm-header-nav__label">Website</span></a>
       <a href="/docs/" class="cm-header-nav__link" data-nav-id="docs"><span class="material-icons-outlined">menu_book</span><span class="cm-header-nav__label">Docs</span></a>
-      <a href="#" data-path="/app" class="cm-header-nav__link">
-        <span class="material-icons-outlined">dashboard</span>
-        <span class="cm-header-nav__label">Admin</span>
+      <a href="#" data-path="/login" class="cm-header-nav__link" id="cm-signin-link">
+        <span class="material-icons-outlined">login</span>
+        <span class="cm-header-nav__label">Sign In</span>
       </a>
+      <div class="cm-header-nav__dropdown" id="cm-admin-dropdown" style="display:none">
+        <span class="cm-header-nav__link cm-header-nav__dropdown-trigger">
+          <span class="material-icons-outlined">person</span>
+          <span class="cm-header-nav__label">Admin</span>
+          <span class="material-icons-outlined cm-header-nav__chevron">expand_more</span>
+        </span>
+        <div class="cm-header-nav__dropdown-menu cm-header-nav__dropdown-menu--right">
+          <a href="#" data-path="/app" class="cm-header-nav__dropdown-item"><span class="material-icons-outlined">dashboard</span><span>Admin Panel</span></a>
+          <a href="#" data-path="/volunteer" class="cm-header-nav__dropdown-item"><span class="material-icons-outlined">volunteer_activism</span><span>Volunteer Portal</span></a>
+          <a href="#" data-path="/volunteer/profile" class="cm-header-nav__dropdown-item"><span class="material-icons-outlined">account_circle</span><span>My Profile</span></a>
+          <a href="#" data-path="/logout" class="cm-header-nav__dropdown-item"><span class="material-icons-outlined">logout</span><span>Logout</span></a>
+        </div>
+      </div>
     </div>
     <button class="cm-header-nav__hamburger" aria-label="Open navigation menu">
       <span class="material-icons-outlined">menu</span>
@@ -219,19 +257,57 @@
     </button>
   </div>
   <div class="cm-header-nav__mobile-links">
-    <a href="#" data-path="/" class="cm-header-nav__mobile-link" data-nav-id="home" target="_blank" rel="noopener noreferrer"><span class="material-icons-outlined">home</span><span>Home</span></a>
+    <a href="#" data-path="/home" class="cm-header-nav__mobile-link" data-nav-id="home"><span class="material-icons-outlined">home</span><span>Home</span></a>
     <a href="#" data-path="/campaigns" class="cm-header-nav__mobile-link" data-nav-id="campaigns"><span class="material-icons-outlined">send</span><span>Campaigns</span></a>
-    <a href="#" data-path="/shifts" class="cm-header-nav__mobile-link" data-nav-id="shifts"><span class="material-icons-outlined">schedule</span><span>Shifts</span></a>
-    <a href="#" data-path="/events" class="cm-header-nav__mobile-link" data-nav-id="events" target="_blank" rel="noopener noreferrer"><span class="material-icons-outlined">event</span><span>Events</span></a>
+    <a href="#" data-path="/map" class="cm-header-nav__mobile-link" data-nav-id="map"><span class="material-icons-outlined">place</span><span>Map</span></a>
+    <div class="cm-header-nav__mobile-group" data-group-id="scheduling">
+      <span class="cm-header-nav__mobile-link cm-header-nav__mobile-group-trigger" role="button">
+        <span class="material-icons-outlined">apps</span>
+        <span style="flex:1">Scheduling</span>
+        <span class="material-icons-outlined cm-header-nav__mobile-chevron">expand_more</span>
+      </span>
+      <div class="cm-header-nav__mobile-group-children">
+      <a href="#" data-path="/shifts" class="cm-header-nav__mobile-link" data-nav-id="shifts" style="padding-left:48px"><span class="material-icons-outlined">schedule</span><span>Shifts</span></a>
+      <a href="#" data-path="/events" class="cm-header-nav__mobile-link" data-nav-id="events" style="padding-left:48px"><span class="material-icons-outlined">event</span><span>Calendar</span></a>
+      <a href="#" data-path="/polls" class="cm-header-nav__mobile-link" data-nav-id="polls" style="padding-left:48px"><span class="material-icons-outlined">bar_chart</span><span>Polls</span></a>
+      <a href="#" data-path="/events/tickets" class="cm-header-nav__mobile-link" data-nav-id="tickets" style="padding-left:48px"><span class="material-icons-outlined">sell</span><span>Tickets</span></a>
+      <a href="#" data-path="/meet" class="cm-header-nav__mobile-link" data-nav-id="meet" style="padding-left:48px"><span class="material-icons-outlined">videocam</span><span>Meet</span></a>
+      </div>
+    </div>
     <a href="#" data-path="/gallery" class="cm-header-nav__mobile-link" data-nav-id="gallery"><span class="material-icons-outlined">play_circle</span><span>Gallery</span></a>
-    <a href="#" data-path="/shop" class="cm-header-nav__mobile-link" data-nav-id="shop"><span class="material-icons-outlined">shopping_bag</span><span>Shop</span></a>
-    <a href="#" data-path="/donate" class="cm-header-nav__mobile-link" data-nav-id="donate"><span class="material-icons-outlined">favorite_border</span><span>Donate</span></a>
+    <div class="cm-header-nav__mobile-group" data-group-id="commerce">
+      <span class="cm-header-nav__mobile-link cm-header-nav__mobile-group-trigger" role="button">
+        <span class="material-icons-outlined">account_balance_wallet</span>
+        <span style="flex:1">Commerce</span>
+        <span class="material-icons-outlined cm-header-nav__mobile-chevron">expand_more</span>
+      </span>
+      <div class="cm-header-nav__mobile-group-children">
+      <a href="#" data-path="/pricing" class="cm-header-nav__mobile-link" data-nav-id="pricing" style="padding-left:48px"><span class="material-icons-outlined">attach_money</span><span>Pricing</span></a>
+      <a href="#" data-path="/shop" class="cm-header-nav__mobile-link" data-nav-id="shop" style="padding-left:48px"><span class="material-icons-outlined">shopping_bag</span><span>Shop</span></a>
+      <a href="#" data-path="/donate" class="cm-header-nav__mobile-link" data-nav-id="donate" style="padding-left:48px"><span class="material-icons-outlined">favorite_border</span><span>Donate</span></a>
+      </div>
+    </div>
+    <a href="#" data-path="/wall-of-fame" class="cm-header-nav__mobile-link" data-nav-id="wall-of-fame"><span class="material-icons-outlined">emoji_events</span><span>Wall of Fame</span></a>
+    <a href="#" data-path="/pages" class="cm-header-nav__mobile-link" data-nav-id="pages"><span class="material-icons-outlined">description</span><span>Pages</span></a>
     <a href="/" class="cm-header-nav__mobile-link" data-nav-id="landing"><span class="material-icons-outlined">language</span><span>Website</span></a>
     <a href="/docs/" class="cm-header-nav__mobile-link" data-nav-id="docs"><span class="material-icons-outlined">menu_book</span><span>Docs</span></a>
-    <a href="#" data-path="/app" class="cm-header-nav__mobile-link">
-      <span class="material-icons-outlined">dashboard</span>
-      <span>Admin</span>
+    <a href="#" data-path="/login" class="cm-header-nav__mobile-link" id="cm-mobile-signin-link">
+      <span class="material-icons-outlined">login</span>
+      <span>Sign In</span>
     </a>
+    <div class="cm-header-nav__mobile-group" data-group-id="admin" id="cm-mobile-admin-group" style="display:none">
+      <span class="cm-header-nav__mobile-link cm-header-nav__mobile-group-trigger" role="button">
+        <span class="material-icons-outlined">person</span>
+        <span style="flex:1">Admin</span>
+        <span class="material-icons-outlined cm-header-nav__mobile-chevron">expand_more</span>
+      </span>
+      <div class="cm-header-nav__mobile-group-children">
+        <a href="#" data-path="/app" class="cm-header-nav__mobile-link" style="padding-left:48px"><span class="material-icons-outlined">dashboard</span><span>Admin Panel</span></a>
+        <a href="#" data-path="/volunteer" class="cm-header-nav__mobile-link" style="padding-left:48px"><span class="material-icons-outlined">volunteer_activism</span><span>Volunteer Portal</span></a>
+        <a href="#" data-path="/volunteer/profile" class="cm-header-nav__mobile-link" style="padding-left:48px"><span class="material-icons-outlined">account_circle</span><span>My Profile</span></a>
+        <a href="#" data-path="/logout" class="cm-header-nav__mobile-link" style="padding-left:48px"><span class="material-icons-outlined">logout</span><span>Logout</span></a>
+      </div>
+    </div>
   </div>
 </div>
 <div class="cm-header-nav__mobile-overlay" id="cm-mobile-overlay"></div>
@@ -270,26 +346,84 @@
   if (hamburger) hamburger.addEventListener('click', openDrawer);
   if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
   if (overlay) overlay.addEventListener('click', closeDrawer);
+  // Mobile group expand/collapse toggles
+  document.querySelectorAll('.cm-header-nav__mobile-group-trigger').forEach(function(trigger) {
+    trigger.addEventListener('click', function() {
+      var group = this.closest('.cm-header-nav__mobile-group');
+      var children = group.querySelector('.cm-header-nav__mobile-group-children');
+      var isExpanded = group.classList.contains('expanded');
+      if (isExpanded) {
+        group.classList.remove('expanded');
+        children.style.display = 'none';
+      } else {
+        group.classList.add('expanded');
+        children.style.display = 'block';
+      }
+    });
+  });
+  // Auth-aware: show Admin dropdown for logged-in users, Sign In for guests.
+  // Uses hidden iframe + postMessage to read auth state from the app's origin.
+  function showAdminMenu() {
+    var s1 = document.getElementById('cm-signin-link');
+    var s2 = document.getElementById('cm-mobile-signin-link');
+    var a1 = document.getElementById('cm-admin-dropdown');
+    var a2 = document.getElementById('cm-mobile-admin-group');
+    if (s1) s1.style.display = 'none';
+    if (s2) s2.style.display = 'none';
+    if (a1) a1.style.display = '';
+    if (a2) a2.style.display = '';
+  }
+  // 1. Same-origin check (works when MkDocs served from same origin as app)
+  try {
+    var stored = localStorage.getItem('cml-auth');
+    if (stored) {
+      var parsed = JSON.parse(stored);
+      if (parsed && parsed.state && parsed.state.accessToken) {
+        showAdminMenu();
+      }
+    }
+  } catch(e) {}
+  // 2. Cross-origin check via hidden iframe + postMessage
+  var iframe = document.createElement('iframe');
+  iframe.style.display = 'none';
+  iframe.src = base + '/auth-check.html';
+  window.addEventListener('message', function(event) {
+    if (event.origin !== base) return;
+    if (event.data && event.data.type === 'cml-auth-status' && event.data.authenticated) {
+      showAdminMenu();
+    }
+  });
+  document.body.appendChild(iframe);
 })();
 </script>
 <style>
 .md-banner {
-  background: linear-gradient(158deg, rgb(0,31,156) 0%, rgb(0,68,204) 100%) !important;
+  background: linear-gradient(135deg, #005a9c 0%, #007acc 100%) !important;
   color: #ffffff !important;
   padding: 0 !important;
+  overflow: visible !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.md-banner__inner {
+  overflow: visible !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  max-width: 100% !important;
 }
 .md-banner__button {
   display: none !important;
 }
 .cm-header-nav {
-  background: linear-gradient(158deg, rgb(0,31,156) 0%, rgb(0,68,204) 100%);
+  background: linear-gradient(135deg, #005a9c 0%, #007acc 100%);
   height: 56px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  z-index: 10;
+  position: relative;
+  z-index: 100;
   box-sizing: border-box;
 }
 .cm-header-nav a {
@@ -352,6 +486,62 @@
 .cm-header-nav__hamburger .material-icons-outlined {
   font-size: 24px;
 }
+/* Desktop dropdown menus */
+.cm-header-nav__dropdown {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.cm-header-nav__dropdown-trigger {
+  cursor: pointer;
+  user-select: none;
+}
+.cm-header-nav__dropdown-trigger .cm-header-nav__chevron {
+  font-size: 14px;
+  transition: transform 0.2s;
+}
+.cm-header-nav__dropdown:hover .cm-header-nav__chevron {
+  transform: rotate(180deg);
+}
+.cm-header-nav__dropdown-menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 180px;
+  background: #1b2838;
+  border-radius: 8px;
+  padding: 6px 0;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.3);
+  z-index: 100;
+  margin-top: 4px;
+}
+.cm-header-nav__dropdown:hover .cm-header-nav__dropdown-menu {
+  display: block;
+}
+.cm-header-nav__dropdown-menu--right {
+  left: auto;
+  right: 0;
+}
+.cm-header-nav__dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  color: rgba(255, 255, 255, 0.85) !important;
+  text-decoration: none !important;
+  font-size: 14px;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.cm-header-nav__dropdown-item:hover {
+  background: rgba(255,255,255,0.1);
+  color: #fff !important;
+  text-decoration: none !important;
+}
+.cm-header-nav__dropdown-item .material-icons-outlined {
+  font-size: 16px;
+}
 /* Mobile drawer */
 .cm-header-nav__mobile-drawer {
   position: fixed;
@@ -412,6 +602,21 @@
 .cm-header-nav__mobile-link .material-icons-outlined {
   font-size: 18px;
 }
+/* Mobile group expand/collapse */
+.cm-header-nav__mobile-group-trigger {
+  cursor: pointer;
+  user-select: none;
+}
+.cm-header-nav__mobile-chevron {
+  font-size: 14px !important;
+  transition: transform 0.2s;
+}
+.cm-header-nav__mobile-group.expanded .cm-header-nav__mobile-chevron {
+  transform: rotate(180deg);
+}
+.cm-header-nav__mobile-group-children {
+  display: none;
+}
 .cm-header-nav__mobile-overlay {
   display: none;
   position: fixed;
@@ -429,6 +634,7 @@
   .cm-header-nav { padding: 0 16px; }
   .cm-header-nav__links-inner { display: none; }
   .cm-header-nav__hamburger { display: block; }
+  .cm-header-nav__dropdown-menu { display: none !important; }
 }
 </style>
 
@@ -833,6 +1039,12 @@
       
         
       
+        
+      
+        
+      
+        
+      
     
     
     
@@ -984,10 +1196,181 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#configuration-wizard" class="md-nav__link">
+  <a href="#configuration-wizard-configsh" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Configuration Wizard
+        Configuration Wizard (config.sh)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Configuration Wizard (config.sh)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-1-prerequisites-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1: Prerequisites Check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-environment-file-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2: Environment File Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-domain-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3: Domain Configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-4-admin-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4: Admin Credentials
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-5-secret-generation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5: Secret Generation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-6-email-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6: Email Configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-7-feature-flags" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7: Feature Flags
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-8-tunnel-configuration-pangolin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 8: Tunnel Configuration (Pangolin)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-9-cors-origins" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 9: CORS Origins
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-10-nginx-config-generation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 10: Nginx Config Generation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-11-homepage-services-yaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 11: Homepage Services YAML
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-12-container-directory-permissions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 12: Container Directory Permissions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-13-upgrade-watcher-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 13: Upgrade Watcher (Optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-14-summary-next-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 14: Summary &amp; Next Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-gets-modified" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What Gets Modified
       
     </span>
   </a>
@@ -995,10 +1378,60 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#manual-setup" class="md-nav__link">
+  <a href="#manual-setup-alternative" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Manual Setup
+        Manual Setup (Alternative)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#full-stack-startup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full Stack Startup
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Full Stack Startup">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#include-monitoring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Include Monitoring
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#start-only-core-services" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start Only Core Services
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verifying-installation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying Installation
       
     </span>
   </a>
@@ -1020,6 +1453,36 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../services/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21.81 10.25c-.06-.04-.56-.43-1.64-.43-.28 0-.56.03-.84.08-.21-1.4-1.38-2.11-1.43-2.14l-.29-.17-.18.27c-.24.36-.43.77-.51 1.19-.2.8-.08 1.56.33 2.21-.49.28-1.29.35-1.46.35H2.62c-.34 0-.62.28-.62.63 0 1.15.18 2.3.58 3.38.45 1.19 1.13 2.07 2 2.61.98.6 2.59.94 4.42.94.79 0 1.61-.07 2.42-.22 1.12-.2 2.2-.59 3.19-1.16A8.3 8.3 0 0 0 16.78 16c1.05-1.17 1.67-2.5 2.12-3.65h.19c1.14 0 1.85-.46 2.24-.85.26-.24.45-.53.59-.87l.08-.24zm-17.96.99h1.76c.08 0 .16-.07.16-.16V9.5c0-.08-.07-.16-.16-.16H3.85c-.09 0-.16.07-.16.16v1.58c.01.09.07.16.16.16m2.43 0h1.76c.08 0 .16-.07.16-.16V9.5c0-.08-.07-.16-.16-.16H6.28c-.09 0-.16.07-.16.16v1.58c.01.09.07.16.16.16m2.47 0h1.75c.1 0 .17-.07.17-.16V9.5c0-.08-.06-.16-.17-.16H8.75c-.08 0-.15.07-.15.16v1.58c0 .09.06.16.15.16m2.44 0h1.77c.08 0 .15-.07.15-.16V9.5c0-.08-.06-.16-.15-.16h-1.77c-.08 0-.15.07-.15.16v1.58c0 .09.07.16.15.16M6.28 9h1.76c.08 0 .16-.09.16-.18V7.25c0-.09-.07-.16-.16-.16H6.28c-.09 0-.16.06-.16.16v1.57c.01.09.07.18.16.18m2.47 0h1.75c.1 0 .17-.09.17-.18V7.25c0-.09-.06-.16-.17-.16H8.75c-.08 0-.15.06-.15.16v1.57c0 .09.06.18.15.18m2.44 0h1.77c.08 0 .15-.09.15-.18V7.25c0-.09-.07-.16-.15-.16h-1.77c-.08 0-.15.06-.15.16v1.57c0 .09.07.18.15.18m0-2.28h1.77c.08 0 .15-.07.15-.16V5c0-.1-.07-.17-.15-.17h-1.77c-.08 0-.15.06-.15.17v1.56c0 .08.07.16.15.16m2.46 4.52h1.76c.09 0 .16-.07.16-.16V9.5c0-.08-.07-.16-.16-.16h-1.76c-.08 0-.15.07-.15.16v1.58c0 .09.07.16.15.16"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+    Services Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1072,6 +1535,66 @@
     
   
     First Steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrades/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 10.12h-6.78l2.74-2.82c-2.73-2.7-7.15-2.8-9.88-.1a6.887 6.887 0 0 0 0 9.8c2.73 2.7 7.15 2.7 9.88 0 1.36-1.35 2.04-2.92 2.04-4.9h2c0 1.98-.88 4.55-2.64 6.29-3.51 3.48-9.21 3.48-12.72 0-3.5-3.47-3.53-9.11-.02-12.58a8.987 8.987 0 0 1 12.65 0L21 3zM12.5 8v4.25l3.5 2.08-.72 1.21L11 13V8z"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+    Updates & Upgrades
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../control-panel/" class="md-nav__link">
+        
+  
+  
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 19V7H4v12zm0-16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-7 14v-2h5v2zm-3.42-4L5.57 9H8.4l3.3 3.3c.39.39.39 1.03 0 1.42L8.42 17H5.59z"/></svg>
+  
+  <span class="md-ellipsis">
+    
+  
+    Control Panel (CCP)
   
 
     
@@ -1776,10 +2299,181 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#configuration-wizard" class="md-nav__link">
+  <a href="#configuration-wizard-configsh" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Configuration Wizard
+        Configuration Wizard (config.sh)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Configuration Wizard (config.sh)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#step-1-prerequisites-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 1: Prerequisites Check
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-2-environment-file-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 2: Environment File Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-3-domain-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 3: Domain Configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-4-admin-credentials" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 4: Admin Credentials
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-5-secret-generation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 5: Secret Generation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-6-email-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 6: Email Configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-7-feature-flags" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 7: Feature Flags
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-8-tunnel-configuration-pangolin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 8: Tunnel Configuration (Pangolin)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-9-cors-origins" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 9: CORS Origins
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-10-nginx-config-generation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 10: Nginx Config Generation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-11-homepage-services-yaml" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 11: Homepage Services YAML
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-12-container-directory-permissions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 12: Container Directory Permissions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-13-upgrade-watcher-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 13: Upgrade Watcher (Optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#step-14-summary-next-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Step 14: Summary &amp; Next Steps
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-gets-modified" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What Gets Modified
       
     </span>
   </a>
@@ -1787,10 +2481,60 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#manual-setup" class="md-nav__link">
+  <a href="#manual-setup-alternative" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Manual Setup
+        Manual Setup (Alternative)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#full-stack-startup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full Stack Startup
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Full Stack Startup">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#include-monitoring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Include Monitoring
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#start-only-core-services" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start Only Core Services
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verifying-installation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying Installation
       
     </span>
   </a>
@@ -1908,15 +2652,15 @@
 
 
 <h1 id="installation">Installation<a class="headerlink" href="#installation" title="Permanent link">&para;</a></h1>
-<p>Changemaker Lite runs as a set of Docker containers orchestrated by Docker Compose.</p>
+<p>Changemaker Lite runs as a set of Docker containers orchestrated by Docker Compose. The <code>config.sh</code> wizard handles all configuration — or you can set things up manually.</p>
 <hr />
 <h2 id="prerequisites">Prerequisites<a class="headerlink" href="#prerequisites" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Docker</strong> 24+ and <strong>Docker Compose</strong> v2</li>
 <li><strong>OpenSSL</strong> (for secret generation)</li>
 <li>A Linux server (Ubuntu 22.04+ recommended) or macOS for development</li>
-<li>At least 2 GB RAM and 10 GB disk space</li>
-<li>A domain name (optional, but recommended for production)</li>
+<li>At least <strong>2 GB RAM</strong> for core services, <strong>4 GB</strong> for the full stack</li>
+<li>A domain name (optional for development, recommended for production)</li>
 </ul>
 <hr />
 <h2 id="quick-start">Quick Start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
@@ -1928,25 +2672,438 @@
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="c1"># Run the configuration wizard</span>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>bash<span class="w"> </span>config.sh
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="c1"># Start core services</span>
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>v2-postgres<span class="w"> </span>redis<span class="w"> </span>api<span class="w"> </span>admin
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>
-</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="c1"># Run database migrations and seed</span>
-</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>api<span class="w"> </span>npx<span class="w"> </span>prisma<span class="w"> </span>migrate<span class="w"> </span>deploy
-</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>api<span class="w"> </span>npx<span class="w"> </span>prisma<span class="w"> </span>db<span class="w"> </span>seed
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="c1"># Start all services</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
 </span></code></pre></div>
-<p>Open <strong>http://localhost:3000</strong> and sign in with the admin credentials you configured.</p>
+<p>Open <strong>http://localhost:3000</strong> and sign in with the admin credentials you configured. Database migrations and seeding run automatically on first startup.</p>
+<div class="admonition warning">
+<p class="admonition-title">Change your password</p>
+<p>If you used the wizard's generated password, change it immediately from the admin dashboard.</p>
+</div>
 <hr />
-<h2 id="configuration-wizard">Configuration Wizard<a class="headerlink" href="#configuration-wizard" title="Permanent link">&para;</a></h2>
-<p>The <code>config.sh</code> wizard walks you through domain setup, admin credentials, secret generation, SMTP config, feature flags, and Pangolin tunnel setup. After completion you'll have a fully populated <code>.env</code> with no placeholder passwords.</p>
+<h2 id="configuration-wizard-configsh">Configuration Wizard (<code>config.sh</code>)<a class="headerlink" href="#configuration-wizard-configsh" title="Permanent link">&para;</a></h2>
+<p>The wizard performs <strong>14 steps</strong> to produce a fully configured <code>.env</code> file and prepare the system for startup. Each step is interactive with sensible defaults.</p>
+<h3 id="step-1-prerequisites-check">Step 1: Prerequisites Check<a class="headerlink" href="#step-1-prerequisites-check" title="Permanent link">&para;</a></h3>
+<p>Verifies that Docker, Docker Compose v2, and OpenSSL are installed. Exits immediately if any are missing, with links to installation guides.</p>
+<h3 id="step-2-environment-file-setup">Step 2: Environment File Setup<a class="headerlink" href="#step-2-environment-file-setup" title="Permanent link">&para;</a></h3>
+<ul>
+<li>If no <code>.env</code> exists, copies <code>.env.example</code> as the starting point</li>
+<li>If <code>.env</code> already exists, offers to <strong>back it up</strong> (timestamped copy) and create a fresh one, or update values in place</li>
+</ul>
+<h3 id="step-3-domain-configuration">Step 3: Domain Configuration<a class="headerlink" href="#step-3-domain-configuration" title="Permanent link">&para;</a></h3>
+<p>Prompts for your root domain (default: <code>cmlite.org</code>) and derives <strong>14 environment variables</strong> from it:</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Example Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DOMAIN</code></td>
+<td><code>example.org</code></td>
+</tr>
+<tr>
+<td><code>BASE_DOMAIN</code></td>
+<td><code>https://example.org</code></td>
+</tr>
+<tr>
+<td><code>GITEA_ROOT_URL</code></td>
+<td><code>https://git.example.org</code></td>
+</tr>
+<tr>
+<td><code>GITEA_DOMAIN</code></td>
+<td><code>git.example.org</code></td>
+</tr>
+<tr>
+<td><code>N8N_HOST</code></td>
+<td><code>n8n.example.org</code></td>
+</tr>
+<tr>
+<td><code>SMTP_FROM</code></td>
+<td><code>noreply@example.org</code></td>
+</tr>
+<tr>
+<td><code>INITIAL_ADMIN_EMAIL</code></td>
+<td><code>admin@example.org</code></td>
+</tr>
+<tr>
+<td><code>NC_ADMIN_EMAIL</code></td>
+<td><code>admin@example.org</code></td>
+</tr>
+<tr>
+<td><code>EXCALIDRAW_WS_URL</code></td>
+<td><code>wss://draw.example.org</code></td>
+</tr>
+<tr>
+<td><code>LISTMONK_SMTP_FROM</code></td>
+<td><code>Changemaker Lite &lt;noreply@example.org&gt;</code></td>
+</tr>
+<tr>
+<td><code>HOMEPAGE_VAR_BASE_URL</code></td>
+<td><code>https://example.org</code></td>
+</tr>
+<tr>
+<td><code>VAULTWARDEN_DOMAIN</code></td>
+<td><code>https://vault.example.org</code></td>
+</tr>
+<tr>
+<td><code>GANCIO_BASE_URL</code></td>
+<td><code>https://events.example.org</code></td>
+</tr>
+<tr>
+<td><code>TEST_EMAIL_RECIPIENT</code></td>
+<td><code>admin@example.org</code></td>
+</tr>
+</tbody>
+</table>
+<p>Also updates <code>mkdocs/mkdocs.yml</code> with the new <code>site_url</code> and <code>repo_url</code>, and asks whether this is a <strong>production deployment</strong> (sets <code>NODE_ENV=production</code>).</p>
+<h3 id="step-4-admin-credentials">Step 4: Admin Credentials<a class="headerlink" href="#step-4-admin-credentials" title="Permanent link">&para;</a></h3>
+<p>Prompts for the initial super-admin email and password. The password is validated against the security policy:</p>
+<ul>
+<li>Minimum <strong>12 characters</strong></li>
+<li>At least one <strong>uppercase</strong> letter</li>
+<li>At least one <strong>lowercase</strong> letter</li>
+<li>At least one <strong>digit</strong></li>
+<li>Requires password confirmation</li>
+</ul>
+<h3 id="step-5-secret-generation">Step 5: Secret Generation<a class="headerlink" href="#step-5-secret-generation" title="Permanent link">&para;</a></h3>
+<p>Auto-generates <strong>21 unique secrets</strong> — no placeholder passwords remain after this step:</p>
+<table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Count</th>
+<th>Secrets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>JWT &amp; Encryption</td>
+<td>3</td>
+<td><code>JWT_ACCESS_SECRET</code>, <code>JWT_REFRESH_SECRET</code>, <code>ENCRYPTION_KEY</code> (64-char hex)</td>
+</tr>
+<tr>
+<td>Database</td>
+<td>2</td>
+<td><code>V2_POSTGRES_PASSWORD</code>, <code>REDIS_PASSWORD</code> (24-char alphanumeric)</td>
+</tr>
+<tr>
+<td>Listmonk</td>
+<td>3</td>
+<td><code>LISTMONK_DB_PASSWORD</code>, <code>LISTMONK_WEB_ADMIN_PASSWORD</code>, <code>LISTMONK_API_TOKEN</code></td>
+</tr>
+<tr>
+<td>NocoDB</td>
+<td>1</td>
+<td><code>NC_ADMIN_PASSWORD</code></td>
+</tr>
+<tr>
+<td>Gitea</td>
+<td>2</td>
+<td><code>GITEA_DB_PASSWD</code>, <code>GITEA_DB_ROOT_PASSWORD</code></td>
+</tr>
+<tr>
+<td>n8n</td>
+<td>2</td>
+<td><code>N8N_ENCRYPTION_KEY</code>, <code>N8N_USER_PASSWORD</code></td>
+</tr>
+<tr>
+<td>Monitoring</td>
+<td>2</td>
+<td><code>GRAFANA_ADMIN_PASSWORD</code>, <code>GOTIFY_ADMIN_PASSWORD</code></td>
+</tr>
+<tr>
+<td>Vaultwarden</td>
+<td>1</td>
+<td><code>VAULTWARDEN_ADMIN_TOKEN</code> (64-char hex)</td>
+</tr>
+<tr>
+<td>Rocket.Chat</td>
+<td>1</td>
+<td><code>ROCKETCHAT_ADMIN_PASSWORD</code></td>
+</tr>
+<tr>
+<td>Gancio</td>
+<td>1</td>
+<td><code>GANCIO_ADMIN_PASSWORD</code></td>
+</tr>
+<tr>
+<td>Jitsi Meet</td>
+<td>3</td>
+<td><code>JITSI_APP_SECRET</code> (64-char hex), <code>JITSI_JICOFO_AUTH_PASSWORD</code>, <code>JITSI_JVB_AUTH_PASSWORD</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="step-6-email-configuration">Step 6: Email Configuration<a class="headerlink" href="#step-6-email-configuration" title="Permanent link">&para;</a></h3>
+<p>Choose between:</p>
+<ul>
+<li><strong>MailHog</strong> (default) — captures all outgoing emails at <code>http://localhost:8025</code> for development</li>
+<li><strong>Production SMTP</strong> — configures host, port, user, and password. Optionally shares credentials with Listmonk for newsletter delivery</li>
+</ul>
+<h3 id="step-7-feature-flags">Step 7: Feature Flags<a class="headerlink" href="#step-7-feature-flags" title="Permanent link">&para;</a></h3>
+<p>Enable or disable 9 optional platform features:</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Environment Variable</th>
+<th>What It Enables</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Media Manager</strong></td>
+<td><code>ENABLE_MEDIA_FEATURES=true</code></td>
+<td>Video library, analytics, scheduled publishing</td>
+</tr>
+<tr>
+<td><strong>Listmonk Sync</strong></td>
+<td><code>LISTMONK_SYNC_ENABLED=true</code></td>
+<td>Newsletter subscriber sync from platform participants</td>
+</tr>
+<tr>
+<td><strong>Payments</strong></td>
+<td><code>ENABLE_PAYMENTS=true</code></td>
+<td>Stripe-based products, donations, and plans</td>
+</tr>
+<tr>
+<td><strong>Rocket.Chat</strong></td>
+<td><code>ENABLE_CHAT=true</code></td>
+<td>Team communication platform</td>
+</tr>
+<tr>
+<td><strong>Gancio Events</strong></td>
+<td><code>GANCIO_SYNC_ENABLED=true</code></td>
+<td>Shift-to-event sync with Gancio</td>
+</tr>
+<tr>
+<td><strong>Jitsi Meet</strong></td>
+<td><code>ENABLE_MEET=true</code></td>
+<td>Video conferencing (also prompts for server public IP)</td>
+</tr>
+<tr>
+<td><strong>SMS Campaigns</strong></td>
+<td><code>ENABLE_SMS=true</code></td>
+<td>Termux Android bridge for SMS (also prompts for API URL)</td>
+</tr>
+<tr>
+<td><strong>Docs Comments</strong></td>
+<td><code>GITEA_COMMENTS_ENABLED=true</code></td>
+<td>Gitea-backed page comments on documentation</td>
+</tr>
+<tr>
+<td><strong>Bunker Ops</strong></td>
+<td><code>BUNKER_OPS_ENABLED=true</code></td>
+<td>Fleet metrics push to central server (also prompts for remote write URL)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="step-8-tunnel-configuration-pangolin">Step 8: Tunnel Configuration (Pangolin)<a class="headerlink" href="#step-8-tunnel-configuration-pangolin" title="Permanent link">&para;</a></h3>
+<p>Optionally configures Pangolin tunnel credentials for secure public access:</p>
+<ul>
+<li><code>PANGOLIN_API_URL</code> — API endpoint (default: <code>https://api.bnkserve.org/v1</code>)</li>
+<li><code>PANGOLIN_API_KEY</code> — Authentication key</li>
+<li><code>PANGOLIN_ORG_ID</code> — Organization identifier</li>
+</ul>
+<p>Complete tunnel setup is done from the admin GUI at <strong>Settings &gt; Tunnel</strong> after services are running.</p>
+<h3 id="step-9-cors-origins">Step 9: CORS Origins<a class="headerlink" href="#step-9-cors-origins" title="Permanent link">&para;</a></h3>
+<p>Automatically calculates allowed origins from your domain:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>http://app.DOMAIN,https://app.DOMAIN,http://DOMAIN,https://DOMAIN,http://localhost:3000,http://localhost,http://localhost:4003
+</span></code></pre></div>
+<h3 id="step-10-nginx-config-generation">Step 10: Nginx Config Generation<a class="headerlink" href="#step-10-nginx-config-generation" title="Permanent link">&para;</a></h3>
+<p>Renders all <code>.conf.template</code> files in <code>nginx/conf.d/</code> by substituting <code>${DOMAIN}</code> with your configured domain. This produces the nginx configuration files that handle subdomain routing.</p>
+<h3 id="step-11-homepage-services-yaml">Step 11: Homepage Services YAML<a class="headerlink" href="#step-11-homepage-services-yaml" title="Permanent link">&para;</a></h3>
+<p>Generates <code>configs/homepage/services.yaml</code> with <strong>27 service entries</strong> (both production and local development URLs) for the Homepage service dashboard.</p>
+<h3 id="step-12-container-directory-permissions">Step 12: Container Directory Permissions<a class="headerlink" href="#step-12-container-directory-permissions" title="Permanent link">&para;</a></h3>
+<p>Creates and sets permissions (775) on <strong>12 directories</strong> needed by containers:</p>
+<table>
+<thead>
+<tr>
+<th>Directory</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>configs/code-server/.config</code></td>
+<td>Code Server configuration</td>
+</tr>
+<tr>
+<td><code>configs/code-server/.local</code></td>
+<td>Code Server local data</td>
+</tr>
+<tr>
+<td><code>mkdocs/.cache</code></td>
+<td>MkDocs build cache</td>
+</tr>
+<tr>
+<td><code>mkdocs/site</code></td>
+<td>MkDocs built site output</td>
+</tr>
+<tr>
+<td><code>assets/uploads</code></td>
+<td>Listmonk uploads</td>
+</tr>
+<tr>
+<td><code>assets/images</code></td>
+<td>Shared images</td>
+</tr>
+<tr>
+<td><code>assets/icons</code></td>
+<td>Homepage icons</td>
+</tr>
+<tr>
+<td><code>media/local/inbox</code></td>
+<td>Media upload inbox</td>
+</tr>
+<tr>
+<td><code>media/local/thumbnails</code></td>
+<td>Video thumbnails</td>
+</tr>
+<tr>
+<td><code>media/public</code></td>
+<td>Public media files</td>
+</tr>
+<tr>
+<td><code>local-files</code></td>
+<td>n8n local files</td>
+</tr>
+<tr>
+<td><code>data</code></td>
+<td>NAR import data</td>
+</tr>
+</tbody>
+</table>
+<h3 id="step-13-upgrade-watcher-optional">Step 13: Upgrade Watcher (Optional)<a class="headerlink" href="#step-13-upgrade-watcher-optional" title="Permanent link">&para;</a></h3>
+<p>Installs a <strong>systemd path watcher</strong> that enables the admin GUI's "Check for Updates" and "Start Upgrade" buttons. This step requires <code>sudo</code> and is optional — you can install it later or use the CLI upgrade script directly.</p>
+<p>The watcher installs two systemd units:</p>
+<ul>
+<li><code>changemaker-upgrade.path</code> — watches for <code>data/upgrade/trigger.json</code></li>
+<li><code>changemaker-upgrade.service</code> — runs <code>scripts/upgrade-watcher.sh</code> when triggered</li>
+</ul>
+<h3 id="step-14-summary-next-steps">Step 14: Summary &amp; Next Steps<a class="headerlink" href="#step-14-summary-next-steps" title="Permanent link">&para;</a></h3>
+<p>Displays a configuration summary showing all choices made, then prints startup commands.</p>
 <hr />
-<h2 id="manual-setup">Manual Setup<a class="headerlink" href="#manual-setup" title="Permanent link">&para;</a></h2>
-<p>If you prefer to configure by hand, copy <code>.env.example</code> to <code>.env</code> and set the required values. See <a href="../environment-variables/">Environment Variables</a> for every option.</p>
+<h2 id="what-gets-modified">What Gets Modified<a class="headerlink" href="#what-gets-modified" title="Permanent link">&para;</a></h2>
+<p>After the wizard completes, the following files have been created or modified:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.env</code></td>
+<td>Created (or updated) with all configuration values</td>
+</tr>
+<tr>
+<td><code>mkdocs/mkdocs.yml</code></td>
+<td>Updated <code>site_url</code> and <code>repo_url</code> with domain</td>
+</tr>
+<tr>
+<td><code>nginx/conf.d/*.conf</code></td>
+<td>Generated from <code>.conf.template</code> files</td>
+</tr>
+<tr>
+<td><code>configs/homepage/services.yaml</code></td>
+<td>Generated with all service URLs</td>
+</tr>
+<tr>
+<td>12 directories</td>
+<td>Created with container-friendly permissions</td>
+</tr>
+<tr>
+<td>systemd units (optional)</td>
+<td>Installed to <code>/etc/systemd/system/</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="manual-setup-alternative">Manual Setup (Alternative)<a class="headerlink" href="#manual-setup-alternative" title="Permanent link">&para;</a></h2>
+<p>If you prefer to configure by hand instead of using the wizard:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>cp<span class="w"> </span>.env.example<span class="w"> </span>.env
+</span></code></pre></div>
+<p>At minimum, set these required secrets:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># Generate cryptographic secrets</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nv">V2_POSTGRES_PASSWORD</span><span class="o">=</span><span class="k">$(</span>openssl<span class="w"> </span>rand<span class="w"> </span>-base64<span class="w"> </span><span class="m">48</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tr<span class="w"> </span>-dc<span class="w"> </span><span class="s1">&#39;a-zA-Z0-9&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-c<span class="w"> </span><span class="m">24</span><span class="k">)</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nv">REDIS_PASSWORD</span><span class="o">=</span><span class="k">$(</span>openssl<span class="w"> </span>rand<span class="w"> </span>-base64<span class="w"> </span><span class="m">48</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>tr<span class="w"> </span>-dc<span class="w"> </span><span class="s1">&#39;a-zA-Z0-9&#39;</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>head<span class="w"> </span>-c<span class="w"> </span><span class="m">24</span><span class="k">)</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="nv">JWT_ACCESS_SECRET</span><span class="o">=</span><span class="k">$(</span>openssl<span class="w"> </span>rand<span class="w"> </span>-hex<span class="w"> </span><span class="m">32</span><span class="k">)</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="nv">JWT_REFRESH_SECRET</span><span class="o">=</span><span class="k">$(</span>openssl<span class="w"> </span>rand<span class="w"> </span>-hex<span class="w"> </span><span class="m">32</span><span class="k">)</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="nv">ENCRYPTION_KEY</span><span class="o">=</span><span class="k">$(</span>openssl<span class="w"> </span>rand<span class="w"> </span>-hex<span class="w"> </span><span class="m">32</span><span class="k">)</span>
+</span></code></pre></div>
+<p>Set your admin credentials (password must meet the 12+ char complexity requirement):</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nv">INITIAL_ADMIN_EMAIL</span><span class="o">=</span>admin@yourdomain.org
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nv">INITIAL_ADMIN_PASSWORD</span><span class="o">=</span>YourStrongPassword1
+</span></code></pre></div>
+<p>Then configure optional sections:</p>
+<ul>
+<li><strong>Domain</strong>: Set <code>DOMAIN</code> and all derived variables (see Step 3 table above)</li>
+<li><strong>SMTP</strong>: Set <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code>, <code>EMAIL_TEST_MODE=false</code></li>
+<li><strong>Feature flags</strong>: Enable features as needed (see Step 7 table above)</li>
+<li><strong>Tunnel</strong>: Set <code>PANGOLIN_API_URL</code>, <code>PANGOLIN_API_KEY</code>, <code>PANGOLIN_ORG_ID</code></li>
+</ul>
+<p>See <a href="../environment-variables/">Environment Variables</a> for every available option.</p>
+<hr />
+<h2 id="full-stack-startup">Full Stack Startup<a class="headerlink" href="#full-stack-startup" title="Permanent link">&para;</a></h2>
+<p>After configuration, start the entire platform:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
+</span></code></pre></div>
+<p>That's it. Docker handles the startup order automatically:</p>
+<ol>
+<li><strong>PostgreSQL</strong> and <strong>Redis</strong> start first (with healthchecks)</li>
+<li><strong>API</strong> waits for both to be healthy, then auto-runs database migrations and seeding</li>
+<li><strong>Admin GUI</strong> waits for the API</li>
+<li><strong>Nginx</strong>, media, communication, and all other services start in parallel</li>
+<li><strong>Init containers</strong> (nocodb-init, listmonk-init, etc.) run once and exit</li>
+</ol>
+<p>Watch the startup progress:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>-f<span class="w"> </span>api<span class="w"> </span>--tail<span class="w"> </span><span class="m">20</span>
+</span></code></pre></div>
+<p>Once you see <code>Starting server on port 4000</code>, open <strong>http://localhost:3000</strong> and log in.</p>
+<h3 id="include-monitoring">Include Monitoring<a class="headerlink" href="#include-monitoring" title="Permanent link">&para;</a></h3>
+<p>The monitoring stack (Prometheus, Grafana, Alertmanager) uses a Docker Compose profile and isn't included by default:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>--profile<span class="w"> </span>monitoring<span class="w"> </span>up<span class="w"> </span>-d
+</span></code></pre></div>
+<h3 id="start-only-core-services">Start Only Core Services<a class="headerlink" href="#start-only-core-services" title="Permanent link">&para;</a></h3>
+<p>If you prefer a minimal startup (lower resource usage):</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>v2-postgres<span class="w"> </span>redis<span class="w"> </span>api<span class="w"> </span>admin<span class="w"> </span>nginx
+</span></code></pre></div>
+<div class="admonition note">
+<p class="admonition-title">Manual migrations</p>
+<p>The API container runs migrations and seeding automatically on startup via its
+entrypoint script. You only need to run them manually if you're developing
+locally without Docker:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nb">cd</span><span class="w"> </span>api<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>npx<span class="w"> </span>prisma<span class="w"> </span>migrate<span class="w"> </span>deploy<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>npx<span class="w"> </span>prisma<span class="w"> </span>db<span class="w"> </span>seed
+</span></code></pre></div>
+</div>
+<p>See <a href="../services/">Services Overview</a> for the complete service catalog.</p>
+<hr />
+<h2 id="verifying-installation">Verifying Installation<a class="headerlink" href="#verifying-installation" title="Permanent link">&para;</a></h2>
+<p>After starting services, verify everything is healthy:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="c1"># Check running containers</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>docker<span class="w"> </span>compose<span class="w"> </span>ps
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="c1"># API health check</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>curl<span class="w"> </span>-s<span class="w"> </span>http://localhost:4000/api/health<span class="w"> </span><span class="p">|</span><span class="w"> </span>python3<span class="w"> </span>-m<span class="w"> </span>json.tool
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="c1"># View API logs</span>
+</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>api<span class="w"> </span>--tail<span class="w"> </span><span class="m">20</span>
+</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a>
+</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="c1"># Check for containers in restart loops</span>
+</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>docker<span class="w"> </span>compose<span class="w"> </span>ps<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>-i<span class="w"> </span>restarting
+</span></code></pre></div>
+<p>You should see the API return <code>{"status":"ok"}</code> and all started containers in a "running" state.</p>
 <hr />
 <h2 id="next-steps">Next Steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../first-steps/">First Steps</a> — explore the dashboard and create your first campaign</li>
-<li><a href="../environment-variables/">Environment Variables</a> — complete configuration reference</li>
+<li><a href="../services/">Services Overview</a> — complete service catalog with ports and startup commands</li>
+<li><a href="../environment-variables/">Environment Variables</a> — complete <code>.env</code> reference</li>
+<li><a href="../first-steps/">First Steps</a> — create your first campaign and add locations</li>
+<li><a href="../upgrades/">Updates &amp; Upgrades</a> — keep your installation up to date</li>
 </ul>
 
 
@@ -2005,13 +3162,13 @@
         
         
           
-          <a href="../environment-variables/" class="md-footer__link md-footer__link--next" aria-label="Next: Environment Variables">
+          <a href="../services/" class="md-footer__link md-footer__link--next" aria-label="Next: Services Overview">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Environment Variables
+                Services Overview
               </div>
             </div>
             <div class="md-footer__button md-icon">

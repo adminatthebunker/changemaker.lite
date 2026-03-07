@@ -103,7 +103,7 @@ export default function VolunteerMapPage() {
   const sessionActive = mode === 'session' && !!session;
 
   // Footer nav height for positioning (no session bar, controls integrated into bottom panel)
-  const FOOTER_HEIGHT = 56;
+  const FOOTER_HEIGHT = 44;
 
   // ─── Initialize ──────────────────────────────────────────────────
   useEffect(() => {
@@ -418,7 +418,7 @@ export default function VolunteerMapPage() {
 
   if (loading) {
     return (
-      <div style={{ height: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', background: '#0d1b2a' }}>
+      <div style={{ height: '100dvh', display: 'flex', justifyContent: 'center', alignItems: 'center', background: '#0d1b2a' }}>
         <Spin size="large" />
       </div>
     );
@@ -444,8 +444,8 @@ export default function VolunteerMapPage() {
             position: 'relative',
             width: '100vw',
             height: drawerOpen
-              ? `calc(100vh - ${FOOTER_HEIGHT}px - ${menuDrawerHeight}px)`
-              : '100vh',
+              ? `calc(100dvh - ${FOOTER_HEIGHT}px - ${menuDrawerHeight}px)`
+              : '100dvh',
             transition: 'height 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
             overflow: 'hidden',
           }}
@@ -587,7 +587,7 @@ export default function VolunteerMapPage() {
               header: { padding: '12px 16px 0' },
               body: {
                 padding: '12px 16px',
-                maxHeight: `calc(100vh - ${FOOTER_HEIGHT + 120}px - env(safe-area-inset-bottom))`,
+                maxHeight: `calc(100dvh - ${FOOTER_HEIGHT + 120}px - env(safe-area-inset-bottom))`,
                 overflow: 'auto',
               },
             }}

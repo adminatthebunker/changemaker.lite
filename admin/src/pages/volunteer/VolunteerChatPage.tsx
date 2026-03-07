@@ -1,8 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Button, Spin, Result, Grid } from 'antd';
+import { ConfigProvider, App, Button, Spin, Result, theme } from 'antd';
 import { MessageOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import { buildServiceUrl } from '@/lib/service-url';
+import { useSettingsStore } from '@/stores/settings.store';
+import VolunteerFooterNav from '@/components/VolunteerFooterNav';
+
+const FOOTER_HEIGHT = 44;
 
 interface RCConfig {
   enabled: boolean;
@@ -17,8 +21,7 @@ interface RCAuthResponse {
 }
 
 export default function VolunteerChatPage() {
-  const screens = Grid.useBreakpoint();
-  const isMobile = !screens.md;
+  const { settings } = useSettingsStore();
 
   const [online, setOnline] = useState<boolean | null>(null);
   const [rcConfig, setRcConfig] = useState<RCConfig | null>(null);
@@ -54,72 +57,118 @@ export default function VolunteerChatPage() {
     fetchAndAuth();
   }, [fetchAndAuth]);
 
+  // Retry postMessage pattern — RC's iframe listener may not be ready on first load
+  const retryTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
   const handleIframeLoad = useCallback(() => {
-    if (authToken && iframeRef.current?.contentWindow) {
+    retryTimers.current.forEach(clearTimeout);
+    retryTimers.current = [];
+
+    if (!authToken || !iframeRef.current?.contentWindow) return;
+
+    const sendToken = () => {
+      if (!iframeRef.current?.contentWindow) return;
       iframeRef.current.contentWindow.postMessage(
-        { externalCommand: 'login-with-token', token: authToken },
+        { event: 'login-with-token', loginToken: authToken },
         '*',
       );
-    }
+    };
+
+    sendToken();
+    retryTimers.current.push(setTimeout(sendToken, 1000));
+    retryTimers.current.push(setTimeout(sendToken, 3000));
   }, [authToken]);
 
-  if (isMobile) {
-    return (
-      <div style={{ padding: 24, textAlign: 'center' }}>
-        <Result
-          icon={<MessageOutlined style={{ fontSize: 48 }} />}
-          title="Desktop Recommended"
-          subTitle="Chat works best on a larger screen."
-        />
-      </div>
-    );
-  }
+  useEffect(() => {
+    return () => retryTimers.current.forEach(clearTimeout);
+  }, []);
 
-  if (loading) {
-    return (
-      <div style={{ textAlign: 'center', padding: 80 }}>
-        <Spin size="large" />
-      </div>
-    );
-  }
+  const contentHeight = `calc(100dvh - ${FOOTER_HEIGHT}px)`;
 
-  if (!rcConfig?.enabled) {
-    return (
-      <div style={{ padding: 24 }}>
-        <Result status="info" title="Chat Not Available" subTitle="Team chat has not been enabled yet." />
-      </div>
-    );
-  }
+  const renderContent = () => {
+    if (loading) {
+      return (
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: contentHeight, background: '#0d1b2a' }}>
+          <Spin size="large" />
+        </div>
+      );
+    }
 
-  if (!online || error) {
-    return (
-      <div style={{ padding: 24 }}>
-        <Result
-          status="error"
-          title="Chat Unavailable"
-          subTitle={error || 'Chat service is not running.'}
-          extra={<Button type="primary" onClick={fetchAndAuth}>Retry</Button>}
-        />
-      </div>
-    );
-  }
+    if (!rcConfig?.enabled) {
+      return (
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: contentHeight, background: '#0d1b2a' }}>
+          <Result
+            icon={<MessageOutlined style={{ fontSize: 48 }} />}
+            status="info"
+            title="Chat Not Available"
+            subTitle="Team chat has not been enabled yet."
+          />
+        </div>
+      );
+    }
 
-  const serviceUrl = buildServiceUrl(rcConfig.subdomain, rcConfig.domain, rcConfig.embedPort);
-  const iframeSrc = `${serviceUrl}/channel/general?layout=embedded`;
+    if (!online || error) {
+      return (
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: contentHeight, background: '#0d1b2a' }}>
+          <Result
+            status="error"
+            title="Chat Unavailable"
+            subTitle={error || 'Chat service is not running.'}
+            extra={<Button type="primary" onClick={fetchAndAuth}>Retry</Button>}
+          />
+        </div>
+      );
+    }
+
+    const serviceUrl = buildServiceUrl(rcConfig.subdomain, rcConfig.domain, rcConfig.embedPort);
+
+    return (
+      <iframe
+        ref={iframeRef}
+        src={`${serviceUrl}/channel/general`}
+        onLoad={handleIframeLoad}
+        style={{
+          width: '100%',
+          height: contentHeight,
+          border: 'none',
+          display: 'block',
+        }}
+        title="Team Chat"
+        allow="microphone; camera"
+      />
+    );
+  };
 
   return (
-    <iframe
-      ref={iframeRef}
-      src={iframeSrc}
-      onLoad={handleIframeLoad}
-      style={{
-        width: '100%',
-        height: 'calc(100vh - 64px)',
-        border: 'none',
-        display: 'block',
+    <ConfigProvider
+      theme={{
+        algorithm: theme.darkAlgorithm,
+        token: {
+          colorPrimary: settings?.publicColorPrimary ?? '#3498db',
+          colorBgBase: settings?.publicColorBgBase ?? '#0d1b2a',
+          colorBgContainer: settings?.publicColorBgContainer ?? '#1b2838',
+          colorBgElevated: settings?.publicColorBgContainer ?? '#1b2838',
+          borderRadius: 8,
+        },
       }}
-      title="Team Chat"
-      allow="microphone; camera"
-    />
+    >
+      <App>
+        <div style={{ height: '100dvh', overflow: 'hidden', background: '#0d1b2a' }}>
+          {/* Chat content — RC's full UI provides its own header/nav */}
+          {renderContent()}
+
+          {/* Footer nav */}
+          <VolunteerFooterNav
+            style={{
+              position: 'fixed',
+              bottom: 0,
+              left: 0,
+              right: 0,
+              zIndex: 1200,
+            }}
+          />
+        </div>
+      </App>
+    </ConfigProvider>
   );
 }

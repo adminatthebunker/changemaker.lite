@@ -35,7 +35,7 @@ export default function CheckInScannerPage() {
   const fetchEvent = useCallback(async () => {
     if (!id) return;
     try {
-      const { data } = await api.get(`/api/ticketed-events/admin/${id}`);
+      const { data } = await api.get(`/ticketed-events/admin/${id}`);
       setEvent(data);
     } catch {
       message.error('Failed to load event');
@@ -45,7 +45,7 @@ export default function CheckInScannerPage() {
   const fetchStats = useCallback(async () => {
     if (!id) return;
     try {
-      const { data } = await api.get(`/api/ticketed-events/checkin/event/${id}/stats`);
+      const { data } = await api.get(`/ticketed-events/checkin/event/${id}/stats`);
       setStats(data);
     } catch { /* silent */ }
   }, [id]);
@@ -72,7 +72,7 @@ export default function CheckInScannerPage() {
       } catch { /* not a URL, use raw text */ }
 
       // Validate first
-      const { data: validation } = await api.post('/api/ticketed-events/checkin/validate', { token });
+      const { data: validation } = await api.post('/ticketed-events/checkin/validate', { token });
 
       if (!validation.valid) {
         setScanResult({
@@ -88,7 +88,7 @@ export default function CheckInScannerPage() {
       }
 
       // Confirm check-in
-      const { data: result } = await api.post('/api/ticketed-events/checkin/confirm', { token });
+      const { data: result } = await api.post('/ticketed-events/checkin/confirm', { token });
       setScanResult({
         type: 'success',
         title: 'Checked In!',
@@ -151,7 +151,7 @@ export default function CheckInScannerPage() {
         body.holderEmail = manualEmail.trim();
       }
 
-      const { data } = await api.post('/api/ticketed-events/checkin/manual', body);
+      const { data } = await api.post('/ticketed-events/checkin/manual', body);
       setScanResult({
         type: 'success',
         title: 'Checked In!',
