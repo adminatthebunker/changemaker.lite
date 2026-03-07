@@ -716,7 +716,7 @@ class HeaderBuilderService {
   // 2. Cross-origin check via hidden iframe + postMessage
   var iframe = document.createElement('iframe');
   iframe.style.display = 'none';
-  iframe.src = base + '/auth-check.html';
+  iframe.src = base + '/auth-check.html?origin=' + encodeURIComponent(location.origin);
   window.addEventListener('message', function(event) {
     if (event.origin !== base) return;
     if (event.data && event.data.type === 'cml-auth-status' && event.data.authenticated) {

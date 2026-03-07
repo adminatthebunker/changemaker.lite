@@ -5,6 +5,7 @@
 // This page is loaded in a hidden iframe from the MkDocs header.
 // It reads the auth state from this origin's localStorage and
 // posts it back to the parent window via postMessage.
+// The parent passes its origin as ?origin=... so we can target the reply.
 (function() {
   var authenticated = false;
   try {
@@ -16,11 +17,20 @@
       }
     }
   } catch(e) {}
+  // Only post back to the declared parent origin (prevents state disclosure to arbitrary embedders)
+  var params = new URLSearchParams(location.search);
+  var targetOrigin = params.get('origin');
+  if (!targetOrigin) return;
+  // Validate targetOrigin is a proper origin (protocol + host, no path)
+  try {
+    var url = new URL(targetOrigin);
+    targetOrigin = url.origin;
+  } catch(e) { return; }
   if (window.parent && window.parent !== window) {
     window.parent.postMessage({
       type: 'cml-auth-status',
       authenticated: authenticated
-    }, '*');
+    }, targetOrigin);
   }
 })();
 </script>

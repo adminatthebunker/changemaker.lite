@@ -7,7 +7,7 @@ server {
 
     # Auth check iframe — allows cross-origin login state detection (MkDocs header)
     location = /auth-check.html {
-        add_header Content-Security-Policy "frame-ancestors *" always;
+        add_header Content-Security-Policy "frame-ancestors 'self' http://localhost:* http://127.0.0.1:*" always;
         set $upstream_admin_authcheck http://changemaker-v2-admin:3000;
         proxy_pass $upstream_admin_authcheck;
         proxy_set_header Host $host;
