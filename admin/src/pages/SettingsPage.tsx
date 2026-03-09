@@ -1216,7 +1216,7 @@ function SystemUpgradeTab() {
           reinstall manually:
         </Paragraph>
         <Paragraph code copyable style={{ fontSize: 12, marginBottom: 0 }}>
-          {`cd ~/changemaker.lite && sudo cp scripts/systemd/changemaker-upgrade.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now changemaker-upgrade.path`}
+          {`cd ~/changemaker.lite && sudo ./scripts/systemd/install.sh`}
         </Paragraph>
       </Card>
 

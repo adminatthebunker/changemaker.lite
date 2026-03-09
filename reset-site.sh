@@ -46,7 +46,7 @@ for item in "$DOCS_DIR"/*/; do
     [ ! -d "$item" ] && continue
     dirname="$(basename "$item")"
     case "$dirname" in
-        hooks|assets|javascripts|overrides|stylesheets|blog) ;;
+        hooks|assets|javascripts|overrides|stylesheets|blog|comments|partials) ;;
         *) LOST_DIRS+=("$dirname") ;;
     esac
 done
@@ -84,7 +84,7 @@ mkdir -p "$TEMP_DIR"
 
 # Backup custom directories if they exist
 echo "📦 Preserving custom directories..."
-for dir in hooks assets javascripts overrides stylesheets blog; do
+for dir in hooks assets javascripts overrides stylesheets blog comments partials; do
     if [ -d "$DOCS_DIR/$dir" ]; then
         echo "  - Preserving $dir/"
         cp -r "$DOCS_DIR/$dir" "$TEMP_DIR/"
@@ -195,7 +195,7 @@ EOF
 
 # Restore custom directories
 echo "♻️ Restoring custom directories..."
-for dir in hooks assets javascripts overrides stylesheets blog; do
+for dir in hooks assets javascripts overrides stylesheets blog comments partials; do
     if [ -d "$TEMP_DIR/$dir" ]; then
         echo "  - Restoring $dir/"
         cp -r "$TEMP_DIR/$dir" "$DOCS_DIR/"
@@ -205,7 +205,10 @@ for dir in hooks assets javascripts overrides stylesheets blog; do
     fi
 done
 
-# Create simplified home.html
+# Create simplified home.html (only if not restored from backup)
+if [ -f "$DOCS_DIR/overrides/home.html" ]; then
+    echo "🏠 Existing home.html preserved (skipping template creation)"
+else
 echo "🏠 Creating simplified home template..."
 cat > "$DOCS_DIR/overrides/home.html" << 'EOF'
 {% extends "main.html" %}
@@ -261,7 +264,12 @@ cat > "$DOCS_DIR/overrides/home.html" << 'EOF'
 {% endblock %}
 EOF
 
-# Create simplified home.css
+fi
+
+# Create simplified home.css (only if not restored from backup)
+if [ -f "$DOCS_DIR/stylesheets/home.css" ]; then
+    echo "🎨 Existing home.css preserved (skipping template creation)"
+else
 echo "🎨 Creating simplified home styles..."
 cat > "$DOCS_DIR/stylesheets/home.css" << 'EOF'
 /* Simple home page styles */
@@ -393,10 +401,20 @@ cat > "$DOCS_DIR/stylesheets/home.css" << 'EOF'
 }
 EOF
 
+fi
+
 # Update mkdocs.yml - remove nav section
 echo "📋 Updating mkdocs.yml (removing nav)..."
-# Use sed to remove nav section (everything from "nav:" to the next top-level key)
-sed -i '/^nav:/,/^[a-zA-Z]/{ /^nav:/d; /^[a-zA-Z]/!d; }' "$MKDOCS_DIR/mkdocs.yml"
+# Use Python to safely remove the nav block without eating adjacent sections
+python3 -c "
+import re, sys
+with open(sys.argv[1], 'r') as f:
+    content = f.read()
+# Remove 'nav:' line and all following indented lines (the entire nav block)
+content = re.sub(r'^nav:[ \t]*\n(?:[ \t]+.*\n)*', '', content, flags=re.MULTILINE)
+with open(sys.argv[1], 'w') as f:
+    f.write(content)
+" "$MKDOCS_DIR/mkdocs.yml"
 
 # Also ensure the logo path is correct
 if [ -f "$DOCS_DIR/assets/logo.png" ]; then
@@ -427,3 +445,5 @@ echo "  - javascripts/"
 echo "  - overrides/"
 echo "  - stylesheets/"
 echo "  - blog/"
+echo "  - comments/"
+echo "  - partials/"

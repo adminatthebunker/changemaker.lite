@@ -1049,8 +1049,7 @@ install_upgrade_watcher() {
     else
       warn "Failed to install systemd units (sudo may have failed)"
       warn "Install manually later:"
-      echo -e "  ${CYAN}sudo cp scripts/systemd/changemaker-upgrade.* /etc/systemd/system/${NC}"
-      echo -e "  ${CYAN}sudo systemctl daemon-reload && sudo systemctl enable --now changemaker-upgrade.path${NC}"
+      echo -e "  ${CYAN}cd ~/changemaker.lite && sudo ./scripts/systemd/install.sh${NC}"
       UPGRADE_WATCHER="manual"
     fi
 
