@@ -32,7 +32,8 @@ function hashFilePath(path: string): string {
 function safeResolve(relativePath: string): string {
   const normalized = normalize(relativePath).replace(/^(\.\.(\/|\\|$))+/, '');
   const resolved = pathResolve(DOCS_ROOT, normalized);
-  if (!resolved.startsWith(DOCS_ROOT)) {
+  // Use DOCS_ROOT + sep to prevent prefix attacks (e.g., /mkdocs/docs-evil matching /mkdocs/docs)
+  if (resolved !== DOCS_ROOT && !resolved.startsWith(DOCS_ROOT + '/')) {
     throw new PathTraversalError();
   }
   return resolved;

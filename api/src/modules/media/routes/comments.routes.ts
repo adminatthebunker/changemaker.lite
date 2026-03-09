@@ -75,7 +75,7 @@ export async function commentsRoutes(fastify: FastifyInstance) {
           user: comment.user
             ? {
                 id: comment.user.id,
-                name: comment.user.name || comment.user.email,
+                name: comment.user.name || 'Anonymous',
               }
             : null,
         }));
@@ -229,7 +229,7 @@ export async function commentsRoutes(fastify: FastifyInstance) {
           user: newComment.user
             ? {
                 id: newComment.user.id,
-                name: newComment.user.name || newComment.user.email,
+                name: newComment.user.name || 'Anonymous',
               }
             : null,
         };
@@ -253,7 +253,7 @@ export async function commentsRoutes(fastify: FastifyInstance) {
               select: { filename: true },
             });
 
-            const commenterName = newComment.user?.name || newComment.user?.email || 'Someone';
+            const commenterName = newComment.user?.name || 'Someone';
             const contentPreview = content.trim().length > 80
               ? content.trim().substring(0, 80) + '...'
               : content.trim();

@@ -21,9 +21,10 @@ router.use(requireNonTemp);
 
 // Removed duplicated isServiceOnline - now using shared utility from utils/health-check.ts
 
-// GET /api/docs/status — check MkDocs and Code Server availability
+// GET /api/docs/status — check MkDocs and Code Server availability (content editors only)
 router.get(
   '/status',
+  requireRole(...CONTENT_ROLES),
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
       const [mkdocsOnline, codeServerOnline, siteServerOnline] = await Promise.all([
@@ -44,9 +45,10 @@ router.get(
   },
 );
 
-// GET /api/docs/config — return public-facing port numbers for iframe URLs
+// GET /api/docs/config — return public-facing port numbers for iframe URLs (content editors only)
 router.get(
   '/config',
+  requireRole(...CONTENT_ROLES),
   async (_req: Request, res: Response, _next: NextFunction) => {
     res.json({
       codeServerPort: env.CODE_SERVER_PORT,
@@ -58,9 +60,10 @@ router.get(
 
 // --- MkDocs Config Endpoints ---
 
-// GET /api/docs/mkdocs-config — read raw mkdocs.yml content
+// GET /api/docs/mkdocs-config — read raw mkdocs.yml content (content editors only)
 router.get(
   '/mkdocs-config',
+  requireRole(...CONTENT_ROLES),
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
       const content = await mkdocsConfigService.readConfig();
@@ -113,9 +116,10 @@ router.post(
 
 // --- Header Builder ---
 
-// GET /api/docs/header-config — read header nav bar config
+// GET /api/docs/header-config — read header nav bar config (content editors only)
 router.get(
   '/header-config',
+  requireRole(...CONTENT_ROLES),
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
       const config = await headerBuilderService.readConfig();
@@ -205,9 +209,10 @@ router.post(
 
 // --- File Management Endpoints ---
 
-// GET /api/docs/files — list file tree
+// GET /api/docs/files — list file tree (content editors only)
 router.get(
   '/files',
+  requireRole(...CONTENT_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       cm_docs_operations.inc({ operation: 'list' });
@@ -223,9 +228,10 @@ router.get(
   },
 );
 
-// GET /api/docs/files/search — search files by name/path (for command palette)
+// GET /api/docs/files/search — search files by name/path (content editors only)
 router.get(
   '/files/search',
+  requireRole(...CONTENT_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const search = String(req.query['search'] ?? req.query['q'] ?? '').trim();
@@ -265,9 +271,10 @@ router.post(
   },
 );
 
-// GET /api/docs/files/* — read file content
+// GET /api/docs/files/* — read file content (content editors only)
 router.get(
   '/files/*',
+  requireRole(...CONTENT_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       cm_docs_operations.inc({ operation: 'read' });

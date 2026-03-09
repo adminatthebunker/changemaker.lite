@@ -484,6 +484,14 @@ export const feedService = {
 
     if (!exportToken) return null;
 
+    // Enforce 1-year expiry on export tokens (soft check — no DB column needed)
+    const TOKEN_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000; // 1 year
+    if (Date.now() - exportToken.createdAt.getTime() > TOKEN_MAX_AGE_MS) {
+      // Token expired — clean it up and return null
+      await prisma.calendarExportToken.delete({ where: { id: exportToken.id } }).catch(() => {});
+      return null;
+    }
+
     const now = new Date();
     const pastLimit = new Date(now);
     pastLimit.setMonth(pastLimit.getMonth() - 1);

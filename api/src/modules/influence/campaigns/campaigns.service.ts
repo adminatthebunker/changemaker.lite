@@ -56,6 +56,41 @@ const campaignSelect = {
   },
 } satisfies Prisma.CampaignSelect;
 
+/** Public-facing select — strips admin-only fields (emails, internal IDs, moderation notes) */
+const publicCampaignSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  description: true,
+  emailSubject: true,
+  emailBody: true,
+  callToAction: true,
+  coverPhoto: true,
+  coverVideoId: true,
+  status: true,
+  allowSmtpEmail: true,
+  allowMailtoLink: true,
+  collectUserInfo: true,
+  showEmailCount: true,
+  showCallCount: true,
+  allowEmailEditing: true,
+  allowCustomRecipients: true,
+  showResponseWall: true,
+  highlightCampaign: true,
+  targetGovernmentLevels: true,
+  createdByUserName: true,
+  isUserGenerated: true,
+  moderationStatus: true,
+  createdAt: true,
+  updatedAt: true,
+  _count: {
+    select: {
+      emails: true,
+      responses: true,
+    },
+  },
+} satisfies Prisma.CampaignSelect;
+
 function generateSlug(title: string): string {
   return title
     .toLowerCase()
@@ -224,7 +259,7 @@ export const campaignsService = {
   async findActiveCampaigns() {
     return prisma.campaign.findMany({
       where: { status: 'ACTIVE' },
-      select: campaignSelect,
+      select: publicCampaignSelect,
       orderBy: [
         { highlightCampaign: 'desc' },
         { createdAt: 'desc' },
@@ -235,7 +270,7 @@ export const campaignsService = {
   async findBySlugPublic(slug: string) {
     const campaign = await prisma.campaign.findUnique({
       where: { slug },
-      select: campaignSelect,
+      select: publicCampaignSelect,
     });
 
     if (!campaign) {

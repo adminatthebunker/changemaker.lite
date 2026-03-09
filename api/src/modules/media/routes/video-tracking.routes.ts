@@ -186,6 +186,23 @@ export async function videoTrackingRoutes(fastify: FastifyInstance) {
       }
 
       try {
+        // Validate each event's data against per-type schemas before processing
+        for (const event of events) {
+          switch (event.type) {
+            case 'view':
+              recordViewSchema.parse(event.data);
+              break;
+            case 'event':
+              recordEventSchema.parse(event.data);
+              break;
+            case 'heartbeat':
+              updateWatchTimeSchema.parse(event.data);
+              break;
+            default:
+              return reply.code(400).send({ message: `Unknown event type: ${event.type}` });
+          }
+        }
+
         const results = await Promise.allSettled(
           events.map(async (event) => {
             switch (event.type) {

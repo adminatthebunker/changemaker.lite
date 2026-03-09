@@ -15,8 +15,8 @@ services:
     container_name: changemaker-v2-api
     restart: unless-stopped
     ports:
-      - "${API_PORT:-4000}:4000"
-      - "${LISTMONK_PROXY_PORT:-9002}:9002"
+      - "127.0.0.1:${API_PORT:-4000}:4000"
+      - "127.0.0.1:${LISTMONK_PROXY_PORT:-9002}:9002"
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:4000/api/health"]
       interval: 15s
@@ -69,7 +69,7 @@ services:
       - VAULTWARDEN_EMBED_PORT=${VAULTWARDEN_EMBED_PORT:-8890}
       - ROCKETCHAT_URL=${ROCKETCHAT_URL:-http://rocketchat-changemaker:3000}
       - ROCKETCHAT_ADMIN_USER=${ROCKETCHAT_ADMIN_USER:-rcadmin}
-      - ROCKETCHAT_ADMIN_PASSWORD=${ROCKETCHAT_ADMIN_PASSWORD:-changeme}
+      - ROCKETCHAT_ADMIN_PASSWORD=${ROCKETCHAT_ADMIN_PASSWORD:?ROCKETCHAT_ADMIN_PASSWORD must be set in .env}
       - ROCKETCHAT_EMBED_PORT=${ROCKETCHAT_EMBED_PORT:-8891}
       - ENABLE_CHAT=${ENABLE_CHAT:-false}
       - GANCIO_URL=${GANCIO_URL:-http://gancio-changemaker:13120}
@@ -129,7 +129,7 @@ services:
     container_name: changemaker-media-api
     restart: unless-stopped
     ports:
-      - "${MEDIA_API_PORT:-4100}:4100"
+      - "127.0.0.1:${MEDIA_API_PORT:-4100}:4100"
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:4100/health"]
       interval: 15s
@@ -178,7 +178,7 @@ services:
     container_name: changemaker-v2-admin
     restart: unless-stopped
     ports:
-      - "${ADMIN_PORT:-3000}:3000"
+      - "127.0.0.1:${ADMIN_PORT:-3000}:3000"
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
       interval: 30s
@@ -266,11 +266,11 @@ services:
 
   # NocoDB v2 — pointed at v2 PostgreSQL as read-only data browser
   nocodb-v2:
-    image: nocodb/nocodb:latest
+    image: nocodb/nocodb:0.301.3
     container_name: changemaker-v2-nocodb
     restart: unless-stopped
     ports:
-      - "${NOCODB_V2_PORT:-8091}:8080"
+      - "127.0.0.1:${NOCODB_V2_PORT:-8091}:8080"
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/api/v1/health"]
       interval: 30s
@@ -352,11 +352,11 @@ services:
 
   # Listmonk — Email marketing (kept as Docker image, controlled via REST API)
   listmonk-app:
-    image: listmonk/listmonk:latest
+    image: listmonk/listmonk:v6.0.0
     container_name: listmonk-app
     restart: unless-stopped
     ports:
-      - "${LISTMONK_PORT:-9001}:9000"
+      - "127.0.0.1:${LISTMONK_PORT:-9001}:9000"
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:9000/"]
       interval: 30s
@@ -487,9 +487,16 @@ services:
     volumes:
       - ./configs/code-server/.config:/home/coder/.config
       - ./configs/code-server/.local:/home/coder/.local
-      - .:/home/coder/project
+      - ./api:/home/coder/project/api
+      - ./admin:/home/coder/project/admin
+      - ./nginx:/home/coder/project/nginx
+      - ./configs:/home/coder/project/configs
+      - ./scripts:/home/coder/project/scripts
+      - ./mkdocs:/home/coder/project/mkdocs
+      - ./docker-compose.yml:/home/coder/project/docker-compose.yml
+      # NOTE: .env intentionally excluded — secrets must not be accessible via Code Server
     ports:
-      - "${CODE_SERVER_PORT:-8888}:8080"
+      - "127.0.0.1:${CODE_SERVER_PORT:-8888}:8080"
     restart: unless-stopped
     networks:
       - changemaker-lite
@@ -505,7 +512,7 @@ services:
       - ./scripts/mkdocs-entrypoint.sh:/scripts/mkdocs-entrypoint.sh:ro
     user: "${USER_ID:-1000}:${GROUP_ID:-1000}"
     ports:
-      - "${MKDOCS_PORT:-4003}:8000"
+      - "127.0.0.1:${MKDOCS_PORT:-4003}:8000"
     environment:
       - SITE_URL=${BASE_DOMAIN:-https://cmlite.org}
       - ADMIN_PORT=${ADMIN_PORT:-3000}
@@ -524,7 +531,7 @@ services:
 
   # MkDocs built site — Nginx static server
   mkdocs-site-server:
-    image: lscr.io/linuxserver/nginx:latest
+    image: lscr.io/linuxserver/nginx:1.28.2
     container_name: mkdocs-site-server-changemaker
     environment:
       - PUID=${USER_ID:-1000}
@@ -534,7 +541,7 @@ services:
       - ./mkdocs/site:/config/www
       - ./configs/mkdocs-site/default.conf:/config/nginx/site-confs/default.conf
     ports:
-      - "${MKDOCS_SITE_SERVER_PORT:-4004}:80"
+      - "127.0.0.1:${MKDOCS_SITE_SERVER_PORT:-4004}:80"
     restart: unless-stopped
     networks:
       - changemaker-lite
@@ -545,7 +552,7 @@ services:
     container_name: n8n-changemaker
     restart: unless-stopped
     ports:
-      - "${N8N_PORT:-5678}:5678"
+      - "127.0.0.1:${N8N_PORT:-5678}:5678"
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:5678/healthz"]
       interval: 30s
@@ -571,10 +578,10 @@ services:
 
   # Homepage dashboard
   homepage:
-    image: ghcr.io/gethomepage/homepage:latest
+    image: ghcr.io/gethomepage/homepage:v0.7.2
     container_name: homepage-changemaker
     ports:
-      - "${HOMEPAGE_PORT:-3010}:3000"
+      - "127.0.0.1:${HOMEPAGE_PORT:-3010}:3000"
     volumes:
       - ./configs/homepage:/app/config
       - ./assets/icons:/app/public/icons
@@ -624,8 +631,8 @@ services:
       - /etc/timezone:/etc/timezone:ro
       - /etc/localtime:/etc/localtime:ro
     ports:
-      - "${GITEA_WEB_PORT:-3030}:3000"
-      - "${GITEA_SSH_PORT:-2222}:22"
+      - "127.0.0.1:${GITEA_WEB_PORT:-3030}:3000"
+      - "127.0.0.1:${GITEA_SSH_PORT:-2222}:22"
     depends_on:
       - gitea-db
     networks:
@@ -652,21 +659,21 @@ services:
 
   # Mini QR — QR code generator
   mini-qr:
-    image: ghcr.io/lyqht/mini-qr:latest
+    image: ghcr.io/lyqht/mini-qr:v0.26.0
     container_name: mini-qr
     ports:
-      - "${MINI_QR_PORT:-8089}:8080"
+      - "127.0.0.1:${MINI_QR_PORT:-8089}:8080"
     restart: unless-stopped
     networks:
       - changemaker-lite
 
   # Excalidraw — Collaborative whiteboard
   excalidraw:
-    image: kiliandeca/excalidraw:latest
+    image: kiliandeca/excalidraw:sha-e42a510
     container_name: excalidraw-changemaker
     restart: unless-stopped
     ports:
-      - "${EXCALIDRAW_PORT:-8090}:80"
+      - "127.0.0.1:${EXCALIDRAW_PORT:-8090}:80"
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://localhost:80/"]
       interval: 30s
@@ -680,11 +687,11 @@ services:
 
   # Vaultwarden — Password manager (Bitwarden-compatible)
   vaultwarden:
-    image: vaultwarden/server:latest
+    image: vaultwarden/server:1.35.4
     container_name: vaultwarden-changemaker
     restart: unless-stopped
     ports:
-      - "${VAULTWARDEN_PORT:-8445}:80"
+      - "127.0.0.1:${VAULTWARDEN_PORT:-8445}:80"
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:80/alive"]
       interval: 30s
@@ -714,7 +721,7 @@ services:
   # Uses the admin panel API to send an invitation email (lands in MailHog or real SMTP).
   # Safe to re-run (Vaultwarden ignores duplicate invites for existing users). Exits 0 on success.
   vaultwarden-init:
-    image: alpine/curl:latest
+    image: alpine/curl:8.11.1
     container_name: vaultwarden-init
     depends_on:
       vaultwarden:
@@ -850,14 +857,14 @@ services:
 
   # Gancio — Event management platform (uses shared PostgreSQL)
   gancio:
-    image: cisti/gancio:latest
+    image: cisti/gancio:1.28.2
     container_name: gancio-changemaker
     restart: unless-stopped
     depends_on:
       v2-postgres:
         condition: service_healthy
     ports:
-      - "${GANCIO_PORT:-8092}:13120"
+      - "127.0.0.1:${GANCIO_PORT:-8092}:13120"
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:13120/', r => process.exit(r.statusCode < 400 ? 0 : 1)).on('error', () => process.exit(1))"]
       interval: 30s
@@ -1023,7 +1030,7 @@ services:
       jitsi-prosody:
         condition: service_healthy
     ports:
-      - "${JVB_PORT:-10000}:10000/udp"
+      - "127.0.0.1:${JVB_PORT:-10000}:10000/udp"
     environment:
       - XMPP_DOMAIN=meet.jitsi
       - XMPP_AUTH_DOMAIN=auth.meet.jitsi
@@ -1041,10 +1048,10 @@ services:
 
   # MailHog — Email testing (dev)
   mailhog:
-    image: mailhog/mailhog:latest
+    image: mailhog/mailhog:v1.0.1
     container_name: mailhog-changemaker
     ports:
-      - "${MAILHOG_WEB_PORT:-8025}:8025"
+      - "127.0.0.1:${MAILHOG_WEB_PORT:-8025}:8025"
     # SMTP port 1025 is only exposed on the Docker network (containers connect via mailhog-changemaker:1025)
     restart: unless-stopped
     networks:
@@ -1075,7 +1082,7 @@ services:
 
   # Docker socket proxy — read-only access for container status monitoring
   docker-socket-proxy:
-    image: tecnativa/docker-socket-proxy:latest
+    image: tecnativa/docker-socket-proxy:0.4.2
     container_name: docker-socket-proxy
     restart: unless-stopped
     environment:
@@ -1096,14 +1103,14 @@ services:
   # =========================================================================
 
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.10.0
     container_name: prometheus-changemaker
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
       - '--storage.tsdb.retention.time=30d'
     ports:
-      - "${PROMETHEUS_PORT:-9090}:9090"
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./configs/prometheus:/etc/prometheus
       - prometheus-data:/prometheus
@@ -1114,10 +1121,10 @@ services:
       - monitoring
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:12.3.0
     container_name: grafana-changemaker
     ports:
-      - "${GRAFANA_PORT:-3001}:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set in .env}
       - GF_USERS_ALLOW_SIGN_UP=false
@@ -1137,10 +1144,10 @@ services:
       - monitoring
 
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:latest
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
     container_name: cadvisor-changemaker
     ports:
-      - "${CADVISOR_PORT:-8080}:8080"
+      - "127.0.0.1:${CADVISOR_PORT:-8080}:8080"
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
@@ -1148,6 +1155,7 @@ services:
       - /var/lib/docker/:/var/lib/docker:ro
       - /dev/disk/:/dev/disk:ro
     privileged: true
+    read_only: true
     devices:
       - /dev/kmsg
     restart: always
@@ -1157,10 +1165,10 @@ services:
       - monitoring
 
   node-exporter:
-    image: prom/node-exporter:latest
+    image: prom/node-exporter:v1.10.2
     container_name: node-exporter-changemaker
     ports:
-      - "${NODE_EXPORTER_PORT:-9100}:9100"
+      - "127.0.0.1:${NODE_EXPORTER_PORT:-9100}:9100"
     command:
       - '--path.rootfs=/host'
       - '--path.procfs=/host/proc'
@@ -1177,10 +1185,10 @@ services:
       - monitoring
 
   redis-exporter:
-    image: oliver006/redis_exporter:latest
+    image: oliver006/redis_exporter:v1.81.0
     container_name: redis-exporter-changemaker
     ports:
-      - "${REDIS_EXPORTER_PORT:-9121}:9121"
+      - "127.0.0.1:${REDIS_EXPORTER_PORT:-9121}:9121"
     environment:
       - REDIS_ADDR=redis://redis-changemaker:6379
       - REDIS_PASSWORD=${REDIS_PASSWORD}
@@ -1193,10 +1201,10 @@ services:
       - monitoring
 
   alertmanager:
-    image: prom/alertmanager:latest
+    image: prom/alertmanager:v0.31.1
     container_name: alertmanager-changemaker
     ports:
-      - "${ALERTMANAGER_PORT:-9093}:9093"
+      - "127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"
     volumes:
       - ./configs/alertmanager:/etc/alertmanager
       - alertmanager-data:/alertmanager
@@ -1210,10 +1218,10 @@ services:
       - monitoring
 
   gotify:
-    image: gotify/server:latest
+    image: gotify/server:v2.9.0
     container_name: gotify-changemaker
     ports:
-      - "${GOTIFY_PORT:-8889}:80"
+      - "127.0.0.1:${GOTIFY_PORT:-8889}:80"
     environment:
       - GOTIFY_DEFAULTUSER_NAME=${GOTIFY_ADMIN_USER:-admin}
       - GOTIFY_DEFAULTUSER_PASS=${GOTIFY_ADMIN_PASSWORD:?GOTIFY_ADMIN_PASSWORD must be set in .env}

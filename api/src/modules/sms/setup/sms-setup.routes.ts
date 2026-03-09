@@ -130,11 +130,17 @@ router.post('/test-connection', async (req, res) => {
       return;
     }
 
-    // Validate URL format
+    // Validate URL format and protocol
+    let parsedUrl: URL;
     try {
-      new URL(url);
+      parsedUrl = new URL(url);
     } catch {
       res.status(400).json({ error: { message: 'Invalid URL format', code: 'VALIDATION_ERROR' } });
+      return;
+    }
+
+    if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+      res.status(400).json({ error: { message: 'Only http and https URLs are allowed', code: 'VALIDATION_ERROR' } });
       return;
     }
 
@@ -173,10 +179,14 @@ router.post('/save-config', async (req, res) => {
     if (typeof smsTailscaleDeviceId === 'string') update.smsTailscaleDeviceId = smsTailscaleDeviceId;
     if (typeof smsTailscaleDeviceName === 'string') update.smsTailscaleDeviceName = smsTailscaleDeviceName;
 
-    // Validate URL format if provided
+    // Validate URL format and protocol if provided
     if (typeof smsTermuxApiUrl === 'string' && smsTermuxApiUrl) {
       try {
-        new URL(smsTermuxApiUrl);
+        const parsed = new URL(smsTermuxApiUrl);
+        if (!['http:', 'https:'].includes(parsed.protocol)) {
+          res.status(400).json({ error: { message: 'Only http and https URLs are allowed', code: 'VALIDATION_ERROR' } });
+          return;
+        }
       } catch {
         res.status(400).json({ error: { message: 'Invalid Termux API URL format', code: 'VALIDATION_ERROR' } });
         return;

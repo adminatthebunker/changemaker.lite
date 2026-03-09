@@ -7,10 +7,19 @@ import { blockService } from './block.service';
 import { messagingService } from './messaging.service';
 import { checkSocialEnabled } from './social.middleware';
 
-const PROFILE_SELECT = {
+/** Own profile — includes email */
+const OWN_PROFILE_SELECT = {
   id: true,
   name: true,
   email: true,
+  role: true,
+  createdAt: true,
+} as const;
+
+/** Other users' profiles — email stripped to prevent harvesting */
+const PROFILE_SELECT = {
+  id: true,
+  name: true,
   role: true,
   createdAt: true,
 } as const;
@@ -25,7 +34,7 @@ router.get('/me', async (req: Request, res: Response) => {
     const userId = req.user!.id;
 
     const [user, friendCount, pendingCount, privacy] = await Promise.all([
-      prisma.user.findUnique({ where: { id: userId }, select: PROFILE_SELECT }),
+      prisma.user.findUnique({ where: { id: userId }, select: OWN_PROFILE_SELECT }),
       prisma.friendship.count({
         where: {
           OR: [

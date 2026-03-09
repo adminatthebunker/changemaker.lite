@@ -22,11 +22,20 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
-/** GET /api/social/groups/:id — group detail with members */
+/** GET /api/social/groups/:id — group detail with members (membership required) */
 router.get('/:id', async (req: Request, res: Response) => {
   try {
     const groupId = req.params.id as string;
+    const userId = req.user!.id;
     const result = await groupService.getGroupDetail(groupId);
+
+    // Verify the requesting user is a member of this group
+    const isMember = result.members.some((m: any) => m.userId === userId);
+    if (!isMember) {
+      res.status(404).json({ error: { message: 'Group not found', code: 'NOT_FOUND' } });
+      return;
+    }
+
     res.json(result);
   } catch (err: any) {
     res.status(err.statusCode || 500).json({ error: { message: err.message } });

@@ -33,7 +33,11 @@ const envSchema = z.object({
 
   // Initial Super Admin (auto-created during database seeding)
   INITIAL_ADMIN_EMAIL: z.string().email().default('admin@cmlite.org'),
-  INITIAL_ADMIN_PASSWORD: z.string().min(12).default('REQUIRED_STRONG_PASSWORD_CHANGE_THIS'),
+  INITIAL_ADMIN_PASSWORD: z.string().min(12).default('REQUIRED_STRONG_PASSWORD_CHANGE_THIS')
+    .refine(
+      (val) => val !== 'REQUIRED_STRONG_PASSWORD_CHANGE_THIS',
+      { message: 'INITIAL_ADMIN_PASSWORD must be changed from the default placeholder value' },
+    ),
 
   // SMTP
   SMTP_HOST: z.string().default('mailhog-changemaker'),

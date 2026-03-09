@@ -117,6 +117,11 @@ class SSEService {
     return count;
   }
 
+  /** Get connection count for a specific user */
+  getConnectionCountForUser(userId: string): number {
+    return this.clients.get(userId)?.length ?? 0;
+  }
+
   /** Close all connections (graceful shutdown) */
   closeAll() {
     this.stopHeartbeat();

@@ -15,7 +15,8 @@ router.post(
   '/webhook',
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const secret = req.query.secret as string;
+      // Accept secret from header (preferred) or query param (legacy fallback)
+      const secret = (req.headers['x-webhook-secret'] as string) || (req.query.secret as string);
       if (!env.LISTMONK_WEBHOOK_SECRET || secret !== env.LISTMONK_WEBHOOK_SECRET) {
         res.status(403).json({ error: 'Invalid webhook secret' });
         return;

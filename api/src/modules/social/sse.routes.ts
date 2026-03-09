@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import { checkSocialEnabled } from './social.middleware';
+import { requireRole } from '../../middleware/rbac.middleware';
+import { SOCIAL_ROLES } from '../../utils/roles';
 import { sseService } from './sse.service';
 import { presenceService } from './presence.service';
+
+const MAX_SSE_CONNECTIONS_PER_USER = 5;
 
 const router = Router();
 
@@ -10,6 +14,13 @@ router.use(checkSocialEnabled);
 /** GET /api/social/sse — establish SSE connection */
 router.get('/', (req, res) => {
   const userId = req.user!.id;
+
+  // Enforce per-user connection limit to prevent resource exhaustion
+  const existingCount = sseService.getConnectionCountForUser?.(userId) ?? 0;
+  if (existingCount >= MAX_SSE_CONNECTIONS_PER_USER) {
+    res.status(429).json({ error: { message: 'Too many SSE connections', code: 'TOO_MANY_CONNECTIONS' } });
+    return;
+  }
 
   // Set SSE headers
   res.writeHead(200, {
@@ -48,8 +59,8 @@ router.get('/online-friends', async (req, res, next) => {
   }
 });
 
-/** GET /api/social/sse/status — SSE service status */
-router.get('/status', (_req, res) => {
+/** GET /api/social/sse/status — SSE service status (admin only) */
+router.get('/status', requireRole(...SOCIAL_ROLES), (_req, res) => {
   res.json({
     connections: sseService.getConnectionCount(),
     connectedUsers: sseService.getConnectedUserIds().length,

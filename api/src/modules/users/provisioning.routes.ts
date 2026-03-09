@@ -1,13 +1,12 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
-import { ADMIN_ROLES } from '../../utils/roles';
 import { userProvisioningService } from '../../services/user-provisioning/provisioning.service';
 
 const router = Router();
 
 router.use(authenticate);
-router.use(requireRole(...ADMIN_ROLES));
+router.use(requireRole('SUPER_ADMIN'));
 
 // POST /api/users/provisioning/sync — bulk sync all users (static route BEFORE :id params)
 router.post(

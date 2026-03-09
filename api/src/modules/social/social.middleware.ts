@@ -11,6 +11,7 @@ export async function checkSocialEnabled(req: Request, res: Response, next: Next
     }
     next();
   } catch {
-    next();
+    // Fail closed — if we can't check the feature flag, deny access
+    res.status(503).json({ error: { message: 'Service temporarily unavailable', code: 'SERVICE_UNAVAILABLE' } });
   }
 }

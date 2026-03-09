@@ -1,8 +1,14 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { socialAdminService } from './social-admin.service';
+import { requireRole } from '../../middleware/rbac.middleware';
+import { SOCIAL_ROLES } from '../../utils/roles';
 import { logger } from '../../utils/logger';
 
 const router = Router();
+
+// Self-contained auth guard (defense-in-depth — parent also applies requireRole)
+router.use(requireRole(...SOCIAL_ROLES));
 
 /** GET /api/social/admin/stats — Dashboard overview */
 router.get('/stats', async (_req, res) => {
@@ -68,14 +74,19 @@ router.post('/blocks/:id/remove', async (req, res) => {
   }
 });
 
+const achievementSchema = z.object({
+  userId: z.string().min(1).max(100),
+  achievementId: z.string().min(1).max(100),
+});
+
 /** POST /api/social/admin/achievements/grant — Grant achievement */
 router.post('/achievements/grant', async (req, res) => {
   try {
-    const { userId, achievementId } = req.body;
-    if (!userId || !achievementId) {
-      return res.status(400).json({ error: 'userId and achievementId are required' });
+    const parsed = achievementSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Valid userId and achievementId are required' });
     }
-    const result = await socialAdminService.grantAchievement(userId, achievementId);
+    const result = await socialAdminService.grantAchievement(parsed.data.userId, parsed.data.achievementId);
     res.json(result);
   } catch (err: unknown) {
     const statusCode = (err as { statusCode?: number }).statusCode ?? 500;
@@ -87,11 +98,11 @@ router.post('/achievements/grant', async (req, res) => {
 /** POST /api/social/admin/achievements/revoke — Revoke achievement */
 router.post('/achievements/revoke', async (req, res) => {
   try {
-    const { userId, achievementId } = req.body;
-    if (!userId || !achievementId) {
-      return res.status(400).json({ error: 'userId and achievementId are required' });
+    const parsed = achievementSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Valid userId and achievementId are required' });
     }
-    await socialAdminService.revokeAchievement(userId, achievementId);
+    await socialAdminService.revokeAchievement(parsed.data.userId, parsed.data.achievementId);
     res.json({ success: true });
   } catch (err: unknown) {
     const statusCode = (err as { statusCode?: number }).statusCode ?? 500;
