@@ -708,10 +708,23 @@ router.post('/sync', pangolinSetupLimiter, async (_req: Request, res: Response) 
       return;
     }
 
-    const siteId = env.PANGOLIN_SITE_ID;
-    if (!siteId) {
+    const siteSlug = env.PANGOLIN_SITE_ID;
+    if (!siteSlug) {
       res.status(400).json({ error: { message: 'PANGOLIN_SITE_ID not set. Run setup first.', code: 'NO_SITE' } });
       return;
+    }
+
+    // Resolve numeric siteId from slug (Pangolin targets require numeric siteId)
+    let siteId: string | number = siteSlug;
+    if (isNaN(Number(siteSlug))) {
+      const sites = await pangolinClient.listSites();
+      const match = sites.find(s => s.niceId === siteSlug || s.name === siteSlug);
+      if (match) {
+        siteId = match.siteId;
+        logger.info(`Resolved site slug "${siteSlug}" to numeric siteId ${siteId}`);
+      } else {
+        logger.warn(`Could not resolve site slug "${siteSlug}" to numeric ID, using as-is`);
+      }
     }
 
     const domain = env.DOMAIN;
@@ -809,9 +822,9 @@ router.post('/sync', pangolinSetupLimiter, async (_req: Request, res: Response) 
             protocol: 'tcp',
           });
 
-          // Make publicly accessible
+          // Make publicly accessible (disable SSO auth + blockAccess)
           try {
-            await pangolinClient.updateResource(resource.resourceId, { blockAccess: false });
+            await pangolinClient.updateResource(resource.resourceId, { sso: false, blockAccess: false });
           } catch {
             logger.warn(`Created ${fullDomain} but failed to set public access`);
           }

@@ -6,7 +6,8 @@ server {
     # Media API endpoints (must come BEFORE / for longest prefix match)
     # Uses variable proxy_pass for runtime DNS resolution after container restarts
     location /media/ {
-        set $upstream_media http://changemaker-media-api:4100/api/;
+        set $upstream_media http://changemaker-media-api:4100;
+        rewrite ^/media/(.*) /api/$1 break;
         proxy_pass $upstream_media;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
