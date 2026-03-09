@@ -62,7 +62,6 @@ import { notificationQueueService } from './services/notification-queue.service'
 import { geocodeQueueService } from './services/geocode-queue.service';
 import { startProxy, stopProxy } from './services/listmonk-proxy.service';
 import { pagesService } from './modules/pages/pages.service';
-import { listmonkSyncService } from './services/listmonk-sync.service';
 import { canvassService } from './modules/map/canvass/canvass.service';
 import { trackingService } from './modules/map/tracking/tracking.service';
 import { verificationTokenService } from './services/verification-token.service';
@@ -115,6 +114,7 @@ import { presenceService } from './modules/social/presence.service';
 import { upgradeService } from './modules/upgrade/upgrade.service';
 import { autoUpgradeService } from './services/auto-upgrade.service';
 import { calendarFeedQueueService } from './services/calendar-feed-queue.service';
+import { scheduledJobsQueueService } from './services/scheduled-jobs-queue.service';
 import { WebSocketServer } from 'ws';
 import { docsCollabService } from './modules/docs/docs-collab.service';
 
@@ -324,6 +324,7 @@ async function start() {
     notificationQueueService.startWorker();
     geocodeQueueService.startWorker();
     calendarFeedQueueService.startWorker();
+    scheduledJobsQueueService.startWorker();
     startProxy();
 
     // Load SMS config from DB (env fallback for empty fields)
@@ -341,47 +342,15 @@ async function start() {
       logger.info('SMS integration enabled (Termux API)');
     }
 
-    // Clean expired verification/reset tokens on startup + hourly
+    // One-time startup calls (recurring runs handled by scheduled-jobs queue)
     verificationTokenService.cleanupExpiredTokens().catch(() => {});
     passwordResetTokenService.cleanupExpiredTokens().catch(() => {});
-    setInterval(() => {
-      verificationTokenService.cleanupExpiredTokens().catch(() => {});
-      passwordResetTokenService.cleanupExpiredTokens().catch(() => {});
-    }, 60 * 60 * 1000);
-
-    // Close abandoned canvass sessions on startup + hourly
     canvassService.closeAbandonedSessions().catch(() => {});
-    setInterval(() => {
-      canvassService.closeAbandonedSessions().catch(() => {});
-    }, 60 * 60 * 1000);
-
-    // Listmonk scheduled full sync (every 6h)
-    if (env.LISTMONK_SYNC_ENABLED === 'true') {
-      setInterval(() => {
-        listmonkSyncService.syncAll().catch(() => {});
-      }, 6 * 60 * 60 * 1000);
-      logger.info('Listmonk scheduled full sync enabled (every 6h)');
-    }
-
-    // Clean old tracking data on startup + daily
     trackingService.cleanupOldData(30).catch(() => {});
-    setInterval(() => trackingService.cleanupOldData(30).catch(() => {}), 24 * 60 * 60 * 1000);
-
-    // Close stale tracking sessions (no data for 2h) — hourly
     trackingService.closeStaleTrackingSessions(120).catch(() => {});
-    setInterval(() => trackingService.closeStaleTrackingSessions(120).catch(() => {}), 60 * 60 * 1000);
-
-    // Clean old docs analytics data on startup + daily (90-day retention)
     docsAnalyticsService.cleanupOldData(90).catch(() => {});
-    setInterval(() => docsAnalyticsService.cleanupOldData(90).catch(() => {}), 24 * 60 * 60 * 1000);
-
-    // Volunteer re-engagement scanner — daily
     reengagementService.scan().catch(() => {});
-    setInterval(() => reengagementService.scan().catch(() => {}), 24 * 60 * 60 * 1000);
-
-    // Social digest email scanner — daily
     socialDigestService.scan().catch(() => {});
-    setInterval(() => socialDigestService.scan().catch(() => {}), 24 * 60 * 60 * 1000);
 
     // SSE + Presence: mark all users offline on startup, start heartbeat + stale cleanup
     presenceService.markAllOffline().catch(() => {});
@@ -438,7 +407,7 @@ async function start() {
         logger.warn('Startup sync of MkDocs overrides failed:', err);
       });
 
-    // Validate MkDocs exports on startup
+    // Validate MkDocs exports on startup (recurring runs handled by scheduled-jobs queue)
     pagesService.validateExports()
       .then(({ validated, repaired, errors }) => {
         if (repaired > 0 || errors.length > 0) {
@@ -446,13 +415,6 @@ async function start() {
         }
       })
       .catch((err) => logger.warn('Validation failed:', err));
-
-    // Schedule daily validation
-    setInterval(() => {
-      pagesService.validateExports().catch((err) => {
-        logger.warn('Scheduled validation failed:', err);
-      });
-    }, 24 * 60 * 60 * 1000);
 
     const server = app.listen(env.PORT, () => {
       logger.info(`API server running on port ${env.PORT} [${env.NODE_ENV}]`);
@@ -477,9 +439,8 @@ async function start() {
       });
     });
 
-    // Clean stale collab states on startup + daily
+    // Clean stale collab states on startup (recurring runs handled by scheduled-jobs queue)
     docsCollabService.cleanupStaleStates().catch(() => {});
-    setInterval(() => docsCollabService.cleanupStaleStates().catch(() => {}), 24 * 60 * 60 * 1000);
   } catch (err) {
     logger.error('Failed to start server:', err);
     process.exit(1);
@@ -500,6 +461,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
     await geocodeQueueService.close();
     await smsQueueService.close();
     await calendarFeedQueueService.close();
+    await scheduledJobsQueueService.close();
     await prisma.$disconnect();
     redis.disconnect();
     process.exit(0);

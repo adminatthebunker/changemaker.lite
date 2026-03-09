@@ -14,24 +14,9 @@ import { ReactFlowProvider } from '@xyflow/react';
 import SocialNetworkGraph, { type GraphData } from '@/components/social/SocialNetworkGraph';
 import { api } from '@/lib/api';
 import type { AppOutletContext } from '@/types/api';
+import { ROLE_COLORS, ROLE_FILTER_OPTIONS } from '@/utils/role-constants';
 
 const { Text, Title } = Typography;
-
-const ROLE_COLORS: Record<string, string> = {
-  SUPER_ADMIN: 'red',
-  INFLUENCE_ADMIN: 'blue',
-  MAP_ADMIN: 'green',
-  USER: 'default',
-  TEMP: 'orange',
-};
-
-const ROLE_OPTIONS = [
-  { label: 'All Roles', value: '' },
-  { label: 'Super Admin', value: 'SUPER_ADMIN' },
-  { label: 'Influence Admin', value: 'INFLUENCE_ADMIN' },
-  { label: 'Map Admin', value: 'MAP_ADMIN' },
-  { label: 'User', value: 'USER' },
-];
 
 type LayoutMode = 'force' | 'radial';
 
@@ -145,7 +130,7 @@ function GraphPageInner() {
         <Select
           value={roleFilter}
           onChange={setRoleFilter}
-          options={ROLE_OPTIONS}
+          options={ROLE_FILTER_OPTIONS}
           style={{ width: 150 }}
           size="small"
         />

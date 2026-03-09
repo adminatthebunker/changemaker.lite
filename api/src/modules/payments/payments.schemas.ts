@@ -89,6 +89,7 @@ export const createDonationCheckoutSchema = z.object({
   name: z.string().max(200).optional(),
   message: z.string().max(2000).optional(),
   isAnonymous: z.boolean().optional(),
+  campaignId: z.string().optional(),
 });
 
 // --- Refund ---

@@ -29,16 +29,9 @@ import type {
   AdminCalendarUser,
   AdminCalendarItem,
 } from '@/types/api';
+import { ROLE_COLORS } from '@/utils/role-constants';
 
 const { Title, Text } = Typography;
-
-const ROLE_COLORS: Record<string, string> = {
-  SUPER_ADMIN: 'red',
-  INFLUENCE_ADMIN: 'blue',
-  MAP_ADMIN: 'green',
-  USER: 'default',
-  TEMP: 'orange',
-};
 
 export default function AdminCalendarViewPage() {
   const { id } = useParams<{ id: string }>();

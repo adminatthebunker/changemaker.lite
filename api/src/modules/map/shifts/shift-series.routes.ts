@@ -28,6 +28,16 @@ router.post(
   }
 );
 
+// Get series shift count
+router.get('/:id/count', async (req, res, next) => {
+  try {
+    const count = await ShiftSeriesService.getShiftCount(req.params.id as string);
+    res.json({ count });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Get series
 router.get('/:id', async (req, res, next) => {
   try {

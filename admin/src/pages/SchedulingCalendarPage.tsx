@@ -24,19 +24,12 @@ import UnifiedCalendar from '@/components/calendar/UnifiedCalendar';
 import { api } from '@/lib/api';
 import type { UnifiedCalendarItem, AdminCalendarView } from '@/types/api';
 import { useNavigate } from 'react-router-dom';
+import { ROLE_COLORS, ROLE_OPTIONS } from '@/utils/role-constants';
 
 const { Title, Text } = Typography;
 
 const VIEWS_PANEL_WIDTH = 480;
 const FORM_PANEL_WIDTH = 380;
-
-const ROLE_OPTIONS = [
-  { label: 'Super Admin', value: 'SUPER_ADMIN' },
-  { label: 'Influence Admin', value: 'INFLUENCE_ADMIN' },
-  { label: 'Map Admin', value: 'MAP_ADMIN' },
-  { label: 'User', value: 'USER' },
-  { label: 'Temp', value: 'TEMP' },
-];
 
 const LAYER_TYPE_OPTIONS = [
   { label: 'Shifts', value: 'SHIFTS' },
@@ -44,14 +37,6 @@ const LAYER_TYPE_OPTIONS = [
   { label: 'Polls', value: 'POLLS' },
   { label: 'Public Events', value: 'PUBLIC_EVENTS' },
 ];
-
-const ROLE_COLORS: Record<string, string> = {
-  SUPER_ADMIN: 'red',
-  INFLUENCE_ADMIN: 'blue',
-  MAP_ADMIN: 'green',
-  USER: 'default',
-  TEMP: 'orange',
-};
 
 export default function SchedulingCalendarPage() {
   const navigate = useNavigate();

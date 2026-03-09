@@ -16,6 +16,7 @@ export const donationsService = {
     donationPageId?: string,
     donationPageSlug?: string,
     donationPageTitle?: string,
+    campaignId?: string,
   ) {
     const settings = await paymentSettingsService.get();
     if (!settings.enableDonations) throw new Error('Donations are currently disabled');
@@ -55,6 +56,7 @@ export const donationsService = {
         message: message || '',
         isAnonymous: isAnonymous ? 'true' : 'false',
         donationPageId: donationPageId || '',
+        campaignId: campaignId || '',
       },
     });
 
@@ -70,6 +72,7 @@ export const donationsService = {
         donorMessage: message || null,
         isAnonymous: isAnonymous || false,
         donationPageId: donationPageId || null,
+        influenceCampaignId: campaignId || null,
       },
     });
 

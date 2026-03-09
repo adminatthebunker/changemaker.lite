@@ -290,6 +290,7 @@ model Campaign {
   smsCampaigns           SmsCampaign[]          @relation("SmsCampaigns")
   stories                ImpactStory[]          @relation("CampaignStories")
   milestones             CampaignMilestone[]    @relation("CampaignMilestones")
+  donationOrders         Order[]                @relation("CampaignDonations")
 
   @@index([moderationStatus])
   @@index([isUserGenerated])
@@ -1522,6 +1523,12 @@ enum NotificationType {
   shared_view_invite
   shared_view_accepted
   calendar_event_invite
+  // Operational notification types
+  shift_signup_confirmed
+  shift_reminder
+  shift_cancelled
+  canvass_session_summary
+  reengagement
 }
 
 // ============================================================================
@@ -3472,6 +3479,8 @@ model Order {
   product                   Product?        @relation(fields: [productId], references: [id])
   donationPageId            String?         @map("donation_page_id")
   donationPage              DonationPage?   @relation("DonationPageOrders", fields: [donationPageId], references: [id], onDelete: SetNull)
+  influenceCampaignId       String?         @map("influence_campaign_id")
+  influenceCampaign         Campaign?       @relation("CampaignDonations", fields: [influenceCampaignId], references: [id], onDelete: SetNull)
   tickets                   Ticket[]        @relation("TicketOrder")
 
   @@index([userId], map: "idx_orders_user")
@@ -3479,6 +3488,7 @@ model Order {
   @@index([status], map: "idx_orders_status")
   @@index([type], map: "idx_orders_type")
   @@index([donationPageId], map: "idx_orders_donation_page")
+  @@index([influenceCampaignId], map: "idx_orders_influence_campaign")
   @@map("orders")
 }
 

@@ -125,13 +125,17 @@ router.post(
   validate(createDonationCheckoutSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { amountCents, email, name, message, isAnonymous } = req.body;
+      const { amountCents, email, name, message, isAnonymous, campaignId } = req.body;
       const result = await donationsService.createDonationCheckout(
         amountCents,
         email,
         name,
         message,
         isAnonymous,
+        undefined, // donationPageId
+        undefined, // donationPageSlug
+        undefined, // donationPageTitle
+        campaignId,
       );
       res.json(result);
     } catch (err) {

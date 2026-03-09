@@ -309,6 +309,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, use
         { key: '/app/payments/donation-pages', icon: <HeartOutlined />, label: 'Donation Pages' },
         { key: '/app/payments/donations', icon: <DollarOutlined />, label: 'Donation Orders' },
         { key: '/app/payments/ads', icon: <PictureOutlined />, label: 'Gallery Ads' },
+        { key: '/app/payments/ads/analytics', icon: <BarChartOutlined />, label: 'Ad Analytics' },
         { key: '/app/payments/settings', icon: <SettingOutlined />, label: 'Settings' },
       ],
     });

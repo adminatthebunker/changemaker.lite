@@ -5,6 +5,7 @@ import { AppError } from '../../../middleware/error-handler';
 import { logger } from '../../../utils/logger';
 import { recordLocationQuery } from '../../../utils/metrics';
 import { isPointInPolygon, parseGeoJsonPolygon } from '../../../utils/spatial';
+import { recordCrmActivity } from '../../../utils/crm-activity';
 import { calculateWalkingRoute } from './canvass-route.service';
 import { recordCanvassVisit, setActiveCanvassSessions } from '../../../utils/metrics';
 import { notificationQueueService } from '../../../services/notification-queue.service';
@@ -652,6 +653,21 @@ export const canvassService = {
     }
 
     recordCanvassVisit(data.outcome);
+
+    // CRM activity via ContactAddress lookup (fire-and-forget)
+    prisma.contactAddress.findFirst({
+      where: { addressId: data.addressId },
+      select: { contactId: true },
+    }).then((ca) => {
+      if (ca) {
+        recordCrmActivity({
+          contactId: ca.contactId,
+          activityType: 'CANVASS_VISIT',
+          title: `Canvass visit: ${data.outcome}`,
+          metadata: { addressId: data.addressId, outcome: data.outcome, visitId: visit.id },
+        }).catch(() => {});
+      }
+    }).catch(() => {});
 
     // Achievement check (fire-and-forget)
     achievementsService.checkAndUnlock(userId, ['canvass']).catch(() => {});

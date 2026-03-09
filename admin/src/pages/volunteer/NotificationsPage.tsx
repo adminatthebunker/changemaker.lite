@@ -18,6 +18,11 @@ const TYPE_LABELS: Record<string, { label: string; color: string }> = {
   upload_rejected: { label: 'Rejected', color: 'red' },
   achievement: { label: 'Achievement', color: 'gold' },
   system: { label: 'System', color: 'default' },
+  shift_signup_confirmed: { label: 'Shift Signup', color: 'geekblue' },
+  shift_reminder: { label: 'Shift Reminder', color: 'purple' },
+  shift_cancelled: { label: 'Shift Cancelled', color: 'red' },
+  canvass_session_summary: { label: 'Canvass Summary', color: 'volcano' },
+  reengagement: { label: 'We Miss You', color: 'magenta' },
 };
 
 export default function NotificationsPage() {

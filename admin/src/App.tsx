@@ -375,10 +375,10 @@ export default function App() {
               <Route path="/volunteer/challenges" element={<ChallengesPage />} />
               <Route path="/volunteer/challenges/:id" element={<ChallengeDetailPage />} />
               <Route path="/volunteer/tickets" element={<MyTicketsPage />} />
-              <Route path="/volunteer/calendar/shared/:id" element={<SharedCalendarViewPage />} />
-              <Route path="/volunteer/calendar/shared" element={<SharedCalendarsPage />} />
-              <Route path="/volunteer/calendar/friend/:userId" element={<FriendCalendarPage />} />
-              <Route path="/volunteer/calendar" element={<MyCalendarPage />} />
+              <Route path="/volunteer/calendar/shared/:id" element={<FeatureGate feature="enableSocialCalendar"><SharedCalendarViewPage /></FeatureGate>} />
+              <Route path="/volunteer/calendar/shared" element={<FeatureGate feature="enableSocialCalendar"><SharedCalendarsPage /></FeatureGate>} />
+              <Route path="/volunteer/calendar/friend/:userId" element={<FeatureGate feature="enableSocialCalendar"><FriendCalendarPage /></FeatureGate>} />
+              <Route path="/volunteer/calendar" element={<FeatureGate feature="enableSocialCalendar"><MyCalendarPage /></FeatureGate>} />
               <Route path="/volunteer/*" element={<NotFoundPage />} />
             </Route>
 
@@ -807,7 +807,9 @@ export default function App() {
                 path="scheduling/calendar-views/:id"
                 element={
                   <ProtectedRoute requiredRoles={SCHEDULING_ROLES}>
-                    <AdminCalendarViewPage />
+                    <FeatureGate feature="enableSocialCalendar">
+                      <AdminCalendarViewPage />
+                    </FeatureGate>
                   </ProtectedRoute>
                 }
               />
@@ -815,7 +817,9 @@ export default function App() {
                 path="scheduling/calendar"
                 element={
                   <ProtectedRoute requiredRoles={SCHEDULING_ROLES}>
-                    <SchedulingCalendarPage />
+                    <FeatureGate feature="enableSocialCalendar">
+                      <SchedulingCalendarPage />
+                    </FeatureGate>
                   </ProtectedRoute>
                 }
               />

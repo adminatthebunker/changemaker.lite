@@ -2,6 +2,8 @@ import { Queue, Worker, type Job } from 'bullmq';
 import { env } from '../config/env';
 import { logger } from '../utils/logger';
 import { emailService } from './email.service';
+import { prisma } from '../config/database';
+import { notificationService } from '../modules/social/notification.service';
 
 // ─── Job Data Types ────────────────────────────────────────────────
 
@@ -117,6 +119,26 @@ type NotificationJobData =
 
 // ─── Queue Service ─────────────────────────────────────────────────
 
+/** Resolve userId from email for in-app notification bridging */
+async function resolveUserId(email: string): Promise<string | null> {
+  const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  return user?.id ?? null;
+}
+
+/** Fire-and-forget in-app notification creation */
+function bridgeToInApp(
+  email: string,
+  type: 'shift_signup_confirmed' | 'shift_reminder' | 'shift_cancelled' | 'canvass_session_summary' | 'reengagement',
+  title: string,
+  message: string,
+  metadata?: Record<string, unknown>,
+) {
+  resolveUserId(email).then((userId) => {
+    if (!userId) return;
+    notificationService.createNotification(userId, type, title, message, metadata);
+  }).catch((err) => logger.warn('Failed to bridge in-app notification', err));
+}
+
 class NotificationQueueService {
   private queue: Queue;
   private worker: Worker | null = null;
@@ -155,9 +177,21 @@ class NotificationQueueService {
             break;
           case 'volunteer-session-summary':
             await emailService.sendVolunteerSessionSummary(data);
+            bridgeToInApp(
+              data.volunteerEmail, 'canvass_session_summary',
+              'Canvass Session Complete',
+              `You visited ${data.visitCount} addresses in ${data.cutName}`,
+              { cutName: data.cutName, visitCount: data.visitCount, durationMinutes: data.durationMinutes },
+            );
             break;
           case 'volunteer-cancellation':
             await emailService.sendVolunteerCancellationAck(data);
+            bridgeToInApp(
+              data.volunteerEmail, 'shift_cancelled',
+              'Shift Cancelled',
+              `Your shift "${data.shiftTitle}" on ${data.shiftDate} has been cancelled`,
+              { shiftTitle: data.shiftTitle, shiftDate: data.shiftDate },
+            );
             break;
           case 'volunteer-shift-reminder':
             await emailService.sendShiftDetailsEmail({
@@ -173,6 +207,12 @@ class NotificationQueueService {
               maxVolunteers: data.maxVolunteers,
               shiftStatus: data.shiftStatus,
             });
+            bridgeToInApp(
+              data.recipientEmail, 'shift_reminder',
+              'Shift Reminder',
+              `Reminder: "${data.shiftTitle}" on ${data.shiftDate} at ${data.shiftStartTime}`,
+              { shiftTitle: data.shiftTitle, shiftDate: data.shiftDate, shiftLocation: data.shiftLocation },
+            );
             break;
           case 'volunteer-shift-thank-you':
             await emailService.sendVolunteerShiftThankYou(data);

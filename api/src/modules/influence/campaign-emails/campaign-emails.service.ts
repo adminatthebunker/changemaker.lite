@@ -3,6 +3,7 @@ import { prisma } from '../../../config/database';
 import { AppError } from '../../../middleware/error-handler';
 import { emailQueueService } from '../../../services/email-queue.service';
 import { recordCampaignEmail } from '../../../utils/metrics';
+import { recordCrmActivity } from '../../../utils/crm-activity';
 import { groupService } from '../../social/group.service';
 import { achievementsService } from '../../social/achievements.service';
 import type { SendCampaignEmailInput, TrackMailtoInput, ListCampaignEmailsInput } from './campaign-emails.schemas';
@@ -88,6 +89,14 @@ export const campaignEmailsService = {
     }
 
     recordCampaignEmail(campaign.id);
+
+    // CRM activity (fire-and-forget)
+    recordCrmActivity({
+      email: data.userEmail,
+      activityType: 'EMAIL_SENT',
+      title: `Sent campaign email: ${campaign.title}`,
+      metadata: { campaignId: campaign.id, campaignSlug: campaign.slug, recipientEmail: data.recipientEmail, emailMethod: data.emailMethod },
+    }).catch(() => {});
 
     // Social group sync (fire-and-forget)
     groupService.syncCampaignTeam(campaign.id).catch(() => {});

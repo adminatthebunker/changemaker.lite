@@ -19,6 +19,12 @@ const TYPE_TO_PREF: Record<string, string> = {
   shared_view_invite: 'enableFriendRequests',
   shared_view_accepted: 'enableFriendRequests',
   calendar_event_invite: 'enableFriendRequests',
+  // Operational notification types
+  shift_signup_confirmed: 'enableSystemUpdates',
+  shift_reminder: 'enableSystemUpdates',
+  shift_cancelled: 'enableSystemUpdates',
+  canvass_session_summary: 'enableSystemUpdates',
+  reengagement: 'enableSystemUpdates',
 };
 
 export const notificationService = {

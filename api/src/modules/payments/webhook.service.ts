@@ -2,6 +2,7 @@ import Stripe from 'stripe';
 import { prisma } from '../../config/database';
 import { getStripe, getWebhookSecret } from '../../services/stripe.client';
 import { logger } from '../../utils/logger';
+import { recordCrmActivity } from '../../utils/crm-activity';
 import { paymentEmailService } from './payment-email.service';
 import { listmonkEventSyncService } from '../../services/listmonk-event-sync.service';
 
@@ -214,6 +215,16 @@ export const webhookService = {
           orderId: updatedOrder.id,
         }).catch(() => {});
       }
+
+      // CRM activity (fire-and-forget)
+      if (updatedOrder.buyerEmail) {
+        recordCrmActivity({
+          email: updatedOrder.buyerEmail,
+          activityType: 'PURCHASE',
+          title: `Purchased: ${updatedOrder.product?.title || 'Product'}`,
+          metadata: { orderId: updatedOrder.id, productId: updatedOrder.product ? order.productId : null, amountCents: updatedOrder.amountCAD },
+        }).catch(() => {});
+      }
     }
   },
 
@@ -231,8 +242,9 @@ export const webhookService = {
       ? session.payment_intent
       : (session.payment_intent as { id: string } | null)?.id || null;
 
-    // Link to donation page if metadata contains donationPageId (from page-specific checkout)
+    // Link to donation page and/or campaign if metadata contains them
     const donationPageId = session.metadata?.donationPageId || null;
+    const campaignId = session.metadata?.campaignId || null;
     const updateData: Record<string, unknown> = {
       status: 'COMPLETED',
       stripePaymentIntentId: paymentIntentId,
@@ -240,6 +252,9 @@ export const webhookService = {
     };
     if (donationPageId && !order.donationPageId) {
       updateData.donationPageId = donationPageId;
+    }
+    if (campaignId && !order.influenceCampaignId) {
+      updateData.influenceCampaignId = campaignId;
     }
 
     await prisma.order.update({
@@ -272,6 +287,16 @@ export const webhookService = {
         name: order.buyerName || '',
         amountCents: order.amountCAD,
         orderId: order.id,
+      }).catch(() => {});
+    }
+
+    // CRM activity (fire-and-forget)
+    if (order.buyerEmail) {
+      recordCrmActivity({
+        email: order.buyerEmail,
+        activityType: 'DONATION',
+        title: `Donation: $${(order.amountCAD / 100).toFixed(2)}`,
+        metadata: { orderId: order.id, amountCents: order.amountCAD },
       }).catch(() => {});
     }
   },

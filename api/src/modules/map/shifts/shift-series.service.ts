@@ -118,6 +118,15 @@ export class ShiftSeriesService {
   }
 
   /**
+   * Get count of non-exception shifts in a series
+   */
+  static async getShiftCount(seriesId: string): Promise<number> {
+    return prisma.shift.count({
+      where: { seriesId, isException: false },
+    });
+  }
+
+  /**
    * Get series with all its shifts
    */
   static async getSeries(seriesId: string) {

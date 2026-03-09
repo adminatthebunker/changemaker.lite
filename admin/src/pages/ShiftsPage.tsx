@@ -121,6 +121,7 @@ export default function ShiftsPage() {
   const [activeTab, setActiveTab] = useState<'table' | 'calendar'>('table');
   const [editModeModalOpen, setEditModeModalOpen] = useState(false);
   const [editingSeriesShift, setEditingSeriesShift] = useState<Shift | null>(null);
+  const [seriesShiftCount, setSeriesShiftCount] = useState(0);
   const [calendarData, setCalendarData] = useState<CalendarData['dates']>({});
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [currentMonth] = useState(dayjs());
@@ -355,6 +356,12 @@ export default function ShiftsPage() {
       // Part of a series - show edit mode modal
       setEditingSeriesShift(shift);
       setEditModeModalOpen(true);
+      // Fetch series shift count
+      if (shift.seriesId) {
+        api.get(`/api/map/shifts/series/${shift.seriesId}/count`)
+          .then((res) => setSeriesShiftCount(res.data.count ?? 0))
+          .catch(() => setSeriesShiftCount(0));
+      }
     } else {
       // Regular shift or exception - edit normally
       openEdit(shift);
@@ -1207,7 +1214,7 @@ export default function ShiftsPage() {
         }}
         onConfirm={handleEditMode}
         shiftDate={editingSeriesShift?.date || ''}
-        shiftsCount={0} // TODO: fetch series shifts count
+        shiftsCount={seriesShiftCount}
       />
     </>
   );

@@ -17,14 +17,7 @@ import dayjs from 'dayjs';
 import { api } from '@/lib/api';
 import type { AdminCalendarView } from '@/types/api';
 import type { AppOutletContext } from '@/components/AppLayout';
-
-const ROLE_OPTIONS = [
-  { label: 'Super Admin', value: 'SUPER_ADMIN' },
-  { label: 'Influence Admin', value: 'INFLUENCE_ADMIN' },
-  { label: 'Map Admin', value: 'MAP_ADMIN' },
-  { label: 'User', value: 'USER' },
-  { label: 'Temp', value: 'TEMP' },
-];
+import { ROLE_COLORS, ROLE_OPTIONS } from '@/utils/role-constants';
 
 const LAYER_TYPE_OPTIONS = [
   { label: 'Shifts', value: 'SHIFTS' },
@@ -32,14 +25,6 @@ const LAYER_TYPE_OPTIONS = [
   { label: 'Polls', value: 'POLLS' },
   { label: 'Public Events', value: 'PUBLIC_EVENTS' },
 ];
-
-const ROLE_COLORS: Record<string, string> = {
-  SUPER_ADMIN: 'red',
-  INFLUENCE_ADMIN: 'blue',
-  MAP_ADMIN: 'green',
-  USER: 'default',
-  TEMP: 'orange',
-};
 
 export default function AdminCalendarPage() {
   const navigate = useNavigate();
