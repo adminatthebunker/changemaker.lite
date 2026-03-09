@@ -670,7 +670,7 @@ services:
 
   # Excalidraw — Collaborative whiteboard
   excalidraw:
-    image: kiliandeca/excalidraw:sha-e42a510
+    image: excalidraw/excalidraw:latest
     container_name: excalidraw-changemaker
     restart: unless-stopped
     ports:
