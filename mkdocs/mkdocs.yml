@@ -94,6 +94,7 @@ extra_javascript:
 hooks:
   - docs/hooks/repo_widget_hook.py
   - docs/hooks/env_config_hook.py
+  - docs/hooks/wikilinks_hook.py
 
 # Markdown Extensions
 markdown_extensions:

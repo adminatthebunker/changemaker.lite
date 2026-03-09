@@ -148,6 +148,7 @@ services:
       - MEDIA_ROOT=/media/local
       - MEDIA_UPLOADS=/media/uploads
       - MAX_UPLOAD_SIZE_GB=${MAX_UPLOAD_SIZE_GB:-10}
+      - INITIAL_ADMIN_PASSWORD=${INITIAL_ADMIN_PASSWORD}
     volumes:
       - ./api:/app
       - /app/node_modules

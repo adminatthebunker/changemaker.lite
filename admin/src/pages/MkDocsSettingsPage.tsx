@@ -808,7 +808,7 @@ export default function MkDocsSettingsPage() {
             label: 'Settings',
             children: (
               <div style={{ maxWidth: 900 }}>
-                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16, gap: 8 }}>
                   <Button
                     type="primary"
                     icon={<SaveOutlined />}
@@ -818,6 +818,16 @@ export default function MkDocsSettingsPage() {
                   >
                     Save Settings
                   </Button>
+                  <Tooltip title="Build static site">
+                    <Button
+                      icon={building ? <LoadingOutlined /> : <BuildOutlined />}
+                      onClick={triggerBuild}
+                      loading={building}
+                      disabled={!isSuperAdmin}
+                    >
+                      Build
+                    </Button>
+                  </Tooltip>
                 </div>
                 <Card title="Site Info" size="small" style={{ marginBottom: 16 }}>
                   <Form
@@ -1151,7 +1161,7 @@ export default function MkDocsSettingsPage() {
                   )}
                 </Card>
 
-                <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '16px 0' }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '16px 0', gap: 8 }}>
                   <Button
                     type="primary"
                     icon={<SaveOutlined />}
@@ -1161,6 +1171,16 @@ export default function MkDocsSettingsPage() {
                   >
                     Save Navigation
                   </Button>
+                  <Tooltip title="Build static site">
+                    <Button
+                      icon={building ? <LoadingOutlined /> : <BuildOutlined />}
+                      onClick={triggerBuild}
+                      loading={building}
+                      disabled={!isSuperAdmin}
+                    >
+                      Build
+                    </Button>
+                  </Tooltip>
                 </div>
 
                 {/* Nav Add/Edit Modal */}
@@ -1223,15 +1243,27 @@ export default function MkDocsSettingsPage() {
                   <Space>
                     {editorDirty && <Text type="warning">Modified</Text>}
                   </Space>
-                  <Button
-                    type="primary"
-                    icon={<SaveOutlined />}
-                    onClick={saveEditor}
-                    loading={editorSaving}
-                    disabled={!editorDirty || !isSuperAdmin}
-                  >
-                    Save (Ctrl+S)
-                  </Button>
+                  <Space>
+                    <Button
+                      type="primary"
+                      icon={<SaveOutlined />}
+                      onClick={saveEditor}
+                      loading={editorSaving}
+                      disabled={!editorDirty || !isSuperAdmin}
+                    >
+                      Save (Ctrl+S)
+                    </Button>
+                    <Tooltip title="Build static site">
+                      <Button
+                        icon={building ? <LoadingOutlined /> : <BuildOutlined />}
+                        onClick={triggerBuild}
+                        loading={building}
+                        disabled={!isSuperAdmin}
+                      >
+                        Build
+                      </Button>
+                    </Tooltip>
+                  </Space>
                 </div>
                 <div style={{ flex: 1, minHeight: 0, border: `1px solid ${token.colorBorderSecondary}`, borderRadius: 4 }}>
                   <Editor

@@ -89,6 +89,8 @@ import { useDocsCollaboration } from '@/hooks/useDocsCollaboration';
 import { CollaboratorAvatars } from '@/components/docs/CollaboratorAvatars';
 import { MonacoBinding } from 'y-monaco';
 import type { SiteSettings } from '@/types/api';
+import { registerWikiLinkCompletion } from '@/utils/wikiLinkCompletion';
+import { WikiLinkPickerModal } from '@/components/docs/WikiLinkPickerModal';
 
 type LayoutMode = 'split' | 'editor' | 'preview';
 type PreviewMode = 'desktop' | 'mobile';
@@ -368,6 +370,7 @@ const SNIPPETS: MkDocsSnippet[] = [
   { id: 'product-card', label: 'Product Card', group: 'insert', type: 'insert', template: '' },
   { id: 'ad-insert', label: 'Ad', group: 'insert', type: 'insert', template: '' },
   { id: 'scheduling-poll', label: 'Scheduling Poll', group: 'insert', type: 'insert', template: '' },
+  { id: 'wiki-link', label: 'Wiki Link [[]]', group: 'insert', type: 'insert', template: '' },
   { id: 'hr', label: 'Horizontal Rule', group: 'insert', type: 'insert', template: '---' },
 ];
 
@@ -612,6 +615,7 @@ export default function DocsPage() {
   const [productInsertOpen, setProductInsertOpen] = useState(false);
   const [adPickerOpen, setAdPickerOpen] = useState(false);
   const [pollInsertOpen, setPollInsertOpen] = useState(false);
+  const [wikiLinkPickerOpen, setWikiLinkPickerOpen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const dragCounter = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -623,6 +627,7 @@ export default function DocsPage() {
   const monacoEditorRef = useRef<monacoEditor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<typeof import('monaco-editor') | null>(null);
   const monacoBindingRef = useRef<MonacoBinding | null>(null);
+  const fileTreeRef = useRef<FileNode[]>([]);
   const [editorReady, setEditorReady] = useState(false);
 
   // --- Collaboration state ---
@@ -639,6 +644,9 @@ export default function DocsPage() {
   );
 
   const [messageApi, contextHolder] = message.useMessage();
+
+  // Keep fileTreeRef in sync for Monaco autocomplete callback
+  useEffect(() => { fileTreeRef.current = fileTree; }, [fileTree]);
 
   // Fetch file tree
   const fetchTree = useCallback(async (showLoading = true, force = false) => {
@@ -819,6 +827,9 @@ export default function DocsPage() {
       });
     });
 
+    // Register wiki-link [[ autocomplete
+    registerWikiLinkCompletion(monaco, () => fileTreeRef.current);
+
     // Custom right-click context menu (replaces Monaco's flat list)
     const domNode = ed.getDomNode();
     if (domNode) {
@@ -909,6 +920,12 @@ export default function DocsPage() {
     // Scheduling poll — opens picker modal
     if (snippetId === 'scheduling-poll') {
       setPollInsertOpen(true);
+      return;
+    }
+
+    // Wiki link — opens file picker or inserts [[ for autocomplete
+    if (snippetId === 'wiki-link') {
+      setWikiLinkPickerOpen(true);
       return;
     }
 
@@ -2091,7 +2108,7 @@ export default function DocsPage() {
                 <Dropdown menu={{ items: SNIPPETS.filter(s => s.group === 'insert').map(s => ({
                   key: s.id,
                   label: s.label,
-                  icon: s.id === 'video-card' ? <PlayCircleOutlined /> : s.id === 'photo-insert' ? <PictureOutlined /> : s.id === 'donate-button' ? <HeartOutlined /> : s.id === 'pricing-table' ? <CrownOutlined /> : s.id === 'product-card' ? <ShoppingCartOutlined /> : s.id === 'ad-insert' ? <BuildOutlined /> : s.id === 'scheduling-poll' ? <CalendarOutlined /> : s.id === 'link' ? <LinkOutlined /> : s.id === 'image' ? <FileMarkdownOutlined /> : s.id === 'table' ? <TableOutlined /> : <PlusOutlined />,
+                  icon: s.id === 'wiki-link' ? <NodeExpandOutlined /> : s.id === 'video-card' ? <PlayCircleOutlined /> : s.id === 'photo-insert' ? <PictureOutlined /> : s.id === 'donate-button' ? <HeartOutlined /> : s.id === 'pricing-table' ? <CrownOutlined /> : s.id === 'product-card' ? <ShoppingCartOutlined /> : s.id === 'ad-insert' ? <BuildOutlined /> : s.id === 'scheduling-poll' ? <CalendarOutlined /> : s.id === 'link' ? <LinkOutlined /> : s.id === 'image' ? <FileMarkdownOutlined /> : s.id === 'table' ? <TableOutlined /> : <PlusOutlined />,
                   onClick: () => handleToolbarSnippet(s.id),
                 })) }} trigger={['click']}>
                   <Button type="text" size="small" style={{ height: 24, fontSize: 12 }}>
@@ -2309,6 +2326,23 @@ export default function DocsPage() {
         open={pollInsertOpen}
         onCancel={() => setPollInsertOpen(false)}
         onInsert={handlePollInsert}
+      />
+
+      <WikiLinkPickerModal
+        open={wikiLinkPickerOpen}
+        fileTree={fileTree}
+        onClose={() => setWikiLinkPickerOpen(false)}
+        onSelect={(wikiLink) => {
+          const ed = monacoEditorRef.current;
+          if (ed) {
+            const sel = ed.getSelection();
+            if (sel) {
+              ed.executeEdits('wiki-link-insert', [{ range: sel, text: wikiLink }]);
+              ed.focus();
+            }
+          }
+          setWikiLinkPickerOpen(false);
+        }}
       />
 
       {/* Custom right-click context menu with submenus */}

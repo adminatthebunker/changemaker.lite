@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import {
   Input,
   Switch,
@@ -24,6 +24,7 @@ import {
   PlusOutlined,
   FolderOutlined,
   FolderAddOutlined,
+  ExclamationCircleOutlined,
 } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
 import type { AppOutletContext } from '@/components/AppLayout';
@@ -32,6 +33,8 @@ import {
   DEFAULT_NAV_ITEMS,
   ICON_MAP,
   mergeNavDefaults,
+  buildFeatureFlags,
+  flagPasses,
 } from '@/lib/nav-defaults';
 
 export default function NavigationSettingsPage() {
@@ -44,6 +47,22 @@ export default function NavigationSettingsPage() {
   const [customLinkModalOpen, setCustomLinkModalOpen] = useState(false);
   const [customLinkLabel, setCustomLinkLabel] = useState('');
   const [customLinkPath, setCustomLinkPath] = useState('');
+
+  const navigate = useNavigate();
+  const featureFlags = useMemo(() => buildFeatureFlags(settings), [settings]);
+
+  const isFeatureFlagDisabled = (item: NavItem): boolean => {
+    if (!item.featureFlag) return false;
+    return !flagPasses(item.featureFlag, featureFlags);
+  };
+
+  // Check if any item has a disabled feature flag (for warning banner)
+  const hasDisabledFlags = useMemo(() => {
+    return navItems.some(item => {
+      if (isFeatureFlagDisabled(item)) return true;
+      return item.children?.some(c => isFeatureFlagDisabled(c)) ?? false;
+    });
+  }, [navItems, featureFlags]);
 
   useEffect(() => {
     setPageHeader({ title: 'Navigation' });
@@ -254,11 +273,13 @@ export default function NavigationSettingsPage() {
     return null;
   };
 
-  const renderItemRow = (item: NavItem, _idx: number, siblings: NavItem[], indent: boolean) => {
+  const renderItemRow = (item: NavItem, _idx: number, siblings: NavItem[], indent: boolean, parentFlagDisabled = false) => {
     const isGroup = item.type === 'group';
     const sorted = [...siblings].sort((a, b) => a.order - b.order);
     const sortedIdx = sorted.findIndex(i => i.id === item.id);
     const parentGroupId = indent ? findParentGroupId(item.id) : null;
+    const ownFlagDisabled = isFeatureFlagDisabled(item);
+    const flagDisabled = ownFlagDisabled || parentFlagDisabled;
 
     return (
       <div
@@ -279,8 +300,10 @@ export default function NavigationSettingsPage() {
           border: isGroup
             ? '1px solid rgba(100,150,255,0.15)'
             : '1px solid rgba(255,255,255,0.08)',
-          borderLeft: indent ? '3px solid rgba(100,150,255,0.3)' : undefined,
-          opacity: item.enabled ? 1 : 0.5,
+          borderLeft: flagDisabled
+            ? '3px dashed rgba(250,173,20,0.6)'
+            : indent ? '3px solid rgba(100,150,255,0.3)' : undefined,
+          opacity: item.enabled ? (flagDisabled ? 0.55 : 1) : 0.5,
         }}
       >
         <Switch
@@ -362,21 +385,46 @@ export default function NavigationSettingsPage() {
         ) : (
           <div style={{ textAlign: 'right' }}>
             {item.featureFlag ? (
-              <Tooltip title={`Controlled by ${item.featureFlag}`}>
-                <Tag color="cyan" style={{ margin: 0, fontSize: 10 }}>
-                  {item.featureFlag.replace('enable', '')}
-                </Tag>
-              </Tooltip>
+              ownFlagDisabled ? (
+                <Tooltip title={<span>Feature disabled in Settings. <a onClick={() => navigate('/app/settings', { state: { tab: 'features' } })} style={{ color: '#69b1ff', cursor: 'pointer' }}>Feature Toggles</a></span>}>
+                  <Tag color="orange" style={{ margin: 0, fontSize: 10, cursor: 'help' }}>
+                    <ExclamationCircleOutlined style={{ marginRight: 3 }} />
+                    {item.featureFlag.replace('enable', '')} Off
+                  </Tag>
+                </Tooltip>
+              ) : (
+                <Tooltip title={`Controlled by ${item.featureFlag}`}>
+                  <Tag color="cyan" style={{ margin: 0, fontSize: 10 }}>
+                    {item.featureFlag.replace('enable', '')}
+                  </Tag>
+                </Tooltip>
+              )
             ) : (
               <Tag color="geekblue" style={{ margin: 0, fontSize: 10 }}>group</Tag>
             )}
           </div>
         )}
-        {!isGroup && (
-          <div style={{ display: 'none' }}>
-            {/* Placeholder — tag column handled by the Select above */}
+        {/* Feature flag tag for non-group items */}
+        {!isGroup && item.featureFlag ? (
+          <div style={{ textAlign: 'right' }}>
+            {ownFlagDisabled ? (
+              <Tooltip title={<span>Feature disabled in Settings. <a onClick={() => navigate('/app/settings', { state: { tab: 'features' } })} style={{ color: '#69b1ff', cursor: 'pointer' }}>Feature Toggles</a></span>}>
+                <Tag color="orange" style={{ margin: 0, fontSize: 10, cursor: 'help' }}>
+                  <ExclamationCircleOutlined style={{ marginRight: 3 }} />
+                  {item.featureFlag.replace('enable', '')} Off
+                </Tag>
+              </Tooltip>
+            ) : (
+              <Tooltip title={`Controlled by ${item.featureFlag}`}>
+                <Tag color="cyan" style={{ margin: 0, fontSize: 10 }}>
+                  {item.featureFlag.replace('enable', '')}
+                </Tag>
+              </Tooltip>
+            )}
           </div>
-        )}
+        ) : !isGroup ? (
+          <div />
+        ) : null}
       </div>
     );
   };
@@ -389,8 +437,25 @@ export default function NavigationSettingsPage() {
         type="info"
         message="Configure the navigation bar shown on all public pages, the admin header, Gancio events page, and MkDocs site. Groups appear as dropdowns on desktop and collapsible sections on mobile."
         showIcon
-        style={{ marginBottom: 24 }}
+        style={{ marginBottom: hasDisabledFlags ? 12 : 24 }}
       />
+      {hasDisabledFlags && (
+        <Alert
+          type="warning"
+          showIcon
+          message={
+            <span>
+              Some nav items have their feature disabled in Settings.
+              Items with <Tag color="orange" style={{ margin: '0 4px', fontSize: 10 }}><ExclamationCircleOutlined style={{ marginRight: 3 }} />Off</Tag>
+              won't appear in public navigation until the feature is enabled.{' '}
+              <Button type="link" size="small" style={{ padding: 0 }} onClick={() => navigate('/app/settings', { state: { tab: 'features' } })}>
+                Feature Toggles
+              </Button>
+            </span>
+          }
+          style={{ marginBottom: 24 }}
+        />
+      )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 16 }}>
         {sorted.map((item, idx) => (
@@ -398,7 +463,7 @@ export default function NavigationSettingsPage() {
             {renderItemRow(item, idx, sorted, false)}
             {/* Render children indented below their group */}
             {item.type === 'group' && item.children && [...item.children].sort((a, b) => a.order - b.order).map((child, childIdx) =>
-              renderItemRow(child, childIdx, item.children!, true)
+              renderItemRow(child, childIdx, item.children!, true, isFeatureFlagDisabled(item))
             )}
           </div>
         ))}

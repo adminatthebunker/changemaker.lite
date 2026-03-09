@@ -17,7 +17,7 @@ import {
   type TextareaInsertResult,
 } from '@/utils/textareaSnippets';
 
-export type InsertRequestType = 'video-card' | 'photo-insert' | 'donate-button' | 'pricing-table' | 'product-card' | 'ad-insert' | 'scheduling-poll';
+export type InsertRequestType = 'video-card' | 'photo-insert' | 'donate-button' | 'pricing-table' | 'product-card' | 'ad-insert' | 'scheduling-poll' | 'wiki-link';
 
 interface MobileFormattingToolbarProps {
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
@@ -70,6 +70,8 @@ const MORE_SNIPPETS: SnippetDef[] = [
   { id: 'footnote', label: 'Footnote', group: 'Insert', run: (ta) => insertBlock(ta, '[^1]\n\n[^1]: Text') },
   { id: 'def-list', label: 'Definition List', group: 'Insert', run: (ta) => insertBlock(ta, 'Term\n:   Definition') },
   { id: 'hr', label: 'Horizontal Rule', group: 'Insert', run: (ta) => insertBlock(ta, '---') },
+  // Links
+  { id: 'wiki-link', label: 'Wiki Link [[]]', group: 'Links', insertType: 'wiki-link' },
   // Insert — modal-based (open picker)
   { id: 'video-card', label: 'Video Card', group: 'Media & Widgets', insertType: 'video-card' },
   { id: 'photo-insert', label: 'Photo', group: 'Media & Widgets', insertType: 'photo-insert' },

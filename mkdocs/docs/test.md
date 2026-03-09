@@ -2,6 +2,8 @@
 
 Testing page. 
 
+[[test-page]]]]
+
 
 <div class="photo-block" data-photo-id="1" data-size="large" data-caption="" data-link-to-gallery="true" data-alignment="center">Loading...</div>
 

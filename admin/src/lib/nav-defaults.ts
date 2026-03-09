@@ -124,7 +124,7 @@ export function buildFeatureFlags(settings: Record<string, any> | null | undefin
 }
 
 /** Check whether a single feature flag passes */
-function flagPasses(flagName: string, flags: Record<string, boolean | undefined>): boolean {
+export function flagPasses(flagName: string, flags: Record<string, boolean | undefined>): boolean {
   if (OPT_OUT_FLAGS.has(flagName)) {
     return flags[flagName] !== false;
   }

@@ -51,6 +51,7 @@ import type { ProductInsertResult } from '@/components/payments/ProductInsertMod
 import { AdPickerModal } from '@/components/media/AdPickerModal';
 import type { AdInsertResult } from '@/components/media/AdPickerModal';
 import { PollInsertModal } from '@/components/scheduling/PollInsertModal';
+import { WikiLinkPickerModal } from '@/components/docs/WikiLinkPickerModal';
 import { useDocsCollaboration } from '@/hooks/useDocsCollaboration';
 import { CollaboratorAvatars } from '@/components/docs/CollaboratorAvatars';
 import { YTextareaBinding } from '@/lib/y-textarea';
@@ -257,6 +258,7 @@ export function MobileDocsEditor({ editor, collabEnabled = false }: MobileDocsEd
   const [productInsertOpen, setProductInsertOpen] = useState(false);
   const [adPickerOpen, setAdPickerOpen] = useState(false);
   const [pollInsertOpen, setPollInsertOpen] = useState(false);
+  const [wikiLinkPickerOpen, setWikiLinkPickerOpen] = useState(false);
 
   const {
     fileTree,
@@ -450,6 +452,7 @@ export function MobileDocsEditor({ editor, collabEnabled = false }: MobileDocsEd
       case 'product-card': setProductInsertOpen(true); break;
       case 'ad-insert': setAdPickerOpen(true); break;
       case 'scheduling-poll': setPollInsertOpen(true); break;
+      case 'wiki-link': setWikiLinkPickerOpen(true); break;
       case 'pricing-table': {
         const appUrl = config
           ? `${window.location.protocol}//${config.domain.replace(/^([^.]+)/, 'app')}`
@@ -885,6 +888,28 @@ export function MobileDocsEditor({ editor, collabEnabled = false }: MobileDocsEd
       <ProductInsertModal open={productInsertOpen} onClose={() => setProductInsertOpen(false)} onInsert={handleProductInsert} />
       <AdPickerModal open={adPickerOpen} onCancel={() => setAdPickerOpen(false)} onInsert={handleAdInsert} />
       <PollInsertModal open={pollInsertOpen} onCancel={() => setPollInsertOpen(false)} onInsert={handlePollInsert} />
+      <WikiLinkPickerModal
+        open={wikiLinkPickerOpen}
+        fileTree={fileTree}
+        onClose={() => setWikiLinkPickerOpen(false)}
+        onSelect={(wikiLink) => {
+          const ta = textareaRef.current;
+          if (ta) {
+            const { selectionStart, value } = ta;
+            const before = value.substring(0, selectionStart);
+            const after = value.substring(selectionStart);
+            onContentChange(before + wikiLink + after);
+            requestAnimationFrame(() => {
+              ta.focus();
+              const pos = selectionStart + wikiLink.length;
+              ta.setSelectionRange(pos, pos);
+            });
+          } else {
+            onContentChange(fileContent + wikiLink);
+          }
+          setWikiLinkPickerOpen(false);
+        }}
+      />
     </>
   );
 }

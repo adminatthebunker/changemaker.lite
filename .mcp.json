@@ -9,6 +9,10 @@
         "CML_SERVICE_EMAIL": "admin@bnkops.ca",
         "CML_SERVICE_PASSWORD": "ChangeMe2025!"
       }
+    },
+    "playwright": {
+      "command": "npx",
+      "args": ["@playwright/mcp@latest", "--headless"]
     }
   }
 }

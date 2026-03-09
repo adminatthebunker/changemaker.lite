@@ -7,12 +7,24 @@ if [ "$NODE_ENV" = "production" ] && [ "$NODE_TLS_REJECT_UNAUTHORIZED" = "0" ]; 
   exit 1
 fi
 
+# Wait for PostgreSQL to be ready before running migrations
+echo "Waiting for database..."
+MAX_WAIT=30
+WAITED=0
+until echo "SELECT 1" | npx prisma db execute --stdin --schema ./prisma/schema.prisma 2>/dev/null; do
+  sleep 2
+  WAITED=$((WAITED + 2))
+  if [ $WAITED -ge $MAX_WAIT ]; then
+    echo "FATAL: Database not available after ${MAX_WAIT}s"
+    exit 1
+  fi
+done
+echo "Database ready (${WAITED}s)"
+
+# Run migrations — fail hard on error (never fall back to db push, which causes drift)
 echo "Running Prisma migrations..."
-npx prisma migrate deploy 2>&1 || {
-  echo "Migration failed, falling back to schema push..."
-  npx prisma db push --skip-generate 2>&1
-}
-echo "Database sync complete."
+npx prisma migrate deploy 2>&1
+echo "Migrations complete."
 
 echo "Running database seed..."
 npx prisma db seed 2>&1
