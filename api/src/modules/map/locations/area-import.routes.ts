@@ -1,5 +1,4 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
@@ -8,12 +7,11 @@ import { areaImportPreviewSchema, areaImportStartSchema } from './area-import.sc
 import { areaImportService, type AreaImportProgress } from './area-import.service';
 import { redis } from '../../../config/redis';
 import { logger } from '../../../utils/logger';
-
-const MAP_ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN];
+import { MAP_ROLES } from '../../../utils/roles';
 
 const areaImportRouter = Router();
 areaImportRouter.use(authenticate);
-areaImportRouter.use(requireRole(...MAP_ADMIN_ROLES));
+areaImportRouter.use(requireRole(...MAP_ROLES));
 
 // POST /api/map/area-import/preview — get bounds, estimates, and existing count
 areaImportRouter.post(

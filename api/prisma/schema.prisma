@@ -15,6 +15,12 @@ enum UserRole {
   SUPER_ADMIN
   INFLUENCE_ADMIN
   MAP_ADMIN
+  BROADCAST_ADMIN
+  CONTENT_ADMIN
+  MEDIA_ADMIN
+  PAYMENTS_ADMIN
+  EVENTS_ADMIN
+  SOCIAL_ADMIN
   USER
   TEMP
 }
@@ -935,6 +941,7 @@ model SiteSettings {
   enableMeetingPlanner   Boolean  @default(false) @map("enable_meeting_planner")
   enableTicketedEvents   Boolean  @default(false) @map("enable_ticketed_events")
   enableSocialCalendar   Boolean  @default(false) @map("enable_social_calendar")
+  enableDocsCollaboration Boolean @default(false) @map("enable_docs_collaboration")
   requireEventApproval   Boolean  @default(true)  @map("require_event_approval")
   autoSyncPeopleToMap    Boolean  @default(false) @map("auto_sync_people_to_map")
 
@@ -973,6 +980,12 @@ model SiteSettings {
   notifyVolunteerReengagement   Boolean  @default(false) @map("notify_volunteer_reengagement")
   reengagementInactiveDays      Int      @default(30) @map("reengagement_inactive_days")
   reengagementCooldownDays      Int      @default(30) @map("reengagement_cooldown_days")
+
+  // Auto-upgrade settings
+  enableAutoUpgrade         Boolean  @default(false) @map("enable_auto_upgrade")
+  autoUpgradeSchedule       String   @default("daily-3am") @map("auto_upgrade_schedule")
+  autoUpgradePullServices   Boolean  @default(false) @map("auto_upgrade_pull_services")
+  notifyAdminAutoUpgrade    Boolean  @default(true)  @map("notify_admin_auto_upgrade")
 
   // Navigation configuration (JSON: { items: NavItem[] })
   navConfig              Json?    @map("nav_config")
@@ -4383,6 +4396,7 @@ model SchedulingPoll {
   convertedGancioEventId Int?               @map("converted_gancio_event_id")
   votingDeadline      DateTime?             @map("voting_deadline")
   allowAnonymous      Boolean               @default(true) @map("allow_anonymous")
+  isPrivate           Boolean               @default(false) @map("is_private")
   notifyOnVote        Boolean               @default(true) @map("notify_on_vote")
   createdByUserId     String                @map("created_by_user_id")
   createdBy           User                  @relation("PollCreator", fields: [createdByUserId], references: [id])
@@ -5092,4 +5106,18 @@ model CalendarExportToken {
 
   @@index([userId], map: "idx_calendar_export_tokens_user")
   @@map("calendar_export_tokens")
+}
+
+// ============================================================================
+// DOCS COLLABORATION
+// ============================================================================
+
+model DocCollabState {
+  id         String   @id @default(cuid())
+  documentId String   @unique @map("document_id")  // file path, e.g. "admin/index.md"
+  state      Bytes                                   // Y.Doc binary state
+  updatedAt  DateTime @updatedAt @map("updated_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@map("doc_collab_state")
 }

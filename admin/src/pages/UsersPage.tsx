@@ -74,6 +74,12 @@ const roleColors: Record<UserRole, string> = {
   SUPER_ADMIN: 'red',
   INFLUENCE_ADMIN: 'volcano',
   MAP_ADMIN: 'orange',
+  BROADCAST_ADMIN: 'gold',
+  CONTENT_ADMIN: 'lime',
+  MEDIA_ADMIN: 'purple',
+  PAYMENTS_ADMIN: 'green',
+  EVENTS_ADMIN: 'cyan',
+  SOCIAL_ADMIN: 'magenta',
   USER: 'blue',
   TEMP: 'default',
 };
@@ -89,8 +95,14 @@ const statusColors: Record<UserStatus, string> = {
 
 const roleOptions: { value: UserRole; label: string }[] = [
   { value: 'SUPER_ADMIN', label: 'Super Admin' },
-  { value: 'INFLUENCE_ADMIN', label: 'Influence Admin' },
+  { value: 'INFLUENCE_ADMIN', label: 'Advocacy Admin' },
   { value: 'MAP_ADMIN', label: 'Map Admin' },
+  { value: 'BROADCAST_ADMIN', label: 'Broadcast Admin' },
+  { value: 'CONTENT_ADMIN', label: 'Content Admin' },
+  { value: 'MEDIA_ADMIN', label: 'Media Admin' },
+  { value: 'PAYMENTS_ADMIN', label: 'Payments Admin' },
+  { value: 'EVENTS_ADMIN', label: 'Events Admin' },
+  { value: 'SOCIAL_ADMIN', label: 'Social Admin' },
   { value: 'USER', label: 'User' },
   { value: 'TEMP', label: 'Temp' },
 ];
@@ -107,7 +119,7 @@ const statusOptions: { value: UserStatus; label: string }[] = [
 export default function UsersPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
   const { user: currentUser } = useAuthStore();
-  const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
+  const isSuperAdmin = currentUser ? getUserRoles(currentUser).includes('SUPER_ADMIN') : false;
   const [nocodbUrl, setNocodbUrl] = useState<string | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
@@ -224,7 +236,7 @@ export default function UsersPage() {
     }
   };
 
-  const handleEdit = async (values: UpdateUserPayload & { expiresAtDate?: dayjs.Dayjs | null }) => {
+  const handleEdit = async (values: UpdateUserPayload & { expiresAtDate?: dayjs.Dayjs | null; canManageUsers?: boolean }) => {
     if (!editingUser) return;
     try {
       const payload: UpdateUserPayload = { ...values };
@@ -234,6 +246,15 @@ export default function UsersPage() {
         payload.expiresAt = null;
       }
       delete (payload as unknown as Record<string, unknown>).expiresAtDate;
+      // Merge canManageUsers into permissions
+      if (isSuperAdmin && values.canManageUsers !== undefined) {
+        const existingPerms = (editingUser.permissions as Record<string, unknown>) || {};
+        (payload as unknown as Record<string, unknown>).permissions = {
+          ...existingPerms,
+          canManageUsers: values.canManageUsers,
+        };
+      }
+      delete (payload as unknown as Record<string, unknown>).canManageUsers;
       // Remove empty password
       if (!payload.password) delete payload.password;
       await api.put(`/users/${editingUser.id}`, payload);
@@ -387,6 +408,7 @@ export default function UsersPage() {
       status: user.status,
       expireDays: user.expireDays,
       expiresAtDate: user.expiresAt ? dayjs(user.expiresAt) : null,
+      canManageUsers: !!(user.permissions as Record<string, unknown> | undefined)?.canManageUsers,
     });
     setEditDrawerOpen(true);
     fetchProvisioningStatus(user.id);
@@ -897,6 +919,16 @@ export default function UsersPage() {
                 </Form.Item>
               </Col>
             </Row>
+          )}
+          {isSuperAdmin && (
+            <Form.Item
+              name="canManageUsers"
+              label="Can Manage Users"
+              valuePropName="checked"
+              help="Allows this admin to create, edit, and delete users"
+            >
+              <Switch />
+            </Form.Item>
           )}
         </Form>
 

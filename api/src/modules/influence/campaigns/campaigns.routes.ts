@@ -1,18 +1,16 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
 import { campaignsService } from './campaigns.service';
 import { createCampaignSchema, updateCampaignSchema, listCampaignsSchema } from './campaigns.schemas';
 import { validate } from '../../../middleware/validate';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
-
-const ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.INFLUENCE_ADMIN, UserRole.MAP_ADMIN];
+import { INFLUENCE_ROLES } from '../../../utils/roles';
 
 const router = Router();
 
 // All campaign admin routes require authentication + admin role
 router.use(authenticate);
-router.use(requireRole(...ADMIN_ROLES));
+router.use(requireRole(...INFLUENCE_ROLES));
 
 // GET /api/campaigns — list campaigns with pagination/filters
 router.get(

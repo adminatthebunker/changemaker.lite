@@ -1,18 +1,16 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
 import { pagesService } from './pages.service';
 import { createLandingPageSchema, updateLandingPageSchema, listLandingPagesSchema } from './pages.schemas';
 import { validate } from '../../middleware/validate';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
 import { prisma } from '../../config/database';
-
-const ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.INFLUENCE_ADMIN, UserRole.MAP_ADMIN];
+import { CONTENT_ROLES } from '../../utils/roles';
 
 const router = Router();
 
 router.use(authenticate);
-router.use(requireRole(...ADMIN_ROLES));
+router.use(requireRole(...CONTENT_ROLES));
 
 // GET /api/pages/view-counts — landing page view counts (last 30d)
 router.get(

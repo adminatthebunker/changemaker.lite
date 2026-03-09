@@ -86,6 +86,8 @@ interface PollData {
   finalizedOptionId: string | null;
   finalizedOption: PollOption | null;
   allowAnonymous: boolean;
+  isPrivate?: boolean;
+  requiresAuth?: boolean;
   createdBy?: { name: string | null; email: string };
   options: PollOption[];
   voters: PollVoter[];
@@ -244,6 +246,43 @@ export function SchedulingPollWidget({ pollSlug, showComments = true, title }: S
     return (
       <div style={{ textAlign: 'center', padding: 40, color: COLORS.textMuted }}>
         {error || 'Poll not found'}
+      </div>
+    );
+  }
+
+  if (poll.requiresAuth) {
+    return (
+      <div style={{ maxWidth: 700, margin: '0 auto', fontFamily: "'Inter', -apple-system, sans-serif", color: COLORS.text }}>
+        {title && (
+          <h2 style={{ textAlign: 'center', marginBottom: 8, fontSize: '1.5rem', fontWeight: 700 }}>
+            {title}
+          </h2>
+        )}
+        <div style={{
+          background: COLORS.card,
+          borderRadius: 8,
+          border: `1px solid ${COLORS.border}`,
+          padding: 32,
+          textAlign: 'center',
+        }}>
+          <div style={{ fontSize: 40, marginBottom: 12 }}>🔒</div>
+          <h3 style={{ margin: '0 0 8px', fontSize: '1.25rem' }}>{poll.title}</h3>
+          <p style={{ color: COLORS.textMuted, margin: '0 0 20px', lineHeight: 1.5 }}>
+            This poll is private. Please sign in to view the details and participate.
+          </p>
+          <a
+            href={`/login?redirect=/poll/${pollSlug}`}
+            style={{
+              ...btnStyle,
+              display: 'inline-block',
+              width: 'auto',
+              padding: '10px 32px',
+              textDecoration: 'none',
+            }}
+          >
+            Sign In to View
+          </a>
+        </div>
       </div>
     );
   }

@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { Calendar, Spin, Empty, theme } from 'antd';
-import { BellOutlined } from '@ant-design/icons';
+import { BellOutlined, EnvironmentOutlined } from '@ant-design/icons';
 import type { Dayjs } from 'dayjs';
 import type { PersonalCalendarItem, CalendarLayer } from '@/types/api';
+import { hexToRgba, formatTimeShort } from './calendarUtils';
 
 const { useToken } = theme;
 
@@ -22,6 +23,7 @@ const MAX_CELL_ITEMS = 3;
 export default function PersonalCalendarView({
   items,
   loading,
+  currentMonth,
   onDateSelect,
   onItemClick,
   onMonthChange,
@@ -39,7 +41,6 @@ export default function PersonalCalendarView({
         map[item.date] = [item];
       }
     }
-    // Sort items within each date by startTime
     for (const key of Object.keys(map)) {
       map[key]!.sort((a, b) => a.startTime.localeCompare(b.startTime));
     }
@@ -77,6 +78,7 @@ export default function PersonalCalendarView({
           const color = item.color || '#1890ff';
           const bgAlpha = isTimeBlock ? 0.1 : 0.2;
           const borderAlpha = isTimeBlock ? 0.3 : 0.5;
+          const isSystemType = item.type !== 'personal';
 
           return (
             <div
@@ -93,8 +95,8 @@ export default function PersonalCalendarView({
                 borderLeft: `3px solid ${color}`,
                 borderRadius: 4,
                 padding: '2px 5px',
-                fontSize: 11,
-                lineHeight: '15px',
+                fontSize: 12,
+                lineHeight: '16px',
                 overflow: 'hidden',
                 whiteSpace: 'nowrap',
                 textOverflow: 'ellipsis',
@@ -105,13 +107,31 @@ export default function PersonalCalendarView({
             >
               {!item.isAllDay && (
                 <span style={{ color: 'rgba(255,255,255,0.5)', marginRight: 3, fontSize: 10 }}>
-                  {item.startTime}
+                  {formatTimeShort(item.startTime)}-{formatTimeShort(item.endTime)}
                 </span>
               )}
               {isReminder && (
                 <BellOutlined style={{ fontSize: 9, marginRight: 3, color: 'rgba(255,255,255,0.5)' }} />
               )}
+              {isSystemType && (
+                <span
+                  style={{
+                    fontSize: 9,
+                    color: 'rgba(255,255,255,0.5)',
+                    marginRight: 3,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  [{item.type}]
+                </span>
+              )}
               {item.title}
+              {item.location && (
+                <span style={{ color: 'rgba(255,255,255,0.4)', marginLeft: 4, fontSize: 10 }}>
+                  <EnvironmentOutlined style={{ fontSize: 9, marginRight: 2 }} />
+                  {item.location}
+                </span>
+              )}
             </div>
           );
         })}
@@ -141,9 +161,11 @@ export default function PersonalCalendarView({
       )}
       <Calendar
         fullscreen
+        value={currentMonth}
         cellRender={(date) => cellRender(date)}
         onSelect={handleSelect}
         onPanelChange={handlePanelChange}
+        headerRender={() => null}
       />
       {items.length === 0 && (
         <div
@@ -160,14 +182,4 @@ export default function PersonalCalendarView({
       )}
     </div>
   );
-}
-
-/** Convert a hex color to rgba string */
-function hexToRgba(hex: string, alpha: number): string {
-  const cleaned = hex.replace('#', '');
-  if (cleaned.length !== 6) return `rgba(24, 144, 255, ${alpha})`;
-  const r = parseInt(cleaned.slice(0, 2), 16);
-  const g = parseInt(cleaned.slice(2, 4), 16);
-  const b = parseInt(cleaned.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }

@@ -60,7 +60,17 @@ import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import { hasAnyRole } from '@/utils/roles';
-import type { PageHeaderConfig, AppOutletContext } from '@/types/api';
+import type { PageHeaderConfig, AppOutletContext, User } from '@/types/api';
+import {
+  INFLUENCE_ROLES,
+  BROADCAST_ROLES,
+  CONTENT_ROLES,
+  MAP_ROLES,
+  SCHEDULING_ROLES,
+  MEDIA_ROLES,
+  PAYMENTS_ROLES,
+  SOCIAL_ROLES,
+} from '@/types/api';
 import { buildHomeUrl, resolveNavUrl } from '@/lib/service-url';
 import type { NavItem } from '@/types/api';
 import {
@@ -122,7 +132,10 @@ const ADMIN_ICON_OVERRIDES: Record<string, React.ReactNode> = {
   PlayCircleOutlined: <PlaySquareOutlined />,
 };
 
-function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isSuperAdmin: boolean, badges?: { pendingResponses?: number; pendingEmails?: number; pendingCampaignReview?: number; pendingComments?: number }): MenuProps['items'] {
+function buildMenuItems(settings: import('@/types/api').SiteSettings | null, user: User | null, badges?: { pendingResponses?: number; pendingEmails?: number; pendingCampaignReview?: number; pendingComments?: number }): MenuProps['items'] {
+  const isSuperAdmin = hasAnyRole(user, ['SUPER_ADMIN']);
+  const can = (roles: import('@/types/api').UserRole[]) => hasAnyRole(user, roles);
+
   const items: MenuProps['items'] = [
     {
       key: '/app',
@@ -131,14 +144,14 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
     },
   ];
 
-  // People & Access submenu — Users always visible, People gated by feature flag
+  // People & Access submenu — Users visible to any admin, social sub-items gated by SOCIAL_ROLES
   {
     const communityChildren: MenuProps['items'] = [];
     if (settings?.enablePeople) {
       communityChildren.push({ key: '/app/people', icon: <ContactsOutlined />, label: 'People' });
     }
     communityChildren.push({ key: '/app/users', icon: <TeamOutlined />, label: 'Users' });
-    if (settings?.enableSocial) {
+    if (settings?.enableSocial && can(SOCIAL_ROLES)) {
       communityChildren.push(
         { key: '/app/social', icon: <HeartOutlined />, label: 'Social Dashboard' },
         { key: '/app/social/graph', icon: <ApartmentOutlined />, label: 'Social Graph' },
@@ -156,7 +169,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
     });
   }
 
-  if (settings?.enableInfluence !== false) {
+  if (settings?.enableInfluence !== false && can(INFLUENCE_ROLES)) {
     items.push({
       key: 'influence-submenu',
       icon: <SendOutlined />,
@@ -173,7 +186,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
     });
   }
 
-  if (settings?.enableNewsletter !== false) {
+  if (settings?.enableNewsletter !== false && can(BROADCAST_ROLES)) {
     const broadcastChildren: MenuProps['items'] = [
       { key: '/app/listmonk', icon: <MailOutlined />, label: 'Newsletter' },
       { key: '/app/email-templates', icon: <FileTextOutlined />, label: 'Email Templates' },
@@ -204,24 +217,26 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
   }
 
   // Web submenu — conditionally include Landing Pages
-  const webChildren: MenuProps['items'] = [];
-  if (settings?.enableLandingPages !== false) {
-    webChildren.push({ key: '/app/pages', icon: <FileTextOutlined />, label: 'Landing Pages' });
+  if (can(CONTENT_ROLES)) {
+    const webChildren: MenuProps['items'] = [];
+    if (settings?.enableLandingPages !== false) {
+      webChildren.push({ key: '/app/pages', icon: <FileTextOutlined />, label: 'Landing Pages' });
+    }
+    webChildren.push({ key: '/app/navigation', icon: <GlobalOutlined />, label: 'Navigation' });
+    webChildren.push({ key: '/app/docs', icon: <BookOutlined />, label: 'Documentation' });
+    webChildren.push({ key: '/app/docs/analytics', icon: <BarChartOutlined />, label: 'Analytics' });
+    webChildren.push({ key: '/app/docs/comments', icon: <MessageOutlined />, label: badges?.pendingComments ? <Badge count={badges.pendingComments} size="small" offset={[8, 0]}>Comments</Badge> : 'Comments' });
+    webChildren.push({ key: '/app/docs/settings', icon: <SettingOutlined />, label: 'Docs Settings' });
+    webChildren.push({ key: '/app/code', icon: <CodeOutlined />, label: 'Code Editor' });
+    items.push({
+      key: 'web-submenu',
+      icon: <GlobalOutlined />,
+      label: 'Web',
+      children: webChildren,
+    });
   }
-  webChildren.push({ key: '/app/navigation', icon: <GlobalOutlined />, label: 'Navigation' });
-  webChildren.push({ key: '/app/docs', icon: <BookOutlined />, label: 'Documentation' });
-  webChildren.push({ key: '/app/docs/analytics', icon: <BarChartOutlined />, label: 'Analytics' });
-  webChildren.push({ key: '/app/docs/comments', icon: <MessageOutlined />, label: badges?.pendingComments ? <Badge count={badges.pendingComments} size="small" offset={[8, 0]}>Comments</Badge> : 'Comments' });
-  webChildren.push({ key: '/app/docs/settings', icon: <SettingOutlined />, label: 'Docs Settings' });
-  webChildren.push({ key: '/app/code', icon: <CodeOutlined />, label: 'Code Editor' });
-  items.push({
-    key: 'web-submenu',
-    icon: <GlobalOutlined />,
-    label: 'Web',
-    children: webChildren,
-  });
 
-  if (settings?.enableMap !== false) {
+  if (settings?.enableMap !== false && can(MAP_ROLES)) {
     items.push({
       key: 'map-submenu',
       icon: <EnvironmentOutlined />,
@@ -236,8 +251,8 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
     });
   }
 
-  // Scheduling submenu — visible if Shifts, Meeting Planner, or Ticketed Events is enabled
-  if (settings?.enableMap !== false || settings?.enableMeetingPlanner || settings?.enableTicketedEvents || settings?.enableMeet || settings?.enableEvents) {
+  // Scheduling submenu — visible if relevant features are enabled AND user has SCHEDULING_ROLES
+  if (can(SCHEDULING_ROLES) && (settings?.enableMap !== false || settings?.enableMeetingPlanner || settings?.enableTicketedEvents || settings?.enableMeet || settings?.enableEvents)) {
     const schedulingChildren: any[] = [];
     if (settings?.enableMap !== false) {
       schedulingChildren.push({ key: '/app/map/shifts', icon: <ScheduleOutlined />, label: 'Shifts' });
@@ -254,7 +269,6 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
     if (settings?.enableEvents) {
       schedulingChildren.push({ key: '/app/services/gancio', icon: <GlobalOutlined />, label: 'Gancio' });
     }
-    schedulingChildren.push({ key: '/app/scheduling/calendar-views', icon: <TeamOutlined />, label: 'Calendar Views' });
     // Always add Calendar as the last item in scheduling
     schedulingChildren.push({ key: '/app/scheduling/calendar', icon: <CalendarOutlined />, label: 'Calendar' });
     if (schedulingChildren.length > 0) {
@@ -267,7 +281,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
     }
   }
 
-  if (settings?.enableMediaFeatures !== false) {
+  if (settings?.enableMediaFeatures !== false && can(MEDIA_ROLES)) {
     items.push({
       key: 'media-submenu',
       icon: <PlaySquareOutlined />,
@@ -282,7 +296,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
     });
   }
 
-  if (settings?.enablePayments) {
+  if (settings?.enablePayments && can(PAYMENTS_ROLES)) {
     items.push({
       key: 'payments-submenu',
       icon: <DollarOutlined />,
@@ -323,13 +337,15 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, isS
     });
   }
 
-  items.push(
-    {
-      key: '/app/settings',
-      icon: <SettingOutlined />,
-      label: 'Settings',
-    },
-  );
+  if (isSuperAdmin) {
+    items.push(
+      {
+        key: '/app/settings',
+        icon: <SettingOutlined />,
+        label: 'Settings',
+      },
+    );
+  }
 
   return items;
 }
@@ -345,7 +361,6 @@ export default function AppLayout() {
   const { token } = theme.useToken();
   const screens = useBreakpoint();
   const isMobile = !screens.md;
-  const isSuperAdmin = hasAnyRole(user, ['SUPER_ADMIN']);
   const [badgeCounts, setBadgeCounts] = useState<{ pendingResponses: number; pendingEmails: number; pendingCampaignReview: number; pendingComments: number }>({ pendingResponses: 0, pendingEmails: 0, pendingCampaignReview: 0, pendingComments: 0 });
 
   const fetchBadges = useCallback(() => {
@@ -365,7 +380,7 @@ export default function AppLayout() {
     return () => clearInterval(interval);
   }, [fetchBadges]);
 
-  const baseMenuItems = buildMenuItems(settings, isSuperAdmin, badgeCounts);
+  const baseMenuItems = buildMenuItems(settings, user, badgeCounts);
   const { favorites } = useFavoritesStore();
 
   // Build final menu: resolve favorites, add stars, prepend favorites section

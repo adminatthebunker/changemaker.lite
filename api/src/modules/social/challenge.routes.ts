@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { requireRole } from '../../middleware/rbac.middleware';
+import { SOCIAL_ROLES } from '../../utils/roles';
 import { challengeService } from './challenge.service';
 import {
   createChallengeSchema,
@@ -98,7 +99,7 @@ router.get('/:id/teams/:teamId', async (req: Request, res: Response) => {
 // ── Admin ────────────────────────────────────────────────────────────
 
 const adminRouter = Router();
-adminRouter.use(requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'));
+adminRouter.use(requireRole(...SOCIAL_ROLES));
 
 /** POST /admin — create challenge */
 adminRouter.post('/', async (req: Request, res: Response) => {

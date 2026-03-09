@@ -13,7 +13,7 @@ export interface AppOutletContext {
   setPageHeader: (config: PageHeaderConfig | null) => void;
 }
 
-export type UserRole = 'SUPER_ADMIN' | 'INFLUENCE_ADMIN' | 'MAP_ADMIN' | 'USER' | 'TEMP';
+export type UserRole = 'SUPER_ADMIN' | 'INFLUENCE_ADMIN' | 'MAP_ADMIN' | 'BROADCAST_ADMIN' | 'CONTENT_ADMIN' | 'MEDIA_ADMIN' | 'PAYMENTS_ADMIN' | 'EVENTS_ADMIN' | 'SOCIAL_ADMIN' | 'USER' | 'TEMP';
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'EXPIRED' | 'PENDING_VERIFICATION' | 'PENDING_APPROVAL';
 
@@ -87,6 +87,7 @@ export interface UpdateUserPayload {
   status?: UserStatus;
   expiresAt?: string | null;
   expireDays?: number;
+  permissions?: Record<string, unknown>;
 }
 
 export interface UsersListParams {
@@ -97,7 +98,19 @@ export interface UsersListParams {
   status?: UserStatus;
 }
 
-export const ADMIN_ROLES: UserRole[] = ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'];
+export const ADMIN_ROLES: UserRole[] = ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN', 'BROADCAST_ADMIN', 'CONTENT_ADMIN', 'MEDIA_ADMIN', 'PAYMENTS_ADMIN', 'EVENTS_ADMIN', 'SOCIAL_ADMIN'];
+
+// Module-specific role groups
+export const INFLUENCE_ROLES: UserRole[] = ['SUPER_ADMIN', 'INFLUENCE_ADMIN'];
+export const MAP_ROLES: UserRole[] = ['SUPER_ADMIN', 'MAP_ADMIN'];
+export const BROADCAST_ROLES: UserRole[] = ['SUPER_ADMIN', 'BROADCAST_ADMIN'];
+export const CONTENT_ROLES: UserRole[] = ['SUPER_ADMIN', 'CONTENT_ADMIN'];
+export const MEDIA_ROLES: UserRole[] = ['SUPER_ADMIN', 'MEDIA_ADMIN'];
+export const PAYMENTS_ROLES: UserRole[] = ['SUPER_ADMIN', 'PAYMENTS_ADMIN'];
+export const EVENTS_ROLES: UserRole[] = ['SUPER_ADMIN', 'EVENTS_ADMIN'];
+export const SOCIAL_ROLES: UserRole[] = ['SUPER_ADMIN', 'SOCIAL_ADMIN'];
+export const SYSTEM_ROLES: UserRole[] = ['SUPER_ADMIN'];
+export const SCHEDULING_ROLES: UserRole[] = ['SUPER_ADMIN', 'MAP_ADMIN', 'EVENTS_ADMIN'];
 
 // --- User Provisioning ---
 
@@ -783,7 +796,7 @@ export const CUT_CATEGORY_COLORS: Record<CutCategory, string> = {
   DISTRICT: 'purple',
 };
 
-export const MAP_ADMIN_ROLES: UserRole[] = ['SUPER_ADMIN', 'MAP_ADMIN'];
+export const MAP_ADMIN_ROLES: UserRole[] = MAP_ROLES;
 
 // --- Map / Shifts ---
 
@@ -1153,6 +1166,7 @@ export interface SiteSettings {
   enableMeetingPlanner: boolean;
   enableTicketedEvents: boolean;
   enableSocialCalendar: boolean;
+  enableDocsCollaboration: boolean;
   requireEventApproval: boolean;
   autoSyncPeopleToMap: boolean;
   // SMS connection config (only present from admin endpoint)
@@ -1162,6 +1176,11 @@ export interface SiteSettings {
   smsTailscaleTailnet?: string;
   smsTailscaleDeviceId?: string;
   smsTailscaleDeviceName?: string;
+  // Auto-upgrade settings (only present from admin endpoint)
+  enableAutoUpgrade?: boolean;
+  autoUpgradeSchedule?: 'daily-3am' | 'daily-4am' | 'daily-5am' | 'weekly-sun-3am' | 'weekly-mon-3am' | '12h' | '24h';
+  autoUpgradePullServices?: boolean;
+  notifyAdminAutoUpgrade?: boolean;
   // Navigation configuration
   navConfig: NavConfig | null;
   // User Provisioning
@@ -2895,7 +2914,9 @@ export interface SchedulingPoll {
   convertedGancioEventId: number | null;
   votingDeadline: string | null;
   allowAnonymous: boolean;
+  isPrivate: boolean;
   notifyOnVote: boolean;
+  requiresAuth?: boolean;
   createdByUserId: string;
   createdBy?: { id: string; name: string | null; email: string };
   createdAt: string;
@@ -2961,6 +2982,11 @@ export interface UpgradeResult {
   durationSeconds: number;
   warnings: string[];
   completedAt: string;
+  triggeredBy?: string;
+}
+
+export interface UpgradeHistoryResponse {
+  history: UpgradeResult[];
 }
 
 export interface UpgradeStatusResponse {

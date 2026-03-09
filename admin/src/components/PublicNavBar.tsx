@@ -32,6 +32,7 @@ import {
   isItemActive,
 } from '@/lib/nav-defaults';
 import type { NavItem } from '@/types/api';
+import { isAdmin as checkIsAdmin } from '@/utils/roles';
 
 const navItemStyle: React.CSSProperties = {
   color: 'rgba(255, 255, 255, 0.85)',
@@ -65,7 +66,7 @@ interface PublicNavBarProps {
 export default function PublicNavBar({ activePath, showAuth = true, onSignInClick }: PublicNavBarProps) {
   const { settings } = useSettingsStore();
   const { isAuthenticated, logout, user } = useAuthStore();
-  const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'INFLUENCE_ADMIN' || user?.role === 'MAP_ADMIN';
+  const isAdmin = isAuthenticated && user ? checkIsAdmin(user) : false;
   const location = useLocation();
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);

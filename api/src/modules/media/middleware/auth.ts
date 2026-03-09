@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { UserRole, UserStatus } from '@prisma/client';
 import { prisma } from '../../../config/database';
 import { env } from '../../../config/env';
-import { hasAnyRole, ADMIN_ROLES as ADMIN_ROLE_LIST, getUserRoles } from '../../../utils/roles';
+import { hasAnyRole, MEDIA_ROLES, getUserRoles } from '../../../utils/roles';
 
 // Extend FastifyRequest to include user
 declare module 'fastify' {
@@ -123,7 +123,7 @@ export async function requireAdminRole(
   }
 
   // Check admin role using multi-role utility
-  if (!request.user || !hasAnyRole(request.user, ADMIN_ROLE_LIST)) {
+  if (!request.user || !hasAnyRole(request.user, MEDIA_ROLES)) {
     return reply.status(403).send({
       error: 'Admin access required',
       code: 'ADMIN_REQUIRED'

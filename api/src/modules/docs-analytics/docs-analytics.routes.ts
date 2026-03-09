@@ -1,13 +1,11 @@
 import { Router } from 'express';
-import { UserRole } from '@prisma/client';
 import { validate } from '../../middleware/validate';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
 import { docsAnalyticsRateLimit } from '../../middleware/rate-limit';
 import { docsAnalyticsService } from './docs-analytics.service';
 import { trackPageViewSchema, analyticsQuerySchema } from './docs-analytics.schemas';
-
-const ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.INFLUENCE_ADMIN, UserRole.MAP_ADMIN];
+import { CONTENT_ROLES } from '../../utils/roles';
 
 // --- Public Router (no auth) ---
 export const docsAnalyticsPublicRouter = Router();
@@ -47,7 +45,7 @@ docsAnalyticsPublicRouter.post(
 // --- Admin Router (auth required) ---
 export const docsAnalyticsAdminRouter = Router();
 docsAnalyticsAdminRouter.use(authenticate);
-docsAnalyticsAdminRouter.use(requireRole(...ADMIN_ROLES));
+docsAnalyticsAdminRouter.use(requireRole(...CONTENT_ROLES));
 
 // GET /api/docs-analytics/summary?days=30
 docsAnalyticsAdminRouter.get(

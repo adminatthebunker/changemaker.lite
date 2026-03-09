@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
+import { EVENTS_ROLES } from '../../utils/roles';
 import { validate } from '../../middleware/validate';
 import { adminCalendarService } from './admin-calendar.service';
 import { createAdminViewSchema, updateAdminViewSchema } from './admin-calendar.schemas';
@@ -9,7 +10,7 @@ import { dateRangeQuerySchema } from './shared-calendar.schemas';
 const router = Router();
 
 router.use(authenticate);
-router.use(requireRole('SUPER_ADMIN', 'MAP_ADMIN'));
+router.use(requireRole(...EVENTS_ROLES));
 
 // List admin calendar views
 router.get('/', async (req, res, next) => {

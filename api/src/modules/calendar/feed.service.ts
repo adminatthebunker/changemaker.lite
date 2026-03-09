@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import dns from 'dns/promises';
+import { URL } from 'url';
 import {
   CalendarLayerType,
   CalendarVisibility,
@@ -19,6 +21,71 @@ const MAX_EVENTS_PER_FEED = 1000;
 const FETCH_TIMEOUT_MS = 30_000;
 const FETCH_MAX_BYTES = 5 * 1024 * 1024; // 5MB
 const MATERIALIZE_MONTHS = 3;
+
+// SSRF protection: block requests to private/reserved IP ranges and internal hosts
+const BLOCKED_HOSTNAMES = new Set([
+  'localhost', '0.0.0.0', '[::]', '[::1]',
+  // Common Docker internal hostnames
+  'changemaker-v2-postgres', 'redis-changemaker', 'changemaker-v2-api',
+  'changemaker-v2-admin', 'changemaker-v2-nginx', 'changemaker-v2-nocodb',
+  'listmonk-app', 'listmonk-db', 'mailhog-changemaker',
+]);
+
+function isPrivateIP(ip: string): boolean {
+  // IPv4 private/reserved ranges
+  if (ip.startsWith('10.')) return true;
+  if (ip.startsWith('127.')) return true;
+  if (ip.startsWith('169.254.')) return true; // Link-local / cloud metadata
+  if (ip.startsWith('172.')) {
+    const second = parseInt(ip.split('.')[1], 10);
+    if (second >= 16 && second <= 31) return true;
+  }
+  if (ip.startsWith('192.168.')) return true;
+  if (ip === '0.0.0.0') return true;
+  // IPv6 private/reserved
+  if (ip === '::1' || ip === '::') return true;
+  if (ip.startsWith('fc') || ip.startsWith('fd')) return true; // ULA
+  if (ip.startsWith('fe80')) return true; // Link-local
+  return false;
+}
+
+async function validateFeedUrl(rawUrl: string): Promise<void> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new AppError(400, 'Invalid URL format', 'INVALID_FEED_URL');
+  }
+
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    throw new AppError(400, 'Only http and https URLs are allowed', 'INVALID_FEED_URL');
+  }
+
+  const hostname = parsed.hostname.toLowerCase();
+  if (BLOCKED_HOSTNAMES.has(hostname)) {
+    throw new AppError(400, 'This URL is not allowed', 'BLOCKED_FEED_URL');
+  }
+
+  // Resolve DNS and check all resolved IPs
+  try {
+    const addrs4 = await dns.resolve4(hostname).catch(() => [] as string[]);
+    const addrs6 = await dns.resolve6(hostname).catch(() => [] as string[]);
+    const allAddrs = [...addrs4, ...addrs6];
+
+    if (allAddrs.length === 0) {
+      throw new AppError(400, 'Could not resolve feed URL hostname', 'FEED_URL_UNREACHABLE');
+    }
+
+    for (const addr of allAddrs) {
+      if (isPrivateIP(addr)) {
+        throw new AppError(400, 'This URL is not allowed', 'BLOCKED_FEED_URL');
+      }
+    }
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    throw new AppError(400, 'Could not resolve feed URL hostname', 'FEED_URL_UNREACHABLE');
+  }
+}
 
 // Map CalendarFeedInterval to milliseconds
 const INTERVAL_MS: Record<CalendarFeedInterval, number> = {
@@ -42,6 +109,9 @@ export const feedService = {
   },
 
   async createFeed(userId: string, data: CreateFeedInput) {
+    // SSRF protection: validate URL before making any request
+    await validateFeedUrl(data.url);
+
     // Validate URL is reachable
     try {
       const controller = new AbortController();
@@ -49,10 +119,10 @@ export const feedService = {
       const res = await fetch(data.url, {
         method: 'HEAD',
         signal: controller.signal,
-        redirect: 'follow',
+        redirect: 'manual', // Don't follow redirects (prevent SSRF via open redirects)
       });
       clearTimeout(timeout);
-      if (!res.ok && res.status !== 405) {
+      if (!res.ok && res.status !== 405 && !(res.status >= 300 && res.status < 400)) {
         throw new AppError(400, `Feed URL returned status ${res.status}`, 'FEED_URL_UNREACHABLE');
       }
     } catch (err) {
@@ -114,7 +184,11 @@ export const feedService = {
         data: { name: data.name },
       });
     }
-    if (data.url !== undefined) updateData.url = data.url;
+    if (data.url !== undefined) {
+      // SSRF protection: validate new URL before saving
+      await validateFeedUrl(data.url);
+      updateData.url = data.url;
+    }
     if (data.refreshInterval !== undefined) {
       updateData.refreshInterval = data.refreshInterval as CalendarFeedInterval;
     }
@@ -148,9 +222,12 @@ export const feedService = {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
+      // Re-validate the stored URL in case it was changed outside the update flow
+      await validateFeedUrl(feed.url);
+
       const response = await fetch(feed.url, {
         signal: controller.signal,
-        redirect: 'follow',
+        redirect: 'manual', // Don't follow redirects (SSRF protection)
         headers: { 'User-Agent': 'Changemaker-Calendar/1.0' },
       });
       clearTimeout(timeout);

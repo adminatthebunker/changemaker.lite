@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { requireRole } from '../../middleware/rbac.middleware';
+import { INFLUENCE_ROLES } from '../../utils/roles';
 import { impactStoriesService } from './impact-stories.service';
 import { createStorySchema, updateStorySchema, listStoriesSchema } from './impact-stories.schemas';
 
@@ -7,7 +8,7 @@ const router = Router();
 
 // --- Admin routes (require admin role) ---
 
-router.post('/', requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'), async (req, res, next) => {
+router.post('/', requireRole(...INFLUENCE_ROLES), async (req, res, next) => {
   try {
     const data = createStorySchema.parse(req.body);
     const story = await impactStoriesService.create(data, req.user!.id);
@@ -17,7 +18,7 @@ router.post('/', requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'), asy
   }
 });
 
-router.put('/:id', requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'), async (req, res, next) => {
+router.put('/:id', requireRole(...INFLUENCE_ROLES), async (req, res, next) => {
   try {
     const data = updateStorySchema.parse(req.body);
     const story = await impactStoriesService.update(req.params.id as string, data);
@@ -27,7 +28,7 @@ router.put('/:id', requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'), a
   }
 });
 
-router.delete('/:id', requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'), async (req, res, next) => {
+router.delete('/:id', requireRole(...INFLUENCE_ROLES), async (req, res, next) => {
   try {
     const result = await impactStoriesService.delete(req.params.id as string);
     res.json(result);
@@ -36,7 +37,7 @@ router.delete('/:id', requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN')
   }
 });
 
-router.post('/:id/publish', requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'), async (req, res, next) => {
+router.post('/:id/publish', requireRole(...INFLUENCE_ROLES), async (req, res, next) => {
   try {
     const story = await impactStoriesService.publish(req.params.id as string);
     // Fire-and-forget: notify participants
@@ -47,7 +48,7 @@ router.post('/:id/publish', requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_A
   }
 });
 
-router.post('/:id/archive', requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'), async (req, res, next) => {
+router.post('/:id/archive', requireRole(...INFLUENCE_ROLES), async (req, res, next) => {
   try {
     const story = await impactStoriesService.archive(req.params.id as string);
     res.json(story);
@@ -64,7 +65,7 @@ router.get('/', async (req, res, next) => {
     // Admin users can filter by status; regular users see published only
     const userRoles = req.user!.roles || [req.user!.role];
     const isAdmin = userRoles.some((r: string) =>
-      ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'].includes(r),
+      (INFLUENCE_ROLES as string[]).includes(r),
     );
 
     if (isAdmin && (campaignId || status)) {

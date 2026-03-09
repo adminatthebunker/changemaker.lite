@@ -215,6 +215,18 @@ export const authService = {
       throw new AppError(401, 'Refresh token not found', 'INVALID_REFRESH_TOKEN');
     }
 
+    // Check user status — banned/inactive users must not get new tokens
+    if (stored.user.status !== UserStatus.ACTIVE) {
+      await prisma.refreshToken.delete({ where: { id: stored.id } });
+      throw new AppError(401, 'Account is not active', 'ACCOUNT_INACTIVE');
+    }
+
+    // Check account expiry
+    if (stored.user.expiresAt && stored.user.expiresAt < new Date()) {
+      await prisma.refreshToken.delete({ where: { id: stored.id } });
+      throw new AppError(401, 'Account has expired', 'ACCOUNT_EXPIRED');
+    }
+
     if (stored.expiresAt < new Date()) {
       await prisma.refreshToken.delete({ where: { id: stored.id } });
       throw new AppError(401, 'Refresh token expired', 'REFRESH_TOKEN_EXPIRED');

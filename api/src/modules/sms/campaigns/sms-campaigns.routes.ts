@@ -5,11 +5,12 @@ import { validate } from '../../../middleware/validate';
 import { smsCampaignsService } from './sms-campaigns.service';
 import { createSmsCampaignSchema, updateSmsCampaignSchema } from './sms-campaigns.schemas';
 import { smsQueueService } from '../../../services/sms-queue.service';
+import { BROADCAST_ROLES } from '../../../utils/roles';
 
 const router = Router();
 
-// All routes require authentication + SUPER_ADMIN or INFLUENCE_ADMIN
-router.use(authenticate, requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN'));
+// All routes require authentication + broadcast admin role
+router.use(authenticate, requireRole(...BROADCAST_ROLES));
 
 // GET /api/sms/campaigns — list all campaigns
 router.get('/', async (req, res, next) => {

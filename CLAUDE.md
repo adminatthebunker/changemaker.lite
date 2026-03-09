@@ -41,8 +41,10 @@ Changemaker Lite is a self-hosted political campaign platform built with Docker 
 - **JWT-based auth:** access tokens (15min) + refresh tokens (7 days, stored in DB)
 - **Password policy:** 12+ characters, uppercase, lowercase, digit (enforced at schema level)
 - **Initial admin:** Configured via `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` env vars (auto-created during database seeding)
-- **Roles:** `SUPER_ADMIN`, `INFLUENCE_ADMIN`, `MAP_ADMIN`, `USER`, `TEMP`
-- **RBAC:** `requireRole(...roles)`, `requireNonTemp`, `authenticate` middleware
+- **Roles:** `SUPER_ADMIN`, `INFLUENCE_ADMIN`, `MAP_ADMIN`, `BROADCAST_ADMIN`, `CONTENT_ADMIN`, `MEDIA_ADMIN`, `PAYMENTS_ADMIN`, `EVENTS_ADMIN`, `SOCIAL_ADMIN`, `USER`, `TEMP`
+- **RBAC:** `requireRole(...roles)`, `requireNonTemp`, `authenticate` middleware; `SUPER_ADMIN` implicitly bypasses all role checks
+- **Module-specific role groups** (defined in `api/src/utils/roles.ts`): `INFLUENCE_ROLES`, `MAP_ROLES`, `BROADCAST_ROLES`, `CONTENT_ROLES`, `MEDIA_ROLES`, `PAYMENTS_ROLES`, `EVENTS_ROLES`, `SOCIAL_ROLES`, `SYSTEM_ROLES`, `SCHEDULING_ROLES`
+- **User management:** `SUPER_ADMIN` always; other admins need `permissions.canManageUsers: true` for write operations
 - **Security features:**
   - Refresh token rotation (atomic transaction)
   - User enumeration prevention (401 not 404)

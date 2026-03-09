@@ -10,6 +10,12 @@ const roleColors: Record<UserRole, string> = {
   SUPER_ADMIN: 'red',
   INFLUENCE_ADMIN: 'volcano',
   MAP_ADMIN: 'orange',
+  BROADCAST_ADMIN: 'gold',
+  CONTENT_ADMIN: 'lime',
+  MEDIA_ADMIN: 'purple',
+  PAYMENTS_ADMIN: 'green',
+  EVENTS_ADMIN: 'cyan',
+  SOCIAL_ADMIN: 'magenta',
   USER: 'blue',
   TEMP: 'default',
 };

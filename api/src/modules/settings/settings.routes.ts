@@ -8,6 +8,7 @@ import { requireRole } from '../../middleware/rbac.middleware';
 import { emailService } from '../../services/email.service';
 import { giteaClient } from '../../services/gitea.client';
 import { gancioSettingsSyncService } from '../../services/gancio-settings-sync.service';
+import { autoUpgradeService } from '../../services/auto-upgrade.service';
 import { headerBuilderService } from '../docs/header-builder.service';
 import { mkdocsConfigService } from '../docs/mkdocs-config.service';
 import { logger } from '../../utils/logger';
@@ -35,6 +36,7 @@ router.get(
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
       const settings = await siteSettingsService.getEffective();
+      res.set('Cache-Control', 'no-store');
       res.json(settings);
     } catch (err) {
       next(err);
@@ -113,6 +115,12 @@ router.put(
       // If Gancio-relevant fields were updated, sync to Gancio (fire-and-forget)
       if (gancioSettingsSyncService.hasGancioChanges(req.body)) {
         gancioSettingsSyncService.syncChanged(req.body).catch(() => {});
+      }
+
+      // If auto-upgrade settings changed, restart the scheduler
+      const autoUpgradeFields = ['enableAutoUpgrade', 'autoUpgradeSchedule', 'autoUpgradePullServices'];
+      if (autoUpgradeFields.some((f) => f in req.body)) {
+        autoUpgradeService.start().catch(() => {});
       }
 
       // If navConfig or theme colors changed, trigger MkDocs header rebuild + docs build

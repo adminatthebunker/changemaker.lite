@@ -149,6 +149,7 @@ export default function MeetingPlannerPage() {
         location: values.location,
         timezone: values.timezone,
         allowAnonymous: values.allowAnonymous ?? true,
+        isPrivate: values.isPrivate ?? false,
         notifyOnVote: values.notifyOnVote ?? true,
         votingDeadline: values.votingDeadline?.toISOString(),
         options,
@@ -254,6 +255,7 @@ export default function MeetingPlannerPage() {
         location: data.location || '',
         timezone: data.timezone,
         allowAnonymous: data.allowAnonymous,
+        isPrivate: data.isPrivate,
         notifyOnVote: data.notifyOnVote,
         votingDeadline: data.votingDeadline ? dayjs(data.votingDeadline) : null,
       });
@@ -273,6 +275,7 @@ export default function MeetingPlannerPage() {
         location: values.location || null,
         timezone: values.timezone,
         allowAnonymous: values.allowAnonymous,
+        isPrivate: values.isPrivate,
         notifyOnVote: values.notifyOnVote,
         votingDeadline: values.votingDeadline?.toISOString() || null,
       });
@@ -607,6 +610,7 @@ export default function MeetingPlannerPage() {
           initialValues={{
             timezone: 'America/Edmonton',
             allowAnonymous: true,
+            isPrivate: false,
             notifyOnVote: true,
             options: [
               { date: null, startTime: null, endTime: null },
@@ -669,12 +673,17 @@ export default function MeetingPlannerPage() {
           <Divider>Settings</Divider>
 
           <Row gutter={16}>
-            <Col span={12}>
+            <Col span={8}>
               <Form.Item name="allowAnonymous" label="Allow Anonymous" valuePropName="checked">
                 <Switch />
               </Form.Item>
             </Col>
-            <Col span={12}>
+            <Col span={8}>
+              <Form.Item name="isPrivate" label="Private Poll" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
               <Form.Item name="notifyOnVote" label="Notify on Vote" valuePropName="checked">
                 <Switch />
               </Form.Item>
@@ -857,12 +866,17 @@ export default function MeetingPlannerPage() {
           <Divider>Settings</Divider>
 
           <Row gutter={16}>
-            <Col span={12}>
+            <Col span={8}>
               <Form.Item name="allowAnonymous" label="Allow Anonymous" valuePropName="checked">
                 <Switch />
               </Form.Item>
             </Col>
-            <Col span={12}>
+            <Col span={8}>
+              <Form.Item name="isPrivate" label="Private Poll" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
               <Form.Item name="notifyOnVote" label="Notify on Vote" valuePropName="checked">
                 <Switch />
               </Form.Item>

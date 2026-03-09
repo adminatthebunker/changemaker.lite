@@ -10,6 +10,12 @@ export function requireRole(...roles: UserRole[]) {
 
     // Check multi-role array (falls back to single role via auth middleware)
     const userRoles = req.user.roles || [req.user.role];
+
+    // SUPER_ADMIN bypasses all role checks
+    if (userRoles.includes(UserRole.SUPER_ADMIN)) {
+      return next();
+    }
+
     const hasRole = userRoles.some(r => roles.includes(r));
 
     if (!hasRole) {

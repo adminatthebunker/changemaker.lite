@@ -1,5 +1,4 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
 import { validate } from '../../../middleware/validate';
@@ -10,12 +9,11 @@ import {
   geoQuerySchema,
   repQuerySchema,
 } from './effectiveness.schemas';
-
-const ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.INFLUENCE_ADMIN];
+import { INFLUENCE_ROLES } from '../../../utils/roles';
 
 const router = Router();
 router.use(authenticate);
-router.use(requireRole(...ADMIN_ROLES));
+router.use(requireRole(...INFLUENCE_ROLES));
 
 // GET /api/influence/effectiveness/overview
 router.get(

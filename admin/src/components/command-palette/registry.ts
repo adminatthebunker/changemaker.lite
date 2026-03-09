@@ -64,7 +64,7 @@ export const commandRegistry: CommandItem[] = [
     keywords: ['social', 'community', 'friends', 'connections', 'engagement'],
     category: 'navigation',
     featureFlag: 'enableSocial',
-    requiredRoles: ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'],
+    requiredRoles: ['SUPER_ADMIN', 'SOCIAL_ADMIN'],
   },
   {
     id: 'nav-social-graph',
@@ -76,7 +76,7 @@ export const commandRegistry: CommandItem[] = [
     keywords: ['network', 'connections', 'graph', 'relationships', 'visualization'],
     category: 'navigation',
     featureFlag: 'enableSocial',
-    requiredRoles: ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'],
+    requiredRoles: ['SUPER_ADMIN', 'SOCIAL_ADMIN'],
   },
   {
     id: 'nav-social-moderation',
@@ -88,7 +88,7 @@ export const commandRegistry: CommandItem[] = [
     keywords: ['moderation', 'reports', 'flagged', 'content review', 'social moderation'],
     category: 'navigation',
     featureFlag: 'enableSocial',
-    requiredRoles: ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'],
+    requiredRoles: ['SUPER_ADMIN', 'SOCIAL_ADMIN'],
   },
 
   // ── Navigation: Advocacy ──────────────────────────────
@@ -170,7 +170,7 @@ export const commandRegistry: CommandItem[] = [
     keywords: ['listmonk', 'mailing list', 'subscribers', 'broadcast', 'email marketing'],
     category: 'navigation',
     featureFlag: 'enableNewsletter',
-    requiredRoles: ['SUPER_ADMIN'],
+    requiredRoles: ['SUPER_ADMIN', 'BROADCAST_ADMIN'],
   },
   {
     id: 'nav-email-templates',

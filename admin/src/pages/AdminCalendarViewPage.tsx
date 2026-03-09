@@ -77,7 +77,7 @@ export default function AdminCalendarViewPage() {
       setTotalUsers(itemsRes.data.totalUsers);
       setTruncated(itemsRes.data.truncated);
     } catch {
-      navigate('/app/scheduling/calendar-views');
+      navigate('/app/scheduling/calendar');
     } finally {
       setLoading(false);
     }
@@ -221,7 +221,7 @@ export default function AdminCalendarViewPage() {
           <Button
             type="text"
             icon={<ArrowLeftOutlined />}
-            onClick={() => navigate('/app/scheduling/calendar-views')}
+            onClick={() => navigate('/app/scheduling/calendar')}
           />
           <Title level={5} style={{ margin: 0 }}>{view.name}</Title>
         </Space>
@@ -264,7 +264,7 @@ export default function AdminCalendarViewPage() {
           <Button
             type="text"
             icon={<ArrowLeftOutlined />}
-            onClick={() => navigate('/app/scheduling/calendar-views')}
+            onClick={() => navigate('/app/scheduling/calendar')}
           />
           <CalendarOutlined style={{ fontSize: 18 }} />
           <Title level={4} style={{ margin: 0 }}>{view.name}</Title>

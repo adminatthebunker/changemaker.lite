@@ -1,11 +1,11 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
 import multer from 'multer';
 import { cutsService } from './cuts.service';
 import { createCutSchema, updateCutSchema, listCutsSchema } from './cuts.schemas';
 import { validate } from '../../../middleware/validate';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
+import { MAP_ROLES } from '../../../utils/roles';
 
 const geojsonUpload = multer({
   storage: multer.memoryStorage(),
@@ -19,12 +19,10 @@ const geojsonUpload = multer({
   },
 });
 
-const MAP_ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN];
-
 // --- Admin Router ---
 const adminRouter = Router();
 adminRouter.use(authenticate);
-adminRouter.use(requireRole(...MAP_ADMIN_ROLES));
+adminRouter.use(requireRole(...MAP_ROLES));
 
 // GET /api/map/cuts — list paginated
 adminRouter.get(

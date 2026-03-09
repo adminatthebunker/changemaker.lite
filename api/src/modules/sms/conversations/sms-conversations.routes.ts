@@ -2,10 +2,11 @@ import { Router } from 'express';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
 import { smsConversationsService } from './sms-conversations.service';
+import { BROADCAST_ROLES } from '../../../utils/roles';
 
 const router = Router();
 
-router.use(authenticate, requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN'));
+router.use(authenticate, requireRole(...BROADCAST_ROLES));
 
 // GET /api/sms/conversations — list conversations
 router.get('/', async (req, res, next) => {

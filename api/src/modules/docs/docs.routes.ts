@@ -5,10 +5,12 @@ import { extname, basename } from 'path';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireNonTemp, requireRole } from '../../middleware/rbac.middleware';
 import { env } from '../../config/env';
+import { CONTENT_ROLES } from '../../utils/roles';
 import { logger } from '../../utils/logger';
 import { isServiceOnline } from '../../utils/health-check';
 import { cm_docs_operations } from '../../utils/metrics';
 import { docsFilesService, PathTraversalError, FileNotFoundError } from './docs-files.service';
+import { docsCollabService } from './docs-collab.service';
 import { mkdocsConfigService } from './mkdocs-config.service';
 import { headerBuilderService } from './header-builder.service';
 import { headerConfigSchema } from './header-builder.schemas';
@@ -73,7 +75,7 @@ router.get(
 // PUT /api/docs/mkdocs-config — validate + write mkdocs.yml (SUPER_ADMIN only)
 router.put(
   '/mkdocs-config',
-  requireRole('SUPER_ADMIN'),
+  requireRole(...CONTENT_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { content } = req.body as { content?: string };
@@ -94,10 +96,10 @@ router.put(
   },
 );
 
-// POST /api/docs/build — trigger mkdocs build in container (SUPER_ADMIN only)
+// POST /api/docs/build — trigger mkdocs build in container
 router.post(
   '/build',
-  requireRole('SUPER_ADMIN'),
+  requireRole(...CONTENT_ROLES),
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
       const result = await mkdocsConfigService.triggerBuild();
@@ -128,7 +130,7 @@ router.get(
 // PUT /api/docs/header-config — save header nav bar config + regenerate template
 router.put(
   '/header-config',
-  requireRole('SUPER_ADMIN'),
+  requireRole(...CONTENT_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const parsed = headerConfigSchema.safeParse(req.body);
@@ -172,7 +174,7 @@ const upload = multer({
 // POST /api/docs/upload — upload binary file (image, pdf, etc.)
 router.post(
   '/upload',
-  requireRole('SUPER_ADMIN'),
+  requireRole(...CONTENT_ROLES),
   upload.single('file'),
   async (req: Request, res: Response, next: NextFunction) => {
     const tempPath = req.file?.path;
@@ -244,7 +246,7 @@ router.get(
 // POST /api/docs/files/rename — rename/move file
 router.post(
   '/files/rename',
-  requireRole('SUPER_ADMIN'),
+  requireRole(...CONTENT_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       cm_docs_operations.inc({ operation: 'rename' });
@@ -254,6 +256,8 @@ router.post(
         return;
       }
       await docsFilesService.renameFile(from, to);
+      // Invalidate old path's collaboration state
+      docsCollabService.invalidateDocument(from).catch(() => {});
       res.json({ success: true });
     } catch (err) {
       handleFileError(err, res, next);
@@ -283,7 +287,7 @@ router.get(
 // PUT /api/docs/files/* — write/update file content
 router.put(
   '/files/*',
-  requireRole('SUPER_ADMIN'),
+  requireRole(...CONTENT_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       cm_docs_operations.inc({ operation: 'write' });
@@ -298,6 +302,8 @@ router.put(
         return;
       }
       await docsFilesService.writeFileContent(filePath, content);
+      // Invalidate collaboration state so next session starts fresh from disk
+      docsCollabService.invalidateDocument(filePath).catch(() => {});
       res.json({ success: true, path: filePath });
     } catch (err) {
       handleFileError(err, res, next);
@@ -308,7 +314,7 @@ router.put(
 // POST /api/docs/files/* — create new file or folder
 router.post(
   '/files/*',
-  requireRole('SUPER_ADMIN'),
+  requireRole(...CONTENT_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       cm_docs_operations.inc({ operation: 'create' });
@@ -329,7 +335,7 @@ router.post(
 // DELETE /api/docs/files/* — delete file or empty folder
 router.delete(
   '/files/*',
-  requireRole('SUPER_ADMIN'),
+  requireRole(...CONTENT_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       cm_docs_operations.inc({ operation: 'delete' });
@@ -339,6 +345,8 @@ router.delete(
         return;
       }
       await docsFilesService.deleteFile(filePath);
+      // Invalidate collaboration state for deleted file
+      docsCollabService.invalidateDocument(filePath).catch(() => {});
       res.json({ success: true });
     } catch (err) {
       handleFileError(err, res, next);

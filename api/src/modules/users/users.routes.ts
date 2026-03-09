@@ -6,19 +6,39 @@ import { createUserSchema, updateUserSchema, listUsersSchema } from './users.sch
 import { validate } from '../../middleware/validate';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
-import { hasAnyRole, ADMIN_ROLES } from '../../utils/roles';
+import { hasAnyRole, ADMIN_ROLES, getUserRoles } from '../../utils/roles';
 import { prisma } from '../../config/database';
 import { emailService } from '../../services/email.service';
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
 import { userProvisioningService } from '../../services/user-provisioning/provisioning.service';
 
+/** Check if user can manage other users (SUPER_ADMIN or canManageUsers permission) */
+function canManageUsers(user: { roles?: unknown; role?: UserRole; permissions?: Record<string, unknown> | null }): boolean {
+  const roles = getUserRoles(user);
+  if (roles.includes(UserRole.SUPER_ADMIN)) return true;
+  return !!(user.permissions as Record<string, unknown> | null)?.canManageUsers;
+}
+
+/** Middleware: require user management permission */
+function requireUserManagement(req: Request, res: Response, next: NextFunction) {
+  if (!req.user) {
+    res.status(401).json({ error: { message: 'Authentication required', code: 'AUTH_REQUIRED' } });
+    return;
+  }
+  if (!canManageUsers(req.user as any)) {
+    res.status(403).json({ error: { message: 'Insufficient permissions', code: 'FORBIDDEN' } });
+    return;
+  }
+  next();
+}
+
 const router = Router();
 
 // All user routes require authentication
 router.use(authenticate);
 
-// GET /api/users — list users (admin only)
+// GET /api/users — list users (any admin)
 router.get(
   '/',
   requireRole(...ADMIN_ROLES),
@@ -55,10 +75,10 @@ router.get(
   }
 );
 
-// POST /api/users — create user (admin only)
+// POST /api/users — create user (SUPER_ADMIN or canManageUsers)
 router.post(
   '/',
-  requireRole(...ADMIN_ROLES),
+  requireUserManagement,
   validate(createUserSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -70,7 +90,7 @@ router.post(
   }
 );
 
-// PUT /api/users/:id — update user (admin or self, role changes admin-only)
+// PUT /api/users/:id — update user (admin or self, role changes require user management perm)
 router.put(
   '/:id',
   async (req: Request, res: Response, next: NextFunction) => {
@@ -78,17 +98,19 @@ router.put(
       const id = req.params.id as string;
       const isAdminUser = hasAnyRole(req.user!, ADMIN_ROLES);
       const isSelf = req.user!.id === id;
+      const canManage = canManageUsers(req.user as any);
 
       if (!isAdminUser && !isSelf) {
         res.status(403).json({ error: { message: 'Insufficient permissions', code: 'FORBIDDEN' } });
         return;
       }
 
-      // Non-admins cannot change role, roles, or status
-      if (!isAdminUser) {
+      // Only users with management permission can change role, roles, or status
+      if (!canManage) {
         delete req.body.role;
         delete req.body.roles;
         delete req.body.status;
+        delete req.body.permissions;
       }
 
       const parsed = updateUserSchema.parse(req.body);
@@ -100,12 +122,10 @@ router.put(
   }
 );
 
-// POST /api/users/:id/approve — approve pending user (admin only)
-const approveSchema = z.object({}).optional();
-
+// POST /api/users/:id/approve — approve pending user (SUPER_ADMIN or canManageUsers)
 router.post(
   '/:id/approve',
-  requireRole(...ADMIN_ROLES),
+  requireUserManagement,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id as string;
@@ -147,14 +167,14 @@ router.post(
   }
 );
 
-// POST /api/users/:id/reject — reject pending user (admin only)
+// POST /api/users/:id/reject — reject pending user (SUPER_ADMIN or canManageUsers)
 const rejectSchema = z.object({
   reason: z.string().max(500).optional(),
 });
 
 router.post(
   '/:id/reject',
-  requireRole(...ADMIN_ROLES),
+  requireUserManagement,
   validate(rejectSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -183,7 +203,7 @@ router.post(
   }
 );
 
-// GET /api/users/:id/contact — get linked Contact for a user (admin only)
+// GET /api/users/:id/contact — get linked Contact for a user (any admin)
 router.get(
   '/:id/contact',
   requireRole(...ADMIN_ROLES),
@@ -205,10 +225,10 @@ router.get(
   }
 );
 
-// DELETE /api/users/:id — delete user (admin only)
+// DELETE /api/users/:id — delete user (SUPER_ADMIN or canManageUsers)
 router.delete(
   '/:id',
-  requireRole(...ADMIN_ROLES),
+  requireUserManagement,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id as string;

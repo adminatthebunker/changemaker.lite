@@ -26,6 +26,7 @@ export default defineConfig({
         // Use env var with fallback: Docker uses container name, local uses localhost
         target: process.env.VITE_API_URL || 'http://localhost:4000',
         changeOrigin: true,
+        ws: true, // WebSocket passthrough for docs collaboration
       },
       '/media/public': {
         // Public media routes: rewrite to /api/public (matches Fastify prefix: '/api')

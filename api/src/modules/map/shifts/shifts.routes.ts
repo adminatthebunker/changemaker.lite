@@ -1,5 +1,4 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
 import { shiftsService } from './shifts.service';
 import {
   createShiftSchema,
@@ -14,13 +13,12 @@ import { requireRole } from '../../../middleware/rbac.middleware';
 import { shiftSignupRateLimit } from '../../../middleware/rate-limit';
 import { prisma } from '../../../config/database';
 import { redis } from '../../../config/redis';
-
-const MAP_ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN];
+import { SCHEDULING_ROLES } from '../../../utils/roles';
 
 // --- Admin Router ---
 const adminRouter = Router();
 adminRouter.use(authenticate);
-adminRouter.use(requireRole(...MAP_ADMIN_ROLES));
+adminRouter.use(requireRole(...SCHEDULING_ROLES));
 
 // GET /api/map/shifts — list paginated
 adminRouter.get(

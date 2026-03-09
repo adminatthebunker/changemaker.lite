@@ -98,7 +98,19 @@ import SocialFeedPage from '@/pages/volunteer/SocialFeedPage';
 import DiscoverPage from '@/pages/volunteer/DiscoverPage';
 import GroupDetailPage from '@/pages/volunteer/GroupDetailPage';
 import AchievementsPage from '@/pages/volunteer/AchievementsPage';
-import { ADMIN_ROLES } from '@/types/api';
+import {
+  ADMIN_ROLES,
+  INFLUENCE_ROLES,
+  BROADCAST_ROLES,
+  CONTENT_ROLES,
+  MAP_ROLES,
+  SCHEDULING_ROLES,
+  MEDIA_ROLES,
+  PAYMENTS_ROLES,
+  EVENTS_ROLES,
+  SOCIAL_ROLES,
+  SYSTEM_ROLES,
+} from '@/types/api';
 import { isAdmin } from '@/utils/roles';
 import QuickJoinPage from '@/pages/public/QuickJoinPage';
 import VerifyEmailPage from '@/pages/VerifyEmailPage';
@@ -128,7 +140,6 @@ import SchedulingPollPage from '@/pages/public/SchedulingPollPage';
 import PollsListPage from '@/pages/public/PollsListPage';
 import JitsiAuthPage from '@/pages/JitsiAuthPage';
 import SchedulingCalendarPage from '@/pages/SchedulingCalendarPage';
-import AdminCalendarPage from '@/pages/AdminCalendarPage';
 import AdminCalendarViewPage from '@/pages/AdminCalendarViewPage';
 import TicketedEventsPage from '@/pages/events/TicketedEventsPage';
 import EventDetailPage from '@/pages/events/EventDetailPage';
@@ -381,7 +392,7 @@ export default function App() {
             <Route
               path="/app/events/:id/checkin"
               element={
-                <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                <ProtectedRoute requiredRoles={EVENTS_ROLES}>
                   <FeatureGate feature="enableTicketedEvents">
                     <CheckInScannerPage />
                   </FeatureGate>
@@ -422,7 +433,7 @@ export default function App() {
               <Route
                 path="social"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={SOCIAL_ROLES}>
                     <FeatureGate feature="enableSocial">
                       <SocialDashboardPage />
                     </FeatureGate>
@@ -432,7 +443,7 @@ export default function App() {
               <Route
                 path="social/graph"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={SOCIAL_ROLES}>
                     <FeatureGate feature="enableSocial">
                       <SocialGraphPage />
                     </FeatureGate>
@@ -442,7 +453,7 @@ export default function App() {
               <Route
                 path="social/moderation"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={SOCIAL_ROLES}>
                     <FeatureGate feature="enableSocial">
                       <SocialModerationPage />
                     </FeatureGate>
@@ -452,7 +463,7 @@ export default function App() {
               <Route
                 path="social/referrals"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={SOCIAL_ROLES}>
                     <FeatureGate feature="enableSocial">
                       <ReferralAdminPage />
                     </FeatureGate>
@@ -462,7 +473,7 @@ export default function App() {
               <Route
                 path="social/spotlights"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={SOCIAL_ROLES}>
                     <FeatureGate feature="enableSocial">
                       <SpotlightAdminPage />
                     </FeatureGate>
@@ -472,7 +483,7 @@ export default function App() {
               <Route
                 path="social/challenges"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={SOCIAL_ROLES}>
                     <FeatureGate feature="enableSocial">
                       <ChallengesAdminPage />
                     </FeatureGate>
@@ -482,7 +493,7 @@ export default function App() {
               <Route
                 path="campaigns"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={INFLUENCE_ROLES}>
                     <CampaignsPage />
                   </ProtectedRoute>
                 }
@@ -490,7 +501,7 @@ export default function App() {
               <Route
                 path="representatives"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={INFLUENCE_ROLES}>
                     <RepresentativesPage />
                   </ProtectedRoute>
                 }
@@ -498,7 +509,7 @@ export default function App() {
               <Route
                 path="email-queue"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={INFLUENCE_ROLES}>
                     <EmailQueuePage />
                   </ProtectedRoute>
                 }
@@ -506,7 +517,7 @@ export default function App() {
               <Route
                 path="email-templates"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={BROADCAST_ROLES}>
                     <EmailTemplatesPage />
                   </ProtectedRoute>
                 }
@@ -514,7 +525,7 @@ export default function App() {
               <Route
                 path="responses"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={INFLUENCE_ROLES}>
                     <ResponsesPage />
                   </ProtectedRoute>
                 }
@@ -522,7 +533,7 @@ export default function App() {
               <Route
                 path="campaign-moderation"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={INFLUENCE_ROLES}>
                     <CampaignModerationPage />
                   </ProtectedRoute>
                 }
@@ -530,7 +541,7 @@ export default function App() {
               <Route
                 path="influence/effectiveness"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={INFLUENCE_ROLES}>
                     <CampaignEffectivenessPage />
                   </ProtectedRoute>
                 }
@@ -538,7 +549,7 @@ export default function App() {
               <Route
                 path="influence/stories"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={INFLUENCE_ROLES}>
                     <ImpactStoriesPage />
                   </ProtectedRoute>
                 }
@@ -546,7 +557,7 @@ export default function App() {
               <Route
                 path="listmonk"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={BROADCAST_ROLES}>
                     <ListmonkPage />
                   </ProtectedRoute>
                 }
@@ -554,7 +565,7 @@ export default function App() {
               <Route
                 path="pages"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={CONTENT_ROLES}>
                     <LandingPagesPage />
                   </ProtectedRoute>
                 }
@@ -562,7 +573,7 @@ export default function App() {
               <Route
                 path="docs"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={CONTENT_ROLES}>
                     <DocsPage />
                   </ProtectedRoute>
                 }
@@ -570,7 +581,7 @@ export default function App() {
               <Route
                 path="docs/settings"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={CONTENT_ROLES}>
                     <MkDocsSettingsPage />
                   </ProtectedRoute>
                 }
@@ -578,7 +589,7 @@ export default function App() {
               <Route
                 path="docs/analytics"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={CONTENT_ROLES}>
                     <DocsAnalyticsPage />
                   </ProtectedRoute>
                 }
@@ -586,7 +597,7 @@ export default function App() {
               <Route
                 path="docs/comments"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={CONTENT_ROLES}>
                     <DocsCommentsPage />
                   </ProtectedRoute>
                 }
@@ -594,7 +605,7 @@ export default function App() {
               <Route
                 path="navigation"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={CONTENT_ROLES}>
                     <NavigationSettingsPage />
                   </ProtectedRoute>
                 }
@@ -602,7 +613,7 @@ export default function App() {
               <Route
                 path="code"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={CONTENT_ROLES}>
                     <CodeEditorPage />
                   </ProtectedRoute>
                 }
@@ -610,7 +621,7 @@ export default function App() {
               <Route
                 path="services/nocodb"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={SYSTEM_ROLES}>
                     <NocoDBPage />
                   </ProtectedRoute>
                 }
@@ -618,7 +629,7 @@ export default function App() {
               <Route
                 path="services/n8n"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={SYSTEM_ROLES}>
                     <N8nPage />
                   </ProtectedRoute>
                 }
@@ -626,7 +637,7 @@ export default function App() {
               <Route
                 path="services/gitea"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={SYSTEM_ROLES}>
                     <GiteaPage />
                   </ProtectedRoute>
                 }
@@ -634,7 +645,7 @@ export default function App() {
               <Route
                 path="services/mailhog"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={SYSTEM_ROLES}>
                     <MailHogPage />
                   </ProtectedRoute>
                 }
@@ -642,7 +653,7 @@ export default function App() {
               <Route
                 path="services/miniqr"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={SYSTEM_ROLES}>
                     <MiniQRPage />
                   </ProtectedRoute>
                 }
@@ -650,7 +661,7 @@ export default function App() {
               <Route
                 path="services/excalidraw"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={SYSTEM_ROLES}>
                     <ExcalidrawPage />
                   </ProtectedRoute>
                 }
@@ -658,7 +669,7 @@ export default function App() {
               <Route
                 path="services/vaultwarden"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={SYSTEM_ROLES}>
                     <VaultwardenPage />
                   </ProtectedRoute>
                 }
@@ -674,7 +685,7 @@ export default function App() {
               <Route
                 path="services/gancio"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={EVENTS_ROLES}>
                     <GancioPage />
                   </ProtectedRoute>
                 }
@@ -682,7 +693,7 @@ export default function App() {
               <Route
                 path="services/jitsi"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={EVENTS_ROLES}>
                     <JitsiMeetPage />
                   </ProtectedRoute>
                 }
@@ -699,7 +710,7 @@ export default function App() {
               <Route
                 path="sms"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={BROADCAST_ROLES}>
                     <SmsDashboardPage />
                   </ProtectedRoute>
                 }
@@ -707,7 +718,7 @@ export default function App() {
               <Route
                 path="sms/contacts"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={BROADCAST_ROLES}>
                     <SmsContactsPage />
                   </ProtectedRoute>
                 }
@@ -715,7 +726,7 @@ export default function App() {
               <Route
                 path="sms/campaigns"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={BROADCAST_ROLES}>
                     <SmsCampaignsPage />
                   </ProtectedRoute>
                 }
@@ -723,7 +734,7 @@ export default function App() {
               <Route
                 path="sms/conversations"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={BROADCAST_ROLES}>
                     <SmsConversationsPage />
                   </ProtectedRoute>
                 }
@@ -731,7 +742,7 @@ export default function App() {
               <Route
                 path="sms/templates"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={BROADCAST_ROLES}>
                     <SmsTemplatesPage />
                   </ProtectedRoute>
                 }
@@ -739,7 +750,7 @@ export default function App() {
               <Route
                 path="settings"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={SYSTEM_ROLES}>
                     <SettingsPage />
                   </ProtectedRoute>
                 }
@@ -747,7 +758,7 @@ export default function App() {
               <Route
                 path="tunnel"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={SYSTEM_ROLES}>
                     <PangolinPage />
                   </ProtectedRoute>
                 }
@@ -755,7 +766,7 @@ export default function App() {
               <Route
                 path="observability"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={SYSTEM_ROLES}>
                     <ObservabilityPage />
                   </ProtectedRoute>
                 }
@@ -763,7 +774,7 @@ export default function App() {
               <Route
                 path="map"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={MAP_ROLES}>
                     <LocationsPage />
                   </ProtectedRoute>
                 }
@@ -771,7 +782,7 @@ export default function App() {
               <Route
                 path="map/data-quality"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={MAP_ROLES}>
                     <DataQualityDashboardPage />
                   </ProtectedRoute>
                 }
@@ -779,7 +790,7 @@ export default function App() {
               <Route
                 path="map/shifts"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={SCHEDULING_ROLES}>
                     <ShiftsPage />
                   </ProtectedRoute>
                 }
@@ -787,7 +798,7 @@ export default function App() {
               <Route
                 path="meeting-planner"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={EVENTS_ROLES}>
                     <MeetingPlannerPage />
                   </ProtectedRoute>
                 }
@@ -795,23 +806,15 @@ export default function App() {
               <Route
                 path="scheduling/calendar-views/:id"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={SCHEDULING_ROLES}>
                     <AdminCalendarViewPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="scheduling/calendar-views"
-                element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
-                    <AdminCalendarPage />
                   </ProtectedRoute>
                 }
               />
               <Route
                 path="scheduling/calendar"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={SCHEDULING_ROLES}>
                     <SchedulingCalendarPage />
                   </ProtectedRoute>
                 }
@@ -819,7 +822,7 @@ export default function App() {
               <Route
                 path="events"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={EVENTS_ROLES}>
                     <FeatureGate feature="enableTicketedEvents">
                       <TicketedEventsPage />
                     </FeatureGate>
@@ -829,7 +832,7 @@ export default function App() {
               <Route
                 path="events/:id"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={EVENTS_ROLES}>
                     <FeatureGate feature="enableTicketedEvents">
                       <EventDetailPage />
                     </FeatureGate>
@@ -839,7 +842,7 @@ export default function App() {
               <Route
                 path="map/cuts"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={MAP_ROLES}>
                     <CutsPage />
                   </ProtectedRoute>
                 }
@@ -847,7 +850,7 @@ export default function App() {
               <Route
                 path="map/settings"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={MAP_ROLES}>
                     <MapSettingsPage />
                   </ProtectedRoute>
                 }
@@ -855,7 +858,7 @@ export default function App() {
               <Route
                 path="map/cuts/:id/export"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={MAP_ROLES}>
                     <CutExportPage />
                   </ProtectedRoute>
                 }
@@ -863,7 +866,7 @@ export default function App() {
               <Route
                 path="map/canvass"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={MAP_ROLES}>
                     <CanvassDashboardPage />
                   </ProtectedRoute>
                 }
@@ -871,7 +874,7 @@ export default function App() {
               <Route
                 path="media/library"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={MEDIA_ROLES}>
                     <LibraryPage />
                   </ProtectedRoute>
                 }
@@ -879,7 +882,7 @@ export default function App() {
               <Route
                 path="media/analytics"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={MEDIA_ROLES}>
                     <AnalyticsDashboardPage />
                   </ProtectedRoute>
                 }
@@ -887,7 +890,7 @@ export default function App() {
               <Route
                 path="media/jobs"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={MEDIA_ROLES}>
                     <MediaJobsPage />
                   </ProtectedRoute>
                 }
@@ -895,7 +898,7 @@ export default function App() {
               <Route
                 path="media/curated"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={MEDIA_ROLES}>
                     <PlaylistManagementPage />
                   </ProtectedRoute>
                 }
@@ -903,7 +906,7 @@ export default function App() {
               <Route
                 path="media/moderation"
                 element={
-                  <ProtectedRoute requiredRoles={ADMIN_ROLES}>
+                  <ProtectedRoute requiredRoles={MEDIA_ROLES}>
                     <CommentModerationPage />
                   </ProtectedRoute>
                 }
@@ -911,7 +914,7 @@ export default function App() {
               <Route
                 path="payments/ads/analytics"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={PAYMENTS_ROLES}>
                     <AdAnalyticsDashboardPage />
                   </ProtectedRoute>
                 }
@@ -919,7 +922,7 @@ export default function App() {
               <Route
                 path="payments/ads"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={PAYMENTS_ROLES}>
                     <GalleryAdsPage />
                   </ProtectedRoute>
                 }
@@ -927,7 +930,7 @@ export default function App() {
               <Route
                 path="payments"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={PAYMENTS_ROLES}>
                     <PaymentsDashboardPage />
                   </ProtectedRoute>
                 }
@@ -935,7 +938,7 @@ export default function App() {
               <Route
                 path="payments/plans"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={PAYMENTS_ROLES}>
                     <PlansPage />
                   </ProtectedRoute>
                 }
@@ -943,7 +946,7 @@ export default function App() {
               <Route
                 path="payments/subscribers"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={PAYMENTS_ROLES}>
                     <SubscribersPage />
                   </ProtectedRoute>
                 }
@@ -951,7 +954,7 @@ export default function App() {
               <Route
                 path="payments/products"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={PAYMENTS_ROLES}>
                     <PaymentProductsPage />
                   </ProtectedRoute>
                 }
@@ -959,7 +962,7 @@ export default function App() {
               <Route
                 path="payments/donations"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={PAYMENTS_ROLES}>
                     <PaymentDonationsPage />
                   </ProtectedRoute>
                 }
@@ -967,7 +970,7 @@ export default function App() {
               <Route
                 path="payments/donation-pages"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={PAYMENTS_ROLES}>
                     <DonationPagesPage />
                   </ProtectedRoute>
                 }
@@ -975,7 +978,7 @@ export default function App() {
               <Route
                 path="payments/settings"
                 element={
-                  <ProtectedRoute requiredRoles={['SUPER_ADMIN']}>
+                  <ProtectedRoute requiredRoles={PAYMENTS_ROLES}>
                     <PaymentSettingsPage />
                   </ProtectedRoute>
                 }

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { requireRole } from '../../middleware/rbac.middleware';
+import { SOCIAL_ROLES } from '../../utils/roles';
 import { referralService } from './referral.service';
 import { createInviteCodeSchema, validateCodeSchema, paginationSchema } from './referral.schemas';
 
@@ -72,7 +73,7 @@ router.get('/stats', async (req: Request, res: Response) => {
 });
 
 /** GET /api/social/referrals/admin/all — all referrals (admin only) */
-router.get('/admin/all', requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'), async (req: Request, res: Response) => {
+router.get('/admin/all', requireRole(...SOCIAL_ROLES), async (req: Request, res: Response) => {
   try {
     const { page, limit } = paginationSchema.parse(req.query);
     const result = await referralService.listAllReferrals(page, limit);
@@ -83,7 +84,7 @@ router.get('/admin/all', requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMI
 });
 
 /** GET /api/social/referrals/admin/leaderboard — top referrers (admin only) */
-router.get('/admin/leaderboard', requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'), async (req: Request, res: Response) => {
+router.get('/admin/leaderboard', requireRole(...SOCIAL_ROLES), async (req: Request, res: Response) => {
   try {
     const limit = parseInt((req.query.limit as string) || '10', 10);
     const leaderboard = await referralService.getReferralLeaderboard(Math.min(limit, 50));

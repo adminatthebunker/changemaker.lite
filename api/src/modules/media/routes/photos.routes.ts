@@ -5,7 +5,7 @@ import { prisma } from '../../../config/database';
 import { env } from '../../../config/env';
 import { requireAdminRole } from '../middleware/auth';
 import { logger } from '../../../utils/logger';
-import { hasAnyRole, ADMIN_ROLES } from '../../../utils/roles';
+import { hasAnyRole, MEDIA_ROLES } from '../../../utils/roles';
 import { unlink } from 'fs/promises';
 
 /**
@@ -32,7 +32,7 @@ async function isAdminRequest(request: FastifyRequest): Promise<boolean> {
       roles?: UserRole[];
     };
 
-    if (!hasAnyRole(payload, ADMIN_ROLES)) return false;
+    if (!hasAnyRole(payload, MEDIA_ROLES)) return false;
 
     const user = await prisma.user.findUnique({
       where: { id: payload.id },

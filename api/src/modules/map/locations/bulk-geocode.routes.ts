@@ -1,16 +1,14 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
 import { geocodeQueueService } from '../../../services/geocode-queue.service';
 import { bulkGeocodeSchema } from './bulk-geocode.schemas';
 import { validate } from '../../../middleware/validate';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
-
-const MAP_ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN];
+import { MAP_ROLES } from '../../../utils/roles';
 
 const router = Router();
 router.use(authenticate);
-router.use(requireRole(...MAP_ADMIN_ROLES));
+router.use(requireRole(...MAP_ROLES));
 
 // POST /api/map/locations/bulk-geocode — start bulk geocoding job
 router.post(

@@ -8,10 +8,11 @@ import {
   exportContactsToCampaign,
   getCutCampaignAnalytics,
 } from './canvass-export.service';
+import { MAP_ROLES } from '../../../utils/roles';
 
 const router = Router();
 router.use(authenticate);
-router.use(requireRole('SUPER_ADMIN', 'MAP_ADMIN', 'INFLUENCE_ADMIN'));
+router.use(requireRole(...MAP_ROLES));
 
 // POST /api/map/canvass/export-contacts/preview — preview matching contacts
 router.post(

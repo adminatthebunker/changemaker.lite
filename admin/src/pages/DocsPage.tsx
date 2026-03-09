@@ -85,6 +85,10 @@ import type { ProductInsertResult } from '@/components/payments/ProductInsertMod
 import { AdPickerModal } from '@/components/media/AdPickerModal';
 import type { AdInsertResult } from '@/components/media/AdPickerModal';
 import { PollInsertModal } from '@/components/scheduling/PollInsertModal';
+import { useDocsCollaboration } from '@/hooks/useDocsCollaboration';
+import { CollaboratorAvatars } from '@/components/docs/CollaboratorAvatars';
+import { MonacoBinding } from 'y-monaco';
+import type { SiteSettings } from '@/types/api';
 
 type LayoutMode = 'split' | 'editor' | 'preview';
 type PreviewMode = 'desktop' | 'mobile';
@@ -551,7 +555,13 @@ function applySnippet(
 /** Wrapper component so useDocsEditor() hook only runs on mobile */
 function MobileDocsEditorWrapper() {
   const editor = useDocsEditor();
-  return <MobileDocsEditor editor={editor} />;
+  const [collabEnabled, setCollabEnabled] = useState(false);
+  useEffect(() => {
+    api.get<SiteSettings>('/settings')
+      .then(({ data }) => setCollabEnabled(!!data.enableDocsCollaboration))
+      .catch(() => {});
+  }, []);
+  return <MobileDocsEditor editor={editor} collabEnabled={collabEnabled} />;
 }
 
 export default function DocsPage() {
@@ -612,6 +622,20 @@ export default function DocsPage() {
   const previewIframeRef = useRef<HTMLIFrameElement>(null);
   const monacoEditorRef = useRef<monacoEditor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<typeof import('monaco-editor') | null>(null);
+  const monacoBindingRef = useRef<MonacoBinding | null>(null);
+
+  // --- Collaboration state ---
+  const [collabEnabled, setCollabEnabled] = useState(false);
+  useEffect(() => {
+    api.get<SiteSettings>('/settings')
+      .then(({ data }) => setCollabEnabled(!!data.enableDocsCollaboration))
+      .catch(() => {});
+  }, []);
+
+  const collab = useDocsCollaboration(
+    selectedFile?.endsWith('.md') ? selectedFile : null,
+    collabEnabled,
+  );
 
   const [messageApi, contextHolder] = message.useMessage();
 
@@ -756,12 +780,17 @@ export default function DocsPage() {
     const handler = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         e.preventDefault();
-        saveFile();
+        if (collab.active) {
+          // In collab mode, auto-save handles persistence — just refresh preview
+          previewIframeRef.current?.contentWindow?.location.reload();
+        } else {
+          saveFile();
+        }
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [saveFile]);
+  }, [saveFile, collab.active]);
 
   const onEditorChange = useCallback((value: string | undefined) => {
     const v = value ?? '';
@@ -798,6 +827,53 @@ export default function DocsPage() {
       });
     }
   }, []);
+
+  // --- MonacoBinding effect: binds Y.Text to Monaco editor when both are ready ---
+  useEffect(() => {
+    // Clean up any existing binding
+    if (monacoBindingRef.current) {
+      monacoBindingRef.current.destroy();
+      monacoBindingRef.current = null;
+    }
+
+    const ed = monacoEditorRef.current;
+    if (!collab.active || !collab.yText || !ed || !collab.provider) return;
+
+    const model = ed.getModel();
+    if (!model) return;
+
+    // Create the MonacoBinding — this syncs Y.Text ↔ Monaco model
+    // Remote cursors/selections are rendered automatically
+    const binding = new MonacoBinding(
+      collab.yText,
+      model,
+      new Set([ed]),
+      collab.provider.awareness,
+    );
+    monacoBindingRef.current = binding;
+
+    return () => {
+      binding.destroy();
+      monacoBindingRef.current = null;
+    };
+  }, [collab.active, collab.yText, collab.provider, selectedFile]);
+
+  // Auto-refresh preview when remote changes arrive in collab mode
+  useEffect(() => {
+    if (!collab.active || !collab.yText) return;
+    let refreshTimer: ReturnType<typeof setTimeout>;
+    const observer = () => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        previewIframeRef.current?.contentWindow?.location.reload();
+      }, 2000);
+    };
+    collab.yText.observe(observer);
+    return () => {
+      collab.yText?.unobserve(observer);
+      clearTimeout(refreshTimer);
+    };
+  }, [collab.active, collab.yText]);
 
   const handleToolbarSnippet = useCallback((snippetId: string) => {
     if (snippetId === 'video-card') {
@@ -1443,8 +1519,12 @@ export default function DocsPage() {
 
   // Inject header
   useEffect(() => {
-    if (!isMobile && !loading && !fetchError) {
-      setPageHeader({ title: 'Documentation', actions: headerActions, fullBleed: true });
+    if (!loading && !fetchError) {
+      if (isMobile) {
+        setPageHeader({ fullBleed: true });
+      } else {
+        setPageHeader({ title: 'Documentation', actions: headerActions, fullBleed: true });
+      }
     } else {
       setPageHeader(null);
     }
@@ -1934,7 +2014,11 @@ export default function DocsPage() {
               {selectedFile ? (
                 <>
                   <span style={{ fontFamily: 'monospace' }}>{selectedFile}</span>
-                  {dirty && <span style={{ color: token.colorWarning, fontWeight: 600 }}>Modified</span>}
+                  {collab.active && (
+                    <CollaboratorAvatars collaborators={collab.collaborators} connected={collab.connected} />
+                  )}
+                  {dirty && !collab.active && <span style={{ color: token.colorWarning, fontWeight: 600 }}>Modified</span>}
+                  {collab.active && <span style={{ color: token.colorSuccess, fontSize: 11 }}>Auto-saving</span>}
                 </>
               ) : (
                 <span>Select a file from the tree</span>
@@ -2061,8 +2145,7 @@ export default function DocsPage() {
                 <Editor
                   language={selectedFile.endsWith('.md') ? 'markdown' : selectedFile.endsWith('.yml') || selectedFile.endsWith('.yaml') ? 'yaml' : selectedFile.endsWith('.json') ? 'json' : selectedFile.endsWith('.css') ? 'css' : selectedFile.endsWith('.html') ? 'html' : selectedFile.endsWith('.js') ? 'javascript' : 'plaintext'}
                   theme="vs-dark"
-                  value={fileContent}
-                  onChange={onEditorChange}
+                  {...(collab.active ? {} : { value: fileContent, onChange: onEditorChange })}
                   onMount={handleEditorMount}
                   options={{
                     minimap: { enabled: false },

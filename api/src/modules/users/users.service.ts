@@ -165,9 +165,14 @@ export const usersService = {
       select: userSelect,
     });
 
-    // Invalidate sessions when user is deactivated
-    const deactivatedStatuses = ['INACTIVE', 'PENDING_APPROVAL', 'PENDING_VERIFICATION'];
+    // Invalidate sessions when user is deactivated or banned
+    const deactivatedStatuses = ['INACTIVE', 'BANNED', 'PENDING_APPROVAL', 'PENDING_VERIFICATION'];
     if (data.status && deactivatedStatuses.includes(data.status)) {
+      await prisma.refreshToken.deleteMany({ where: { userId: id } });
+    }
+
+    // Invalidate sessions when password is changed by admin
+    if (data.password) {
       await prisma.refreshToken.deleteMany({ where: { userId: id } });
     }
 

@@ -1,5 +1,4 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
 import { meetingPlannerService } from './meeting-planner.service';
 import {
   createPollSchema,
@@ -13,17 +12,16 @@ import {
   listPollsSchema,
 } from './meeting-planner.schemas';
 import { validate } from '../../middleware/validate';
-import { authenticate } from '../../middleware/auth.middleware';
+import { authenticate, optionalAuth } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
 import { pollVoteRateLimit, pollCommentRateLimit } from './meeting-planner.rate-limits';
-
-const ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN];
+import { EVENTS_ROLES } from '../../utils/roles';
 
 // --- Admin Router ---
 
 const adminRouter = Router();
 adminRouter.use(authenticate);
-adminRouter.use(requireRole(...ADMIN_ROLES));
+adminRouter.use(requireRole(...EVENTS_ROLES));
 
 // List polls
 adminRouter.get('/', validate(listPollsSchema, 'query'), async (req: Request, res: Response, next: NextFunction) => {
@@ -151,7 +149,7 @@ const publicRouter = Router();
 // Public listing of open polls
 publicRouter.get('/public', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const result = await meetingPlannerService.findAll({
+    const result = await meetingPlannerService.findAllPublic({
       status: 'OPEN',
       limit: 50,
       page: 1,
@@ -161,51 +159,28 @@ publicRouter.get('/public', async (req: Request, res: Response, next: NextFuncti
 });
 
 // View poll by slug
-publicRouter.get('/public/:slug', async (req: Request, res: Response, next: NextFunction) => {
+publicRouter.get('/public/:slug', optionalAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const slug = req.params.slug as string;
-    const poll = await meetingPlannerService.findBySlug(slug);
+    const poll = await meetingPlannerService.findBySlugPublic(slug, req.user?.id);
     res.json(poll);
   } catch (err) { next(err); }
 });
 
 // Submit votes
-publicRouter.post('/public/:slug/vote', pollVoteRateLimit, validate(submitVotesSchema), async (req: Request, res: Response, next: NextFunction) => {
+publicRouter.post('/public/:slug/vote', optionalAuth, pollVoteRateLimit, validate(submitVotesSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const slug = req.params.slug as string;
-    // Try to get userId from optional auth header
-    let userId: string | undefined;
-    try {
-      const authHeader = req.headers.authorization;
-      if (authHeader?.startsWith('Bearer ')) {
-        const jwt = await import('jsonwebtoken');
-        const { env } = await import('../../config/env');
-        const decoded = jwt.default.verify(authHeader.slice(7), env.JWT_ACCESS_SECRET) as any;
-        userId = decoded.id;
-      }
-    } catch { /* not authenticated, that's fine */ }
-
-    const result = await meetingPlannerService.submitVotes(slug, req.body, userId);
+    const result = await meetingPlannerService.submitVotes(slug, req.body, req.user?.id);
     res.json(result);
   } catch (err) { next(err); }
 });
 
 // Add comment
-publicRouter.post('/public/:slug/comment', pollCommentRateLimit, validate(submitCommentSchema), async (req: Request, res: Response, next: NextFunction) => {
+publicRouter.post('/public/:slug/comment', optionalAuth, pollCommentRateLimit, validate(submitCommentSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const slug = req.params.slug as string;
-    let userId: string | undefined;
-    try {
-      const authHeader = req.headers.authorization;
-      if (authHeader?.startsWith('Bearer ')) {
-        const jwt = await import('jsonwebtoken');
-        const { env } = await import('../../config/env');
-        const decoded = jwt.default.verify(authHeader.slice(7), env.JWT_ACCESS_SECRET) as any;
-        userId = decoded.id;
-      }
-    } catch { /* not authenticated */ }
-
-    const comment = await meetingPlannerService.addComment(slug, req.body, userId);
+    const comment = await meetingPlannerService.addComment(slug, req.body, req.user?.id);
     res.status(201).json(comment);
   } catch (err) { next(err); }
 });

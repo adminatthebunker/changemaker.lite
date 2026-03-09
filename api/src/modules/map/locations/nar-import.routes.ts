@@ -1,5 +1,4 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
 import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { narImportService, writeProgress } from './nar-import.service';
@@ -8,8 +7,7 @@ import { logger } from '../../../utils/logger';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
 import { validate } from '../../../middleware/validate';
-
-const MAP_ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN];
+import { MAP_ROLES } from '../../../utils/roles';
 
 const serverImportSchema = z.object({
   provinceCode: z.string().min(1).max(2),
@@ -24,7 +22,7 @@ const serverImportSchema = z.object({
 
 const narImportRouter = Router();
 narImportRouter.use(authenticate);
-narImportRouter.use(requireRole(...MAP_ADMIN_ROLES));
+narImportRouter.use(requireRole(...MAP_ROLES));
 
 // GET /api/map/nar-import/datasets — list available NAR datasets by province
 narImportRouter.get(

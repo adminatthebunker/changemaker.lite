@@ -81,7 +81,7 @@ const entityConfigs: EntitySearchConfig[] = [
     subtitleField: 'slug',
     pathPrefix: '/app/payments/products',
     featureFlag: 'enablePayments',
-    requiredRoles: ['SUPER_ADMIN'],
+    requiredRoles: ['SUPER_ADMIN', 'PAYMENTS_ADMIN'],
     extractItems: (data: unknown) => (data as { products?: unknown[] })?.products ?? [],
   },
   {
@@ -91,7 +91,7 @@ const entityConfigs: EntitySearchConfig[] = [
     subtitleField: 'slug',
     pathPrefix: '/app/payments/donation-pages',
     featureFlag: 'enablePayments',
-    requiredRoles: ['SUPER_ADMIN'],
+    requiredRoles: ['SUPER_ADMIN', 'PAYMENTS_ADMIN'],
     extractItems: (data: unknown) => (data as { donationPages?: unknown[] })?.donationPages ?? [],
   },
   {

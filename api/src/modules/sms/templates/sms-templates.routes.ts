@@ -4,11 +4,12 @@ import { requireRole } from '../../../middleware/rbac.middleware';
 import { validate } from '../../../middleware/validate';
 import { smsTemplatesService } from './sms-templates.service';
 import { createSmsTemplateSchema, updateSmsTemplateSchema } from './sms-templates.schemas';
+import { BROADCAST_ROLES } from '../../../utils/roles';
 
 const router = Router();
 
-// All routes require authentication + SUPER_ADMIN or INFLUENCE_ADMIN
-router.use(authenticate, requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN'));
+// All routes require authentication + broadcast admin role
+router.use(authenticate, requireRole(...BROADCAST_ROLES));
 
 // GET /api/sms/templates — list with search/filter/pagination
 router.get('/', async (req, res, next) => {

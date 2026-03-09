@@ -1,5 +1,4 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
 import { trackingService } from './tracking.service';
 import {
   startTrackingSchema,
@@ -13,8 +12,7 @@ import { validate } from '../../../middleware/validate';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
 import { gpsTrackingRateLimit } from '../../../middleware/rate-limit';
-
-const MAP_ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN];
+import { MAP_ROLES } from '../../../utils/roles';
 
 // ─── Volunteer Router ────────────────────────────────────────────────
 const volunteerRouter = Router();
@@ -135,7 +133,7 @@ volunteerRouter.get(
 // ─── Admin Router ────────────────────────────────────────────────────
 const adminRouter = Router();
 adminRouter.use(authenticate);
-adminRouter.use(requireRole(...MAP_ADMIN_ROLES));
+adminRouter.use(requireRole(...MAP_ROLES));
 
 // GET /api/map/tracking/live — active volunteers with positions + recent trails
 adminRouter.get(

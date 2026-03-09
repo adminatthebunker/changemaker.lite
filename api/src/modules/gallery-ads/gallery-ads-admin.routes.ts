@@ -1,15 +1,15 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
 import { galleryAdsService } from './gallery-ads.service';
 import { createAdSchema, updateAdSchema, listAdsSchema, reorderAdsSchema, adAnalyticsQuerySchema } from './gallery-ads.schemas';
 import { validate } from '../../middleware/validate';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
+import { PAYMENTS_ROLES } from '../../utils/roles';
 
 const router = Router();
 
 router.use(authenticate);
-router.use(requireRole(UserRole.SUPER_ADMIN));
+router.use(requireRole(...PAYMENTS_ROLES));
 
 // GET /api/gallery-ads/admin — list all ads (paginated)
 router.get(

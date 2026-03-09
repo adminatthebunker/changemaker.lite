@@ -8,7 +8,7 @@ import { UserRole, UserStatus } from '@prisma/client';
 import { prisma } from '../../../config/database';
 import { env } from '../../../config/env';
 import { logger } from '../../../utils/logger';
-import { hasAnyRole, ADMIN_ROLES } from '../../../utils/roles';
+import { hasAnyRole, MEDIA_ROLES } from '../../../utils/roles';
 
 /**
  * Check if the request is from an authenticated admin user.
@@ -37,7 +37,7 @@ async function isAdminRequest(request: FastifyRequest): Promise<boolean> {
     };
 
     // Check admin role from token (multi-role aware)
-    if (!hasAnyRole(payload, ADMIN_ROLES)) return false;
+    if (!hasAnyRole(payload, MEDIA_ROLES)) return false;
 
     // Verify user is still active in DB
     const user = await prisma.user.findUnique({

@@ -26,7 +26,7 @@ services:
     environment:
       - NODE_ENV=${NODE_ENV:-development}
       - PORT=4000
-      - DATABASE_URL=postgresql://${V2_POSTGRES_USER:-changemaker}:${V2_POSTGRES_PASSWORD:-changemaker}@changemaker-v2-postgres:5432/${V2_POSTGRES_DB:-changemaker_v2}
+      - DATABASE_URL=postgresql://${V2_POSTGRES_USER:-changemaker}:${V2_POSTGRES_PASSWORD:?V2_POSTGRES_PASSWORD must be set in .env}@changemaker-v2-postgres:5432/${V2_POSTGRES_DB:-changemaker_v2}
       - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-changemaker:6379
       - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
@@ -34,7 +34,7 @@ services:
       - JWT_REFRESH_EXPIRY=${JWT_REFRESH_EXPIRY:-7d}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY}
       - INITIAL_ADMIN_EMAIL=${INITIAL_ADMIN_EMAIL:-admin@cmlite.org}
-      - INITIAL_ADMIN_PASSWORD=${INITIAL_ADMIN_PASSWORD:-REQUIRED_STRONG_PASSWORD_CHANGE_THIS}
+      - INITIAL_ADMIN_PASSWORD=${INITIAL_ADMIN_PASSWORD:?INITIAL_ADMIN_PASSWORD must be set in .env}
       - SMTP_HOST=${SMTP_HOST:-mailhog-changemaker}
       - SMTP_PORT=${SMTP_PORT:-1025}
       - SMTP_USER=${SMTP_USER:-}
@@ -139,7 +139,7 @@ services:
     environment:
       - NODE_ENV=${NODE_ENV:-development}
       - MEDIA_API_PORT=${MEDIA_API_PORT:-4100}
-      - DATABASE_URL=postgresql://${V2_POSTGRES_USER:-changemaker}:${V2_POSTGRES_PASSWORD:-changemaker}@changemaker-v2-postgres:5432/${V2_POSTGRES_DB:-changemaker_v2}
+      - DATABASE_URL=postgresql://${V2_POSTGRES_USER:-changemaker}:${V2_POSTGRES_PASSWORD:?V2_POSTGRES_PASSWORD must be set in .env}@changemaker-v2-postgres:5432/${V2_POSTGRES_DB:-changemaker_v2}
       - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-changemaker:6379
       - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
@@ -210,7 +210,7 @@ services:
       - "127.0.0.1:${V2_POSTGRES_PORT:-5433}:5432"
     environment:
       POSTGRES_USER: ${V2_POSTGRES_USER:-changemaker}
-      POSTGRES_PASSWORD: ${V2_POSTGRES_PASSWORD:-changemaker}
+      POSTGRES_PASSWORD: ${V2_POSTGRES_PASSWORD:?V2_POSTGRES_PASSWORD must be set in .env}
       POSTGRES_DB: ${V2_POSTGRES_DB:-changemaker_v2}
     volumes:
       - v2-postgres-data:/var/lib/postgresql/data
@@ -233,19 +233,19 @@ services:
     ports:
       - "${NGINX_HTTP_PORT:-80}:80"
       - "${NGINX_HTTPS_PORT:-443}:443"
-      - "8881:8881"   # NocoDB embed proxy (strips X-Frame-Options)
-      - "8882:8882"   # n8n embed proxy
-      - "8883:8883"   # Gitea embed proxy
-      - "8884:8884"   # MailHog embed proxy
-      - "8885:8885"   # Mini QR embed proxy
-      - "8886:8886"   # Excalidraw embed proxy
-      - "8887:8887"   # Homepage embed proxy
-      - "8890:8890"   # Vaultwarden embed proxy
-      - "8891:8891"   # Rocket.Chat embed proxy
-      - "8892:8892"   # Gancio embed proxy
-      - "8893:8893"   # Jitsi Meet embed proxy
-      - "8894:8894"   # Grafana embed proxy
-      - "8895:8895"   # Alertmanager embed proxy
+      - "127.0.0.1:8881:8881"   # NocoDB embed proxy (strips X-Frame-Options)
+      - "127.0.0.1:8882:8882"   # n8n embed proxy
+      - "127.0.0.1:8883:8883"   # Gitea embed proxy
+      - "127.0.0.1:8884:8884"   # MailHog embed proxy
+      - "127.0.0.1:8885:8885"   # Mini QR embed proxy
+      - "127.0.0.1:8886:8886"   # Excalidraw embed proxy
+      - "127.0.0.1:8887:8887"   # Homepage embed proxy
+      - "127.0.0.1:8890:8890"   # Vaultwarden embed proxy
+      - "127.0.0.1:8891:8891"   # Rocket.Chat embed proxy
+      - "127.0.0.1:8892:8892"   # Gancio embed proxy
+      - "127.0.0.1:8893:8893"   # Jitsi Meet embed proxy
+      - "127.0.0.1:8894:8894"   # Grafana embed proxy
+      - "127.0.0.1:8895:8895"   # Alertmanager embed proxy
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/"]
       interval: 30s
@@ -278,7 +278,7 @@ services:
       retries: 3
       start_period: 30s
     environment:
-      NC_DB: "pg://changemaker-v2-postgres:5432?u=${V2_POSTGRES_USER:-changemaker}&p=${V2_POSTGRES_PASSWORD:-changemaker}&d=nocodb_meta"
+      NC_DB: "pg://changemaker-v2-postgres:5432?u=${V2_POSTGRES_USER:-changemaker}&p=${V2_POSTGRES_PASSWORD:?V2_POSTGRES_PASSWORD must be set in .env}&d=nocodb_meta"
       NC_ADMIN_EMAIL: ${NC_ADMIN_EMAIL:-admin@cmlite.org}
       NC_ADMIN_PASSWORD: ${NC_ADMIN_PASSWORD:?NC_ADMIN_PASSWORD must be set in .env}
       NC_PUBLIC_URL: ${NC_PUBLIC_URL:-http://localhost:8091}
@@ -307,7 +307,7 @@ services:
       DB_HOST: changemaker-v2-postgres
       DB_PORT: "5432"
       DB_USER: ${V2_POSTGRES_USER:-changemaker}
-      DB_PASSWORD: ${V2_POSTGRES_PASSWORD:-changemaker}
+      DB_PASSWORD: ${V2_POSTGRES_PASSWORD:?V2_POSTGRES_PASSWORD must be set in .env}
       DB_NAME: ${V2_POSTGRES_DB:-changemaker_v2}
     volumes:
       - ./scripts/nocodb-init.sh:/init.sh:ro
@@ -872,7 +872,7 @@ services:
       - GANCIO_DB_PORT=5432
       - GANCIO_DB_DATABASE=gancio
       - GANCIO_DB_USERNAME=${V2_POSTGRES_USER:-changemaker}
-      - GANCIO_DB_PASSWORD=${V2_POSTGRES_PASSWORD:-changemaker}
+      - GANCIO_DB_PASSWORD=${V2_POSTGRES_PASSWORD:?V2_POSTGRES_PASSWORD must be set in .env}
       - server__baseurl=${GANCIO_BASE_URL:-https://events.cmlite.org}
     volumes:
       - gancio-data:/home/node/data
@@ -890,7 +890,7 @@ services:
     environment:
       - PGHOST=changemaker-v2-postgres
       - PGUSER=${V2_POSTGRES_USER:-changemaker}
-      - PGPASSWORD=${V2_POSTGRES_PASSWORD:-changemaker}
+      - PGPASSWORD=${V2_POSTGRES_PASSWORD:?V2_POSTGRES_PASSWORD must be set in .env}
       - PGDATABASE=gancio
       - GANCIO_ADMIN_USER=${GANCIO_ADMIN_USER:-admin}
       - GANCIO_ADMIN_PASSWORD=${GANCIO_ADMIN_PASSWORD}

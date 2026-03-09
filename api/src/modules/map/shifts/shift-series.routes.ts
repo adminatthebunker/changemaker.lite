@@ -2,14 +2,14 @@ import { Router } from 'express';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
 import { validate } from '../../../middleware/validate';
-import { UserRole } from '@prisma/client';
 import { ShiftSeriesService } from './shift-series.service';
 import { createShiftSeriesSchema, updateShiftSeriesSchema } from './shift-series.schemas';
+import { SCHEDULING_ROLES } from '../../../utils/roles';
 
 const router = Router();
 
 // All routes require admin role
-router.use(authenticate, requireRole(UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN));
+router.use(authenticate, requireRole(...SCHEDULING_ROLES));
 
 // Create series
 router.post(

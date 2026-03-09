@@ -22,7 +22,7 @@ import dayjs, { Dayjs } from 'dayjs';
 import { api } from '@/lib/api';
 import FeatureGate from '@/components/FeatureGate';
 import PersonalCalendarView from '@/components/calendar/PersonalCalendarView';
-import MobileDayView from '@/components/calendar/MobileDayView';
+import CalendarTimeGrid from '@/components/calendar/CalendarTimeGrid';
 import type { PersonalCalendarItem } from '@/types/api';
 
 const { Title, Text } = Typography;
@@ -164,14 +164,13 @@ export default function FriendCalendarPage() {
 
         {isMobile ? (
           <div>
-            <MobileDayView
+            <CalendarTimeGrid
               items={items}
-              currentMonth={currentMonth}
-              selectedDate={selectedDate}
+              viewMode="day"
+              currentDate={currentMonth}
               onDateSelect={setSelectedDate}
-              onMonthChange={setCurrentMonth}
-              onAddItem={() => {}}
               onItemClick={handleItemClick}
+              onNavigate={(dir) => setCurrentMonth((d) => d.add(dir === 'next' ? 1 : -1, 'day'))}
             />
             {dateDetailPanel}
           </div>

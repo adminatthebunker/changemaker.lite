@@ -1,7 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
+import { PAYMENTS_ROLES } from '../../utils/roles';
 import { validate } from '../../middleware/validate';
 import { donationPagesService } from './donation-pages.service';
 import {
@@ -12,8 +12,8 @@ import {
 
 const router = Router();
 
-// All routes require SUPER_ADMIN
-router.use(authenticate, requireRole(UserRole.SUPER_ADMIN));
+// All routes require PAYMENTS_ROLES
+router.use(authenticate, requireRole(...PAYMENTS_ROLES));
 
 // GET /api/payments/admin/donation-pages — list with pagination, search, status
 router.get(

@@ -14,11 +14,14 @@ const STATUS_FILE = path.join(UPGRADE_DIR, 'status.json');
 const PROGRESS_FILE = path.join(UPGRADE_DIR, 'progress.json');
 const RESULT_FILE = path.join(UPGRADE_DIR, 'result.json');
 const TRIGGER_FILE = path.join(UPGRADE_DIR, 'trigger.json');
+const HISTORY_FILE = path.join(UPGRADE_DIR, 'history.json');
+const TRIGGERED_BY_FILE = path.join(UPGRADE_DIR, 'triggered-by.txt');
 
 // Stale threshold: if progress hasn't been updated in this many ms, assume crashed
 const STALE_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes
+const MAX_HISTORY_ENTRIES = 50;
 
-interface UpgradeStatus {
+export interface UpgradeStatus {
   branch: string;
   currentCommit: string;
   currentCommitFull: string;
@@ -37,7 +40,7 @@ interface UpgradeStatus {
   error: string | null;
 }
 
-interface UpgradeProgress {
+export interface UpgradeProgress {
   phase: number;
   phaseName: string;
   percentage: number;
@@ -45,7 +48,7 @@ interface UpgradeProgress {
   lastUpdate: string;
 }
 
-interface UpgradeResult {
+export interface UpgradeResult {
   success: boolean;
   message: string;
   previousCommit: string;
@@ -54,6 +57,7 @@ interface UpgradeResult {
   durationSeconds: number;
   warnings: string[];
   completedAt: string;
+  triggeredBy?: string;
 }
 
 interface TriggerPayload {
@@ -170,6 +174,48 @@ function clearStaleProgress(): void {
   }
 }
 
+/** Archive a completed upgrade result to the persistent history file. */
+function archiveResult(result: UpgradeResult): void {
+  try {
+    const history = readJsonFile<UpgradeResult[]>(HISTORY_FILE) || [];
+    history.unshift(result);
+    // Trim to max entries
+    if (history.length > MAX_HISTORY_ENTRIES) {
+      history.length = MAX_HISTORY_ENTRIES;
+    }
+    writeJsonFile(HISTORY_FILE, history);
+    logger.info(`Archived upgrade result to history (${history.length} entries)`);
+  } catch (err) {
+    logger.warn('Failed to archive upgrade result:', err);
+  }
+}
+
+/** Get the list of past upgrade results (newest first). */
+function getHistory(): UpgradeResult[] {
+  return readJsonFile<UpgradeResult[]>(HISTORY_FILE) || [];
+}
+
+/** Read the triggered-by marker file (written by upgrade-watcher.sh). */
+function getTriggeredBy(): string | null {
+  try {
+    if (!fs.existsSync(TRIGGERED_BY_FILE)) return null;
+    return fs.readFileSync(TRIGGERED_BY_FILE, 'utf-8').trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Remove the triggered-by marker file. */
+function clearTriggeredBy(): void {
+  try {
+    if (fs.existsSync(TRIGGERED_BY_FILE)) {
+      fs.unlinkSync(TRIGGERED_BY_FILE);
+    }
+  } catch {
+    // Ignore
+  }
+}
+
 export const upgradeService = {
   getStatus,
   getProgress,
@@ -179,4 +225,8 @@ export const upgradeService = {
   triggerUpgrade,
   clearResult,
   clearStaleProgress,
+  archiveResult,
+  getHistory,
+  getTriggeredBy,
+  clearTriggeredBy,
 };

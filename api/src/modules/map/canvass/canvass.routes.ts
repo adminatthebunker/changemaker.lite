@@ -20,8 +20,7 @@ import { validate } from '../../../middleware/validate';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
 import { canvassVisitRateLimit, canvassBulkVisitRateLimit, canvassGeocodeRateLimit } from '../../../middleware/rate-limit';
-
-const MAP_ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN];
+import { MAP_ROLES } from '../../../utils/roles';
 
 // ─── Volunteer Router ────────────────────────────────────────────────
 const volunteerRouter = Router();
@@ -282,7 +281,7 @@ volunteerRouter.post(
 // ─── Admin Router ────────────────────────────────────────────────────
 const adminRouter = Router();
 adminRouter.use(authenticate);
-adminRouter.use(requireRole(...MAP_ADMIN_ROLES));
+adminRouter.use(requireRole(...MAP_ROLES));
 
 // GET /api/map/canvass/stats
 adminRouter.get(

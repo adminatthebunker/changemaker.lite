@@ -1,5 +1,4 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
 import multer from 'multer';
 import { locationsService } from './locations.service';
 import {
@@ -17,8 +16,7 @@ import { prisma } from '../../../config/database';
 import { validate } from '../../../middleware/validate';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
-
-const MAP_ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN];
+import { MAP_ROLES } from '../../../utils/roles';
 
 // Multer config for CSV upload (memory storage, 10MB limit)
 const upload = multer({
@@ -49,7 +47,7 @@ const bulkUpload = multer({
 // --- Admin Router ---
 const adminRouter = Router();
 adminRouter.use(authenticate);
-adminRouter.use(requireRole(...MAP_ADMIN_ROLES));
+adminRouter.use(requireRole(...MAP_ROLES));
 
 // GET /api/map/locations — list with pagination + filters
 adminRouter.get(

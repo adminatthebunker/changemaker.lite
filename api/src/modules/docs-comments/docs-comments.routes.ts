@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { UserRole } from '@prisma/client';
 import { validate } from '../../middleware/validate';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
@@ -19,8 +18,7 @@ import {
   moderationQuerySchema,
 } from './docs-comments.schemas';
 import { env } from '../../config/env';
-
-const ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.INFLUENCE_ADMIN, UserRole.MAP_ADMIN];
+import { CONTENT_ROLES } from '../../utils/roles';
 
 // --- Public Router (CORS override for docs origin) ---
 export const docsCommentsPublicRouter = Router();
@@ -195,7 +193,7 @@ docsCommentsPublicRouter.get('/oauth/config', async (_req, res) => {
 // --- Admin Router (auth required) ---
 export const docsCommentsAdminRouter = Router();
 docsCommentsAdminRouter.use(authenticate);
-docsCommentsAdminRouter.use(requireRole(...ADMIN_ROLES));
+docsCommentsAdminRouter.use(requireRole(...CONTENT_ROLES));
 
 // GET /api/docs-comments/moderation?status=PENDING&page=1
 docsCommentsAdminRouter.get(

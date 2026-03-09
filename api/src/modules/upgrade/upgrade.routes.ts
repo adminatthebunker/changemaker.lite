@@ -58,6 +58,15 @@ router.post('/start', (req, res) => {
 });
 
 /**
+ * GET /api/upgrade/history
+ * Returns the history of past upgrade results (newest first).
+ */
+router.get('/history', (_req, res) => {
+  const history = upgradeService.getHistory();
+  res.json({ history });
+});
+
+/**
  * POST /api/upgrade/clear-result
  * Removes the last upgrade result file.
  */

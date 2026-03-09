@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
+import { ADMIN_ROLES } from '../../utils/roles';
 import {
   getDashboardSummary,
   getSystemInfo,
@@ -25,7 +26,7 @@ import {
 
 const router = Router();
 router.use(authenticate);
-router.use(requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'));
+router.use(requireRole(...ADMIN_ROLES));
 
 // GET /api/dashboard/summary — platform counts
 router.get('/summary', async (_req: Request, res: Response, next: NextFunction) => {

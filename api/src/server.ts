@@ -113,7 +113,10 @@ import { checkinRouter } from './modules/ticketed-events/checkin.routes';
 import { sseService } from './modules/social/sse.service';
 import { presenceService } from './modules/social/presence.service';
 import { upgradeService } from './modules/upgrade/upgrade.service';
+import { autoUpgradeService } from './services/auto-upgrade.service';
 import { calendarFeedQueueService } from './services/calendar-feed-queue.service';
+import { WebSocketServer } from 'ws';
+import { docsCollabService } from './modules/docs/docs-collab.service';
 
 const app = express();
 
@@ -395,6 +398,11 @@ async function start() {
     // Clean up stale upgrade progress on startup
     upgradeService.clearStaleProgress();
 
+    // Archive any pending upgrade result to history + send notifications
+    autoUpgradeService.handlePostRestartResult().catch(() => {});
+    // Start auto-upgrade scheduler if enabled
+    autoUpgradeService.start().catch(() => {});
+
     // Setup Rocket.Chat notification channels (non-blocking)
     rocketchatWebhookService.setupChannels().catch(() => {});
 
@@ -446,9 +454,32 @@ async function start() {
       });
     }, 24 * 60 * 60 * 1000);
 
-    app.listen(env.PORT, () => {
+    const server = app.listen(env.PORT, () => {
       logger.info(`API server running on port ${env.PORT} [${env.NODE_ENV}]`);
     });
+
+    // --- WebSocket upgrade handler for docs collaboration ---
+    const wss = new WebSocketServer({ noServer: true });
+    server.on('upgrade', (request, socket, head) => {
+      const url = new URL(request.url || '', `http://${request.headers.host}`);
+      // HocuspocusProvider connects to the base URL; document name is sent via protocol
+      const collabPath = '/api/docs/collaborate';
+      if (url.pathname !== collabPath && !url.pathname.startsWith(collabPath + '/')) {
+        socket.destroy();
+        return;
+      }
+      wss.handleUpgrade(request, socket, head, (ws) => {
+        // Document name may be in the URL path (y-websocket) or sent via protocol (HocuspocusProvider)
+        const pathSuffix = url.pathname.slice(collabPath.length + 1); // strip /api/docs/collaborate/
+        const documentName = pathSuffix ? decodeURIComponent(pathSuffix) : '';
+        const token = url.searchParams.get('token') || '';
+        docsCollabService.handleConnection(ws, request, { documentName, token });
+      });
+    });
+
+    // Clean stale collab states on startup + daily
+    docsCollabService.cleanupStaleStates().catch(() => {});
+    setInterval(() => docsCollabService.cleanupStaleStates().catch(() => {}), 24 * 60 * 60 * 1000);
   } catch (err) {
     logger.error('Failed to start server:', err);
     process.exit(1);
@@ -462,6 +493,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, async () => {
     logger.info(`${signal} received, shutting down...`);
     sseService.closeAll();
+    await docsCollabService.shutdown();
     await stopProxy();
     await emailQueueService.close();
     await notificationQueueService.close();

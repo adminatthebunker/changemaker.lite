@@ -3,12 +3,41 @@ import { UserRole } from '@prisma/client';
 const ROLE_PRIORITY: Record<string, number> = {
   SUPER_ADMIN: 5,
   INFLUENCE_ADMIN: 4,
-  MAP_ADMIN: 3,
+  MAP_ADMIN: 4,
+  BROADCAST_ADMIN: 4,
+  CONTENT_ADMIN: 4,
+  MEDIA_ADMIN: 4,
+  PAYMENTS_ADMIN: 4,
+  EVENTS_ADMIN: 4,
+  SOCIAL_ADMIN: 4,
   USER: 2,
   TEMP: 1,
 };
 
-export const ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.INFLUENCE_ADMIN, UserRole.MAP_ADMIN];
+/** All admin roles (any user with one of these can access /app) */
+export const ADMIN_ROLES: UserRole[] = [
+  UserRole.SUPER_ADMIN,
+  UserRole.INFLUENCE_ADMIN,
+  UserRole.MAP_ADMIN,
+  UserRole.BROADCAST_ADMIN,
+  UserRole.CONTENT_ADMIN,
+  UserRole.MEDIA_ADMIN,
+  UserRole.PAYMENTS_ADMIN,
+  UserRole.EVENTS_ADMIN,
+  UserRole.SOCIAL_ADMIN,
+];
+
+// Module-specific role groups
+export const INFLUENCE_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.INFLUENCE_ADMIN];
+export const MAP_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN];
+export const BROADCAST_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.BROADCAST_ADMIN];
+export const CONTENT_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.CONTENT_ADMIN];
+export const MEDIA_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MEDIA_ADMIN];
+export const PAYMENTS_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.PAYMENTS_ADMIN];
+export const EVENTS_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.EVENTS_ADMIN];
+export const SOCIAL_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.SOCIAL_ADMIN];
+export const SYSTEM_ROLES: UserRole[] = [UserRole.SUPER_ADMIN];
+export const SCHEDULING_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN, UserRole.EVENTS_ADMIN];
 
 /** Check if the user has any of the specified roles */
 export function hasAnyRole(user: { roles?: unknown; role?: UserRole }, roles: UserRole[]): boolean {

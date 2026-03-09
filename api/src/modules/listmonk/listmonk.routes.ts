@@ -1,15 +1,15 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
 import { listmonkClient } from '../../services/listmonk.client';
 import { listmonkSyncService } from '../../services/listmonk-sync.service';
 import { listmonkEventSyncService } from '../../services/listmonk-event-sync.service';
 import { env } from '../../config/env';
+import { BROADCAST_ROLES } from '../../utils/roles';
 
 const router = Router();
 router.use(authenticate);
-router.use(requireRole(UserRole.SUPER_ADMIN));
+router.use(requireRole(...BROADCAST_ROLES));
 
 // GET /api/listmonk — sync status
 router.get(

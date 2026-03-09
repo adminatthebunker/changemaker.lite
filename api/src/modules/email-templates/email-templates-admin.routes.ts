@@ -15,6 +15,7 @@ import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
 import { UserRole } from '@prisma/client';
 import { Request, Response } from 'express';
+import { BROADCAST_ROLES } from '../../utils/roles';
 import rateLimit from 'express-rate-limit';
 import RedisStore from 'rate-limit-redis';
 import { redis } from '../../config/redis';
@@ -24,8 +25,8 @@ const router = Router();
 // All email template routes require authentication
 router.use(authenticate);
 
-// All routes require admin role (SUPER_ADMIN, INFLUENCE_ADMIN, or MAP_ADMIN)
-const requireAdminRole = requireRole(UserRole.SUPER_ADMIN, UserRole.INFLUENCE_ADMIN, UserRole.MAP_ADMIN);
+// All routes require broadcast admin role
+const requireBroadcastRole = requireRole(...BROADCAST_ROLES);
 
 /**
  * List email templates
@@ -33,7 +34,7 @@ const requireAdminRole = requireRole(UserRole.SUPER_ADMIN, UserRole.INFLUENCE_AD
  */
 router.get(
   '/',
-  requireAdminRole,
+  requireBroadcastRole,
   validate(listEmailTemplatesSchema, 'query'),
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -52,7 +53,7 @@ router.get(
  */
 router.get(
   '/:id',
-  requireAdminRole,
+  requireBroadcastRole,
   async (req: Request, res: Response): Promise<void> => {
     try {
       const template = await emailTemplatesService.getById(req.params.id as string);
@@ -74,7 +75,7 @@ router.get(
  */
 router.post(
   '/',
-  requireAdminRole,
+  requireBroadcastRole,
   validate(createEmailTemplateSchema),
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -101,7 +102,7 @@ router.post(
  */
 router.put(
   '/:id',
-  requireAdminRole,
+  requireBroadcastRole,
   validate(updateEmailTemplateSchema),
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -133,7 +134,7 @@ router.put(
  */
 router.delete(
   '/:id',
-  requireAdminRole,
+  requireBroadcastRole,
   async (req: Request, res: Response): Promise<void> => {
     try {
       // Fetch template before deleting to get the key
@@ -167,7 +168,7 @@ router.delete(
  */
 router.get(
   '/:id/versions',
-  requireAdminRole,
+  requireBroadcastRole,
   async (req: Request, res: Response): Promise<void> => {
     try {
       const versions = await emailTemplatesService.getVersions(req.params.id as string);
@@ -185,7 +186,7 @@ router.get(
  */
 router.get(
   '/:id/versions/:versionNumber',
-  requireAdminRole,
+  requireBroadcastRole,
   async (req: Request, res: Response): Promise<void> => {
     try {
       const version = await emailTemplatesService.getVersion(
@@ -210,7 +211,7 @@ router.get(
  */
 router.post(
   '/:id/rollback',
-  requireAdminRole,
+  requireBroadcastRole,
   validate(rollbackToVersionSchema),
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -237,7 +238,7 @@ router.post(
  */
 router.post(
   '/validate',
-  requireAdminRole,
+  requireBroadcastRole,
   validate(validateTemplateSchema),
   async (req: Request, res: Response): Promise<void> => {
     try {
@@ -257,7 +258,7 @@ router.post(
  */
 router.post(
   '/:id/test',
-  requireAdminRole,
+  requireBroadcastRole,
   rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 10,
@@ -291,7 +292,7 @@ router.post(
  */
 router.get(
   '/:id/test-logs',
-  requireAdminRole,
+  requireBroadcastRole,
   async (req: Request, res: Response): Promise<void> => {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit as string, 10) : 10;

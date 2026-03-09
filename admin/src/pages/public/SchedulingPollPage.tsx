@@ -24,10 +24,11 @@ import {
   CheckCircleOutlined,
   SendOutlined,
   EyeOutlined,
+  LockOutlined,
 } from '@ant-design/icons';
-import axios from 'axios';
 import dayjs from 'dayjs';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
+import { api } from '@/lib/api';
 import type {
   PollDetailResponse,
   PollVoteValue,
@@ -48,6 +49,7 @@ export default function SchedulingPollPage() {
   const { slug } = useParams<{ slug: string }>();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
+  const navigate = useNavigate();
   const { user } = useAuthStore();
 
   const [poll, setPoll] = useState<PollDetailResponse | null>(null);
@@ -71,7 +73,7 @@ export default function SchedulingPollPage() {
     if (!slug) return;
     setLoading(true);
     try {
-      const { data } = await axios.get<PollDetailResponse>(`/api/meeting-planner/public/${slug}`);
+      const { data } = await api.get<PollDetailResponse>(`/meeting-planner/public/${slug}`);
       setPoll(data);
 
       // Check if user has already voted (by token or auth)
@@ -123,7 +125,7 @@ export default function SchedulingPollPage() {
     setSubmitting(true);
     try {
       const storedToken = localStorage.getItem(VOTER_TOKEN_KEY + slug);
-      const { data } = await axios.post(`/api/meeting-planner/public/${slug}/vote`, {
+      const { data } = await api.post(`/meeting-planner/public/${slug}/vote`, {
         voterName: voterName.trim(),
         voterEmail: trimmedEmail || undefined,
         voterToken: storedToken || undefined,
@@ -153,7 +155,7 @@ export default function SchedulingPollPage() {
     }
     setCommentSubmitting(true);
     try {
-      await axios.post(`/api/meeting-planner/public/${slug}/comment`, {
+      await api.post(`/meeting-planner/public/${slug}/comment`, {
         authorName: commentName.trim(),
         content: commentContent.trim(),
       });
@@ -182,6 +184,27 @@ export default function SchedulingPollPage() {
         title="Poll Not Found"
         subTitle="This scheduling poll may have been removed or the link is invalid."
       />
+    );
+  }
+
+  if (poll.requiresAuth) {
+    return (
+      <div style={{ maxWidth: 500, margin: '0 auto', padding: isMobile ? '40px 16px' : '80px 16px' }}>
+        <Result
+          icon={<LockOutlined style={{ color: '#faad14' }} />}
+          title={poll.title}
+          subTitle="This poll is private. Please sign in to view the details and participate."
+          extra={
+            <Button
+              type="primary"
+              size="large"
+              onClick={() => navigate(`/login?redirect=/poll/${slug}`)}
+            >
+              Sign In to View
+            </Button>
+          }
+        />
+      </div>
     );
   }
 

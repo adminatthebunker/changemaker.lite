@@ -4,11 +4,12 @@ import { requireRole } from '../../../middleware/rbac.middleware';
 import { validate } from '../../../middleware/validate';
 import { smsContactsService } from './sms-contacts.service';
 import { createContactListSchema, updateContactListSchema, createContactEntrySchema, bulkAddEntriesSchema } from './sms-contacts.schemas';
+import { BROADCAST_ROLES } from '../../../utils/roles';
 
 const router = Router();
 
-// All routes require authentication + SUPER_ADMIN or INFLUENCE_ADMIN
-router.use(authenticate, requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN'));
+// All routes require authentication + broadcast admin role
+router.use(authenticate, requireRole(...BROADCAST_ROLES));
 
 // --- Contact Lists ---
 

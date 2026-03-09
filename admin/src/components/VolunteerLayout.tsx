@@ -21,6 +21,7 @@ import VolunteerFooterNav from '@/components/VolunteerFooterNav';
 import PublicNavBar from '@/components/PublicNavBar';
 import { useSSE } from '@/hooks/useSSE';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
+import { isAdmin as checkIsAdmin } from '@/utils/roles';
 
 const { Content, Footer } = Layout;
 
@@ -35,7 +36,7 @@ export default function VolunteerLayout() {
   // Initialize SSE connection for real-time notifications + online presence
   useSSE();
 
-  const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'INFLUENCE_ADMIN' || user?.role === 'MAP_ADMIN';
+  const isAdmin = user ? checkIsAdmin(user) : false;
   const colorBgBase = settings?.publicColorBgBase ?? '#0d1b2a';
   const colorBgContainer = settings?.publicColorBgContainer ?? '#1b2838';
 

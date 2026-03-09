@@ -7,6 +7,7 @@ export const createPollSchema = z.object({
   location: z.string().max(500).optional(),
   timezone: z.string().default('America/Edmonton'),
   allowAnonymous: z.boolean().optional().default(true),
+  isPrivate: z.boolean().optional().default(false),
   notifyOnVote: z.boolean().optional().default(true),
   votingDeadline: z.string().datetime().optional(),
   options: z.array(z.object({
@@ -22,6 +23,7 @@ export const updatePollSchema = z.object({
   location: z.string().max(500).nullable().optional(),
   timezone: z.string().optional(),
   allowAnonymous: z.boolean().optional(),
+  isPrivate: z.boolean().optional(),
   notifyOnVote: z.boolean().optional(),
   votingDeadline: z.string().datetime().nullable().optional(),
   status: z.nativeEnum(SchedulingPollStatus).optional(),

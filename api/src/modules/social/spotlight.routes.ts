@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import { requireRole } from '../../middleware/rbac.middleware';
+import { SOCIAL_ROLES } from '../../utils/roles';
 import { spotlightService } from './spotlight.service';
 import {
   nominateSchema,
@@ -88,7 +89,7 @@ router.post('/opt-out', async (req: Request, res: Response, next: NextFunction) 
 /** GET /api/social/spotlight/admin — list all spotlights */
 router.get(
   '/admin',
-  requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'),
+  requireRole(...SOCIAL_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { page, limit, status } = listSpotlightsSchema.parse(req.query);
@@ -103,7 +104,7 @@ router.get(
 /** POST /api/social/spotlight/admin/nominate — nominate a volunteer */
 router.post(
   '/admin/nominate',
-  requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'),
+  requireRole(...SOCIAL_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const data = nominateSchema.parse(req.body);
@@ -118,7 +119,7 @@ router.post(
 /** PUT /api/social/spotlight/admin/:id — update headline/story */
 router.put(
   '/admin/:id',
-  requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'),
+  requireRole(...SOCIAL_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const data = updateSpotlightSchema.parse(req.body);
@@ -133,7 +134,7 @@ router.put(
 /** POST /api/social/spotlight/admin/:id/approve — approve a nomination */
 router.post(
   '/admin/:id/approve',
-  requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'),
+  requireRole(...SOCIAL_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const spotlight = await spotlightService.approve(req.params.id as string, req.user!.id);
@@ -147,7 +148,7 @@ router.post(
 /** POST /api/social/spotlight/admin/:id/feature — feature for a month */
 router.post(
   '/admin/:id/feature',
-  requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'),
+  requireRole(...SOCIAL_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { month } = featureSchema.parse(req.body);
@@ -162,7 +163,7 @@ router.post(
 /** POST /api/social/spotlight/admin/:id/archive — archive a spotlight */
 router.post(
   '/admin/:id/archive',
-  requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'),
+  requireRole(...SOCIAL_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const spotlight = await spotlightService.archive(req.params.id as string);
@@ -176,7 +177,7 @@ router.post(
 /** DELETE /api/social/spotlight/admin/:id — delete a spotlight */
 router.delete(
   '/admin/:id',
-  requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'),
+  requireRole(...SOCIAL_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = await spotlightService.delete(req.params.id as string);

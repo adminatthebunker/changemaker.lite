@@ -59,6 +59,7 @@ export const updateSiteSettingsSchema = z.object({
   enableMeetingPlanner: z.boolean().optional(),
   enableTicketedEvents: z.boolean().optional(),
   enableSocialCalendar: z.boolean().optional(),
+  enableDocsCollaboration: z.boolean().optional(),
   requireEventApproval: z.boolean().optional(),
   autoSyncPeopleToMap: z.boolean().optional(),
 
@@ -85,6 +86,15 @@ export const updateSiteSettingsSchema = z.object({
   provisionVaultwardenTiming: z.enum(['lazy', 'eager']).optional(),
   provisionListmonk: z.boolean().optional(),
   provisionListmonkTiming: z.enum(['lazy', 'eager']).optional(),
+
+  // Auto-upgrade settings
+  enableAutoUpgrade: z.boolean().optional(),
+  autoUpgradeSchedule: z.enum([
+    'daily-3am', 'daily-4am', 'daily-5am',
+    'weekly-sun-3am', 'weekly-mon-3am', '12h', '24h',
+  ]).optional(),
+  autoUpgradePullServices: z.boolean().optional(),
+  notifyAdminAutoUpgrade: z.boolean().optional(),
 
   // Navigation configuration (supports one level of nesting via groups)
   navConfig: z.object({

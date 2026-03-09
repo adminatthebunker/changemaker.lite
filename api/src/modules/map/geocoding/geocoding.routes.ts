@@ -1,12 +1,10 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
-import { UserRole } from '@prisma/client';
 import { geocodingService } from './geocoding.service';
 import { validate } from '../../../middleware/validate';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
-
-const MAP_ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN];
+import { MAP_ROLES } from '../../../utils/roles';
 
 const searchSchema = z.object({
   q: z.string().min(2, 'Query must be at least 2 characters'),
@@ -15,7 +13,7 @@ const searchSchema = z.object({
 
 const router = Router();
 router.use(authenticate);
-router.use(requireRole(...MAP_ADMIN_ROLES));
+router.use(requireRole(...MAP_ROLES));
 
 // GET /api/map/geocoding/search?q=Ottawa&limit=5
 router.get(

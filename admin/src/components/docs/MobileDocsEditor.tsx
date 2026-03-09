@@ -51,11 +51,15 @@ import type { ProductInsertResult } from '@/components/payments/ProductInsertMod
 import { AdPickerModal } from '@/components/media/AdPickerModal';
 import type { AdInsertResult } from '@/components/media/AdPickerModal';
 import { PollInsertModal } from '@/components/scheduling/PollInsertModal';
+import { useDocsCollaboration } from '@/hooks/useDocsCollaboration';
+import { CollaboratorAvatars } from '@/components/docs/CollaboratorAvatars';
+import { YTextareaBinding } from '@/lib/y-textarea';
 
 type MobileTab = 'files' | 'editor' | 'preview';
 
 interface MobileDocsEditorProps {
   editor: UseDocsEditorReturn;
+  collabEnabled?: boolean;
 }
 
 // Flatten file tree into a searchable list of file paths
@@ -105,7 +109,49 @@ function LineNumberedEditor({
   token: ReturnType<typeof theme.useToken>['token'];
 }) {
   const gutterRef = useRef<HTMLDivElement>(null);
-  const lineCount = useMemo(() => value.split('\n').length, [value]);
+  const mirrorRef = useRef<HTMLDivElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [lineHeights, setLineHeights] = useState<number[]>([]);
+  const lines = useMemo(() => value.split('\n'), [value]);
+
+  // Measure actual rendered height of each line using a hidden mirror div
+  const measureLines = useCallback(() => {
+    const mirror = mirrorRef.current;
+    const wrapper = wrapperRef.current;
+    if (!mirror || !wrapper) return;
+
+    // Mirror width must match textarea content area (wrapper - gutter - textarea padding)
+    const contentWidth = wrapper.clientWidth - 36 - 12;
+    if (contentWidth <= 0) return;
+    mirror.style.width = `${contentWidth}px`;
+
+    // Render all lines as child divs, measure in a single reflow
+    const fragment = document.createDocumentFragment();
+    for (const line of lines) {
+      const div = document.createElement('div');
+      div.textContent = line || '\u00a0';
+      fragment.appendChild(div);
+    }
+    mirror.textContent = '';
+    mirror.appendChild(fragment);
+
+    const heights: number[] = [];
+    const children = mirror.children;
+    for (let i = 0; i < children.length; i++) {
+      heights.push((children[i] as HTMLElement).offsetHeight);
+    }
+    setLineHeights(heights);
+  }, [lines]);
+
+  // Remeasure on content change and container resize
+  useEffect(() => {
+    measureLines();
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+    const observer = new ResizeObserver(measureLines);
+    observer.observe(wrapper);
+    return () => observer.disconnect();
+  }, [measureLines]);
 
   // Sync gutter scroll with textarea scroll
   const handleScroll = useCallback(() => {
@@ -123,7 +169,22 @@ function LineNumberedEditor({
   }, [textareaRef, handleScroll]);
 
   return (
-    <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
+    <div ref={wrapperRef} style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden', position: 'relative' }}>
+      {/* Hidden mirror div — same font/wrapping as textarea, used to measure line heights */}
+      <div
+        ref={mirrorRef}
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          visibility: 'hidden',
+          height: 'auto',
+          whiteSpace: 'pre-wrap',
+          wordBreak: 'break-all',
+          fontFamily: MONO_FONT,
+          fontSize: FONT_SIZE,
+          lineHeight: `${LINE_HEIGHT}px`,
+        }}
+      />
       {/* Line number gutter */}
       <div
         ref={gutterRef}
@@ -143,8 +204,8 @@ function LineNumberedEditor({
           paddingRight: 6,
         }}
       >
-        {Array.from({ length: lineCount }, (_, i) => (
-          <div key={i + 1} style={{ height: LINE_HEIGHT }}>{i + 1}</div>
+        {(lineHeights.length > 0 ? lineHeights : lines.map(() => LINE_HEIGHT)).map((h, i) => (
+          <div key={i + 1} style={{ height: h }}>{i + 1}</div>
         ))}
       </div>
       {/* Textarea */}
@@ -169,7 +230,9 @@ function LineNumberedEditor({
           color: token.colorText,
           boxSizing: 'border-box',
           overflow: 'auto',
-          whiteSpace: 'pre',
+          whiteSpace: 'pre-wrap',
+          wordBreak: 'break-all',
+          overflowX: 'hidden',
           WebkitTextSizeAdjust: 'none',
         }}
       />
@@ -177,12 +240,13 @@ function LineNumberedEditor({
   );
 }
 
-export function MobileDocsEditor({ editor }: MobileDocsEditorProps) {
+export function MobileDocsEditor({ editor, collabEnabled = false }: MobileDocsEditorProps) {
   const { token } = theme.useToken();
   const { building, confirmAndBuild, isSuperAdmin } = useMkDocsBuild();
   const [activeTab, setActiveTab] = useState<MobileTab>('files');
   const [searchOpen, setSearchOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const yBindingRef = useRef<YTextareaBinding | null>(null);
 
   // Insert modal state
   const [videoPickerOpen, setVideoPickerOpen] = useState(false);
@@ -230,6 +294,30 @@ export function MobileDocsEditor({ editor }: MobileDocsEditorProps) {
     fileInputRef,
     contextHolder,
   } = editor;
+
+  // --- Collaboration ---
+  const collab = useDocsCollaboration(
+    selectedFile?.endsWith('.md') ? selectedFile : null,
+    collabEnabled,
+  );
+
+  // Bind Y.Text to textarea when both are ready
+  useEffect(() => {
+    if (yBindingRef.current) {
+      yBindingRef.current.destroy();
+      yBindingRef.current = null;
+    }
+    const ta = textareaRef.current;
+    if (!collab.active || !collab.yText || !ta) return;
+
+    const binding = new YTextareaBinding(collab.yText, ta);
+    yBindingRef.current = binding;
+
+    return () => {
+      binding.destroy();
+      yBindingRef.current = null;
+    };
+  }, [collab.active, collab.yText, selectedFile]);
 
   const treeData = useMemo(() => fileNodeToTreeData(filteredTree), [filteredTree]);
 
@@ -702,7 +790,10 @@ export function MobileDocsEditor({ editor }: MobileDocsEditorProps) {
                       <Typography.Text style={{ fontFamily: 'monospace', fontSize: 11, flex: 1, color: token.colorTextSecondary }} ellipsis>
                         {selectedFile}
                       </Typography.Text>
-                      {dirty && (
+                      {collab.active && (
+                        <CollaboratorAvatars collaborators={collab.collaborators} connected={collab.connected} />
+                      )}
+                      {dirty && !collab.active && (
                         <span style={{ width: 6, height: 6, borderRadius: '50%', background: token.colorWarning, flexShrink: 0 }} />
                       )}
                     </div>

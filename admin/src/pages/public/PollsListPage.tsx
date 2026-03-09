@@ -16,10 +16,12 @@ import {
   ClockCircleOutlined,
   EnvironmentOutlined,
   TeamOutlined,
+  LockOutlined,
 } from '@ant-design/icons';
-import axios from 'axios';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
+import { api } from '@/lib/api';
+import { useAuthStore } from '@/stores/auth.store';
 import type { SchedulingPoll, PollsListResponse, SchedulingPollStatus } from '@/types/api';
 import { POLL_STATUS_COLORS, POLL_STATUS_LABELS } from '@/types/api';
 
@@ -29,6 +31,7 @@ export default function PollsListPage() {
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const navigate = useNavigate();
+  const { user } = useAuthStore();
 
   const [polls, setPolls] = useState<SchedulingPoll[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,7 +39,7 @@ export default function PollsListPage() {
   useEffect(() => {
     const fetchPolls = async () => {
       try {
-        const { data } = await axios.get<PollsListResponse>('/api/meeting-planner/public');
+        const { data } = await api.get<PollsListResponse>('/meeting-planner/public');
         setPolls(data.polls);
       } catch {
         // If unauthorized, try the public listing approach
@@ -81,7 +84,10 @@ export default function PollsListPage() {
                   <Space direction="vertical" size="small" style={{ width: '100%' }}>
                     <Row justify="space-between" align="top">
                       <Col flex="auto">
-                        <Text strong style={{ fontSize: 16 }}>{poll.title}</Text>
+                        <Text strong style={{ fontSize: 16 }}>
+                          {poll.isPrivate && <LockOutlined style={{ marginRight: 6, color: '#faad14' }} />}
+                          {poll.title}
+                        </Text>
                       </Col>
                       <Col>
                         <Tag color={POLL_STATUS_COLORS[poll.status as SchedulingPollStatus]}>
@@ -125,7 +131,7 @@ export default function PollsListPage() {
                     )}
 
                     <Button type="primary" size="small" block style={{ marginTop: 8 }}>
-                      Vote Now
+                      {poll.requiresAuth && !user ? 'Sign In to View' : 'Vote Now'}
                     </Button>
                   </Space>
                 </Card>

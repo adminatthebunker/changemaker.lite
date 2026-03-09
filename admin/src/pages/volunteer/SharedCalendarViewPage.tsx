@@ -25,7 +25,7 @@ import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth.store';
 import FeatureGate from '@/components/FeatureGate';
 import PersonalCalendarView from '@/components/calendar/PersonalCalendarView';
-import MobileDayView from '@/components/calendar/MobileDayView';
+import CalendarTimeGrid from '@/components/calendar/CalendarTimeGrid';
 import SharedViewMembersPanel from '@/components/calendar/SharedViewMembersPanel';
 import AvailabilityFinder from '@/components/calendar/AvailabilityFinder';
 import CalendarComments from '@/components/calendar/CalendarComments';
@@ -258,14 +258,13 @@ export default function SharedCalendarViewPage() {
                 label: 'Calendar',
                 children: (
                   <>
-                    <MobileDayView
+                    <CalendarTimeGrid
                       items={items}
-                      currentMonth={currentMonth}
-                      selectedDate={selectedDate}
+                      viewMode="day"
+                      currentDate={currentMonth}
                       onDateSelect={setSelectedDate}
-                      onMonthChange={setCurrentMonth}
-                      onAddItem={() => {}}
                       onItemClick={handleItemClick}
+                      onNavigate={(dir) => setCurrentMonth((d) => d.add(dir === 'next' ? 1 : -1, 'day'))}
                     />
                     {dateDetailPanel}
                   </>

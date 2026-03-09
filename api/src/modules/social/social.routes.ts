@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
+import { SOCIAL_ROLES } from '../../utils/roles';
 import { friendshipRouter } from './friendship.routes';
 import { blockRouter } from './block.routes';
 import { privacyRouter } from './privacy.routes';
@@ -35,7 +36,7 @@ router.use((req, _res, next) => {
 router.use(authenticate);
 
 // Admin sub-router (requires admin role)
-router.use('/admin', requireRole('SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'), socialAdminRouter);
+router.use('/admin', requireRole(...SOCIAL_ROLES), socialAdminRouter);
 
 // Sub-routers
 router.use('/friends', friendshipRouter);

@@ -13,16 +13,16 @@ import {
 } from './ticketed-events.schemas';
 import { prisma } from '../../config/database';
 import { UserRole } from '@prisma/client';
+import { EVENTS_ROLES } from '../../utils/roles';
 
 const router = Router();
-const ADMIN_ROLES: UserRole[] = ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'];
 
 /** Middleware: require admin role OR canCreateTicketedEvents permission */
 async function requireEventPermission(req: Request, _res: Response, next: NextFunction) {
   if (!req.user) return next(new Error('Auth required'));
 
   const userRoles = req.user.roles || [req.user.role];
-  if (userRoles.some(r => ADMIN_ROLES.includes(r as UserRole))) {
+  if (userRoles.some(r => EVENTS_ROLES.includes(r as UserRole))) {
     return next();
   }
 
@@ -51,7 +51,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
     const search = req.query.search as string | undefined;
 
     const userRoles = req.user!.roles || [req.user!.role];
-    const isAdmin = userRoles.some(r => ADMIN_ROLES.includes(r as UserRole));
+    const isAdmin = userRoles.some(r => EVENTS_ROLES.includes(r as UserRole));
 
     const result = await ticketedEventsService.list({
       page,
@@ -110,7 +110,7 @@ router.post('/:id/publish', async (req: Request, res: Response, next: NextFuncti
 });
 
 // POST /:id/approve (admin only)
-router.post('/:id/approve', requireRole(...ADMIN_ROLES), async (req: Request, res: Response, next: NextFunction) => {
+router.post('/:id/approve', requireRole(...EVENTS_ROLES), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const event = await ticketedEventsService.approve(req.params.id as string);
     res.json(event);
@@ -118,7 +118,7 @@ router.post('/:id/approve', requireRole(...ADMIN_ROLES), async (req: Request, re
 });
 
 // POST /:id/reject (admin only)
-router.post('/:id/reject', requireRole(...ADMIN_ROLES), async (req: Request, res: Response, next: NextFunction) => {
+router.post('/:id/reject', requireRole(...EVENTS_ROLES), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const event = await ticketedEventsService.reject(req.params.id as string);
     res.json(event);
@@ -134,7 +134,7 @@ router.post('/:id/cancel', async (req: Request, res: Response, next: NextFunctio
 });
 
 // POST /:id/complete (admin only)
-router.post('/:id/complete', requireRole(...ADMIN_ROLES), async (req: Request, res: Response, next: NextFunction) => {
+router.post('/:id/complete', requireRole(...EVENTS_ROLES), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const event = await ticketedEventsService.complete(req.params.id as string);
     res.json(event);

@@ -23,6 +23,8 @@ import {
   DeleteOutlined,
   EditOutlined,
   SettingOutlined,
+  LeftOutlined,
+  RightOutlined,
 } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
 import { useNavigate } from 'react-router-dom';
@@ -30,10 +32,12 @@ import { api } from '@/lib/api';
 import FeatureGate from '@/components/FeatureGate';
 import CalendarLayerPanel from '@/components/calendar/CalendarLayerPanel';
 import PersonalCalendarView from '@/components/calendar/PersonalCalendarView';
-import MobileDayView from '@/components/calendar/MobileDayView';
+import CalendarTimeGrid from '@/components/calendar/CalendarTimeGrid';
 import CalendarItemModal, { type CalendarItemFormData } from '@/components/calendar/CalendarItemModal';
+import CalendarItemDetail from '@/components/calendar/CalendarItemDetail';
 import CalendarFeedsPanel from '@/components/calendar/CalendarFeedsPanel';
 import CalendarExportPanel from '@/components/calendar/CalendarExportPanel';
+import { getDateRangeForView, type CalendarViewMode } from '@/components/calendar/calendarUtils';
 import type {
   CalendarLayer,
   PersonalCalendarItem,
@@ -55,12 +59,14 @@ export default function MyCalendarPage() {
   const [loading, setLoading] = useState(true);
 
   // View state
-  const [currentMonth, setCurrentMonth] = useState<Dayjs>(dayjs());
+  const [viewMode, setViewMode] = useState<CalendarViewMode>(isMobile ? 'day' : 'month');
+  const [currentDate, setCurrentDate] = useState<Dayjs>(dayjs());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
-  // Modal state
+  // Modal / detail state
   const [itemModalOpen, setItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<PersonalCalendarItem | null>(null);
+  const [selectedItem, setSelectedItem] = useState<PersonalCalendarItem | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Derived: enabled layer IDs for filtering
@@ -69,7 +75,7 @@ export default function MyCalendarPage() {
   // Filtered items based on enabled layers
   const filteredItems = items.filter((item) => enabledLayerIds.has(item.layerId));
 
-  // Items for the selected date
+  // Items for the selected date (used in month view detail panel)
   const selectedDateItems = selectedDate
     ? filteredItems.filter((item) => item.date === selectedDate)
     : [];
@@ -86,13 +92,11 @@ export default function MyCalendarPage() {
 
   // Fetch items for the current visible range
   const fetchItems = useCallback(async () => {
-    const startDate = currentMonth.startOf('month').subtract(7, 'day').format('YYYY-MM-DD');
-    const endDate = currentMonth.endOf('month').add(7, 'day').format('YYYY-MM-DD');
+    const { startDate, endDate } = getDateRangeForView(viewMode, currentDate);
     try {
       const { data } = await api.get<PersonalCalendarResponse>('/calendar/my', {
         params: { startDate, endDate },
       });
-      // Flatten the dates map into a flat item array
       const allItems: PersonalCalendarItem[] = [];
       for (const dateGroup of Object.values(data.dates)) {
         allItems.push(...dateGroup.items);
@@ -101,7 +105,7 @@ export default function MyCalendarPage() {
     } catch {
       // Empty calendar
     }
-  }, [currentMonth]);
+  }, [viewMode, currentDate]);
 
   // Initial load
   useEffect(() => {
@@ -127,7 +131,6 @@ export default function MyCalendarPage() {
   const handleUpdateLayer = async (id: string, updates: Partial<CalendarLayer>) => {
     try {
       await api.patch(`/calendar/layers/${id}`, updates);
-      // Optimistic update for toggle
       setLayers((prev) =>
         prev.map((l) => (l.id === id ? { ...l, ...updates } : l)),
       );
@@ -220,9 +223,14 @@ export default function MyCalendarPage() {
     setItemModalOpen(true);
   };
 
-  // Open modal for editing an existing item
+  // Show item detail (click on any item)
+  const handleItemClick = (item: PersonalCalendarItem) => {
+    setSelectedItem(item);
+  };
+
+  // Open edit modal for a personal item (from detail drawer)
   const handleEditItem = (item: PersonalCalendarItem) => {
-    if (item.type !== 'personal') return; // Only personal items are editable
+    if (item.type !== 'personal') return;
     setEditingItem(item);
     setItemModalOpen(true);
   };
@@ -230,11 +238,54 @@ export default function MyCalendarPage() {
   // Date click handler
   const handleDateSelect = (date: string) => {
     setSelectedDate(date);
+    // In month view, clicking a date also shows the detail panel
+    // In grid views, clicking a date opens the add-item modal
+    if (viewMode !== 'month') {
+      handleAddItem(date);
+    }
   };
 
-  // Month change handler
-  const handleMonthChange = (month: Dayjs) => {
-    setCurrentMonth(month);
+  // Navigation
+  const handleNavigate = (direction: 'prev' | 'next') => {
+    const delta = direction === 'next' ? 1 : -1;
+    switch (viewMode) {
+      case 'day':
+        setCurrentDate((d) => d.add(delta, 'day'));
+        break;
+      case '3day':
+        setCurrentDate((d) => d.add(delta * 3, 'day'));
+        break;
+      case 'week':
+        setCurrentDate((d) => d.add(delta * 7, 'day'));
+        break;
+      case 'month':
+        setCurrentDate((d) => d.add(delta, 'month'));
+        break;
+    }
+  };
+
+  const handleToday = () => {
+    setCurrentDate(dayjs());
+    setSelectedDate(dayjs().format('YYYY-MM-DD'));
+  };
+
+  // Navigation label
+  const getNavLabel = (): string => {
+    switch (viewMode) {
+      case 'day':
+        return currentDate.format('ddd, MMM D');
+      case '3day':
+        return `${currentDate.format('MMM D')} - ${currentDate.add(2, 'day').format('MMM D')}`;
+      case 'week': {
+        const start = currentDate.startOf('week');
+        const end = currentDate.endOf('week');
+        return start.month() === end.month()
+          ? `${start.format('MMM D')} - ${end.format('D')}`
+          : `${start.format('MMM D')} - ${end.format('MMM D')}`;
+      }
+      case 'month':
+        return currentDate.format('MMMM YYYY');
+    }
   };
 
   if (loading) {
@@ -245,8 +296,8 @@ export default function MyCalendarPage() {
     );
   }
 
-  // Date detail panel (right side on desktop, or inline on mobile)
-  const dateDetailPanel = selectedDate && (
+  // Date detail panel (right side on desktop, used only in month view)
+  const dateDetailPanel = viewMode === 'month' && selectedDate && (
     <div
       style={{
         width: isMobile ? '100%' : 280,
@@ -277,8 +328,8 @@ export default function MyCalendarPage() {
           dataSource={selectedDateItems}
           renderItem={(item) => (
             <List.Item
-              style={{ padding: '8px 0', cursor: item.type === 'personal' ? 'pointer' : 'default' }}
-              onClick={() => handleEditItem(item)}
+              style={{ padding: '8px 0', cursor: 'pointer' }}
+              onClick={() => handleItemClick(item)}
               actions={
                 item.type === 'personal'
                   ? [
@@ -361,13 +412,13 @@ export default function MyCalendarPage() {
   return (
     <FeatureGate feature="enableSocialCalendar">
       <div style={{ padding: '12px 0' }}>
-        {/* Header */}
+        {/* Header row 1: Tab selector + settings/add */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            marginBottom: 16,
+            marginBottom: 8,
           }}
         >
           <Space>
@@ -395,53 +446,154 @@ export default function MyCalendarPage() {
           </Space>
         </div>
 
-        {isMobile ? (
-          /* Mobile layout: MobileDayView with layer toggles at top */
-          <div>
-            <CalendarLayerPanel
-              layers={layers}
-              compact
-              onToggle={(id, enabled) => handleUpdateLayer(id, { isEnabled: enabled })}
-              onCreate={handleCreateLayer}
-              onUpdate={handleUpdateLayer}
-              onDelete={handleDeleteLayer}
+        {/* Header row 2: Navigation + view mode */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: 12,
+            flexWrap: 'wrap',
+            gap: 8,
+          }}
+        >
+          <Space>
+            <Button
+              icon={<LeftOutlined />}
+              size="small"
+              onClick={() => handleNavigate('prev')}
             />
-            <MobileDayView
-              items={filteredItems}
-              currentMonth={currentMonth}
-              selectedDate={selectedDate}
-              onDateSelect={handleDateSelect}
-              onMonthChange={handleMonthChange}
-              onItemClick={handleEditItem}
-              onAddItem={handleAddItem}
+            <Button size="small" onClick={handleToday}>
+              Today
+            </Button>
+            <Button
+              icon={<RightOutlined />}
+              size="small"
+              onClick={() => handleNavigate('next')}
             />
-            {dateDetailPanel}
-          </div>
-        ) : (
-          /* Desktop layout: layer panel | calendar | date detail */
-          <div style={{ display: 'flex', gap: 0 }}>
-            <div style={{ width: 240, flexShrink: 0, paddingRight: 16 }}>
+            <Text strong style={{ fontSize: 15, marginLeft: 4 }}>
+              {getNavLabel()}
+            </Text>
+          </Space>
+          <Segmented
+            size="small"
+            options={[
+              { label: 'Day', value: 'day' },
+              { label: isMobile ? '3D' : '3 Day', value: '3day' },
+              { label: 'Week', value: 'week' },
+              { label: 'Month', value: 'month' },
+            ]}
+            value={viewMode}
+            onChange={(val) => setViewMode(val as CalendarViewMode)}
+          />
+        </div>
+
+        {viewMode === 'month' ? (
+          /* Month view: layer panel + calendar + date detail */
+          isMobile ? (
+            <div>
               <CalendarLayerPanel
                 layers={layers}
+                compact
                 onToggle={(id, enabled) => handleUpdateLayer(id, { isEnabled: enabled })}
                 onCreate={handleCreateLayer}
                 onUpdate={handleUpdateLayer}
                 onDelete={handleDeleteLayer}
               />
-            </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
               <PersonalCalendarView
                 items={filteredItems}
-                currentMonth={currentMonth}
+                currentMonth={currentDate}
                 selectedDate={selectedDate}
+                onDateSelect={(date) => setSelectedDate(date)}
+                onItemClick={handleItemClick}
+                onMonthChange={setCurrentDate}
+              />
+              {dateDetailPanel}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', gap: 0 }}>
+              <div style={{ width: 240, flexShrink: 0, paddingRight: 16 }}>
+                <CalendarLayerPanel
+                  layers={layers}
+                  onToggle={(id, enabled) => handleUpdateLayer(id, { isEnabled: enabled })}
+                  onCreate={handleCreateLayer}
+                  onUpdate={handleUpdateLayer}
+                  onDelete={handleDeleteLayer}
+                />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <PersonalCalendarView
+                  items={filteredItems}
+                  currentMonth={currentDate}
+                  selectedDate={selectedDate}
+                  onDateSelect={(date) => setSelectedDate(date)}
+                  onItemClick={handleItemClick}
+                  onMonthChange={setCurrentDate}
+                />
+              </div>
+              {dateDetailPanel}
+            </div>
+          )
+        ) : (
+          /* Day / 3-Day / Week views: layer panel + time grid */
+          isMobile ? (
+            <div>
+              <CalendarLayerPanel
+                layers={layers}
+                compact
+                onToggle={(id, enabled) => handleUpdateLayer(id, { isEnabled: enabled })}
+                onCreate={handleCreateLayer}
+                onUpdate={handleUpdateLayer}
+                onDelete={handleDeleteLayer}
+              />
+              <CalendarTimeGrid
+                items={filteredItems}
+                viewMode={viewMode}
+                currentDate={currentDate}
                 onDateSelect={handleDateSelect}
-                onMonthChange={handleMonthChange}
-                onItemClick={handleEditItem}
+                onItemClick={handleItemClick}
+                onNavigate={handleNavigate}
               />
             </div>
-            {dateDetailPanel}
-          </div>
+          ) : (
+            <div style={{ display: 'flex', gap: 0 }}>
+              <div style={{ width: 240, flexShrink: 0, paddingRight: 16 }}>
+                <CalendarLayerPanel
+                  layers={layers}
+                  onToggle={(id, enabled) => handleUpdateLayer(id, { isEnabled: enabled })}
+                  onCreate={handleCreateLayer}
+                  onUpdate={handleUpdateLayer}
+                  onDelete={handleDeleteLayer}
+                />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <CalendarTimeGrid
+                  items={filteredItems}
+                  viewMode={viewMode}
+                  currentDate={currentDate}
+                  onDateSelect={handleDateSelect}
+                  onItemClick={handleItemClick}
+                  onNavigate={handleNavigate}
+                />
+              </div>
+            </div>
+          )
         )}
+
+        {/* Item detail drawer */}
+        <CalendarItemDetail
+          item={selectedItem}
+          open={!!selectedItem}
+          onClose={() => setSelectedItem(null)}
+          onEdit={(item) => {
+            setSelectedItem(null);
+            handleEditItem(item);
+          }}
+          onDelete={(item) => {
+            setSelectedItem(null);
+            confirmDeleteItem(item);
+          }}
+        />
 
         {/* Settings drawer */}
         <Drawer

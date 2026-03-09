@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Prisma, PollVoteValue } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { AppError } from '../../middleware/error-handler';
@@ -22,6 +23,7 @@ const pollInclude = {
   _count: { select: { options: true, votes: true, comments: true } },
 } as const;
 
+// Admin detail include — returns all vote fields (for admin endpoints)
 const pollDetailInclude = {
   options: {
     orderBy: { sortOrder: 'asc' as const },
@@ -31,6 +33,31 @@ const pollDetailInclude = {
   },
   comments: { orderBy: { createdAt: 'asc' as const } },
   createdBy: { select: { id: true, name: true, email: true } },
+  _count: { select: { options: true, votes: true, comments: true } },
+} as const;
+
+// Public detail include — strips voterEmail and voterToken from votes
+const pollDetailPublicInclude = {
+  options: {
+    orderBy: { sortOrder: 'asc' as const },
+    include: {
+      votes: {
+        orderBy: { createdAt: 'asc' as const },
+        select: {
+          id: true,
+          pollId: true,
+          optionId: true,
+          voterName: true,
+          userId: true,
+          value: true,
+          createdAt: true,
+          // voterEmail and voterToken intentionally excluded
+        },
+      },
+    },
+  },
+  comments: { orderBy: { createdAt: 'asc' as const } },
+  createdBy: { select: { id: true, name: true } }, // exclude email from public
   _count: { select: { options: true, votes: true, comments: true } },
 } as const;
 
@@ -56,7 +83,7 @@ function aggregateVotes(options: Array<{ id: string; votes: Array<{ value: PollV
 
 function groupVotesByVoter(votes: Array<{
   voterName: string;
-  voterToken: string | null;
+  voterToken?: string | null;
   userId: string | null;
   optionId: string;
   value: PollVoteValue;
@@ -139,6 +166,68 @@ export const meetingPlannerService = {
     return { ...poll, options: optionsWithCounts, voters };
   },
 
+  async findBySlugPublic(slug: string, userId?: string) {
+    const poll = await prisma.schedulingPoll.findUnique({
+      where: { slug },
+      include: pollDetailPublicInclude,
+    });
+    if (!poll) throw new AppError(404, 'Poll not found');
+
+    // If private and not authenticated, return limited data
+    if (poll.isPrivate && !userId) {
+      return {
+        id: poll.id,
+        slug: poll.slug,
+        title: poll.title,
+        description: poll.description,
+        location: poll.location,
+        status: poll.status,
+        timezone: poll.timezone,
+        allowAnonymous: poll.allowAnonymous,
+        isPrivate: poll.isPrivate,
+        notifyOnVote: poll.notifyOnVote,
+        createdBy: poll.createdBy,
+        createdByUserId: poll.createdByUserId,
+        createdAt: poll.createdAt,
+        updatedAt: poll.updatedAt,
+        votingDeadline: poll.votingDeadline,
+        finalizedOptionId: null,
+        finalizedOption: null,
+        convertedShiftId: null,
+        convertedGancioEventId: null,
+        requiresAuth: true,
+        options: [],
+        voters: [],
+        comments: [],
+        _count: { options: 0, votes: 0, comments: 0 },
+      };
+    }
+
+    const optionsWithCounts = aggregateVotes(poll.options);
+    const allVotes = poll.options.flatMap((opt) =>
+      opt.votes.map((v) => ({ ...v, optionId: opt.id }))
+    );
+    const voters = groupVotesByVoter(allVotes);
+
+    return { ...poll, options: optionsWithCounts, voters, requiresAuth: false };
+  },
+
+  async findAllPublic(filters: ListPollsInput) {
+    const result = await this.findAll({ ...filters, status: 'OPEN' });
+    return {
+      ...result,
+      // Filter out private polls entirely from the public listing
+      polls: result.polls
+        .filter((poll) => !poll.isPrivate)
+        .map((poll) => ({
+          ...poll,
+          requiresAuth: false,
+          // Strip organizer email from public listing
+          createdBy: poll.createdBy ? { id: poll.createdBy.id, name: poll.createdBy.name } : null,
+        })),
+    };
+  },
+
   async create(data: CreatePollInput, userId: string) {
     const slug = generateSlug(data.title);
 
@@ -150,6 +239,7 @@ export const meetingPlannerService = {
         location: data.location,
         timezone: data.timezone,
         allowAnonymous: data.allowAnonymous,
+        isPrivate: data.isPrivate,
         notifyOnVote: data.notifyOnVote,
         votingDeadline: data.votingDeadline ? new Date(data.votingDeadline) : null,
         createdByUserId: userId,
@@ -178,6 +268,7 @@ export const meetingPlannerService = {
     if (data.location !== undefined) updateData.location = data.location;
     if (data.timezone !== undefined) updateData.timezone = data.timezone;
     if (data.allowAnonymous !== undefined) updateData.allowAnonymous = data.allowAnonymous;
+    if (data.isPrivate !== undefined) updateData.isPrivate = data.isPrivate;
     if (data.notifyOnVote !== undefined) updateData.notifyOnVote = data.notifyOnVote;
     if (data.votingDeadline !== undefined) {
       updateData.votingDeadline = data.votingDeadline ? new Date(data.votingDeadline) : null;
@@ -263,6 +354,9 @@ export const meetingPlannerService = {
     if (poll.votingDeadline && new Date() > poll.votingDeadline) {
       throw new AppError(400, 'The voting deadline has passed');
     }
+    if (poll.isPrivate && !userId) {
+      throw new AppError(401, 'This poll requires authentication to vote');
+    }
     if (!poll.allowAnonymous && !userId) {
       throw new AppError(401, 'This poll requires authentication to vote');
     }
@@ -332,6 +426,12 @@ export const meetingPlannerService = {
   async addComment(slug: string, data: SubmitCommentInput, userId?: string) {
     const poll = await prisma.schedulingPoll.findUnique({ where: { slug } });
     if (!poll) throw new AppError(404, 'Poll not found');
+    if (poll.isPrivate && !userId) {
+      throw new AppError(401, 'This poll requires authentication to comment');
+    }
+    if (!poll.allowAnonymous && !userId) {
+      throw new AppError(401, 'This poll requires authentication to comment');
+    }
 
     return prisma.schedulingPollComment.create({
       data: {
@@ -517,12 +617,7 @@ export const meetingPlannerService = {
 };
 
 function generateVoterToken(): string {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  let token = '';
-  for (let i = 0; i < 24; i++) {
-    token += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return token;
+  return crypto.randomBytes(18).toString('base64url').slice(0, 24);
 }
 
 function escapeHtml(str: string): string {

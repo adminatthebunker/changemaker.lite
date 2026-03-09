@@ -1,5 +1,4 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { UserRole } from '@prisma/client';
 import { responsesService } from './responses.service';
 import {
   submitResponseSchema,
@@ -12,8 +11,7 @@ import { authenticate } from '../../../middleware/auth.middleware';
 import { optionalAuth } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
 import { responseRateLimit } from '../../../middleware/rate-limit';
-
-const ADMIN_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.INFLUENCE_ADMIN, UserRole.MAP_ADMIN];
+import { INFLUENCE_ROLES } from '../../../utils/roles';
 
 // --- Campaign-scoped public routes (mount at /api/campaigns) ---
 const campaignPublicRouter = Router();
@@ -144,7 +142,7 @@ responsesPublicRouter.get(
 // --- Admin routes (mount at /api/responses) ---
 const responsesAdminRouter = Router();
 responsesAdminRouter.use(authenticate);
-responsesAdminRouter.use(requireRole(...ADMIN_ROLES));
+responsesAdminRouter.use(requireRole(...INFLUENCE_ROLES));
 
 // GET /api/responses
 responsesAdminRouter.get(

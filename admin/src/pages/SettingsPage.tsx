@@ -25,6 +25,7 @@ import {
   Modal,
   Checkbox,
   Timeline,
+  Select,
   message,
   Spin,
 } from 'antd';
@@ -53,11 +54,12 @@ import {
   ExclamationCircleOutlined,
   LoadingOutlined,
   ReloadOutlined,
+  ClockCircleOutlined,
 } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
 import { api } from '@/lib/api';
 import type { AppOutletContext } from '@/components/AppLayout';
-import type { SmtpTestResult, SmtpSendTestResult, UpgradeStatusResponse, UpgradeStatus, UpgradeProgress, UpgradeResult } from '@/types/api';
+import type { SmtpTestResult, SmtpSendTestResult, UpgradeStatusResponse, UpgradeStatus, UpgradeProgress, UpgradeResult, UpgradeHistoryResponse } from '@/types/api';
 
 const { Text, Paragraph } = Typography;
 
@@ -489,7 +491,10 @@ export default function SettingsPage() {
                 <Form.Item label="Gallery Ads" name="enableGalleryAds" valuePropName="checked" extra="Promotional cards inserted into the public video gallery" style={{ marginBottom: 12 }}>
                   <Switch />
                 </Form.Item>
-                <Form.Item label="Events (Gancio)" name="enableEvents" valuePropName="checked" extra="Event calendar integration (requires gancio container)" style={{ marginBottom: 0 }}>
+                <Form.Item label="Events (Gancio)" name="enableEvents" valuePropName="checked" extra="Event calendar integration (requires gancio container)" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Docs Collaboration" name="enableDocsCollaboration" valuePropName="checked" extra="Real-time collaborative editing in the documentation editor" style={{ marginBottom: 0 }}>
                   <Switch />
                 </Form.Item>
               </Card>
@@ -697,6 +702,7 @@ const UPGRADE_PHASES = [
 ];
 
 function SystemUpgradeTab() {
+  const { settings, updateSettings } = useSettingsStore();
   const [status, setStatus] = useState<UpgradeStatus | null>(null);
   const [progress, setProgress] = useState<UpgradeProgress | null>(null);
   const [result, setResult] = useState<UpgradeResult | null>(null);
@@ -707,6 +713,7 @@ function SystemUpgradeTab() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [skipBackup, setSkipBackup] = useState(false);
   const [pullServices, setPullServices] = useState(false);
+  const [history, setHistory] = useState<UpgradeResult[]>([]);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const checkStartRef = useRef<string | null>(null);
 
@@ -725,6 +732,15 @@ function SystemUpgradeTab() {
     }
   }, []);
 
+  const fetchHistory = useCallback(async () => {
+    try {
+      const { data } = await api.get<UpgradeHistoryResponse>('/upgrade/history');
+      setHistory(data.history || []);
+    } catch {
+      // Ignore — history is non-critical
+    }
+  }, []);
+
   // Initial fetch on mount
   useEffect(() => {
     fetchStatus().then((data) => {
@@ -734,6 +750,7 @@ function SystemUpgradeTab() {
         startUpgradePoll();
       }
     });
+    fetchHistory();
     return () => stopPoll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -758,12 +775,10 @@ function SystemUpgradeTab() {
         message.success('Update check complete');
       }
     }, 2000);
-    // Auto-stop after 30s
+    // Auto-stop after 30s (idempotent — harmless if check already completed)
     setTimeout(() => {
-      if (checking) {
-        setChecking(false);
-        stopPoll();
-      }
+      setChecking(false);
+      stopPoll();
     }, 30000);
   };
 
@@ -777,6 +792,7 @@ function SystemUpgradeTab() {
       if (data.result && !data.running) {
         setUpgrading(false);
         stopPoll();
+        fetchHistory(); // Refresh history after upgrade
         if (data.result.success) {
           message.success('Upgrade completed successfully');
         } else {
@@ -819,6 +835,14 @@ function SystemUpgradeTab() {
     }
   };
 
+  const handleAutoUpgradeToggle = async (field: string, value: unknown) => {
+    try {
+      await updateSettings({ [field]: value });
+    } catch {
+      message.error('Failed to save auto-upgrade settings');
+    }
+  };
+
   const formatDate = (dateStr: string) => {
     try {
       return new Date(dateStr).toLocaleString();
@@ -845,6 +869,7 @@ function SystemUpgradeTab() {
   };
 
   const isUpgrading = upgrading || running;
+  const autoUpgradeEnabled = settings?.enableAutoUpgrade ?? false;
 
   return (
     <div style={{ maxWidth: 800 }}>
@@ -1047,6 +1072,135 @@ function SystemUpgradeTab() {
               style={{ marginTop: 12 }}
             />
           )}
+        </Card>
+      )}
+
+      {/* Auto-Upgrade Configuration */}
+      <Card
+        size="small"
+        title={<Space><ClockCircleOutlined /> Auto-Upgrade</Space>}
+        style={{ marginBottom: 16 }}
+      >
+        <Space direction="vertical" style={{ width: '100%' }} size={12}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <Switch
+              checked={autoUpgradeEnabled}
+              onChange={(v) => handleAutoUpgradeToggle('enableAutoUpgrade', v)}
+            />
+            <Text>Enable automatic upgrades</Text>
+          </div>
+          {autoUpgradeEnabled && (
+            <>
+              <div>
+                <Text type="secondary" style={{ display: 'block', marginBottom: 4 }}>Schedule</Text>
+                <Select
+                  value={settings?.autoUpgradeSchedule || 'daily-3am'}
+                  onChange={(v) => handleAutoUpgradeToggle('autoUpgradeSchedule', v)}
+                  style={{ width: 220 }}
+                  options={[
+                    { label: 'Daily at 3:00 AM', value: 'daily-3am' },
+                    { label: 'Daily at 4:00 AM', value: 'daily-4am' },
+                    { label: 'Daily at 5:00 AM', value: 'daily-5am' },
+                    { label: 'Weekly (Sunday 3 AM)', value: 'weekly-sun-3am' },
+                    { label: 'Weekly (Monday 3 AM)', value: 'weekly-mon-3am' },
+                    { label: 'Every 12 hours', value: '12h' },
+                    { label: 'Every 24 hours', value: '24h' },
+                  ]}
+                />
+              </div>
+              <Checkbox
+                checked={settings?.autoUpgradePullServices ?? false}
+                onChange={(e) => handleAutoUpgradeToggle('autoUpgradePullServices', e.target.checked)}
+              >
+                Also pull third-party Docker images (PostgreSQL, Redis, etc.)
+              </Checkbox>
+              <Checkbox
+                checked={settings?.notifyAdminAutoUpgrade ?? true}
+                onChange={(e) => handleAutoUpgradeToggle('notifyAdminAutoUpgrade', e.target.checked)}
+              >
+                Email admins on auto-upgrade completion or failure
+              </Checkbox>
+            </>
+          )}
+        </Space>
+      </Card>
+
+      {/* Recent Commits Feed */}
+      {status?.changelog && status.changelog.length > 0 && status.commitsBehind === 0 && (
+        <Card
+          size="small"
+          title={<Space><BranchesOutlined /> Recent Commits</Space>}
+          style={{ marginBottom: 16 }}
+        >
+          <div style={{ maxHeight: 300, overflowY: 'auto' }}>
+            <Timeline
+              items={status.changelog.map((entry) => ({
+                color: 'gray',
+                children: (
+                  <div>
+                    <Space size={4}>
+                      <Text code style={{ fontSize: 12 }}>{entry.hash}</Text>
+                      <Text type="secondary" style={{ fontSize: 12 }}>{entry.author}</Text>
+                      {entry.date && (
+                        <Text type="secondary" style={{ fontSize: 12 }}>{formatRelativeTime(entry.date)}</Text>
+                      )}
+                    </Space>
+                    <div><Text style={{ fontSize: 13 }}>{entry.message}</Text></div>
+                  </div>
+                ),
+              }))}
+            />
+          </div>
+        </Card>
+      )}
+
+      {/* Upgrade History */}
+      {history.length > 0 && (
+        <Card
+          size="small"
+          title={<Space><HistoryOutlined /> Upgrade History</Space>}
+          style={{ marginBottom: 16 }}
+        >
+          <div style={{ maxHeight: 300, overflowY: 'auto' }}>
+            <Timeline
+              items={history.map((entry, i) => ({
+                color: entry.success ? 'green' : 'red',
+                children: (
+                  <div key={i}>
+                    <Space size={4} wrap>
+                      <Tag color={entry.success ? 'success' : 'error'} style={{ fontSize: 11 }}>
+                        {entry.success ? 'Success' : 'Failed'}
+                      </Tag>
+                      <Text code style={{ fontSize: 12 }}>{entry.previousCommit}</Text>
+                      <Text type="secondary" style={{ fontSize: 12 }}>→</Text>
+                      <Text code style={{ fontSize: 12 }}>{entry.newCommit}</Text>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        {formatRelativeTime(entry.completedAt)}
+                      </Text>
+                      {entry.triggeredBy && (
+                        <Tag style={{ fontSize: 11 }}>
+                          {entry.triggeredBy === 'auto-upgrade' ? 'auto' : entry.triggeredBy}
+                        </Tag>
+                      )}
+                    </Space>
+                    <div>
+                      <Text style={{ fontSize: 13 }}>{entry.message}</Text>
+                      {entry.commitCount > 0 && (
+                        <Text type="secondary" style={{ fontSize: 12 }}> ({entry.commitCount} commit{entry.commitCount !== 1 ? 's' : ''}, {formatDuration(entry.durationSeconds)})</Text>
+                      )}
+                    </div>
+                    {entry.warnings.length > 0 && (
+                      <div style={{ marginTop: 4 }}>
+                        {entry.warnings.map((w, wi) => (
+                          <Text key={wi} type="warning" style={{ fontSize: 12, display: 'block' }}>{w}</Text>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ),
+              }))}
+            />
+          </div>
         </Card>
       )}
 
