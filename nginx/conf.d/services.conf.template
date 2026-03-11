@@ -194,6 +194,7 @@ server {
         set $upstream_vaultwarden http://vaultwarden-changemaker:80;
         proxy_pass $upstream_vaultwarden;
         proxy_hide_header X-Frame-Options;
+        proxy_hide_header Content-Security-Policy;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
