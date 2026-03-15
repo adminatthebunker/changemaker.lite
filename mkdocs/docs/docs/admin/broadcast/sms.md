@@ -8,6 +8,9 @@ icon: material/message-text
 
 Text message outreach via a Termux Android bridge. Uses a real Android phone to send and receive SMS — no third-party SMS gateway or Twilio account needed.
 
+
+![SMS Dashboard](../../../assets/images/screenshots/admin/sms.png){ loading=lazy }
+
 Enable with `ENABLE_SMS=true` or via the setup wizard.
 
 ---

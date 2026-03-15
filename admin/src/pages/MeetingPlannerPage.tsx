@@ -21,6 +21,7 @@ import {
   Grid,
   Divider,
   Modal,
+  InputNumber,
 } from 'antd';
 import {
   PlusOutlined,
@@ -95,6 +96,10 @@ export default function MeetingPlannerPage() {
   const [convertForm] = Form.useForm();
   const [converting, setConverting] = useState(false);
 
+  // Prep checklist (participant needs aggregate)
+  const [needsSummary, setNeedsSummary] = useState<any>(null);
+  const [needsLoading, setNeedsLoading] = useState(false);
+
   // Edit drawer
   const [editOpen, setEditOpen] = useState(false);
   const [editForm] = Form.useForm();
@@ -128,10 +133,34 @@ export default function MeetingPlannerPage() {
       const { data } = await api.get<PollDetailResponse>(`/meeting-planner/${id}`);
       setSelectedPoll(data);
       setDetailOpen(true);
+      fetchNeedsSummary(data);
     } catch {
       message.error('Failed to load poll details');
     } finally {
       setDetailLoading(false);
+    }
+  };
+
+  const fetchNeedsSummary = async (pollDetail: PollDetailResponse) => {
+    if (pollDetail.status !== 'FINALIZED') { setNeedsSummary(null); return; }
+    setNeedsLoading(true);
+    try {
+      // Collect userIds and contactIds from YES voters on finalized option
+      const yesVotes = pollDetail.votes?.filter(
+        (v) => v.optionId === pollDetail.finalizedOptionId && v.value === 'YES'
+      ) || [];
+      const userIds = yesVotes.map((v) => v.userId).filter(Boolean);
+      const contactIds = yesVotes.map((v) => v.contactId).filter(Boolean);
+      if (userIds.length === 0 && contactIds.length === 0) { setNeedsSummary(null); setNeedsLoading(false); return; }
+      const params: string[] = [];
+      if (userIds.length) params.push(`userIds=${userIds.join(',')}`);
+      if (contactIds.length) params.push(`contactIds=${contactIds.join(',')}`);
+      const { data } = await api.get(`/people/needs/aggregate?${params.join('&')}`);
+      setNeedsSummary(data.summary);
+    } catch {
+      setNeedsSummary(null);
+    } finally {
+      setNeedsLoading(false);
     }
   };
 
@@ -152,6 +181,13 @@ export default function MeetingPlannerPage() {
         isPrivate: values.isPrivate ?? false,
         notifyOnVote: values.notifyOnVote ?? true,
         votingDeadline: values.votingDeadline?.toISOString(),
+        autoFinalize: values.autoFinalize ?? false,
+        autoFinalizeThreshold: values.autoFinalizeThreshold ?? null,
+        autoConvertToCalendar: values.autoConvertToCalendar ?? false,
+        autoConvertToGancio: values.autoConvertToGancio ?? false,
+        autoConvertToShift: values.autoConvertToShift ?? false,
+        tieBreaker: values.tieBreaker ?? 'earliest',
+        autoEnrollVoters: values.autoEnrollVoters ?? true,
         options,
       });
       message.success('Poll created');
@@ -612,6 +648,12 @@ export default function MeetingPlannerPage() {
             allowAnonymous: true,
             isPrivate: false,
             notifyOnVote: true,
+            autoFinalize: false,
+            autoConvertToCalendar: false,
+            autoConvertToGancio: false,
+            autoConvertToShift: false,
+            tieBreaker: 'earliest',
+            autoEnrollVoters: true,
             options: [
               { date: null, startTime: null, endTime: null },
             ],
@@ -692,6 +734,73 @@ export default function MeetingPlannerPage() {
           <Form.Item name="votingDeadline" label="Voting Deadline (optional)">
             <DatePicker showTime format="YYYY-MM-DD HH:mm" style={{ width: '100%' }} />
           </Form.Item>
+
+          <Divider>Auto-Finalize</Divider>
+
+          <Form.Item name="autoFinalize" label="Automatically finalize this poll" valuePropName="checked">
+            <Switch />
+          </Form.Item>
+
+          <Form.Item noStyle shouldUpdate={(prev, cur) => prev.autoFinalize !== cur.autoFinalize}>
+            {({ getFieldValue }) =>
+              getFieldValue('autoFinalize') && (
+                <>
+                  <Form.Item
+                    name="autoFinalizeThreshold"
+                    label="Vote threshold (optional)"
+                    tooltip="Finalize when this many people vote YES on any option"
+                  >
+                    <InputNumber min={1} max={100} placeholder="e.g., 5" style={{ width: '100%' }} />
+                  </Form.Item>
+                  <Form.Item name="tieBreaker" label="Tie-breaker strategy">
+                    <Select
+                      options={[
+                        { value: 'earliest', label: 'Pick earliest date' },
+                        { value: 'organizer_choice', label: 'Let me choose manually' },
+                      ]}
+                    />
+                  </Form.Item>
+
+                  <Divider orientation="left" plain style={{ fontSize: 12 }}>
+                    Auto-Convert On Finalize
+                  </Divider>
+
+                  <Row gutter={16}>
+                    <Col span={8}>
+                      <Form.Item name="autoConvertToCalendar" label="Calendar" valuePropName="checked">
+                        <Switch size="small" />
+                      </Form.Item>
+                    </Col>
+                    <Col span={8}>
+                      <Form.Item name="autoConvertToGancio" label="Public Event" valuePropName="checked">
+                        <Switch size="small" />
+                      </Form.Item>
+                    </Col>
+                    <Col span={8}>
+                      <Form.Item name="autoConvertToShift" label="Shift" valuePropName="checked">
+                        <Switch size="small" />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+
+                  <Form.Item noStyle shouldUpdate={(prev, cur) => prev.autoConvertToShift !== cur.autoConvertToShift}>
+                    {({ getFieldValue: gfv }) =>
+                      gfv('autoConvertToShift') && (
+                        <Form.Item
+                          name="autoEnrollVoters"
+                          label="Auto-enroll YES voters into shift"
+                          valuePropName="checked"
+                          tooltip="When enabled, voters who said YES are automatically signed up. When disabled, they receive a confirmation email instead."
+                        >
+                          <Switch size="small" />
+                        </Form.Item>
+                      )
+                    }
+                  </Form.Item>
+                </>
+              )
+            }
+          </Form.Item>
         </Form>
       </Drawer>
 
@@ -742,6 +851,29 @@ export default function MeetingPlannerPage() {
               <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
                 Location: {selectedPoll.location}
               </Text>
+            )}
+            {selectedPoll.autoFinalize && (
+              <Card size="small" style={{ marginBottom: 16, background: '#f6ffed', borderColor: '#b7eb8f' }}>
+                <Space wrap>
+                  <Tag color="green">Auto-Finalize</Tag>
+                  {selectedPoll.autoFinalizeThreshold && (
+                    <Text type="secondary">Threshold: {selectedPoll.autoFinalizeThreshold} YES votes</Text>
+                  )}
+                  {selectedPoll.votingDeadline && (
+                    <Text type="secondary">Deadline: {dayjs(selectedPoll.votingDeadline).format('YYYY-MM-DD HH:mm')}</Text>
+                  )}
+                  <Text type="secondary">Tie: {selectedPoll.tieBreaker === 'earliest' ? 'earliest date' : 'manual'}</Text>
+                  {selectedPoll.autoConvertToCalendar && <Tag>Calendar</Tag>}
+                  {selectedPoll.autoConvertToGancio && <Tag>Gancio</Tag>}
+                  {selectedPoll.autoConvertToShift && <Tag>Shift</Tag>}
+                  {selectedPoll.autoConvertToShift && selectedPoll.autoEnrollVoters && <Tag color="cyan">Auto-Enroll</Tag>}
+                </Space>
+              </Card>
+            )}
+            {selectedPoll.convertedCalendarItemId && (
+              <Tag color="purple" icon={<CheckCircleOutlined />} style={{ marginBottom: 8 }}>
+                Converted to Calendar Item
+              </Tag>
             )}
 
             {/* Voting Matrix */}
@@ -801,6 +933,69 @@ export default function MeetingPlannerPage() {
                 )}
               </Space>
             </Card>
+
+            {/* Prep Checklist — participant needs summary for finalized polls */}
+            {selectedPoll.status === 'FINALIZED' && (
+              <Card
+                size="small"
+                title="Prep Checklist"
+                loading={needsLoading}
+                style={{ marginBottom: 16 }}
+              >
+                {!needsSummary || needsSummary.total === 0 ? (
+                  <Text type="secondary" style={{ fontSize: 13 }}>
+                    No participant needs reported yet.
+                  </Text>
+                ) : (
+                  <div style={{ fontSize: 13 }}>
+                    <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>
+                      {needsSummary.total} participant(s) reported needs
+                    </Text>
+                    {(needsSummary.accessibility.wheelchair > 0 || needsSummary.accessibility.groundFloor > 0 ||
+                      needsSummary.accessibility.hearingLoop > 0 || needsSummary.accessibility.signLanguage > 0 ||
+                      needsSummary.accessibility.other > 0) && (
+                      <div style={{ marginBottom: 8 }}>
+                        <Text strong>Accessibility:</Text>
+                        <div style={{ paddingLeft: 12 }}>
+                          {needsSummary.accessibility.wheelchair > 0 && <div>Wheelchair access: {needsSummary.accessibility.wheelchair}</div>}
+                          {needsSummary.accessibility.groundFloor > 0 && <div>Ground floor: {needsSummary.accessibility.groundFloor}</div>}
+                          {needsSummary.accessibility.hearingLoop > 0 && <div>Hearing loop: {needsSummary.accessibility.hearingLoop}</div>}
+                          {needsSummary.accessibility.signLanguage > 0 && <div>Sign language: {needsSummary.accessibility.signLanguage}</div>}
+                          {needsSummary.accessibility.other > 0 && <div>Other: {needsSummary.accessibility.other}</div>}
+                        </div>
+                      </div>
+                    )}
+                    {(needsSummary.dietary.vegan > 0 || needsSummary.dietary.vegetarian > 0 ||
+                      needsSummary.dietary.glutenFree > 0 || needsSummary.dietary.halal > 0 ||
+                      needsSummary.dietary.kosher > 0 || needsSummary.dietary.nutAllergy > 0 ||
+                      needsSummary.dietary.other > 0) && (
+                      <div style={{ marginBottom: 8 }}>
+                        <Text strong>Dietary:</Text>
+                        <div style={{ paddingLeft: 12 }}>
+                          {needsSummary.dietary.vegan > 0 && <div>Vegan: {needsSummary.dietary.vegan}</div>}
+                          {needsSummary.dietary.vegetarian > 0 && <div>Vegetarian: {needsSummary.dietary.vegetarian}</div>}
+                          {needsSummary.dietary.glutenFree > 0 && <div>Gluten-free: {needsSummary.dietary.glutenFree}</div>}
+                          {needsSummary.dietary.halal > 0 && <div>Halal: {needsSummary.dietary.halal}</div>}
+                          {needsSummary.dietary.kosher > 0 && <div>Kosher: {needsSummary.dietary.kosher}</div>}
+                          {needsSummary.dietary.nutAllergy > 0 && <div>Nut allergy: {needsSummary.dietary.nutAllergy}</div>}
+                          {needsSummary.dietary.other > 0 && <div>Other: {needsSummary.dietary.other}</div>}
+                        </div>
+                      </div>
+                    )}
+                    {needsSummary.childcare > 0 && <div><Text strong>Childcare:</Text> {needsSummary.childcare}</div>}
+                    {needsSummary.transportation > 0 && <div><Text strong>Transportation:</Text> {needsSummary.transportation}</div>}
+                    {needsSummary.translation > 0 && (
+                      <div>
+                        <Text strong>Translation:</Text> {needsSummary.translation}
+                        {Object.keys(needsSummary.languages).length > 0 && (
+                          <span> ({Object.entries(needsSummary.languages).map(([lang, count]) => `${lang}: ${count}`).join(', ')})</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </Card>
+            )}
 
             {/* Comments */}
             {selectedPoll.comments && selectedPoll.comments.length > 0 && (

@@ -259,6 +259,8 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, use
     }
     if (settings?.enableMeetingPlanner) {
       schedulingChildren.push({ key: '/app/meeting-planner', icon: <ScheduleOutlined />, label: 'Meeting Planner' });
+      schedulingChildren.push({ key: '/app/meetings/agendas', icon: <FileTextOutlined />, label: 'Agendas' });
+      schedulingChildren.push({ key: '/app/meetings/action-items', icon: <OrderedListOutlined />, label: 'Action Items' });
     }
     if (settings?.enableTicketedEvents) {
       schedulingChildren.push({ key: '/app/events', icon: <TagOutlined />, label: 'Events' });

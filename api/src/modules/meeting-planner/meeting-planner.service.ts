@@ -5,6 +5,8 @@ import { AppError } from '../../middleware/error-handler';
 import { emailService } from '../../services/email.service';
 import { generateSlug } from '../../utils/slug';
 import { logger } from '../../utils/logger';
+import { pollAutoFinalizeQueueService } from '../../services/poll-auto-finalize-queue.service';
+import { participantNeedsService } from '../people/participant-needs.service';
 import type {
   CreatePollInput,
   UpdatePollInput,
@@ -61,7 +63,7 @@ const pollDetailPublicInclude = {
   _count: { select: { options: true, votes: true, comments: true } },
 } as const;
 
-function aggregateVotes(options: Array<{ id: string; votes: Array<{ value: PollVoteValue }> }>) {
+function aggregateVotes<T extends { id: string; votes: Array<{ value: PollVoteValue }> }>(options: T[]) {
   return options.map((opt) => {
     let yesCount = 0;
     let ifNeedBeCount = 0;
@@ -242,6 +244,13 @@ export const meetingPlannerService = {
         isPrivate: data.isPrivate,
         notifyOnVote: data.notifyOnVote,
         votingDeadline: data.votingDeadline ? new Date(data.votingDeadline) : null,
+        autoFinalize: data.autoFinalize,
+        autoFinalizeThreshold: data.autoFinalizeThreshold,
+        autoConvertToCalendar: data.autoConvertToCalendar,
+        autoConvertToGancio: data.autoConvertToGancio,
+        autoConvertToShift: data.autoConvertToShift,
+        tieBreaker: data.tieBreaker,
+        autoEnrollVoters: data.autoEnrollVoters,
         createdByUserId: userId,
         options: {
           create: data.options.map((opt, i) => ({
@@ -254,6 +263,17 @@ export const meetingPlannerService = {
       },
       include: pollInclude,
     });
+
+    // Schedule auto-finalize job if enabled with a deadline
+    if (poll.autoFinalize && poll.votingDeadline) {
+      const jobId = await pollAutoFinalizeQueueService.scheduleJob(poll.id, poll.votingDeadline);
+      if (jobId) {
+        await prisma.schedulingPoll.update({
+          where: { id: poll.id },
+          data: { autoFinalizeJobId: jobId },
+        });
+      }
+    }
 
     return poll;
   },
@@ -274,12 +294,41 @@ export const meetingPlannerService = {
       updateData.votingDeadline = data.votingDeadline ? new Date(data.votingDeadline) : null;
     }
     if (data.status !== undefined) updateData.status = data.status;
+    if (data.autoFinalize !== undefined) updateData.autoFinalize = data.autoFinalize;
+    if (data.autoFinalizeThreshold !== undefined) updateData.autoFinalizeThreshold = data.autoFinalizeThreshold;
+    if (data.autoConvertToCalendar !== undefined) updateData.autoConvertToCalendar = data.autoConvertToCalendar;
+    if (data.autoConvertToGancio !== undefined) updateData.autoConvertToGancio = data.autoConvertToGancio;
+    if (data.autoConvertToShift !== undefined) updateData.autoConvertToShift = data.autoConvertToShift;
+    if (data.tieBreaker !== undefined) updateData.tieBreaker = data.tieBreaker;
+    if (data.autoEnrollVoters !== undefined) updateData.autoEnrollVoters = data.autoEnrollVoters;
 
-    return prisma.schedulingPoll.update({
+    // Cancel existing job if status changed to CANCELLED or autoFinalize disabled
+    if (data.status === 'CANCELLED' || data.autoFinalize === false) {
+      await pollAutoFinalizeQueueService.cancelJob(id);
+      updateData.autoFinalizeJobId = null;
+    }
+
+    const updated = await prisma.schedulingPoll.update({
       where: { id },
       data: updateData,
       include: pollInclude,
     });
+
+    // Re-schedule auto-finalize job if deadline or autoFinalize changed
+    const deadlineChanged = data.votingDeadline !== undefined;
+    const autoFinalizeChanged = data.autoFinalize !== undefined;
+    if ((deadlineChanged || autoFinalizeChanged) && updated.autoFinalize && updated.votingDeadline && updated.status === 'OPEN') {
+      await pollAutoFinalizeQueueService.cancelJob(id);
+      const jobId = await pollAutoFinalizeQueueService.scheduleJob(id, updated.votingDeadline);
+      if (jobId) {
+        await prisma.schedulingPoll.update({
+          where: { id },
+          data: { autoFinalizeJobId: jobId },
+        });
+      }
+    }
+
+    return updated;
   },
 
   async delete(id: string) {
@@ -413,11 +462,40 @@ export const meetingPlannerService = {
       })
     );
 
+    // Link voter to Contact CRM + upsert participant needs (fire-and-forget)
+    if (data.voterEmail) {
+      this.linkVoterToContact(poll.id, poll.title, data.voterName, data.voterEmail, data.votes.map(v => v.optionId), userId ?? undefined, voterToken ?? undefined, data.participantNeeds).catch((err) =>
+        logger.error('Failed to link voter to contact', { error: err })
+      );
+    } else if (userId && data.participantNeeds) {
+      // Authenticated voter without email — upsert needs by userId
+      participantNeedsService.upsert(data.participantNeeds, userId).catch((err) =>
+        logger.error('Failed to upsert participant needs', { error: err })
+      );
+    }
+
     // Notify organizer
     if (poll.notifyOnVote) {
       this.notifyOrganizer(poll.createdBy.email, poll.title, data.voterName).catch((err) =>
         logger.error('Failed to send vote notification', { error: err })
       );
+    }
+
+    // Check auto-finalize threshold
+    if (poll.autoFinalize && poll.autoFinalizeThreshold && poll.status === 'OPEN') {
+      const optionsWithVotes = await prisma.schedulingPollOption.findMany({
+        where: { pollId: poll.id },
+        include: { votes: { where: { value: 'YES' } } },
+      });
+      for (const opt of optionsWithVotes) {
+        if (opt.votes.length >= poll.autoFinalizeThreshold) {
+          // Fire-and-forget auto-finalization
+          this.autoFinalizeAndConvert(poll.id, opt.id).catch((err) =>
+            logger.error('Auto-finalize by threshold failed', { error: err, pollId: poll.id })
+          );
+          break;
+        }
+      }
     }
 
     return { voterToken };
@@ -481,11 +559,15 @@ export const meetingPlannerService = {
     const option = poll.options.find((o) => o.id === data.optionId);
     if (!option) throw new AppError(400, 'Option not found in this poll');
 
+    // Cancel any pending auto-finalize job
+    await pollAutoFinalizeQueueService.cancelJob(id);
+
     const updated = await prisma.schedulingPoll.update({
       where: { id },
       data: {
         status: 'FINALIZED',
         finalizedOptionId: data.optionId,
+        autoFinalizeJobId: null,
       },
       include: pollDetailInclude,
     });
@@ -567,6 +649,455 @@ export const meetingPlannerService = {
     });
 
     return { gancioEventId: eventId };
+  },
+
+  /**
+   * Called by BullMQ worker when deadline fires. Picks the winning option and auto-finalizes.
+   */
+  async processAutoFinalize(pollId: string) {
+    const poll = await prisma.schedulingPoll.findUnique({
+      where: { id: pollId },
+      include: {
+        options: {
+          orderBy: { date: 'asc' },
+          include: { votes: true },
+        },
+        createdBy: { select: { email: true, name: true } },
+      },
+    });
+
+    if (!poll || poll.status !== 'OPEN') {
+      logger.info(`Poll ${pollId} skipped auto-finalize (status: ${poll?.status ?? 'not found'})`);
+      return;
+    }
+
+    const scored = aggregateVotes(poll.options);
+    const maxScore = Math.max(...scored.map((o) => o.score));
+
+    // No viable option
+    if (maxScore === 0) {
+      await prisma.schedulingPoll.update({
+        where: { id: pollId },
+        data: { status: 'CLOSED', autoFinalizeJobId: null },
+      });
+      logger.info(`Poll ${pollId} closed with no viable votes`);
+      // Notify organizer
+      await emailService.sendEmail({
+        to: poll.createdBy.email,
+        subject: `Poll expired: "${poll.title}"`,
+        html: `<p>Your scheduling poll "<strong>${escapeHtml(poll.title)}</strong>" has expired with no viable date options.</p>`,
+        text: `Your scheduling poll "${poll.title}" has expired with no viable date options.`,
+      }).catch((err) => logger.error('Failed to send poll expiry email', { error: err }));
+      return;
+    }
+
+    // Find winners (could be tied)
+    const winners = scored.filter((o) => o.score === maxScore);
+
+    if (winners.length === 1) {
+      await this.autoFinalizeAndConvert(pollId, winners[0].id);
+      return;
+    }
+
+    // Tie-breaking
+    if (poll.tieBreaker === 'earliest') {
+      // Pick the earliest date+time
+      const earliest = winners.sort((a, b) => {
+        const dateA = new Date(a.date).getTime();
+        const dateB = new Date(b.date).getTime();
+        if (dateA !== dateB) return dateA - dateB;
+        return a.startTime.localeCompare(b.startTime);
+      })[0];
+      await this.autoFinalizeAndConvert(pollId, earliest.id);
+    } else {
+      // organizer_choice — close and notify
+      await prisma.schedulingPoll.update({
+        where: { id: pollId },
+        data: { status: 'CLOSED', autoFinalizeJobId: null },
+      });
+      await emailService.sendEmail({
+        to: poll.createdBy.email,
+        subject: `Tie in poll: "${poll.title}" — choose a winner`,
+        html: `<p>Your scheduling poll "<strong>${escapeHtml(poll.title)}</strong>" has a tie between ${winners.length} options. Please finalize manually.</p>`,
+        text: `Your scheduling poll "${poll.title}" has a tie between ${winners.length} options. Please finalize manually.`,
+      }).catch((err) => logger.error('Failed to send tie notification', { error: err }));
+    }
+  },
+
+  /**
+   * Shared auto-finalize logic used by both deadline and threshold triggers.
+   * Uses status guard to prevent double-finalize from concurrent invocations.
+   */
+  async autoFinalizeAndConvert(pollId: string, winningOptionId: string) {
+    // Atomic guard: only finalize if still OPEN
+    const updated = await prisma.schedulingPoll.updateMany({
+      where: { id: pollId, status: 'OPEN' },
+      data: {
+        status: 'FINALIZED',
+        finalizedOptionId: winningOptionId,
+        autoFinalizeJobId: null,
+      },
+    });
+
+    if (updated.count === 0) {
+      logger.info(`Poll ${pollId} already finalized (concurrent guard)`);
+      return;
+    }
+
+    // Cancel any pending deadline job
+    await pollAutoFinalizeQueueService.cancelJob(pollId);
+
+    // Re-fetch with full details for notifications and conversions
+    const poll = await prisma.schedulingPoll.findUnique({
+      where: { id: pollId },
+      include: {
+        ...pollDetailInclude,
+      },
+    });
+    if (!poll) return;
+
+    logger.info(`Auto-finalized poll ${pollId} with option ${winningOptionId}`);
+
+    // Notify voters
+    this.notifyVotersFinalized(poll).catch((err) =>
+      logger.error('Failed to send auto-finalization notifications', { error: err })
+    );
+
+    const finalOption = poll.options.find((o: any) => o.id === winningOptionId);
+    if (!finalOption) return;
+
+    // Auto-convert to CalendarItem
+    if (poll.autoConvertToCalendar) {
+      try {
+        const { calendarService } = await import('../calendar/calendar.service');
+        const { CalendarSystemType } = await import('@prisma/client');
+        await calendarService.ensureSystemLayers(poll.createdByUserId);
+        const layers = await calendarService.getUserLayers(poll.createdByUserId);
+        const pollsLayer = layers.find((l: any) => l.systemType === CalendarSystemType.POLLS);
+        if (pollsLayer) {
+          const item = await prisma.calendarItem.create({
+            data: {
+              userId: poll.createdByUserId,
+              layerId: pollsLayer.id,
+              title: poll.title,
+              description: poll.description,
+              location: poll.location,
+              date: finalOption.date,
+              startTime: finalOption.startTime,
+              endTime: finalOption.endTime,
+              sourceType: 'POLL',
+              sourceId: poll.id,
+            },
+          });
+          await prisma.schedulingPoll.update({
+            where: { id: pollId },
+            data: { convertedCalendarItemId: item.id },
+          });
+          logger.info(`Created calendar item ${item.id} from poll ${pollId}`);
+        }
+      } catch (err) {
+        logger.error('Auto-convert to calendar failed', { error: err, pollId });
+      }
+    }
+
+    // Auto-convert to Gancio event
+    if (poll.autoConvertToGancio) {
+      try {
+        const { gancioClient } = await import('../../services/gancio.client');
+        const eventId = await gancioClient.createEvent({
+          title: poll.title,
+          description: poll.description,
+          location: poll.location,
+          date: finalOption.date,
+          startTime: finalOption.startTime,
+          endTime: finalOption.endTime,
+        });
+        if (eventId) {
+          await prisma.schedulingPoll.update({
+            where: { id: pollId },
+            data: { convertedGancioEventId: eventId },
+          });
+          logger.info(`Created Gancio event ${eventId} from poll ${pollId}`);
+        }
+      } catch (err) {
+        logger.error('Auto-convert to Gancio failed', { error: err, pollId });
+      }
+    }
+
+    // Auto-convert to Shift
+    let createdShiftId: string | null = null;
+    if (poll.autoConvertToShift) {
+      try {
+        const shift = await prisma.shift.create({
+          data: {
+            title: poll.title,
+            description: poll.description,
+            date: finalOption.date,
+            startTime: finalOption.startTime,
+            endTime: finalOption.endTime,
+            location: poll.location,
+            maxVolunteers: 10,
+            isPublic: true,
+          },
+        });
+        createdShiftId = shift.id;
+        await prisma.schedulingPoll.update({
+          where: { id: pollId },
+          data: { convertedShiftId: shift.id },
+        });
+        logger.info(`Created shift ${shift.id} from poll ${pollId}`);
+
+        // Auto-enroll YES voters into the shift
+        this.autoEnrollVotersIntoShift(poll, shift.id, winningOptionId).catch((err) =>
+          logger.error('Auto-enroll voters failed', { error: err, pollId })
+        );
+      } catch (err) {
+        logger.error('Auto-convert to shift failed', { error: err, pollId });
+      }
+    }
+
+    // Auto-create meeting agenda
+    try {
+      await prisma.meetingAgenda.create({
+        data: {
+          pollId,
+          shiftId: createdShiftId,
+          title: poll.title,
+          createdByUserId: poll.createdByUserId,
+          items: [
+            { id: '1', title: 'Check-in / introductions', durationMinutes: 10, order: 0 },
+            { id: '2', title: 'Report-backs on action items', durationMinutes: 10, order: 1 },
+            { id: '3', title: `Main discussion: ${poll.title}`, durationMinutes: 30, order: 2 },
+            { id: '4', title: 'Action items', durationMinutes: 10, order: 3 },
+            { id: '5', title: 'Next steps', durationMinutes: 5, order: 4 },
+          ] as unknown as Prisma.InputJsonValue,
+        },
+      });
+      logger.info(`Created meeting agenda from poll ${pollId}`);
+    } catch (err) {
+      logger.error('Auto-create agenda failed', { error: err, pollId });
+    }
+
+    // Aggregate participant needs for organizer notification
+    this.sendNeedsSummaryToOrganizer(poll).catch((err) =>
+      logger.error('Failed to send needs summary', { error: err, pollId })
+    );
+  },
+
+  /**
+   * Find-or-create a Contact for a poll voter and log the vote as an activity.
+   */
+  async linkVoterToContact(
+    pollId: string,
+    pollTitle: string,
+    voterName: string,
+    voterEmail: string,
+    optionIds: string[],
+    userId?: string,
+    voterToken?: string,
+    participantNeeds?: Record<string, any>,
+  ) {
+    const normalizedEmail = voterEmail.trim().toLowerCase();
+
+    // Find existing contact by email
+    let contact = await prisma.contact.findFirst({
+      where: {
+        OR: [
+          { email: normalizedEmail },
+          { emails: { some: { email: normalizedEmail } } },
+        ],
+      },
+    });
+
+    if (!contact) {
+      // Create new contact
+      const nameParts = voterName.trim().split(/\s+/);
+      contact = await prisma.contact.create({
+        data: {
+          displayName: voterName,
+          firstName: nameParts[0] || null,
+          lastName: nameParts.length > 1 ? nameParts.slice(1).join(' ') : null,
+          email: normalizedEmail,
+          primarySource: 'POLL_VOTE',
+          userId: userId || null,
+        },
+      });
+      // Also create ContactEmail entry
+      await prisma.contactEmail.create({
+        data: {
+          contactId: contact.id,
+          email: normalizedEmail,
+          label: 'Primary',
+          isPrimary: true,
+        },
+      }).catch(() => {}); // ignore if duplicate
+    }
+
+    // Log activity
+    await prisma.contactActivity.create({
+      data: {
+        contactId: contact.id,
+        type: 'POLL_VOTED',
+        title: `Voted on: ${pollTitle}`,
+        metadata: { pollId, optionIds } as unknown as Prisma.InputJsonValue,
+      },
+    });
+
+    // Update vote records with contactId
+    const whereClause = userId
+      ? { pollId, userId }
+      : voterToken
+        ? { pollId, voterToken }
+        : { pollId, voterName, userId: null, voterToken: null };
+    await prisma.schedulingPollVote.updateMany({
+      where: whereClause,
+      data: { contactId: contact.id },
+    });
+
+    // Upsert participant needs if provided
+    if (participantNeeds && Object.keys(participantNeeds).length > 0) {
+      await participantNeedsService.upsert(
+        participantNeeds,
+        userId,
+        contact.id,
+      );
+    }
+  },
+
+  /**
+   * Auto-enroll YES voters into a shift created from poll finalization.
+   */
+  async autoEnrollVotersIntoShift(poll: any, shiftId: string, winningOptionId: string) {
+    const yesVotes = await prisma.schedulingPollVote.findMany({
+      where: {
+        pollId: poll.id,
+        optionId: winningOptionId,
+        value: 'YES',
+        voterEmail: { not: null },
+      },
+    });
+
+    if (yesVotes.length === 0) return;
+
+    const shift = await prisma.shift.findUnique({ where: { id: shiftId } });
+    if (!shift) return;
+
+    for (const vote of yesVotes) {
+      if (!vote.voterEmail) continue;
+
+      try {
+        // Check if already signed up
+        const existing = await prisma.shiftSignup.findUnique({
+          where: { shiftId_userEmail: { shiftId, userEmail: vote.voterEmail } },
+        });
+        if (existing) continue;
+
+        await prisma.shiftSignup.create({
+          data: {
+            shiftId,
+            shiftTitle: shift.title,
+            userId: vote.userId,
+            userEmail: vote.voterEmail,
+            userName: vote.voterName,
+            signupSource: 'POLL_CONVERSION',
+          },
+        });
+
+        // Increment volunteer count
+        await prisma.shift.update({
+          where: { id: shiftId },
+          data: { currentVolunteers: { increment: 1 } },
+        });
+
+        if (poll.autoEnrollVoters) {
+          // Send enrollment notification
+          const dateStr = new Date(shift.date).toLocaleDateString('en-CA', {
+            weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+          });
+          await emailService.sendEmail({
+            to: vote.voterEmail,
+            subject: `You're signed up for "${shift.title}"`,
+            html: `<p>Based on your poll vote, you've been automatically signed up for "<strong>${escapeHtml(shift.title)}</strong>".</p>
+              <p><strong>${dateStr}</strong><br/>${shift.startTime} - ${shift.endTime}</p>
+              ${shift.location ? `<p>Location: ${escapeHtml(shift.location)}</p>` : ''}`,
+            text: `Based on your poll vote, you've been automatically signed up for "${shift.title}".\n${dateStr}\n${shift.startTime} - ${shift.endTime}${shift.location ? `\nLocation: ${shift.location}` : ''}`,
+          }).catch((err) => logger.error('Failed to send auto-enroll email', { error: err }));
+        }
+      } catch (err) {
+        logger.error('Failed to auto-enroll voter', { error: err, voterEmail: vote.voterEmail });
+      }
+    }
+  },
+
+  /**
+   * Aggregate participant needs for YES voters and email the organizer a prep summary.
+   */
+  async sendNeedsSummaryToOrganizer(poll: any) {
+    // Get all YES voter user/contact IDs on the winning option
+    const yesVotes = await prisma.schedulingPollVote.findMany({
+      where: { pollId: poll.id, optionId: poll.finalizedOptionId, value: 'YES' },
+      select: { userId: true, contactId: true },
+    });
+
+    const userIds = yesVotes.map(v => v.userId).filter(Boolean) as string[];
+    const contactIds = yesVotes.map(v => v.contactId).filter(Boolean) as string[];
+
+    if (userIds.length === 0 && contactIds.length === 0) return;
+
+    const needs = await prisma.participantNeeds.findMany({
+      where: {
+        OR: [
+          ...(userIds.length ? [{ userId: { in: userIds } }] : []),
+          ...(contactIds.length ? [{ contactId: { in: contactIds } }] : []),
+        ],
+      },
+    });
+
+    if (needs.length === 0) return;
+
+    // Aggregate
+    const summary: string[] = [];
+    const wheelchair = needs.filter(n => n.needsWheelchair).length;
+    const groundFloor = needs.filter(n => n.needsGroundFloor).length;
+    const hearingLoop = needs.filter(n => n.needsHearingLoop).length;
+    const signLanguage = needs.filter(n => n.needsSignLanguage).length;
+    const childcare = needs.filter(n => n.needsChildcare).length;
+    const transportation = needs.filter(n => n.needsTransportation).length;
+    const vegan = needs.filter(n => n.isVegan).length;
+    const vegetarian = needs.filter(n => n.isVegetarian).length;
+    const glutenFree = needs.filter(n => n.isGlutenFree).length;
+    const halal = needs.filter(n => n.isHalal).length;
+    const kosher = needs.filter(n => n.isKosher).length;
+    const nutAllergy = needs.filter(n => n.hasNutAllergy).length;
+    const translation = needs.filter(n => n.needsTranslation).length;
+
+    if (wheelchair) summary.push(`${wheelchair} need wheelchair access`);
+    if (groundFloor) summary.push(`${groundFloor} need ground-floor access`);
+    if (hearingLoop) summary.push(`${hearingLoop} need hearing loop`);
+    if (signLanguage) summary.push(`${signLanguage} need sign language interpretation`);
+    if (childcare) summary.push(`${childcare} need childcare`);
+    if (transportation) summary.push(`${transportation} need transportation`);
+    if (vegan) summary.push(`${vegan} vegan`);
+    if (vegetarian) summary.push(`${vegetarian} vegetarian`);
+    if (glutenFree) summary.push(`${glutenFree} gluten-free`);
+    if (halal) summary.push(`${halal} halal`);
+    if (kosher) summary.push(`${kosher} kosher`);
+    if (nutAllergy) summary.push(`${nutAllergy} nut allergy`);
+    if (translation) summary.push(`${translation} need translation`);
+
+    if (summary.length === 0) return;
+
+    // Send to organizer
+    const organizerEmail = poll.createdBy?.email;
+    if (!organizerEmail) return;
+
+    await emailService.sendEmail({
+      to: organizerEmail,
+      subject: `Prep checklist for "${poll.title}"`,
+      html: `<p>Participant needs for "<strong>${escapeHtml(poll.title)}</strong>":</p>
+        <ul>${summary.map(s => `<li>${escapeHtml(s)}</li>`).join('')}</ul>`,
+      text: `Participant needs for "${poll.title}":\n${summary.map(s => `- ${s}`).join('\n')}`,
+    });
   },
 
   async notifyOrganizer(email: string, pollTitle: string, voterName: string) {

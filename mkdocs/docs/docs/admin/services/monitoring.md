@@ -8,6 +8,9 @@ icon: material/chart-timeline-variant
 
 The monitoring stack runs as a Docker Compose profile and provides metrics collection, visualization, and alerting.
 
+
+![Observability Dashboard](../../../assets/images/screenshots/admin/monitoring.png){ loading=lazy }
+
 ---
 
 ## Starting the Stack

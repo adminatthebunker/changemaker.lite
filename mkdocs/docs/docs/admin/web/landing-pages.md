@@ -8,6 +8,9 @@ icon: material/application-edit
 
 Build campaign microsites with a drag-and-drop visual editor.
 
+
+![Landing Pages](../../../assets/images/screenshots/admin/landing-pages.png){ loading=lazy }
+
 ---
 
 ## How It Works

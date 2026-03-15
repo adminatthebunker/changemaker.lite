@@ -8,6 +8,9 @@ icon: material/cog
 
 Centralized configuration for organization identity, theming, email delivery, feature modules, and automated notifications.
 
+
+![Settings Page](../../assets/images/screenshots/admin/settings.png){ loading=lazy }
+
 ---
 
 ## Settings Tabs

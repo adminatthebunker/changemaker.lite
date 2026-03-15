@@ -8,6 +8,9 @@ icon: material/vector-polygon
 
 Draw polygon regions on the map to define canvassing territories. Areas organize locations into manageable chunks for volunteers.
 
+
+![Areas (Cuts)](../../../assets/images/screenshots/admin/areas.png){ loading=lazy }
+
 ---
 
 ## Key Features

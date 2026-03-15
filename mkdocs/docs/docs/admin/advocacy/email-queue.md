@@ -8,6 +8,9 @@ icon: material/email-sync
 
 Monitor outgoing advocacy emails processed through the BullMQ queue.
 
+
+![Email Queue Monitor](../../../assets/images/screenshots/admin/email-queue.png){ loading=lazy }
+
 ---
 
 ## Key Features

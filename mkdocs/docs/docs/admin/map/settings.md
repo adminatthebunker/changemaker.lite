@@ -8,6 +8,9 @@ icon: material/cog
 
 Configure the default map view and QR code links from `/app/map/settings`.
 
+
+![Map Settings](../../../assets/images/screenshots/admin/map-settings.png){ loading=lazy }
+
 ---
 
 ## Settings

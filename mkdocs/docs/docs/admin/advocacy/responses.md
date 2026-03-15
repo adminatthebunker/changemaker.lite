@@ -8,6 +8,9 @@ icon: material/message-reply-text
 
 Review and moderate representative responses submitted by supporters on the public response wall.
 
+
+![Response Moderation](../../../assets/images/screenshots/admin/responses.png){ loading=lazy }
+
 ---
 
 ## Key Features

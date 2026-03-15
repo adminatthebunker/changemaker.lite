@@ -47,6 +47,10 @@ docker-compose.override.yml
 # Build output
 /admin/dist/
 
+# Core dumps
+core.*
+*/core.*
+
 # MkDocs core binary
 /mkdocs/core
 

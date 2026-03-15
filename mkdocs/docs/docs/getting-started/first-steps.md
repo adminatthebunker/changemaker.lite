@@ -14,6 +14,9 @@ You've installed Changemaker Lite — here's what to do next.
 
 Open the admin panel at `http://localhost:3000` (or `app.DOMAIN` in production) and sign in with the admin email and password you configured during setup.
 
+
+![Login Page](../../assets/images/screenshots/getting-started/login.png){ loading=lazy }
+
 !!! warning "Change your password"
     If you used the wizard's generated password, change it immediately from **Settings > Organization**.
 
@@ -22,6 +25,9 @@ Open the admin panel at `http://localhost:3000` (or `app.DOMAIN` in production) 
 ## 2. Explore the Dashboard
 
 The dashboard gives you an at-a-glance view of platform activity. Initially it will be empty — that's normal.
+
+
+![Admin Dashboard](../../assets/images/screenshots/getting-started/dashboard.png){ loading=lazy }
 
 ---
 
@@ -35,6 +41,9 @@ Visit **Settings** (`/app/settings`) to:
 - Configure email delivery (MailHog for testing, production SMTP for live use)
 - Check the **System** tab to verify your installation and check for updates
 
+
+![Settings Page](../../assets/images/screenshots/getting-started/settings-organization.png){ loading=lazy }
+
 ---
 
 ## 4. Create Your First Campaign
@@ -46,6 +55,9 @@ Go to **Campaigns** (`/app/campaigns`) and click **Create Campaign**:
 3. Select government levels to target
 4. Publish — the campaign appears at `/campaigns`
 
+
+![Campaigns Page](../../assets/images/screenshots/getting-started/campaigns.png){ loading=lazy }
+
 ---
 
 ## 5. Add Locations
@@ -56,6 +68,9 @@ Go to **Locations** (`/app/map`) and add addresses:
 - Import a CSV of addresses
 - Use the NAR (National Address Register) import for Canadian data
 
+
+![Locations Page](../../assets/images/screenshots/getting-started/locations.png){ loading=lazy }
+
 ---
 
 ## 6. Schedule a Shift
@@ -65,6 +80,9 @@ Go to **Shifts** (`/app/map/shifts`) and create your first volunteer shift:
 1. Set a date, time, and location description
 2. Optionally link it to a canvassing area
 3. Share the public shifts page (`/shifts`) with volunteers
+
+
+![Shifts Page](../../assets/images/screenshots/getting-started/shifts.png){ loading=lazy }
 
 ---
 

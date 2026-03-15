@@ -8,6 +8,9 @@ icon: material/email-edit
 
 Create reusable email templates with variable substitution for campaign communications. Templates are used by advocacy campaigns, shift confirmations, volunteer re-engagement emails, and other automated communications.
 
+
+![Email Templates](../../../assets/images/screenshots/admin/email-templates.png){ loading=lazy }
+
 ---
 
 ## Template Categories

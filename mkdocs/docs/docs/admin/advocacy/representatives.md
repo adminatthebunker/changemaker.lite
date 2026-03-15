@@ -8,6 +8,9 @@ icon: material/account-tie
 
 The platform uses the [Represent API](https://represent.opennorth.ca/) to look up elected representatives by postal code across all government levels.
 
+
+![Representatives Cache](../../../assets/images/screenshots/admin/representatives.png){ loading=lazy }
+
 ---
 
 ## How It Works

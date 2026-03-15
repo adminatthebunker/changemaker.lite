@@ -8,6 +8,9 @@ icon: material/chart-box
 
 Monitor geocoding accuracy and coverage from `/app/map/data-quality`.
 
+
+![Data Quality Dashboard](../../../assets/images/screenshots/admin/data-quality.png){ loading=lazy }
+
 ---
 
 ## Key Metrics

@@ -61,6 +61,7 @@ import TopVideosCard from '@/components/dashboard/TopVideosCard';
 import RecentCommentsCard from '@/components/dashboard/RecentCommentsCard';
 import DocsAnalyticsCard from '@/components/dashboard/DocsAnalyticsCard';
 import UpcomingShiftsCard from '@/components/dashboard/UpcomingShiftsCard';
+import MyActionItemsCard from '@/components/dashboard/MyActionItemsCard';
 import CampaignEffectivenessCard from '@/components/dashboard/CampaignEffectivenessCard';
 import RecentSignupsCard from '@/components/dashboard/RecentSignupsCard';
 import NewsletterStatsCard from '@/components/dashboard/NewsletterStatsCard';
@@ -684,6 +685,11 @@ export default function DashboardPage() {
         {showMap && (
           <div className="db-mi">
             <UpcomingShiftsCard />
+          </div>
+        )}
+        {settings?.enableMeetingPlanner && (
+          <div className="db-mi">
+            <MyActionItemsCard />
           </div>
         )}
         {showMeet && (

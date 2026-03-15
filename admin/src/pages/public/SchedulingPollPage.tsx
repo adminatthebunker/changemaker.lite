@@ -8,6 +8,8 @@ import {
   Tag,
   Input,
   Radio,
+  Checkbox,
+  Select,
   message,
   Spin,
   Result,
@@ -63,6 +65,14 @@ export default function SchedulingPollPage() {
   const [submitting, setSubmitting] = useState(false);
   const [hasVoted, setHasVoted] = useState(false);
   const [voteSuccess, setVoteSuccess] = useState(false);
+
+  // Participant needs state
+  const [needsExpanded, setNeedsExpanded] = useState(false);
+  const [participantNeeds, setParticipantNeeds] = useState<Record<string, any>>({});
+
+  const updateNeed = (key: string, value: any) => {
+    setParticipantNeeds((prev) => ({ ...prev, [key]: value }));
+  };
 
   // Comment form state
   const [commentName, setCommentName] = useState(user?.name || '');
@@ -125,11 +135,13 @@ export default function SchedulingPollPage() {
     setSubmitting(true);
     try {
       const storedToken = localStorage.getItem(VOTER_TOKEN_KEY + slug);
+      const hasNeeds = Object.values(participantNeeds).some((v) => v === true || (typeof v === 'string' && v.trim()));
       const { data } = await api.post(`/meeting-planner/public/${slug}/vote`, {
         voterName: voterName.trim(),
         voterEmail: trimmedEmail || undefined,
         voterToken: storedToken || undefined,
         votes: Object.entries(votes).map(([optionId, value]) => ({ optionId, value })),
+        ...(hasNeeds ? { participantNeeds } : {}),
       });
 
       // Store voter token for anonymous edit access
@@ -519,6 +531,149 @@ export default function SchedulingPollPage() {
               </Col>
             </Row>
           ))}
+
+          {/* Participant Needs (collapsible) */}
+          <Collapse
+            ghost
+            activeKey={needsExpanded ? ['needs'] : []}
+            onChange={(keys) => setNeedsExpanded(keys.includes('needs'))}
+            style={{ marginTop: 16 }}
+            items={[{
+              key: 'needs',
+              label: (
+                <Text style={{ fontSize: 13 }}>
+                  Accessibility & Needs (optional)
+                </Text>
+              ),
+              children: (
+                <div>
+                  <Text type="secondary" style={{ display: 'block', marginBottom: 12, fontSize: 12 }}>
+                    Help us prepare an accessible and inclusive space. This info is shared only with organizers by default.
+                  </Text>
+
+                  {/* Mobility / Accessibility */}
+                  <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 13 }}>Accessibility</Text>
+                  <Row gutter={[8, 4]} style={{ marginBottom: 12 }}>
+                    <Col xs={24} sm={12}>
+                      <Checkbox checked={participantNeeds.needsWheelchair} onChange={(e) => updateNeed('needsWheelchair', e.target.checked)}>
+                        Wheelchair accessible
+                      </Checkbox>
+                    </Col>
+                    <Col xs={24} sm={12}>
+                      <Checkbox checked={participantNeeds.needsGroundFloor} onChange={(e) => updateNeed('needsGroundFloor', e.target.checked)}>
+                        Ground floor / no stairs
+                      </Checkbox>
+                    </Col>
+                    <Col xs={24} sm={12}>
+                      <Checkbox checked={participantNeeds.needsHearingLoop} onChange={(e) => updateNeed('needsHearingLoop', e.target.checked)}>
+                        Hearing loop
+                      </Checkbox>
+                    </Col>
+                    <Col xs={24} sm={12}>
+                      <Checkbox checked={participantNeeds.needsSignLanguage} onChange={(e) => updateNeed('needsSignLanguage', e.target.checked)}>
+                        Sign language interpretation
+                      </Checkbox>
+                    </Col>
+                    <Col xs={24}>
+                      <Input
+                        placeholder="Other accessibility needs..."
+                        size="small"
+                        value={participantNeeds.otherAccessibility || ''}
+                        onChange={(e) => updateNeed('otherAccessibility', e.target.value || null)}
+                        style={{ marginTop: 4 }}
+                      />
+                    </Col>
+                  </Row>
+
+                  {/* Dietary */}
+                  <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 13 }}>Dietary</Text>
+                  <Row gutter={[8, 4]} style={{ marginBottom: 12 }}>
+                    <Col xs={12} sm={8}><Checkbox checked={participantNeeds.isVegan} onChange={(e) => updateNeed('isVegan', e.target.checked)}>Vegan</Checkbox></Col>
+                    <Col xs={12} sm={8}><Checkbox checked={participantNeeds.isVegetarian} onChange={(e) => updateNeed('isVegetarian', e.target.checked)}>Vegetarian</Checkbox></Col>
+                    <Col xs={12} sm={8}><Checkbox checked={participantNeeds.isGlutenFree} onChange={(e) => updateNeed('isGlutenFree', e.target.checked)}>Gluten-free</Checkbox></Col>
+                    <Col xs={12} sm={8}><Checkbox checked={participantNeeds.isHalal} onChange={(e) => updateNeed('isHalal', e.target.checked)}>Halal</Checkbox></Col>
+                    <Col xs={12} sm={8}><Checkbox checked={participantNeeds.isKosher} onChange={(e) => updateNeed('isKosher', e.target.checked)}>Kosher</Checkbox></Col>
+                    <Col xs={12} sm={8}><Checkbox checked={participantNeeds.hasNutAllergy} onChange={(e) => updateNeed('hasNutAllergy', e.target.checked)}>Nut allergy</Checkbox></Col>
+                    <Col xs={24}>
+                      <Input
+                        placeholder="Other dietary needs..."
+                        size="small"
+                        value={participantNeeds.otherDietary || ''}
+                        onChange={(e) => updateNeed('otherDietary', e.target.value || null)}
+                        style={{ marginTop: 4 }}
+                      />
+                    </Col>
+                  </Row>
+
+                  {/* Care Needs */}
+                  <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 13 }}>Care &amp; Transportation</Text>
+                  <Row gutter={[8, 4]} style={{ marginBottom: 12 }}>
+                    <Col xs={24} sm={12}>
+                      <Checkbox checked={participantNeeds.needsChildcare} onChange={(e) => updateNeed('needsChildcare', e.target.checked)}>
+                        I need childcare
+                      </Checkbox>
+                      {participantNeeds.needsChildcare && (
+                        <Input
+                          placeholder="Ages, number of children..."
+                          size="small"
+                          value={participantNeeds.childcareDetails || ''}
+                          onChange={(e) => updateNeed('childcareDetails', e.target.value || null)}
+                          style={{ marginTop: 4 }}
+                        />
+                      )}
+                    </Col>
+                    <Col xs={24} sm={12}>
+                      <Checkbox checked={participantNeeds.needsTransportation} onChange={(e) => updateNeed('needsTransportation', e.target.checked)}>
+                        I need transportation
+                      </Checkbox>
+                      {participantNeeds.needsTransportation && (
+                        <Input
+                          placeholder="Where from, any notes..."
+                          size="small"
+                          value={participantNeeds.transportationNotes || ''}
+                          onChange={(e) => updateNeed('transportationNotes', e.target.value || null)}
+                          style={{ marginTop: 4 }}
+                        />
+                      )}
+                    </Col>
+                  </Row>
+
+                  {/* Language */}
+                  <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 13 }}>Language</Text>
+                  <Row gutter={[8, 8]} style={{ marginBottom: 8 }}>
+                    <Col xs={24} sm={12}>
+                      <Checkbox checked={participantNeeds.needsTranslation} onChange={(e) => updateNeed('needsTranslation', e.target.checked)}>
+                        I need translation / interpretation
+                      </Checkbox>
+                      {participantNeeds.needsTranslation && (
+                        <Input
+                          placeholder="Which language?"
+                          size="small"
+                          value={participantNeeds.translationLanguage || ''}
+                          onChange={(e) => updateNeed('translationLanguage', e.target.value || null)}
+                          style={{ marginTop: 4 }}
+                        />
+                      )}
+                    </Col>
+                    <Col xs={24} sm={12}>
+                      <Select
+                        placeholder="Who can see this info?"
+                        size="small"
+                        value={participantNeeds.visibilityConsent || 'organizer_only'}
+                        onChange={(v) => updateNeed('visibilityConsent', v)}
+                        style={{ width: '100%', marginTop: 4 }}
+                        options={[
+                          { value: 'organizer_only', label: 'Organizer only' },
+                          { value: 'shared_with_hosts', label: 'Shared with hosts' },
+                          { value: 'public', label: 'Visible to all participants' },
+                        ]}
+                      />
+                    </Col>
+                  </Row>
+                </div>
+              ),
+            }]}
+          />
 
           <Button
             type="primary"

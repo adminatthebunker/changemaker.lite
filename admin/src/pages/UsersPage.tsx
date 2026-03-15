@@ -798,6 +798,9 @@ export default function UsersPage() {
           <Form.Item name="phone" label="Phone">
             <Input placeholder="+1 555 000 0000" />
           </Form.Item>
+          <Form.Item name="pronouns" label="Pronouns">
+            <Input placeholder="e.g., they/them, she/her, he/him" />
+          </Form.Item>
           <Form.Item name="roles" label="Roles" initialValue={['USER']}>
             <Select
               mode="multiple"
@@ -886,6 +889,9 @@ export default function UsersPage() {
           </Form.Item>
           <Form.Item name="phone" label="Phone">
             <Input placeholder="+1 555 000 0000" />
+          </Form.Item>
+          <Form.Item name="pronouns" label="Pronouns">
+            <Input placeholder="e.g., they/them, she/her, he/him" />
           </Form.Item>
           <Form.Item name="roles" label="Roles">
             <Select

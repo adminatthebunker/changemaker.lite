@@ -8,6 +8,9 @@ icon: material/calendar-clock
 
 Schedule volunteer time slots and let people sign up through a public page. Shifts can be linked to specific areas so volunteers know where they'll be canvassing.
 
+
+![Volunteer Shifts](../../../assets/images/screenshots/admin/shifts.png){ loading=lazy }
+
 ---
 
 ## Creating Shifts

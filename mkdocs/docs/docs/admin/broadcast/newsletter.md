@@ -8,6 +8,9 @@ icon: material/newspaper-variant
 
 Integrated with [Listmonk](https://listmonk.app/) for opt-in mailing lists and newsletter campaigns. Enable with `LISTMONK_SYNC_ENABLED=true`.
 
+
+![Newsletter Sync](../../../assets/images/screenshots/admin/newsletter.png){ loading=lazy }
+
 ---
 
 ## Managed Lists

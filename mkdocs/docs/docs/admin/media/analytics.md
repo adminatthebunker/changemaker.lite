@@ -8,6 +8,9 @@ icon: material/chart-line
 
 Track video engagement with GDPR-compliant analytics (IP hashing, 90-day retention).
 
+
+![Media Analytics](../../../assets/images/screenshots/admin/media-analytics.png){ loading=lazy }
+
 ---
 
 ## Per-Video Metrics

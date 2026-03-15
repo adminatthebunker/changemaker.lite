@@ -8,6 +8,9 @@ icon: material/view-dashboard
 
 The admin dashboard (`/app`) provides a real-time overview of platform activity.
 
+
+![Admin Dashboard](../../assets/images/screenshots/admin/dashboard.png){ loading=lazy }
+
 ---
 
 ## Dashboard Cards

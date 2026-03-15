@@ -1026,6 +1026,42 @@
         margin-top: 0.25rem;
     }
 
+    /* Branch preview screenshot */
+    .branch-preview {
+        margin-bottom: 2rem;
+        position: relative;
+        z-index: 2;
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        border: 1px solid var(--border-color);
+        box-shadow: var(--shadow-md);
+        background: var(--bg-card);
+    }
+
+    .branch-preview img {
+        width: 100%;
+        height: auto;
+        display: block;
+    }
+
+    .branch-preview-caption {
+        padding: 0.625rem 1.25rem;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        border-top: 1px solid var(--border-color);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .branch-preview-caption .caption-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--success);
+        flex-shrink: 0;
+    }
+
     /* Feature nodes grid */
     .nodes-grid {
         display: grid;
@@ -2071,6 +2107,10 @@
                     <p>Email campaigns, SMS outreach, newsletters, advocacy, and team chat</p>
                 </div>
             </div>
+            <div class="branch-preview reveal">
+                <img src="/assets/images/screenshots/public/campaigns.png" alt="Public campaigns page with postal code representative lookup and email advocacy" loading="lazy" width="1440" height="900">
+                <div class="branch-preview-caption"><span class="caption-dot"></span> Public Campaigns — postal code lookup to find representatives and send advocacy emails</div>
+            </div>
             <div class="nodes-grid stagger">
                 <div class="feature-node">
                     <div class="node-header">
@@ -2148,6 +2188,10 @@
                     <p>GPS tracking, door-to-door canvassing, geographic organization</p>
                 </div>
             </div>
+            <div class="branch-preview reveal">
+                <img src="/assets/images/screenshots/public/map.png" alt="Public interactive map showing Edmonton with canvassing territory overlays and support level legend" loading="lazy" width="1440" height="900">
+                <div class="branch-preview-caption"><span class="caption-dot"></span> Public Map — interactive Leaflet map with territory cuts, marker clustering, and support levels</div>
+            </div>
             <div class="nodes-grid stagger">
                 <div class="feature-node">
                     <div class="node-header">
@@ -2216,6 +2260,10 @@
                     <h3>Content &amp; Media</h3>
                     <p>Video, photos, playlists, page builder, documentation, and web IDE</p>
                 </div>
+            </div>
+            <div class="branch-preview reveal">
+                <img src="/assets/images/screenshots/public/gallery.png" alt="Public media gallery with video cards, sidebar navigation, chat, and content categories" loading="lazy" width="1440" height="900">
+                <div class="branch-preview-caption"><span class="caption-dot"></span> Media Gallery — browse videos, shorts, photos, and playlists with live chat and reactions</div>
             </div>
             <div class="nodes-grid stagger">
                 <div class="feature-node">
@@ -2294,6 +2342,10 @@
                     <p>Database browsing, workflow automation, version control, search, and utilities</p>
                 </div>
             </div>
+            <div class="branch-preview reveal">
+                <img src="/assets/images/screenshots/public/home.png" alt="Public homepage with hero section, upcoming shifts, latest videos, and recent activity feed" loading="lazy" width="1440" height="900">
+                <div class="branch-preview-caption"><span class="caption-dot"></span> Public Homepage — hero section, upcoming shifts, latest videos, and activity feed</div>
+            </div>
             <div class="nodes-grid stagger">
                 <div class="feature-node">
                     <div class="node-header">
@@ -2354,6 +2406,10 @@
                     <h3>DevOps &amp; Security</h3>
                     <p>Tunnel management, monitoring, security hardening, and backups</p>
                 </div>
+            </div>
+            <div class="branch-preview reveal">
+                <img src="/assets/images/screenshots/admin/monitoring.png" alt="Observability dashboard with Prometheus metrics, Grafana dashboards, and service health" loading="lazy" width="1440" height="900">
+                <div class="branch-preview-caption"><span class="caption-dot"></span> Observability Dashboard — Prometheus metrics, Grafana dashboards, and alert management</div>
             </div>
             <div class="nodes-grid stagger">
                 <div class="feature-node">
@@ -2416,6 +2472,10 @@
                     <p>Donations, subscriptions, product sales, and supporter monetization</p>
                 </div>
             </div>
+            <div class="branch-preview reveal">
+                <img src="/assets/images/screenshots/public/pricing.png" alt="Subscription pricing page with free and pro plan cards, monthly/yearly toggle, and feature lists" loading="lazy" width="1440" height="900">
+                <div class="branch-preview-caption"><span class="caption-dot"></span> Pricing Plans — subscription tiers with monthly/yearly billing and feature comparison</div>
+            </div>
             <div class="nodes-grid stagger">
                 <div class="feature-node">
                     <div class="node-header">
@@ -2476,6 +2536,10 @@
                     <h3>Social &amp; Community</h3>
                     <p>Friendships, activity feeds, achievements, groups, reactions, and real-time notifications</p>
                 </div>
+            </div>
+            <div class="branch-preview reveal">
+                <img src="/assets/images/screenshots/public/wall-of-fame.png" alt="Wall of Fame with volunteer spotlight, leaderboard tabs for canvass, shifts, and campaigns" loading="lazy" width="1440" height="900">
+                <div class="branch-preview-caption"><span class="caption-dot"></span> Wall of Fame — volunteer spotlight, achievement leaderboards, and community recognition</div>
             </div>
             <div class="nodes-grid stagger">
                 <div class="feature-node">

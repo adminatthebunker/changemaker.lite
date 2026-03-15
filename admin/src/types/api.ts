@@ -24,6 +24,7 @@ export interface User {
   email: string;
   name: string | null;
   phone: string | null;
+  pronouns: string | null;
   role: UserRole;
   roles: UserRole[];
   status: UserStatus;
@@ -70,6 +71,7 @@ export interface CreateUserPayload {
   password: string;
   name?: string;
   phone?: string;
+  pronouns?: string;
   role?: UserRole;
   roles?: UserRole[];
   status?: UserStatus;
@@ -82,6 +84,7 @@ export interface UpdateUserPayload {
   password?: string;
   name?: string;
   phone?: string;
+  pronouns?: string;
   role?: UserRole;
   roles?: UserRole[];
   status?: UserStatus;
@@ -2883,6 +2886,7 @@ export interface SchedulingPollVote {
   pollId: string;
   optionId: string;
   userId: string | null;
+  contactId: string | null;
   voterName: string;
   voterEmail: string | null;
   voterToken: string | null;
@@ -2912,7 +2916,16 @@ export interface SchedulingPoll {
   finalizedOption: SchedulingPollOption | null;
   convertedShiftId: string | null;
   convertedGancioEventId: number | null;
+  convertedCalendarItemId: string | null;
   votingDeadline: string | null;
+  autoFinalize: boolean;
+  autoFinalizeThreshold: number | null;
+  autoConvertToCalendar: boolean;
+  autoConvertToGancio: boolean;
+  autoConvertToShift: boolean;
+  tieBreaker: 'earliest' | 'organizer_choice';
+  autoEnrollVoters: boolean;
+  autoFinalizeJobId: string | null;
   allowAnonymous: boolean;
   isPrivate: boolean;
   notifyOnVote: boolean;
@@ -2940,6 +2953,127 @@ export interface PollDetailResponse extends SchedulingPoll {
     voterKey: string;
     votes: Record<string, PollVoteValue>;
   }>;
+}
+
+// --- Meeting Agendas & Action Items ---
+
+export type AgendaStatus = 'draft' | 'active' | 'completed';
+export type ActionItemStatus = 'open' | 'in_progress' | 'done' | 'blocked';
+export type ActionItemPriority = 'low' | 'normal' | 'high' | 'urgent';
+
+export interface AgendaItem {
+  id: string;
+  title: string;
+  durationMinutes?: number;
+  presenterUserId?: string;
+  notes?: string;
+  order: number;
+}
+
+export interface MeetingAgenda {
+  id: string;
+  shiftId: string | null;
+  pollId: string | null;
+  title: string;
+  items: AgendaItem[];
+  status: AgendaStatus;
+  createdByUserId: string;
+  createdBy?: { id: string; name: string | null };
+  minutes?: MeetingMinutes | null;
+  actionItems?: ActionItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MeetingMinutes {
+  id: string;
+  agendaId: string;
+  notes: string;
+  decisions: Array<{ id: string; text: string; passed: boolean }>;
+  attendees: Array<{ name: string; pronouns?: string; userId?: string }>;
+  approvedAt: string | null;
+  approvedByUserId: string | null;
+  createdByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ActionItem {
+  id: string;
+  agendaId: string | null;
+  title: string;
+  description: string | null;
+  assigneeUserId: string | null;
+  assignee?: { id: string; name: string | null; email: string } | null;
+  dueDate: string | null;
+  status: ActionItemStatus;
+  priority: ActionItemPriority;
+  completedAt: string | null;
+  createdByUserId: string;
+  createdBy?: { id: string; name: string | null };
+  agenda?: { id: string; title: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AgendasListResponse {
+  agendas: MeetingAgenda[];
+  pagination: PaginationMeta;
+}
+
+export interface ActionItemsListResponse {
+  actionItems: ActionItem[];
+  pagination: PaginationMeta;
+}
+
+export const ACTION_ITEM_STATUS_COLORS: Record<ActionItemStatus, string> = {
+  open: 'blue',
+  in_progress: 'orange',
+  done: 'green',
+  blocked: 'red',
+};
+
+export const ACTION_ITEM_STATUS_LABELS: Record<ActionItemStatus, string> = {
+  open: 'Open',
+  in_progress: 'In Progress',
+  done: 'Done',
+  blocked: 'Blocked',
+};
+
+export const ACTION_ITEM_PRIORITY_COLORS: Record<ActionItemPriority, string> = {
+  low: 'default',
+  normal: 'blue',
+  high: 'orange',
+  urgent: 'red',
+};
+
+// --- Participant Needs ---
+
+export interface ParticipantNeeds {
+  id: string;
+  userId: string | null;
+  contactId: string | null;
+  needsWheelchair: boolean;
+  needsGroundFloor: boolean;
+  needsHearingLoop: boolean;
+  needsSignLanguage: boolean;
+  otherAccessibility: string | null;
+  isVegan: boolean;
+  isVegetarian: boolean;
+  isGlutenFree: boolean;
+  isHalal: boolean;
+  isKosher: boolean;
+  hasNutAllergy: boolean;
+  otherDietary: string | null;
+  needsChildcare: boolean;
+  childcareDetails: string | null;
+  needsTransportation: boolean;
+  transportationNotes: string | null;
+  preferredLanguage: string | null;
+  needsTranslation: boolean;
+  translationLanguage: string | null;
+  visibilityConsent: string;
+  updatedAt: string;
 }
 
 // --- System Upgrade ---

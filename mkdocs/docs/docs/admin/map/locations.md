@@ -8,6 +8,9 @@ icon: material/map-marker-plus
 
 Import addresses via CSV or the Canadian National Address Register (NAR), geocode them with multiple providers, and manage the location database.
 
+
+![Map Locations](../../../assets/images/screenshots/admin/locations.png){ loading=lazy }
+
 ---
 
 ## Adding Locations

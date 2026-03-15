@@ -48,6 +48,7 @@ model User {
   password      String          // bcrypt hashed
   name          String?
   phone         String?
+  pronouns      String?
   role          UserRole        @default(USER)
   roles         Json            @default("[]")    // Array of UserRole strings for multi-role support
   status        UserStatus      @default(ACTIVE)
@@ -165,6 +166,16 @@ model User {
   schedulingPollsCreated   SchedulingPoll[]        @relation("PollCreator")
   schedulingPollVotes      SchedulingPollVote[]    @relation("PollVoter")
   schedulingPollComments   SchedulingPollComment[] @relation("PollCommenter")
+
+  // Participant needs
+  participantNeeds         ParticipantNeeds?       @relation("UserParticipantNeeds")
+
+  // Meeting agendas & action items
+  agendasCreated           MeetingAgenda[]         @relation("AgendaCreator")
+  minutesCreated           MeetingMinutes[]        @relation("MinutesCreator")
+  minutesApproved          MeetingMinutes[]        @relation("MinutesApprover")
+  actionItemsAssigned      ActionItem[]            @relation("ActionItemAssignee")
+  actionItemsCreated       ActionItem[]            @relation("ActionItemCreator")
 
   // Referral system
   inviteCodesCreated       InviteCode[]            @relation("InviteCodesCreated")
@@ -736,6 +747,9 @@ model Shift {
   // Scheduling poll conversion
   convertedFromPoll SchedulingPoll? @relation("PollConvertedShift")
 
+  // Meeting agenda
+  agenda           MeetingAgenda?  @relation("ShiftAgenda")
+
   @@index([cutId])
   @@index([seriesId])
   @@map("shifts")
@@ -750,6 +764,7 @@ enum SignupSource {
   AUTHENTICATED
   PUBLIC
   ADMIN
+  POLL_CONVERSION
 }
 
 model ShiftSignup {
@@ -4168,6 +4183,7 @@ enum ContactSource {
   SHIFT_SIGNUP
   SMS_CONTACT
   DONATION
+  POLL_VOTE
   MANUAL
 }
 
@@ -4194,6 +4210,7 @@ enum ContactActivityType {
   PROFILE_SELF_EDIT
   PROFILE_PHOTO_UPDATED
   USER_LOGIN
+  POLL_VOTED
 }
 
 model Contact {
@@ -4203,6 +4220,7 @@ model Contact {
   lastName        String?
   email           String?
   phone           String?
+  pronouns        String?
 
   // CRM data
   tags            Json          @default("[]") // String array
@@ -4247,6 +4265,8 @@ model Contact {
   connectionsTo      ContactConnection[] @relation("ConnectionTo")
   activities         ContactActivity[]
   smsConversations   SmsConversation[]   @relation("ContactSmsConversations")
+  pollVotes          SchedulingPollVote[] @relation("PollVoteContact")
+  participantNeeds   ParticipantNeeds?    @relation("ContactParticipantNeeds")
 
   @@index([email])
   @@index([phone])
@@ -4404,7 +4424,16 @@ model SchedulingPoll {
   convertedShiftId    String?               @unique @map("converted_shift_id")
   convertedShift      Shift?                @relation("PollConvertedShift", fields: [convertedShiftId], references: [id], onDelete: SetNull)
   convertedGancioEventId Int?               @map("converted_gancio_event_id")
+  convertedCalendarItemId String?           @map("converted_calendar_item_id")
   votingDeadline      DateTime?             @map("voting_deadline")
+  autoFinalize        Boolean               @default(false) @map("auto_finalize")
+  autoFinalizeThreshold Int?                @map("auto_finalize_threshold")
+  autoConvertToCalendar Boolean             @default(false) @map("auto_convert_to_calendar")
+  autoConvertToGancio Boolean               @default(false) @map("auto_convert_to_gancio")
+  autoConvertToShift  Boolean               @default(false) @map("auto_convert_to_shift")
+  tieBreaker          String                @default("earliest") @map("tie_breaker")
+  autoEnrollVoters    Boolean               @default(true) @map("auto_enroll_voters")
+  autoFinalizeJobId   String?               @map("auto_finalize_job_id")
   allowAnonymous      Boolean               @default(true) @map("allow_anonymous")
   isPrivate           Boolean               @default(false) @map("is_private")
   notifyOnVote        Boolean               @default(true) @map("notify_on_vote")
@@ -4416,6 +4445,7 @@ model SchedulingPoll {
   options             SchedulingPollOption[] @relation("PollOptions")
   votes               SchedulingPollVote[]   @relation("PollVotes")
   comments            SchedulingPollComment[] @relation("PollComments")
+  agenda              MeetingAgenda?         @relation("PollAgenda")
 
   @@index([createdByUserId])
   @@index([status])
@@ -4451,6 +4481,8 @@ model SchedulingPollVote {
   voterName  String        @map("voter_name")
   voterEmail String?       @map("voter_email")
   voterToken String?       @map("voter_token")  // anonymous edit access (cuid)
+  contactId  String?       @map("contact_id")
+  contact    Contact?      @relation("PollVoteContact", fields: [contactId], references: [id], onDelete: SetNull)
   value      PollVoteValue
   createdAt  DateTime      @default(now()) @map("created_at")
   updatedAt  DateTime      @updatedAt @map("updated_at")
@@ -4458,6 +4490,7 @@ model SchedulingPollVote {
   @@unique([optionId, userId])
   @@unique([optionId, voterToken])
   @@index([pollId])
+  @@index([contactId])
   @@map("scheduling_poll_votes")
 }
 
@@ -4906,6 +4939,7 @@ enum CalendarShowDetailsTo {
 enum CalendarItemSource {
   MANUAL
   ICS_FEED
+  POLL
 }
 
 enum CalendarRecurrenceFrequency {
@@ -5130,4 +5164,120 @@ model DocCollabState {
   createdAt  DateTime @default(now()) @map("created_at")
 
   @@map("doc_collab_state")
+}
+
+// ============================================================================
+// PARTICIPANT NEEDS
+// ============================================================================
+
+model ParticipantNeeds {
+  id                  String   @id @default(cuid())
+  userId              String?  @unique @map("user_id")
+  user                User?    @relation("UserParticipantNeeds", fields: [userId], references: [id], onDelete: SetNull)
+  contactId           String?  @unique @map("contact_id")
+  contact             Contact? @relation("ContactParticipantNeeds", fields: [contactId], references: [id], onDelete: SetNull)
+
+  // Accessibility
+  needsWheelchair     Boolean  @default(false) @map("needs_wheelchair")
+  needsGroundFloor    Boolean  @default(false) @map("needs_ground_floor")
+  needsHearingLoop    Boolean  @default(false) @map("needs_hearing_loop")
+  needsSignLanguage   Boolean  @default(false) @map("needs_sign_language")
+  otherAccessibility  String?  @db.Text @map("other_accessibility")
+
+  // Dietary
+  isVegan             Boolean  @default(false) @map("is_vegan")
+  isVegetarian        Boolean  @default(false) @map("is_vegetarian")
+  isGlutenFree        Boolean  @default(false) @map("is_gluten_free")
+  isHalal             Boolean  @default(false) @map("is_halal")
+  isKosher            Boolean  @default(false) @map("is_kosher")
+  hasNutAllergy       Boolean  @default(false) @map("has_nut_allergy")
+  otherDietary        String?  @db.Text @map("other_dietary")
+
+  // Care barriers
+  needsChildcare      Boolean  @default(false) @map("needs_childcare")
+  childcareDetails    String?  @db.Text @map("childcare_details")
+  needsTransportation Boolean  @default(false) @map("needs_transportation")
+  transportationNotes String?  @db.Text @map("transportation_notes")
+
+  // Communication
+  preferredLanguage   String?  @default("en") @map("preferred_language")
+  needsTranslation    Boolean  @default(false) @map("needs_translation")
+  translationLanguage String?  @map("translation_language")
+
+  // Consent
+  visibilityConsent   String   @default("organizer_only") @map("visibility_consent")
+
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  @@map("participant_needs")
+}
+
+// ============================================================================
+// MEETING AGENDAS & ACTION ITEMS
+// ============================================================================
+
+model MeetingAgenda {
+  id              String   @id @default(cuid())
+  shiftId         String?  @unique @map("shift_id")
+  shift           Shift?   @relation("ShiftAgenda", fields: [shiftId], references: [id], onDelete: SetNull)
+  pollId          String?  @unique @map("poll_id")
+  poll            SchedulingPoll? @relation("PollAgenda", fields: [pollId], references: [id], onDelete: SetNull)
+
+  title           String
+  items           Json     @default("[]")  // Array<{ id, title, durationMinutes, presenterUserId, notes, order }>
+  status          String   @default("draft")  // "draft" | "active" | "completed"
+
+  minutes         MeetingMinutes?
+  actionItems     ActionItem[]
+
+  createdByUserId String   @map("created_by_user_id")
+  createdBy       User     @relation("AgendaCreator", fields: [createdByUserId], references: [id])
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("meeting_agendas")
+}
+
+model MeetingMinutes {
+  id               String    @id @default(cuid())
+  agendaId         String    @unique @map("agenda_id")
+  agenda           MeetingAgenda @relation(fields: [agendaId], references: [id], onDelete: Cascade)
+
+  notes            String    @db.Text
+  decisions        Json      @default("[]")  // Array<{ id, text, passed: boolean }>
+  attendees        Json      @default("[]")  // Array<{ name, pronouns, userId? }>
+
+  approvedAt       DateTime? @map("approved_at")
+  approvedByUserId String?   @map("approved_by_user_id")
+  approvedBy       User?     @relation("MinutesApprover", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+  createdByUserId  String    @map("created_by_user_id")
+  createdBy        User      @relation("MinutesCreator", fields: [createdByUserId], references: [id])
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  @@map("meeting_minutes")
+}
+
+model ActionItem {
+  id              String    @id @default(cuid())
+  agendaId        String?   @map("agenda_id")
+  agenda          MeetingAgenda? @relation(fields: [agendaId], references: [id], onDelete: SetNull)
+
+  title           String
+  description     String?   @db.Text
+  assigneeUserId  String?   @map("assignee_user_id")
+  assignee        User?     @relation("ActionItemAssignee", fields: [assigneeUserId], references: [id], onDelete: SetNull)
+  dueDate         DateTime? @map("due_date")
+  status          String    @default("open")  // "open" | "in_progress" | "done" | "blocked"
+  priority        String    @default("normal") // "low" | "normal" | "high" | "urgent"
+
+  completedAt     DateTime? @map("completed_at")
+  createdByUserId String    @map("created_by_user_id")
+  createdBy       User      @relation("ActionItemCreator", fields: [createdByUserId], references: [id])
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@index([assigneeUserId, status])
+  @@index([dueDate])
+  @@map("action_items")
 }

@@ -22,16 +22,23 @@ Changemaker Lite runs as a set of Docker containers orchestrated by Docker Compo
 
 ## Quick Start
 
+Clone the repository:
+
 ```bash
-# Clone the repository
 git clone https://gitea.bnkops.com/admin/changemaker.lite
 cd changemaker.lite
 git checkout v2
+```
 
-# Run the configuration wizard
+Run the configuration wizard:
+
+```bash
 bash config.sh
+```
 
-# Start all services
+Start all services:
+
+```bash
 docker compose up -d
 ```
 

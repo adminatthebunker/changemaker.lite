@@ -10,6 +10,13 @@ export const createPollSchema = z.object({
   isPrivate: z.boolean().optional().default(false),
   notifyOnVote: z.boolean().optional().default(true),
   votingDeadline: z.string().datetime().optional(),
+  autoFinalize: z.boolean().optional().default(false),
+  autoFinalizeThreshold: z.number().int().min(1).max(100).nullable().optional(),
+  autoConvertToCalendar: z.boolean().optional().default(false),
+  autoConvertToGancio: z.boolean().optional().default(false),
+  autoConvertToShift: z.boolean().optional().default(false),
+  tieBreaker: z.enum(['earliest', 'organizer_choice']).optional().default('earliest'),
+  autoEnrollVoters: z.boolean().optional().default(true),
   options: z.array(z.object({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
     startTime: z.string().regex(/^\d{2}:\d{2}$/, 'Start time must be HH:MM'),
@@ -27,6 +34,13 @@ export const updatePollSchema = z.object({
   notifyOnVote: z.boolean().optional(),
   votingDeadline: z.string().datetime().nullable().optional(),
   status: z.nativeEnum(SchedulingPollStatus).optional(),
+  autoFinalize: z.boolean().optional(),
+  autoFinalizeThreshold: z.number().int().min(1).max(100).nullable().optional(),
+  autoConvertToCalendar: z.boolean().optional(),
+  autoConvertToGancio: z.boolean().optional(),
+  autoConvertToShift: z.boolean().optional(),
+  tieBreaker: z.enum(['earliest', 'organizer_choice']).optional(),
+  autoEnrollVoters: z.boolean().optional(),
 });
 
 export const addOptionsSchema = z.object({
@@ -36,6 +50,29 @@ export const addOptionsSchema = z.object({
     endTime: z.string().regex(/^\d{2}:\d{2}$/, 'End time must be HH:MM'),
   })).min(1).max(20),
 });
+
+export const participantNeedsInlineSchema = z.object({
+  needsWheelchair: z.boolean().optional(),
+  needsGroundFloor: z.boolean().optional(),
+  needsHearingLoop: z.boolean().optional(),
+  needsSignLanguage: z.boolean().optional(),
+  otherAccessibility: z.string().max(1000).nullable().optional(),
+  isVegan: z.boolean().optional(),
+  isVegetarian: z.boolean().optional(),
+  isGlutenFree: z.boolean().optional(),
+  isHalal: z.boolean().optional(),
+  isKosher: z.boolean().optional(),
+  hasNutAllergy: z.boolean().optional(),
+  otherDietary: z.string().max(1000).nullable().optional(),
+  needsChildcare: z.boolean().optional(),
+  childcareDetails: z.string().max(1000).nullable().optional(),
+  needsTransportation: z.boolean().optional(),
+  transportationNotes: z.string().max(1000).nullable().optional(),
+  preferredLanguage: z.string().max(10).nullable().optional(),
+  needsTranslation: z.boolean().optional(),
+  translationLanguage: z.string().max(100).nullable().optional(),
+  visibilityConsent: z.enum(['organizer_only', 'shared_with_hosts', 'public']).optional().default('organizer_only'),
+}).optional();
 
 export const submitVotesSchema = z.object({
   voterName: z.string().min(1, 'Name is required').max(100),
@@ -48,6 +85,7 @@ export const submitVotesSchema = z.object({
     optionId: z.string().min(1),
     value: z.nativeEnum(PollVoteValue),
   })).min(1, 'At least one vote required'),
+  participantNeeds: participantNeedsInlineSchema,
 });
 
 export const submitCommentSchema = z.object({

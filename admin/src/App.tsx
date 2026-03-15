@@ -136,6 +136,8 @@ import ChallengeDetailPage from '@/pages/volunteer/ChallengeDetailPage';
 import WallOfFamePage from '@/pages/public/WallOfFamePage';
 import MeetingJoinPage from '@/pages/public/MeetingJoinPage';
 import MeetingPlannerPage from '@/pages/MeetingPlannerPage';
+import MeetingAgendaPage from '@/pages/MeetingAgendaPage';
+import ActionItemsPage from '@/pages/ActionItemsPage';
 import SchedulingPollPage from '@/pages/public/SchedulingPollPage';
 import PollsListPage from '@/pages/public/PollsListPage';
 import JitsiAuthPage from '@/pages/JitsiAuthPage';
@@ -800,6 +802,22 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={EVENTS_ROLES}>
                     <MeetingPlannerPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="meetings/agendas"
+                element={
+                  <ProtectedRoute requiredRoles={EVENTS_ROLES}>
+                    <MeetingAgendaPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="meetings/action-items"
+                element={
+                  <ProtectedRoute requiredRoles={EVENTS_ROLES}>
+                    <ActionItemsPage />
                   </ProtectedRoute>
                 }
               />

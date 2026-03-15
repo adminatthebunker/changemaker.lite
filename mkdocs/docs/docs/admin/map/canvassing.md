@@ -8,6 +8,9 @@ icon: material/walk
 
 Coordinate and monitor volunteer door-to-door outreach with the canvass dashboard, walk sheets, and contact export tools.
 
+
+![Canvass Dashboard](../../../assets/images/screenshots/admin/canvassing.png){ loading=lazy }
+
 ---
 
 ## Canvass Dashboard

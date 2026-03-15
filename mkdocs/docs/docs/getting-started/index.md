@@ -8,6 +8,9 @@ icon: material/rocket-launch
 
 This guide walks you through installing Changemaker Lite, running your first deployment, and logging into the admin dashboard.
 
+
+![Admin Dashboard](../../assets/images/screenshots/getting-started/dashboard.png){ loading=lazy }
+
 ## Prerequisites
 
 - **Docker** 24+ and **Docker Compose** v2
@@ -22,9 +25,13 @@ This guide walks you through installing Changemaker Lite, running your first dep
 git clone https://gitea.bnkops.com/admin/changemaker.lite
 cd changemaker.lite
 git checkout v2
+```
 
+```bash
 bash config.sh
+```
 
+```bash
 docker compose up -d
 ```
 

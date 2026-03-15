@@ -13,6 +13,7 @@ const userSelect = {
   email: true,
   name: true,
   phone: true,
+  pronouns: true,
   role: true,
   roles: true,
   status: true,

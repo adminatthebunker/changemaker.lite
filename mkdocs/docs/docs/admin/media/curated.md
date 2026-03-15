@@ -8,6 +8,9 @@ icon: material/playlist-play
 
 Curate the public gallery experience with playlists, a shorts feed, and featured content.
 
+
+![Curated Gallery](../../../assets/images/screenshots/admin/media-curated.png){ loading=lazy }
+
 ---
 
 ## Playlists

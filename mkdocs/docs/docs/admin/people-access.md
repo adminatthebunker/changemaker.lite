@@ -8,6 +8,9 @@ icon: material/account-group
 
 Manage platform user accounts and roles, and use the People CRM to get a unified view of every supporter, donor, and volunteer across all modules.
 
+
+![Users Management](../../assets/images/screenshots/admin/users.png){ loading=lazy }
+
 ---
 
 ## User Management

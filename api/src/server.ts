@@ -93,6 +93,7 @@ import { socialDigestService } from './services/social-digest.service';
 import { termuxClient } from './services/termux.client';
 import { registerProvisioners } from './services/user-provisioning';
 import { peopleRouter } from './modules/people/people.routes';
+import { participantNeedsRouter } from './modules/people/participant-needs.routes';
 import { profilePublicRouter } from './modules/people/profile-public.routes';
 import { searchRouter } from './modules/search/search.routes';
 import { activityPublicRouter } from './modules/activity/activity-public.routes';
@@ -115,6 +116,9 @@ import { upgradeService } from './modules/upgrade/upgrade.service';
 import { autoUpgradeService } from './services/auto-upgrade.service';
 import { calendarFeedQueueService } from './services/calendar-feed-queue.service';
 import { scheduledJobsQueueService } from './services/scheduled-jobs-queue.service';
+import { pollAutoFinalizeQueueService } from './services/poll-auto-finalize-queue.service';
+import { agendaRouter } from './modules/meetings/agenda.routes';
+import { actionItemsRouter } from './modules/meetings/action-items.routes';
 import { WebSocketServer } from 'ws';
 import { docsCollabService } from './modules/docs/docs-collab.service';
 
@@ -227,6 +231,8 @@ app.use('/api/map/settings', mapSettingsRouter);         // Map settings (public
 app.use('/api/map/events', eventsPublicRouter);          // Public map events from Gancio (no auth)
 app.use('/api/meeting-planner', meetingPlannerPublicRouter); // Public poll viewing + voting (no auth)
 app.use('/api/meeting-planner', meetingPlannerAdminRouter);  // Admin poll CRUD (auth required)
+app.use('/api/meetings/agendas', agendaRouter);              // Meeting agendas + minutes (EVENTS roles)
+app.use('/api/meetings/action-items', actionItemsRouter);    // Action items CRUD (EVENTS roles / auth)
 app.use('/api/qr', qrRouter);                           // QR code generation (public)
 app.use('/api/listmonk', listmonkWebhookRouter);         // Listmonk webhook (shared secret, no JWT)
 app.use('/api/listmonk', listmonkRouter);               // Listmonk newsletter sync (SUPER_ADMIN)
@@ -268,6 +274,7 @@ app.use('/api/sms/device', smsDeviceRouter);                   // SMS device sta
 app.use('/api/sms/templates', smsTemplatesRouter);               // SMS template CRUD (ADMIN roles)
 app.use('/api/sms/setup', smsSetupRouter);                     // SMS setup wizard (SUPER_ADMIN only)
 app.use('/api/profile', profilePublicRouter);                     // Self-service contact profile (no auth, token-based)
+app.use('/api/people/needs', participantNeedsRouter);           // Participant needs (self-service + EVENTS roles)
 app.use('/api/people', peopleRouter);                           // People CRM aggregation (ADMIN roles)
 app.use('/api/search', searchRouter);                           // Public unified search (no auth, rate-limited)
 app.use('/api/activity', activityPublicRouter);                 // Public activity feed (no auth)
@@ -325,6 +332,7 @@ async function start() {
     geocodeQueueService.startWorker();
     calendarFeedQueueService.startWorker();
     scheduledJobsQueueService.startWorker();
+    pollAutoFinalizeQueueService.startWorker();
     startProxy();
 
     // Load SMS config from DB (env fallback for empty fields)

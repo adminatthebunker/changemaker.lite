@@ -8,6 +8,9 @@ icon: material/email-fast
 
 Help supporters contact their elected representatives through email campaigns.
 
+
+![Campaigns Management](../../../assets/images/screenshots/admin/campaigns.png){ loading=lazy }
+
 ---
 
 ## How It Works

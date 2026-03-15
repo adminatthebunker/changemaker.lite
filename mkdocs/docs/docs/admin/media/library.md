@@ -8,6 +8,9 @@ icon: material/folder-play
 
 The media library at `/app/media/library` is where you upload, organize, and publish video and photo content.
 
+
+![Media Library](../../../assets/images/screenshots/admin/media-library.png){ loading=lazy }
+
 ---
 
 ## Video Upload

@@ -14,7 +14,8 @@ type ScheduledJobType =
   | 'cleanup-verification-tokens'
   | 'listmonk-full-sync'
   | 'validate-mkdocs-exports'
-  | 'cleanup-docs-collab-states';
+  | 'cleanup-docs-collab-states'
+  | 'purge-expired-participant-needs';
 
 interface ScheduledJobData {
   type: ScheduledJobType;
@@ -33,6 +34,7 @@ const JOB_DEFINITIONS: Array<{ type: ScheduledJobType; every: number; conditiona
   { type: 'listmonk-full-sync', every: 6 * HOUR, conditional: true },
   { type: 'validate-mkdocs-exports', every: 24 * HOUR },
   { type: 'cleanup-docs-collab-states', every: 24 * HOUR },
+  { type: 'purge-expired-participant-needs', every: 24 * HOUR },
 ];
 
 async function executeJob(type: ScheduledJobType): Promise<void> {
@@ -87,6 +89,11 @@ async function executeJob(type: ScheduledJobType): Promise<void> {
     case 'cleanup-docs-collab-states': {
       const { docsCollabService } = await import('../modules/docs/docs-collab.service');
       await docsCollabService.cleanupStaleStates();
+      break;
+    }
+    case 'purge-expired-participant-needs': {
+      const { participantNeedsService } = await import('../modules/people/participant-needs.service');
+      await participantNeedsService.purgeExpired();
       break;
     }
   }
@@ -145,7 +152,7 @@ class ScheduledJobsQueueService {
       logger.error(`Scheduled job ${job?.name} failed: ${err.message}`);
     });
 
-    logger.info('Scheduled jobs queue worker started (10 job types)');
+    logger.info('Scheduled jobs queue worker started (11 job types)');
   }
 
   async close() {

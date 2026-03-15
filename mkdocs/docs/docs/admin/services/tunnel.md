@@ -8,6 +8,9 @@ icon: material/tunnel
 
 Pangolin provides secure tunneling to expose your self-hosted services to the internet without port forwarding or a static IP.
 
+
+![Tunnel Management](../../../assets/images/screenshots/admin/tunnel.png){ loading=lazy }
+
 ---
 
 ## Setup
