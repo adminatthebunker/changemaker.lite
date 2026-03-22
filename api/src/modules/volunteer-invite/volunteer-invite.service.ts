@@ -28,7 +28,7 @@ export const volunteerInviteService = {
       ...(shiftId && { shiftId }),
     };
 
-    return jwt.sign(payload, env.JWT_ACCESS_SECRET, { expiresIn: '30m' });
+    return jwt.sign(payload, env.JWT_INVITE_SECRET, { algorithm: 'HS256', expiresIn: '30m' });
   },
 
   /**
@@ -39,7 +39,7 @@ export const volunteerInviteService = {
     // 1. Verify and decode the invite token
     let payload: InviteTokenPayload;
     try {
-      const decoded = jwt.verify(input.token, env.JWT_ACCESS_SECRET);
+      const decoded = jwt.verify(input.token, env.JWT_INVITE_SECRET, { algorithms: ['HS256'] });
       payload = decoded as InviteTokenPayload;
     } catch {
       throw new AppError(400, 'Invalid or expired invite link', 'INVALID_INVITE_TOKEN');

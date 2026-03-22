@@ -6,17 +6,17 @@ import { logger } from '../../utils/logger';
 const router = Router();
 
 /**
- * POST /api/listmonk/webhook?secret=...
+ * POST /api/listmonk/webhook
  *
  * Handles Listmonk webhook events for reverse sync (e.g., unsubscribes).
- * Validates a shared secret query parameter. No JWT auth — Listmonk calls this.
+ * Validates a shared secret via x-webhook-secret header. No JWT auth — Listmonk calls this.
  */
 router.post(
   '/webhook',
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      // Accept secret from header (preferred) or query param (legacy fallback)
-      const secret = (req.headers['x-webhook-secret'] as string) || (req.query.secret as string);
+      // Accept secret from header only (query param removed — secrets must not appear in logs)
+      const secret = req.headers['x-webhook-secret'] as string;
       if (!env.LISTMONK_WEBHOOK_SECRET || secret !== env.LISTMONK_WEBHOOK_SECRET) {
         res.status(403).json({ error: 'Invalid webhook secret' });
         return;

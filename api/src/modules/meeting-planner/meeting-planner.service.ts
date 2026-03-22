@@ -7,6 +7,7 @@ import { generateSlug } from '../../utils/slug';
 import { logger } from '../../utils/logger';
 import { pollAutoFinalizeQueueService } from '../../services/poll-auto-finalize-queue.service';
 import { participantNeedsService } from '../people/participant-needs.service';
+import type { UpsertNeedsInput } from '../people/participant-needs.schemas';
 import type {
   CreatePollInput,
   UpdatePollInput,
@@ -895,7 +896,7 @@ export const meetingPlannerService = {
     optionIds: string[],
     userId?: string,
     voterToken?: string,
-    participantNeeds?: Record<string, any>,
+    participantNeeds?: UpsertNeedsInput,
   ) {
     const normalizedEmail = voterEmail.trim().toLowerCase();
 

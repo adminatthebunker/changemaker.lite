@@ -53,7 +53,7 @@ export async function authenticate(
   // Verify JWT with V2 access secret
   let payload: TokenPayload;
   try {
-    payload = jwt.verify(token, env.JWT_ACCESS_SECRET) as TokenPayload;
+    payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
   } catch (error) {
     return reply.status(401).send({
       error: 'Invalid or expired token',
@@ -154,7 +154,7 @@ export async function optionalAuth(
   }
 
   try {
-    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET) as TokenPayload;
+    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
 
     // Verify user exists and is active
     const user = await prisma.user.findUnique({

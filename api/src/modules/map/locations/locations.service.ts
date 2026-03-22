@@ -1253,6 +1253,14 @@ export const locationsService = {
       orderBy: { createdAt: 'desc' },
     });
 
+    // Sanitize a field value against CSV formula injection.
+    // Spreadsheet apps treat cells starting with =, +, -, @, \t, \r as formulas.
+    // Prefixing with an apostrophe causes Excel/Sheets to treat the value as plain text.
+    function sanitizeCsvField(value: string): string {
+      if (/^[=+\-@\t\r]/.test(value)) return `'${value}`;
+      return value;
+    }
+
     // Flatten: one row per address
     const rows: Array<Record<string, string>> = [];
     for (const loc of locations) {
@@ -1262,16 +1270,16 @@ export const locationsService = {
         if (filters?.hasSign !== undefined && addr.sign !== filters.hasSign) continue;
 
         rows.push({
-          address: loc.address || '',
-          unitNumber: addr.unitNumber || '',
-          firstName: addr.firstName || '',
-          lastName: addr.lastName || '',
-          email: addr.email || '',
-          phone: addr.phone || '',
+          address: sanitizeCsvField(loc.address || ''),
+          unitNumber: sanitizeCsvField(addr.unitNumber || ''),
+          firstName: sanitizeCsvField(addr.firstName || ''),
+          lastName: sanitizeCsvField(addr.lastName || ''),
+          email: sanitizeCsvField(addr.email || ''),
+          phone: sanitizeCsvField(addr.phone || ''),
           supportLevel: addr.supportLevel || '',
           sign: addr.sign ? 'Yes' : 'No',
           signSize: addr.signSize || '',
-          notes: addr.notes || '',
+          notes: sanitizeCsvField(addr.notes || ''),
           latitude: loc.latitude?.toString() || '',
           longitude: loc.longitude?.toString() || '',
           geocodeConfidence: loc.geocodeConfidence?.toString() || '',

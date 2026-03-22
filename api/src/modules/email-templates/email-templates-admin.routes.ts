@@ -19,6 +19,7 @@ import { BROADCAST_ROLES } from '../../utils/roles';
 import rateLimit from 'express-rate-limit';
 import RedisStore from 'rate-limit-redis';
 import { redis } from '../../config/redis';
+import { seedEmailTemplates } from '../../scripts/seed-email-templates';
 
 const router = Router();
 
@@ -314,26 +315,7 @@ router.post(
   requireRole(UserRole.SUPER_ADMIN),
   async (req: Request, res: Response): Promise<void> => {
     try {
-      // This is a placeholder - the actual seeding is done via the script
-      // But we keep this endpoint for manual triggering if needed
-      const { spawn } = require('child_process');
-      const child = spawn('npx', ['tsx', 'src/scripts/seed-email-templates.ts'], {
-        cwd: '/app',
-        shell: false,
-      });
-
-      let exitCode = 0;
-      await new Promise<void>((resolve) => {
-        child.on('close', (code: number) => {
-          exitCode = code;
-          resolve();
-        });
-      });
-
-      if (exitCode !== 0) {
-        throw new Error(`Seed script exited with code ${exitCode}`);
-      }
-
+      await seedEmailTemplates();
       logger.info('Email templates seeded via API');
       res.json({ success: true, message: 'Templates seeded successfully' });
     } catch (error) {

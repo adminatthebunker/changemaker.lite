@@ -74,7 +74,7 @@ const docsExtension: Extension = {
     // Verify JWT
     let payload: TokenPayload;
     try {
-      payload = jwt.verify(token, env.JWT_ACCESS_SECRET) as TokenPayload;
+      payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
     } catch {
       throw new Error('Invalid or expired token');
     }

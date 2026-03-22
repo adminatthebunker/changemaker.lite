@@ -63,7 +63,7 @@ export async function chatNotificationsRoutes(fastify: FastifyInstance) {
       // Verify JWT
       let payload: TokenPayload;
       try {
-        payload = jwt.verify(token, env.JWT_ACCESS_SECRET) as TokenPayload;
+        payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
       } catch {
         return reply.code(401).send({ message: 'Invalid or expired token' });
       }

@@ -10,8 +10,6 @@ import { PrismaClient, EmailTemplateCategory } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
 
-const prisma = new PrismaClient();
-
 interface TemplateDefinition {
   key: string;
   name: string;
@@ -168,6 +166,7 @@ const TEMPLATES: TemplateDefinition[] = [
 ];
 
 async function seedEmailTemplates() {
+  const prisma = new PrismaClient();
   console.log('🌱 Starting email template seeding...\n');
 
   // Find or create SUPER_ADMIN user for created_by
@@ -281,13 +280,17 @@ async function seedEmailTemplates() {
   console.log(`   Skipped: ${skippedCount}`);
   console.log(`   Errors: ${errorCount}`);
   console.log('═'.repeat(60));
+
+  await prisma.$disconnect();
 }
 
-seedEmailTemplates()
-  .catch((error) => {
-    console.error('Fatal error:', error);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+export { seedEmailTemplates };
+
+// Only auto-execute when run directly (not when imported as a module)
+if (require.main === module) {
+  seedEmailTemplates()
+    .catch((error) => {
+      console.error('Fatal error:', error);
+      process.exit(1);
+    });
+}

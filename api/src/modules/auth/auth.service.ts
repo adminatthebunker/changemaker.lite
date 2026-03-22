@@ -201,7 +201,7 @@ export const authService = {
   async refreshTokens(refreshToken: string) {
     let payload: TokenPayload;
     try {
-      payload = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET) as TokenPayload;
+      payload = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
     } catch {
       throw new AppError(401, 'Invalid refresh token', 'INVALID_REFRESH_TOKEN');
     }
@@ -245,6 +245,7 @@ export const authService = {
         roles: userRoles,
       };
       const refreshToken = jwt.sign(refreshPayload, env.JWT_REFRESH_SECRET, {
+        algorithm: 'HS256',
         expiresIn: env.JWT_REFRESH_EXPIRY as SignOptions['expiresIn'],
       });
 
@@ -280,6 +281,7 @@ export const authService = {
       roles: userRoles,
     };
     return jwt.sign(payload, env.JWT_ACCESS_SECRET, {
+      algorithm: 'HS256',
       expiresIn: env.JWT_ACCESS_EXPIRY as SignOptions['expiresIn'],
     });
   },
@@ -293,6 +295,7 @@ export const authService = {
       roles: userRoles,
     };
     const token = jwt.sign(payload, env.JWT_REFRESH_SECRET, {
+      algorithm: 'HS256',
       expiresIn: env.JWT_REFRESH_EXPIRY as SignOptions['expiresIn'],
     });
 

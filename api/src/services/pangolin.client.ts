@@ -110,6 +110,7 @@ export interface UpdateResourcePayload {
   subdomain?: string;
   fullDomain?: string;
   ssl?: boolean;
+  sso?: boolean;
   active?: boolean;
   blockAccess?: boolean;
   proxyPort?: number;
