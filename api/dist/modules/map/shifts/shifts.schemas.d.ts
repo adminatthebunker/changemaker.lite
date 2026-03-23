@@ -46,7 +46,7 @@ export declare const updateShiftSchema: z.ZodObject<{
     }>>;
     cutId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
 }, "strip", z.ZodTypeAny, {
-    status?: "OPEN" | "FULL" | "CANCELLED" | undefined;
+    status?: "CANCELLED" | "OPEN" | "FULL" | undefined;
     date?: string | undefined;
     location?: string | null | undefined;
     title?: string | undefined;
@@ -57,7 +57,7 @@ export declare const updateShiftSchema: z.ZodObject<{
     endTime?: string | undefined;
     maxVolunteers?: number | undefined;
 }, {
-    status?: "OPEN" | "FULL" | "CANCELLED" | undefined;
+    status?: "CANCELLED" | "OPEN" | "FULL" | undefined;
     date?: string | undefined;
     location?: string | null | undefined;
     title?: string | undefined;
@@ -85,11 +85,11 @@ export declare const listShiftsSchema: z.ZodObject<{
     page: number;
     sortBy: "date" | "createdAt" | "title";
     sortOrder: "asc" | "desc";
-    status?: "OPEN" | "FULL" | "CANCELLED" | undefined;
+    status?: "CANCELLED" | "OPEN" | "FULL" | undefined;
     search?: string | undefined;
     upcoming?: boolean | undefined;
 }, {
-    status?: "OPEN" | "FULL" | "CANCELLED" | undefined;
+    status?: "CANCELLED" | "OPEN" | "FULL" | undefined;
     search?: string | undefined;
     limit?: number | undefined;
     page?: number | undefined;

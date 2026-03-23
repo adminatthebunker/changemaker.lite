@@ -5,11 +5,6 @@ const auth_1 = require("../middleware/auth");
 const video_analytics_service_1 = require("../services/video-analytics.service");
 const logger_1 = require("../../../utils/logger");
 const zod_1 = require("zod");
-// Rate limiting: 100 requests per minute per IP for tracking
-const trackingRateLimit = {
-    max: 100,
-    timeWindow: '1 minute',
-};
 // Validation schemas
 const recordViewSchema = zod_1.z.object({
     videoId: zod_1.z.number(),
@@ -33,9 +28,6 @@ async function videoTrackingRoutes(fastify) {
      */
     fastify.post('/view', {
         preHandler: auth_1.optionalAuth,
-        config: {
-            rateLimit: trackingRateLimit,
-        },
     }, async (request, reply) => {
         const { videoId, referer } = request.body;
         // Validate input
@@ -78,11 +70,7 @@ async function videoTrackingRoutes(fastify) {
      * Record a video event (play, pause, seek, complete)
      * Public endpoint - no auth required
      */
-    fastify.post('/event', {
-        config: {
-            rateLimit: trackingRateLimit,
-        },
-    }, async (request, reply) => {
+    fastify.post('/event', async (request, reply) => {
         const { videoId, viewId, eventType, timestamp } = request.body;
         // Validate input
         try {
@@ -115,14 +103,7 @@ async function videoTrackingRoutes(fastify) {
      * Update watch time for a view (called every 10 seconds during playback)
      * Public endpoint - no auth required
      */
-    fastify.post('/heartbeat', {
-        config: {
-            rateLimit: {
-                max: 200, // Higher limit for heartbeats (every 10s)
-                timeWindow: '1 minute',
-            },
-        },
-    }, async (request, reply) => {
+    fastify.post('/heartbeat', async (request, reply) => {
         const { viewId, watchTimeSeconds } = request.body;
         // Validate input
         try {
@@ -150,14 +131,7 @@ async function videoTrackingRoutes(fastify) {
      * Batch record multiple events (useful for reducing requests)
      * Public endpoint - no auth required
      */
-    fastify.post('/batch', {
-        config: {
-            rateLimit: {
-                max: 50,
-                timeWindow: '1 minute',
-            },
-        },
-    }, async (request, reply) => {
+    fastify.post('/batch', async (request, reply) => {
         const { events } = request.body;
         if (!Array.isArray(events) || events.length === 0) {
             return reply.code(400).send({ message: 'Events array is required' });
@@ -166,6 +140,22 @@ async function videoTrackingRoutes(fastify) {
             return reply.code(400).send({ message: 'Maximum 50 events per batch' });
         }
         try {
+            // Validate each event's data against per-type schemas before processing
+            for (const event of events) {
+                switch (event.type) {
+                    case 'view':
+                        recordViewSchema.parse(event.data);
+                        break;
+                    case 'event':
+                        recordEventSchema.parse(event.data);
+                        break;
+                    case 'heartbeat':
+                        updateWatchTimeSchema.parse(event.data);
+                        break;
+                    default:
+                        return reply.code(400).send({ message: `Unknown event type: ${event.type}` });
+                }
+            }
             const results = await Promise.allSettled(events.map(async (event) => {
                 switch (event.type) {
                     case 'view':

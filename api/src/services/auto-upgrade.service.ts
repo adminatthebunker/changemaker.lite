@@ -124,11 +124,12 @@ class AutoUpgradeService {
 
       logger.info(`Auto-upgrade: ${status.commitsBehind} commits behind, triggering upgrade`);
 
-      // Read settings for pullServices option
+      // Read settings for pullServices and registry options
       const settings = await siteSettingsService.get();
       upgradeService.triggerUpgrade('auto-upgrade', {
         skipBackup: false,
         pullServices: settings.autoUpgradePullServices,
+        useRegistry: settings.useRegistryForUpgrade ?? false,
       });
       // API will restart during upgrade — post-restart handler takes over
     } catch (err) {

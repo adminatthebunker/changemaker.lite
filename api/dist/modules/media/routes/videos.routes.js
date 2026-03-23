@@ -17,8 +17,12 @@ async function videosRoutes(fastify) {
         const search = request.query.search;
         const orientation = request.query.orientation;
         const producers = request.query.producers?.split(',').filter(Boolean);
+        const isShort = request.query.isShort;
         // Build Prisma WHERE clause
         const where = {};
+        if (isShort !== undefined) {
+            where.isShort = isShort === 'true';
+        }
         if (search) {
             where.title = {
                 contains: search,
@@ -52,6 +56,8 @@ async function videosRoutes(fastify) {
                 scheduledPublishAt: true,
                 scheduledUnpublishAt: true,
                 category: true,
+                isShort: true,
+                accessLevel: true,
             },
             orderBy: {
                 createdAt: 'desc',
@@ -64,7 +70,7 @@ async function videosRoutes(fastify) {
         // Map videos to include thumbnailUrl
         const videosWithThumbnails = videos.map((video) => ({
             ...video,
-            duration: video.durationSeconds, // Add duration alias for frontend
+            duration: video.durationSeconds ?? 0, // Add duration alias for frontend
             thumbnailUrl: video.thumbnailPath ? `/media/videos/${video.id}/thumbnail` : null,
         }));
         return {
@@ -88,7 +94,7 @@ async function videosRoutes(fastify) {
         return {
             video: {
                 ...video,
-                duration: video.durationSeconds,
+                duration: video.durationSeconds ?? 0,
                 thumbnailUrl: video.thumbnailPath ? `/media/videos/${video.id}/thumbnail` : null,
             },
         };
@@ -288,8 +294,8 @@ async function videosRoutes(fastify) {
             const thumbnailPath = await thumbnail_service_1.ThumbnailService.generateThumbnail({
                 videoPath: video.path,
                 videoId: video.id,
-                duration: video.durationSeconds,
-                orientation: video.orientation,
+                duration: video.durationSeconds ?? 0,
+                orientation: video.orientation ?? '',
             });
             // Update video with thumbnail path
             const updatedVideo = await database_1.prisma.video.update({
@@ -335,8 +341,8 @@ async function videosRoutes(fastify) {
                     const thumbnailPath = await thumbnail_service_1.ThumbnailService.generateThumbnail({
                         videoPath: video.path,
                         videoId: video.id,
-                        duration: video.durationSeconds,
-                        orientation: video.orientation,
+                        duration: video.durationSeconds ?? 0,
+                        orientation: video.orientation ?? '',
                     });
                     // Update video with thumbnail path
                     await database_1.prisma.video.update({

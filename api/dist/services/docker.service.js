@@ -6,19 +6,19 @@ const util_1 = require("util");
 const http_1 = require("http");
 const logger_1 = require("../utils/logger");
 const execAsync = (0, util_1.promisify)(child_process_1.exec);
-const DOCKER_SOCKET = '/var/run/docker.sock';
+/** Docker socket proxy URL (tecnativa/docker-socket-proxy) — read-only container inspection */
+const DOCKER_PROXY_URL = process.env.DOCKER_PROXY_URL || 'http://docker-socket-proxy:2375';
 /**
- * Make a request to the Docker Engine API over Unix socket.
+ * Make a request to the Docker Engine API via the socket proxy (HTTP).
  */
-function dockerRequest(method, path, body) {
+function dockerRequest(method, path) {
     return new Promise((resolve, reject) => {
+        const url = new URL(path, DOCKER_PROXY_URL);
         const options = {
-            socketPath: DOCKER_SOCKET,
-            path,
+            hostname: url.hostname,
+            port: url.port,
+            path: url.pathname,
             method,
-            headers: body
-                ? { 'Content-Type': 'application/json' }
-                : undefined,
         };
         const req = (0, http_1.request)(options, (res) => {
             const chunks = [];
@@ -30,15 +30,15 @@ function dockerRequest(method, path, body) {
                 });
             });
         });
+        req.setTimeout(5000, () => {
+            req.destroy(new Error('Docker proxy request timed out'));
+        });
         req.on('error', reject);
-        if (body) {
-            req.write(JSON.stringify(body));
-        }
         req.end();
     });
 }
 /**
- * Check if a container is running via Docker API.
+ * Check if a container is running via Docker socket proxy.
  */
 async function getContainerStatus(containerName) {
     try {

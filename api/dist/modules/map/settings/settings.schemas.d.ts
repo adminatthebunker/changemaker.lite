@@ -12,6 +12,13 @@ export declare const updateMapSettingsSchema: z.ZodObject<{
     qrCode2Label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     qrCode3Url: z.ZodUnion<[z.ZodOptional<z.ZodNullable<z.ZodString>>, z.ZodLiteral<"">]>;
     qrCode3Label: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    publicMapEnabled: z.ZodOptional<z.ZodBoolean>;
+    publicShowLocations: z.ZodOptional<z.ZodBoolean>;
+    publicShowSupportLevels: z.ZodOptional<z.ZodBoolean>;
+    publicShowCuts: z.ZodOptional<z.ZodBoolean>;
+    publicShowEvents: z.ZodOptional<z.ZodBoolean>;
+    publicShowAddresses: z.ZodOptional<z.ZodBoolean>;
+    publicShowSignInfo: z.ZodOptional<z.ZodBoolean>;
 }, "strip", z.ZodTypeAny, {
     latitude?: number | undefined;
     longitude?: number | undefined;
@@ -25,6 +32,13 @@ export declare const updateMapSettingsSchema: z.ZodObject<{
     qrCode2Label?: string | null | undefined;
     qrCode3Url?: string | null | undefined;
     qrCode3Label?: string | null | undefined;
+    publicMapEnabled?: boolean | undefined;
+    publicShowLocations?: boolean | undefined;
+    publicShowSupportLevels?: boolean | undefined;
+    publicShowCuts?: boolean | undefined;
+    publicShowEvents?: boolean | undefined;
+    publicShowAddresses?: boolean | undefined;
+    publicShowSignInfo?: boolean | undefined;
 }, {
     latitude?: number | undefined;
     longitude?: number | undefined;
@@ -38,6 +52,13 @@ export declare const updateMapSettingsSchema: z.ZodObject<{
     qrCode2Label?: string | null | undefined;
     qrCode3Url?: string | null | undefined;
     qrCode3Label?: string | null | undefined;
+    publicMapEnabled?: boolean | undefined;
+    publicShowLocations?: boolean | undefined;
+    publicShowSupportLevels?: boolean | undefined;
+    publicShowCuts?: boolean | undefined;
+    publicShowEvents?: boolean | undefined;
+    publicShowAddresses?: boolean | undefined;
+    publicShowSignInfo?: boolean | undefined;
 }>;
 export type UpdateMapSettingsInput = z.infer<typeof updateMapSettingsSchema>;
 //# sourceMappingURL=settings.schemas.d.ts.map

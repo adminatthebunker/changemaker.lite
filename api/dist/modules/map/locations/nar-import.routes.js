@@ -2,7 +2,6 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.narImportRouter = void 0;
 const express_1 = require("express");
-const client_1 = require("@prisma/client");
 const zod_1 = require("zod");
 const crypto_1 = require("crypto");
 const nar_import_service_1 = require("./nar-import.service");
@@ -11,7 +10,7 @@ const logger_1 = require("../../../utils/logger");
 const auth_middleware_1 = require("../../../middleware/auth.middleware");
 const rbac_middleware_1 = require("../../../middleware/rbac.middleware");
 const validate_1 = require("../../../middleware/validate");
-const MAP_ADMIN_ROLES = [client_1.UserRole.SUPER_ADMIN, client_1.UserRole.MAP_ADMIN];
+const roles_1 = require("../../../utils/roles");
 const serverImportSchema = zod_1.z.object({
     provinceCode: zod_1.z.string().min(1).max(2),
     filterType: zod_1.z.enum(['none', 'city', 'postalPrefix', 'cut']).default('none'),
@@ -25,7 +24,7 @@ const serverImportSchema = zod_1.z.object({
 const narImportRouter = (0, express_1.Router)();
 exports.narImportRouter = narImportRouter;
 narImportRouter.use(auth_middleware_1.authenticate);
-narImportRouter.use((0, rbac_middleware_1.requireRole)(...MAP_ADMIN_ROLES));
+narImportRouter.use((0, rbac_middleware_1.requireRole)(...roles_1.MAP_ROLES));
 // GET /api/map/nar-import/datasets — list available NAR datasets by province
 narImportRouter.get('/datasets', async (_req, res, next) => {
     try {

@@ -8,8 +8,15 @@ const error_handler_1 = require("../../../middleware/error-handler");
 const logger_1 = require("../../../utils/logger");
 const metrics_1 = require("../../../utils/metrics");
 const spatial_1 = require("../../../utils/spatial");
+const crm_activity_1 = require("../../../utils/crm-activity");
 const canvass_route_service_1 = require("./canvass-route.service");
 const metrics_2 = require("../../../utils/metrics");
+const notification_queue_service_1 = require("../../../services/notification-queue.service");
+const notification_helper_1 = require("../../../services/notification.helper");
+const env_1 = require("../../../config/env");
+const rocketchat_webhook_service_1 = require("../../../services/rocketchat-webhook.service");
+const listmonk_event_sync_service_1 = require("../../../services/listmonk-event-sync.service");
+const achievements_service_1 = require("../../social/achievements.service");
 const ADDRESS_SELECT = {
     id: true,
     unitNumber: true,
@@ -201,6 +208,87 @@ exports.canvassService = {
         });
         // Recalculate cut completion percentage
         await this.recalculateCutCompletion(session.cutId);
+        // Notify Rocket.Chat
+        try {
+            const [rcUser, rcCut, rcVisitCount] = await Promise.all([
+                database_1.prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } }),
+                database_1.prisma.cut.findUnique({ where: { id: session.cutId }, select: { name: true } }),
+                database_1.prisma.canvassVisit.count({ where: { sessionId } }),
+            ]);
+            rocketchat_webhook_service_1.rocketchatWebhookService.onCanvassSessionCompleted({
+                userName: rcUser?.name || rcUser?.email || 'Unknown',
+                visitCount: rcVisitCount,
+                cutName: rcCut?.name || undefined,
+            }).catch(() => { });
+        }
+        catch { /* non-critical */ }
+        // Notification: volunteer session summary
+        try {
+            if (await (0, notification_helper_1.isNotificationEnabled)('notifyVolunteerSessionSummary')) {
+                const [user, cut, visitCount, outcomeGroups, trackingSession] = await Promise.all([
+                    database_1.prisma.user.findUnique({ where: { id: userId }, select: { email: true, name: true } }),
+                    database_1.prisma.cut.findUnique({ where: { id: session.cutId }, select: { name: true } }),
+                    database_1.prisma.canvassVisit.count({ where: { sessionId } }),
+                    database_1.prisma.canvassVisit.groupBy({ by: ['outcome'], where: { sessionId }, _count: true }),
+                    database_1.prisma.trackingSession.findFirst({
+                        where: { userId, canvassSessionId: sessionId },
+                        select: { totalDistanceM: true },
+                    }),
+                ]);
+                if (user && visitCount > 0) {
+                    const durationMs = updated.endedAt
+                        ? updated.endedAt.getTime() - session.startedAt.getTime()
+                        : 0;
+                    const durationMinutes = Math.round(durationMs / 60000);
+                    const distanceKm = trackingSession?.totalDistanceM
+                        ? Number(trackingSession.totalDistanceM) / 1000
+                        : 0;
+                    const outcomeBreakdown = {};
+                    for (const row of outcomeGroups) {
+                        outcomeBreakdown[row.outcome] = row._count;
+                    }
+                    await notification_queue_service_1.notificationQueueService.enqueue({
+                        type: 'volunteer-session-summary',
+                        volunteerEmail: user.email,
+                        volunteerName: user.name || user.email,
+                        cutName: cut?.name || 'Unknown area',
+                        sessionDate: session.startedAt.toLocaleDateString('en-CA', {
+                            weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+                        }),
+                        visitCount,
+                        durationMinutes,
+                        distanceKm,
+                        outcomeBreakdown,
+                    });
+                }
+            }
+        }
+        catch (err) {
+            logger_1.logger.error('Failed to enqueue session summary notification:', err);
+        }
+        // Listmonk event sync — add canvasser to subscribers
+        try {
+            const [syncUser, syncCut, syncVisitCount, syncOutcomes] = await Promise.all([
+                database_1.prisma.user.findUnique({ where: { id: userId }, select: { email: true, name: true } }),
+                database_1.prisma.cut.findUnique({ where: { id: session.cutId }, select: { name: true } }),
+                database_1.prisma.canvassVisit.count({ where: { sessionId } }),
+                database_1.prisma.canvassVisit.groupBy({ by: ['outcome'], where: { sessionId }, _count: true }),
+            ]);
+            if (syncUser) {
+                const outcomes = {};
+                for (const row of syncOutcomes) {
+                    outcomes[row.outcome] = row._count;
+                }
+                listmonk_event_sync_service_1.listmonkEventSyncService.onCanvassSessionCompleted({
+                    email: syncUser.email,
+                    name: syncUser.name || syncUser.email,
+                    cutName: syncCut?.name || 'Unknown',
+                    visitCount: syncVisitCount,
+                    outcomes,
+                }).catch(() => { });
+            }
+        }
+        catch { /* non-critical */ }
         return updated;
     },
     async getCutLocationsForCanvass(cutId, userId, bounds, limit) {
@@ -448,12 +536,68 @@ exports.canvassService = {
                 const prefix = `[${timestamp}] ${data.notes}`;
                 updateData.notes = address.notes ? `${prefix}\n${address.notes}` : prefix;
             }
-            await database_1.prisma.address.update({
+            const updatedAddress = await database_1.prisma.address.update({
                 where: { id: data.addressId },
                 data: updateData,
+                include: { location: { select: { address: true } } },
             });
+            // Sync support level change to Listmonk (fire-and-forget)
+            if (updatedAddress.email) {
+                const name = [updatedAddress.firstName, updatedAddress.lastName].filter(Boolean).join(' ');
+                listmonk_event_sync_service_1.listmonkEventSyncService.onAddressUpdated({
+                    email: updatedAddress.email,
+                    name,
+                    supportLevel: updatedAddress.supportLevel,
+                    sign: updatedAddress.sign,
+                    address: updatedAddress.location.address,
+                }).catch(() => { });
+            }
         }
         (0, metrics_2.recordCanvassVisit)(data.outcome);
+        // CRM activity via ContactAddress lookup (fire-and-forget)
+        database_1.prisma.contactAddress.findFirst({
+            where: { addressId: data.addressId },
+            select: { contactId: true },
+        }).then((ca) => {
+            if (ca) {
+                (0, crm_activity_1.recordCrmActivity)({
+                    contactId: ca.contactId,
+                    activityType: 'CANVASS_VISIT',
+                    title: `Canvass visit: ${data.outcome}`,
+                    metadata: { addressId: data.addressId, outcome: data.outcome, visitId: visit.id },
+                }).catch(() => { });
+            }
+        }).catch(() => { });
+        // Achievement check (fire-and-forget)
+        achievements_service_1.achievementsService.checkAndUnlock(userId, ['canvass']).catch(() => { });
+        // Notification: sign request alert for admins
+        if (data.signRequested) {
+            try {
+                if (await (0, notification_helper_1.isNotificationEnabled)('notifyAdminSignRequested')) {
+                    const adminEmails = await (0, notification_helper_1.getAdminEmailsByRole)([client_1.UserRole.SUPER_ADMIN, client_1.UserRole.MAP_ADMIN]);
+                    if (adminEmails.length > 0) {
+                        const [volunteer, shift] = await Promise.all([
+                            database_1.prisma.user.findUnique({ where: { id: userId }, select: { name: true } }),
+                            data.shiftId ? database_1.prisma.shift.findUnique({ where: { id: data.shiftId }, select: { title: true } }) : null,
+                        ]);
+                        const addressStr = visit.address?.location?.address || 'Unknown address';
+                        const adminUrl = `${env_1.env.ADMIN_URL || 'http://localhost:3000'}/app/canvass/dashboard`;
+                        await notification_queue_service_1.notificationQueueService.enqueue({
+                            type: 'admin-sign-requested',
+                            adminEmails,
+                            volunteerName: volunteer?.name || 'Unknown',
+                            address: addressStr,
+                            shiftTitle: shift?.title || 'No shift',
+                            signSize: data.signSize || '',
+                            adminUrl,
+                        });
+                    }
+                }
+            }
+            catch (err) {
+                logger_1.logger.error('Failed to enqueue sign request notification:', err);
+            }
+        }
         return visit;
     },
     async recordBulkVisit(userId, data) {
@@ -734,6 +878,47 @@ exports.canvassService = {
         return {
             visits,
             pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+        };
+    },
+    async getOutcomeTrends(filters) {
+        const { granularity } = filters;
+        const dateTo = filters.dateTo ? new Date(filters.dateTo) : new Date();
+        const dateFrom = filters.dateFrom
+            ? new Date(filters.dateFrom)
+            : new Date(dateTo.getTime() - 30 * 24 * 60 * 60 * 1000);
+        // Ensure dateTo covers end of day
+        const dateToEnd = new Date(dateTo);
+        dateToEnd.setHours(23, 59, 59, 999);
+        const rows = await database_1.prisma.$queryRaw `
+      SELECT DATE_TRUNC(${granularity}, "visitedAt") as period,
+             outcome::text as outcome,
+             COUNT(*)::int as count
+      FROM canvass_visits
+      WHERE "visitedAt" >= ${dateFrom} AND "visitedAt" <= ${dateToEnd}
+      GROUP BY period, outcome
+      ORDER BY period ASC
+    `;
+        // Pivot rows into series: [{ date, NOT_HOME: n, SPOKE_WITH: n, ... }]
+        const pivotMap = new Map();
+        const totals = {};
+        for (const row of rows) {
+            const dateStr = row.period.toISOString().split('T')[0];
+            if (!pivotMap.has(dateStr)) {
+                pivotMap.set(dateStr, {});
+            }
+            pivotMap.get(dateStr)[row.outcome] = row.count;
+            totals[row.outcome] = (totals[row.outcome] || 0) + row.count;
+        }
+        const series = Array.from(pivotMap.entries()).map(([date, outcomes]) => ({
+            date,
+            ...outcomes,
+        }));
+        return {
+            granularity,
+            dateFrom: dateFrom.toISOString().split('T')[0],
+            dateTo: dateTo.toISOString().split('T')[0],
+            series,
+            totals,
         };
     },
     // ─── Helpers ───────────────────────────────────────────────────────

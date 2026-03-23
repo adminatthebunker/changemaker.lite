@@ -39,17 +39,18 @@ router.post('/check', (req, res) => {
 /**
  * POST /api/upgrade/start
  * Triggers an upgrade (writes trigger.json for systemd watcher).
- * Body: { skipBackup?: boolean, pullServices?: boolean, dryRun?: boolean }
+ * Body: { skipBackup?: boolean, pullServices?: boolean, dryRun?: boolean, useRegistry?: boolean }
  */
 router.post('/start', (req, res) => {
   try {
     const userEmail = req.user?.email || 'unknown';
-    const { skipBackup, pullServices, dryRun } = req.body as {
+    const { skipBackup, pullServices, dryRun, useRegistry } = req.body as {
       skipBackup?: boolean;
       pullServices?: boolean;
       dryRun?: boolean;
+      useRegistry?: boolean;
     };
-    upgradeService.triggerUpgrade(userEmail, { skipBackup, pullServices, dryRun });
+    upgradeService.triggerUpgrade(userEmail, { skipBackup, pullServices, dryRun, useRegistry });
     res.json({ message: 'Upgrade triggered' });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to trigger upgrade';

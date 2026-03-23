@@ -6,8 +6,12 @@ const client_1 = require("@prisma/client");
 const database_1 = require("../../../config/database");
 const error_handler_1 = require("../../../middleware/error-handler");
 const email_service_1 = require("../../../services/email.service");
+const notification_queue_service_1 = require("../../../services/notification-queue.service");
+const notification_helper_1 = require("../../../services/notification.helper");
 const env_1 = require("../../../config/env");
+const logger_1 = require("../../../utils/logger");
 const metrics_1 = require("../../../utils/metrics");
+const rocketchat_webhook_service_1 = require("../../../services/rocketchat-webhook.service");
 const VERIFICATION_EXPIRY_DAYS = 30;
 exports.responsesService = {
     // --- Public ---
@@ -64,6 +68,32 @@ exports.responsesService = {
             });
         }
         (0, metrics_1.recordResponseSubmission)();
+        // Notification: admin response submitted alert
+        try {
+            if (await (0, notification_helper_1.isNotificationEnabled)('notifyAdminResponseSubmitted')) {
+                const adminEmails = await (0, notification_helper_1.getAdminEmailsByRole)([client_1.UserRole.SUPER_ADMIN, client_1.UserRole.INFLUENCE_ADMIN]);
+                if (adminEmails.length > 0) {
+                    const adminUrl = `${env_1.env.ADMIN_URL || 'http://localhost:3000'}/app/influence/responses`;
+                    await notification_queue_service_1.notificationQueueService.enqueue({
+                        type: 'admin-response-submitted',
+                        adminEmails,
+                        campaignTitle: campaign.title,
+                        representativeName: data.representativeName,
+                        responseType: data.responseType,
+                        submitterName: data.isAnonymous ? 'Anonymous' : (data.submittedByName || 'Anonymous'),
+                        adminUrl,
+                    });
+                }
+            }
+        }
+        catch (err) {
+            logger_1.logger.error('Failed to enqueue response submitted notification:', err);
+        }
+        // Notify Rocket.Chat
+        rocketchat_webhook_service_1.rocketchatWebhookService.onCampaignResponseSubmitted({
+            campaignTitle: campaign.title,
+            representativeName: data.representativeName,
+        }).catch(() => { });
         return {
             id: response.id,
             status: response.status,

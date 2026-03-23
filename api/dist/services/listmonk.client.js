@@ -93,7 +93,8 @@ class ListmonkClient {
     async findSubscriberByEmail(email) {
         this.assertEnabled();
         try {
-            const query = encodeURIComponent(`subscribers.email='${email}'`);
+            const safeEmail = email.replace(/'/g, "''");
+            const query = encodeURIComponent(`subscribers.email='${safeEmail}'`);
             const res = await this.request('GET', `/api/subscribers?query=${query}&per_page=1`);
             const results = res.data.results;
             return results && results.length > 0 ? results[0] : null;
@@ -118,6 +119,45 @@ class ListmonkClient {
         this.assertEnabled();
         const res = await this.request('PUT', `/api/subscribers/${id}`, data);
         return res.data;
+    }
+    async updateList(id, data) {
+        this.assertEnabled();
+        const res = await this.request('PUT', `/api/lists/${id}`, data);
+        return res.data;
+    }
+    async deleteList(id) {
+        this.assertEnabled();
+        await this.request('DELETE', `/api/lists/${id}`);
+    }
+    async removeSubscriberFromLists(subscriberId, listIdsToRemove, currentEmail, currentListIds) {
+        this.assertEnabled();
+        const filteredIds = currentListIds.filter(id => !listIdsToRemove.includes(id));
+        return this.updateSubscriber(subscriberId, {
+            email: currentEmail,
+            lists: filteredIds,
+        });
+    }
+    /**
+     * Get campaigns with stats (for dashboard)
+     */
+    async getCampaigns() {
+        try {
+            const res = await this.request('GET', '/api/campaigns?per_page=all&order_by=updated_at&order=desc');
+            return (res.data.results || []).map(c => ({
+                id: c.id,
+                name: c.name,
+                status: c.status,
+                sent: c.stats?.sent || 0,
+                views: c.stats?.views || 0,
+                clicks: c.stats?.clicks || 0,
+                started_at: c.started_at,
+                updated_at: c.updated_at,
+            }));
+        }
+        catch (err) {
+            logger_1.logger.warn('Failed to fetch Listmonk campaigns:', err instanceof Error ? err.message : err);
+            return [];
+        }
     }
     async upsertSubscriber(email, name, listIds, attribs) {
         this.assertEnabled();

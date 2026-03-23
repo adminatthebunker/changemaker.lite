@@ -6,7 +6,19 @@ export declare const canvassVisitRateLimit: import("express-rate-limit").RateLim
 export declare const canvassBulkVisitRateLimit: import("express-rate-limit").RateLimitRequestHandler;
 export declare const gpsTrackingRateLimit: import("express-rate-limit").RateLimitRequestHandler;
 export declare const canvassGeocodeRateLimit: import("express-rate-limit").RateLimitRequestHandler;
+export declare const adTrackingRateLimit: import("express-rate-limit").RateLimitRequestHandler;
+export declare const quickJoinRateLimit: import("express-rate-limit").RateLimitRequestHandler;
 export declare const authRateLimit: import("express-rate-limit").RateLimitRequestHandler;
 export declare const observabilityRateLimit: import("express-rate-limit").RateLimitRequestHandler;
+export declare const docsAnalyticsRateLimit: import("express-rate-limit").RateLimitRequestHandler;
+export declare const docsCommentAnonRateLimit: import("express-rate-limit").RateLimitRequestHandler;
+export declare const docsCommentAuthRateLimit: import("express-rate-limit").RateLimitRequestHandler;
+export declare const docsCommentFetchRateLimit: import("express-rate-limit").RateLimitRequestHandler;
+export declare const profileViewRateLimit: import("express-rate-limit").RateLimitRequestHandler;
+export declare const profileEditRateLimit: import("express-rate-limit").RateLimitRequestHandler;
+export declare const profilePhotoRateLimit: import("express-rate-limit").RateLimitRequestHandler;
+export declare const profilePasswordRateLimit: import("express-rate-limit").RateLimitRequestHandler;
+export declare const eventSubmissionRateLimit: import("express-rate-limit").RateLimitRequestHandler;
+export declare const errorReportRateLimit: import("express-rate-limit").RateLimitRequestHandler;
 export declare const healthMetricsRateLimit: import("express-rate-limit").RateLimitRequestHandler;
 //# sourceMappingURL=rate-limit.d.ts.map

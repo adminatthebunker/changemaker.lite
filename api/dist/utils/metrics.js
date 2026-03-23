@@ -22,9 +22,13 @@ exports.recordTemplateRollback = recordTemplateRollback;
 exports.recordTemplateCacheHit = recordTemplateCacheHit;
 exports.recordTemplateCacheMiss = recordTemplateCacheMiss;
 const prom_client_1 = __importDefault(require("prom-client"));
+const env_1 = require("../config/env");
 const register = new prom_client_1.default.Registry();
 exports.register = register;
-register.setDefaultLabels({ app: 'changemaker-v2-api' });
+register.setDefaultLabels({
+    app: 'changemaker-v2-api',
+    instance: env_1.env.INSTANCE_LABEL || env_1.env.DOMAIN || 'unknown',
+});
 prom_client_1.default.collectDefaultMetrics({ register });
 // --- HTTP Metrics (existing) ---
 exports.httpRequestDuration = new prom_client_1.default.Histogram({

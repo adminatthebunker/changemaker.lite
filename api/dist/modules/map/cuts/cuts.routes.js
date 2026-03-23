@@ -5,13 +5,13 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.cutsPublicRouter = exports.cutsAdminRouter = void 0;
 const express_1 = require("express");
-const client_1 = require("@prisma/client");
 const multer_1 = __importDefault(require("multer"));
 const cuts_service_1 = require("./cuts.service");
 const cuts_schemas_1 = require("./cuts.schemas");
 const validate_1 = require("../../../middleware/validate");
 const auth_middleware_1 = require("../../../middleware/auth.middleware");
 const rbac_middleware_1 = require("../../../middleware/rbac.middleware");
+const roles_1 = require("../../../utils/roles");
 const geojsonUpload = (0, multer_1.default)({
     storage: multer_1.default.memoryStorage(),
     limits: { fileSize: 10 * 1024 * 1024 },
@@ -24,12 +24,11 @@ const geojsonUpload = (0, multer_1.default)({
         }
     },
 });
-const MAP_ADMIN_ROLES = [client_1.UserRole.SUPER_ADMIN, client_1.UserRole.MAP_ADMIN];
 // --- Admin Router ---
 const adminRouter = (0, express_1.Router)();
 exports.cutsAdminRouter = adminRouter;
 adminRouter.use(auth_middleware_1.authenticate);
-adminRouter.use((0, rbac_middleware_1.requireRole)(...MAP_ADMIN_ROLES));
+adminRouter.use((0, rbac_middleware_1.requireRole)(...roles_1.MAP_ROLES));
 // GET /api/map/cuts — list paginated
 adminRouter.get('/', (0, validate_1.validate)(cuts_schemas_1.listCutsSchema, 'query'), async (req, res, next) => {
     try {

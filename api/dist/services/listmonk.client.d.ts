@@ -43,6 +43,25 @@ declare class ListmonkClient {
         lists?: number[];
         attribs?: Record<string, unknown>;
     }): Promise<ListmonkSubscriber>;
+    updateList(id: number, data: {
+        name?: string;
+        tags?: string[];
+    }): Promise<ListmonkList>;
+    deleteList(id: number): Promise<void>;
+    removeSubscriberFromLists(subscriberId: number, listIdsToRemove: number[], currentEmail: string, currentListIds: number[]): Promise<ListmonkSubscriber>;
+    /**
+     * Get campaigns with stats (for dashboard)
+     */
+    getCampaigns(): Promise<Array<{
+        id: number;
+        name: string;
+        status: string;
+        sent: number;
+        views: number;
+        clicks: number;
+        started_at: string | null;
+        updated_at: string;
+    }>>;
     upsertSubscriber(email: string, name: string, listIds: number[], attribs: Record<string, unknown>): Promise<ListmonkSubscriber>;
 }
 export declare const listmonkClient: ListmonkClient;

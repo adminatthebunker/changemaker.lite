@@ -10,6 +10,7 @@ export interface PangolinSite {
     lastSeen?: string;
     online?: boolean;
     type?: string;
+    address?: string;
 }
 export interface PangolinExitNode {
     exitNodeId: string;
@@ -22,8 +23,6 @@ export interface PangolinExitNode {
 }
 export interface PangolinResource {
     resourceId: string;
-    siteId: string;
-    orgId: string;
     name: string;
     subdomain?: string;
     fullDomain?: string;
@@ -33,39 +32,50 @@ export interface PangolinResource {
     proxyPort?: number;
     protocol?: string;
     domainBindings?: string[];
+    http?: boolean;
+    targets?: PangolinTarget[];
+}
+export interface PangolinTarget {
+    targetId: string;
+    resourceId: string;
+    siteId: string;
+    ip: string;
+    port: number;
+    method: string;
+    enabled?: boolean;
 }
 export interface PangolinNewt {
     newtId: string;
     secret: string;
     siteId: string;
 }
+export interface PangolinSiteDefaults {
+    newtId: string;
+    newtSecret: string;
+    address: string;
+}
 export interface CreateSitePayload {
     name: string;
     type?: string;
     subnet?: string;
     exitNodeId?: string;
+    newtId?: string;
+    secret?: string;
+    address?: string;
 }
 export interface CreateHttpResourcePayload {
     name: string;
-    type: 'http';
     domainId: string;
-    subdomain?: string;
-    http?: boolean;
-    ssl?: boolean;
-    enabled?: boolean;
+    subdomain: string;
+    http: true;
+    protocol: 'tcp';
 }
-export interface CreateRawResourcePayload {
-    name: string;
-    type: 'tcp' | 'udp';
-    proxyPort: number;
-    stickySession?: boolean;
-    enabled?: boolean;
-}
-export type CreateResourcePayload = CreateHttpResourcePayload | CreateRawResourcePayload;
 export interface CreateTargetPayload {
-    method: 'http' | 'https';
-    host: string;
+    siteId: string | number;
+    ip: string;
     port: number;
+    method: 'http' | 'https';
+    enabled?: boolean;
 }
 export interface PangolinDomain {
     domainId: string;
@@ -80,6 +90,7 @@ export interface UpdateResourcePayload {
     subdomain?: string;
     fullDomain?: string;
     ssl?: boolean;
+    sso?: boolean;
     active?: boolean;
     blockAccess?: boolean;
     proxyPort?: number;
@@ -115,7 +126,18 @@ declare class PangolinClient {
     private get orgId();
     get configured(): boolean;
     private request;
+    /**
+     * Unwrap Pangolin's response envelope: { data: {...}, success, status }
+     * Returns the inner data object, or the raw response if not wrapped.
+     */
+    private unwrapResponse;
     healthCheck(): Promise<boolean>;
+    /**
+     * Get pre-generated Newt credentials for a new site.
+     * Must be called BEFORE createSite() and passed into it.
+     * Endpoint: GET /org/{orgId}/pick-site-defaults
+     */
+    pickSiteDefaults(): Promise<PangolinSiteDefaults>;
     listSites(): Promise<PangolinSite[]>;
     listExitNodes(): Promise<PangolinExitNode[]>;
     getSite(siteId: string): Promise<PangolinSite>;
@@ -123,18 +145,45 @@ declare class PangolinClient {
         newt?: PangolinNewt;
     }>;
     deleteSite(siteId: string): Promise<void>;
+    /**
+     * List HTTP proxy resources (public resources).
+     * Endpoint: GET /org/{orgId}/resources (NOT /site-resources)
+     */
     listResources(): Promise<PangolinResource[]>;
     getResource(resourceId: string): Promise<PangolinResource>;
-    createResource(data: CreateResourcePayload): Promise<PangolinResource>;
+    /**
+     * Create an HTTP proxy resource (public resource).
+     * Endpoint: PUT /org/{orgId}/resource (NOT /site-resource)
+     */
+    createResource(data: CreateHttpResourcePayload): Promise<PangolinResource>;
     updateResource(resourceId: string, data: UpdateResourcePayload): Promise<PangolinResource>;
     deleteResource(resourceId: string): Promise<void>;
-    createTarget(resourceId: string, data: CreateTargetPayload): Promise<unknown>;
+    /**
+     * Create a target for a resource (routes traffic to a backend).
+     * Endpoint: PUT /resource/{resourceId}/target (PUT, not POST)
+     */
+    createTarget(resourceId: string, data: CreateTargetPayload): Promise<PangolinTarget>;
+    /**
+     * List targets for a resource.
+     * Endpoint: GET /resource/{resourceId}/targets (plural — NOT /target)
+     */
+    listTargets(resourceId: string): Promise<PangolinTarget[]>;
+    /**
+     * Delete a target by ID.
+     * Endpoint: DELETE /target/{targetId} (NOT nested under /resource/)
+     */
+    deleteTarget(targetId: string): Promise<void>;
     listDomains(): Promise<PangolinDomain[]>;
-    listResourcesForSite(siteId: string): Promise<PangolinResource[]>;
-    getResourceByNiceId(siteId: string, niceId: string): Promise<PangolinResource>;
     getCertificate(domainId: string, domain: string): Promise<PangolinCertificate>;
     updateCertificate(certId: string, data: UpdateCertificatePayload): Promise<PangolinCertificate>;
-    listClients(siteResourceId: string): Promise<PangolinConnectedClient[]>;
+    listClients(resourceId: string): Promise<PangolinConnectedClient[]>;
+    /**
+     * Extract an array from a Pangolin response that may be:
+     * - A direct array
+     * - An object with the array under a named key (e.g., { sites: [...] })
+     * - An object with { data: [...] }
+     */
+    private extractArray;
 }
 export declare const pangolinClient: PangolinClient;
 export {};

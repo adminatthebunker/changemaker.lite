@@ -1,4 +1,37 @@
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.campaignEmailsService = void 0;
 const client_1 = require("@prisma/client");
@@ -6,6 +39,9 @@ const database_1 = require("../../../config/database");
 const error_handler_1 = require("../../../middleware/error-handler");
 const email_queue_service_1 = require("../../../services/email-queue.service");
 const metrics_1 = require("../../../utils/metrics");
+const crm_activity_1 = require("../../../utils/crm-activity");
+const group_service_1 = require("../../social/group.service");
+const achievements_service_1 = require("../../social/achievements.service");
 exports.campaignEmailsService = {
     async sendEmail(slug, data, senderIp) {
         const campaign = await database_1.prisma.campaign.findUnique({
@@ -77,6 +113,26 @@ exports.campaignEmailsService = {
             });
         }
         (0, metrics_1.recordCampaignEmail)(campaign.id);
+        // CRM activity (fire-and-forget)
+        (0, crm_activity_1.recordCrmActivity)({
+            email: data.userEmail,
+            activityType: 'EMAIL_SENT',
+            title: `Sent campaign email: ${campaign.title}`,
+            metadata: { campaignId: campaign.id, campaignSlug: campaign.slug, recipientEmail: data.recipientEmail, emailMethod: data.emailMethod },
+        }).catch(() => { });
+        // Social group sync (fire-and-forget)
+        group_service_1.groupService.syncCampaignTeam(campaign.id).catch(() => { });
+        // Achievement check for registered users (fire-and-forget)
+        database_1.prisma.user.findUnique({ where: { email: data.userEmail }, select: { id: true } })
+            .then((user) => {
+            if (user)
+                achievements_service_1.achievementsService.checkAndUnlock(user.id, ['campaigns']).catch(() => { });
+        })
+            .catch(() => { });
+        // Fire-and-forget: check campaign milestones
+        Promise.resolve().then(() => __importStar(require('../../social/impact-stories.service'))).then(({ impactStoriesService }) => {
+            impactStoriesService.checkMilestones(campaign.id).catch(() => { });
+        }).catch(() => { });
         return {
             id: campaignEmail.id,
             status: campaignEmail.status,
@@ -120,6 +176,12 @@ exports.campaignEmailsService = {
                 senderIp,
             },
         });
+        // Social group sync (fire-and-forget)
+        group_service_1.groupService.syncCampaignTeam(campaign.id).catch(() => { });
+        // Fire-and-forget: check campaign milestones
+        Promise.resolve().then(() => __importStar(require('../../social/impact-stories.service'))).then(({ impactStoriesService }) => {
+            impactStoriesService.checkMilestones(campaign.id).catch(() => { });
+        }).catch(() => { });
         return {
             id: campaignEmail.id,
             status: campaignEmail.status,

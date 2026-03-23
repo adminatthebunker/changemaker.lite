@@ -8,8 +8,8 @@ export declare const blocksService: {
         updatedAt: Date;
         schema: Prisma.JsonValue;
         category: string | null;
-        label: string;
         sortOrder: number;
+        label: string;
         defaults: Prisma.JsonValue;
         thumbnail: string | null;
     }[]>;
@@ -20,8 +20,8 @@ export declare const blocksService: {
         updatedAt: Date;
         schema: Prisma.JsonValue;
         category: string | null;
-        label: string;
         sortOrder: number;
+        label: string;
         defaults: Prisma.JsonValue;
         thumbnail: string | null;
     }>;
@@ -32,8 +32,8 @@ export declare const blocksService: {
         updatedAt: Date;
         schema: Prisma.JsonValue;
         category: string | null;
-        label: string;
         sortOrder: number;
+        label: string;
         defaults: Prisma.JsonValue;
         thumbnail: string | null;
     }>;
@@ -44,8 +44,8 @@ export declare const blocksService: {
         updatedAt: Date;
         schema: Prisma.JsonValue;
         category: string | null;
-        label: string;
         sortOrder: number;
+        label: string;
         defaults: Prisma.JsonValue;
         thumbnail: string | null;
     }>;

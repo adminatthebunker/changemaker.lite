@@ -12,19 +12,21 @@ const logger_1 = require("../../utils/logger");
 const auth_middleware_1 = require("../../middleware/auth.middleware");
 const rbac_middleware_1 = require("../../middleware/rbac.middleware");
 const client_1 = require("@prisma/client");
+const roles_1 = require("../../utils/roles");
 const express_rate_limit_1 = __importDefault(require("express-rate-limit"));
 const rate_limit_redis_1 = __importDefault(require("rate-limit-redis"));
 const redis_1 = require("../../config/redis");
+const seed_email_templates_1 = require("../../scripts/seed-email-templates");
 const router = (0, express_1.Router)();
 // All email template routes require authentication
 router.use(auth_middleware_1.authenticate);
-// All routes require admin role (SUPER_ADMIN, INFLUENCE_ADMIN, or MAP_ADMIN)
-const requireAdminRole = (0, rbac_middleware_1.requireRole)(client_1.UserRole.SUPER_ADMIN, client_1.UserRole.INFLUENCE_ADMIN, client_1.UserRole.MAP_ADMIN);
+// All routes require broadcast admin role
+const requireBroadcastRole = (0, rbac_middleware_1.requireRole)(...roles_1.BROADCAST_ROLES);
 /**
  * List email templates
  * GET /email-templates
  */
-router.get('/', requireAdminRole, (0, validate_1.validate)(email_templates_schemas_1.listEmailTemplatesSchema, 'query'), async (req, res) => {
+router.get('/', requireBroadcastRole, (0, validate_1.validate)(email_templates_schemas_1.listEmailTemplatesSchema, 'query'), async (req, res) => {
     try {
         const result = await email_templates_service_1.emailTemplatesService.list(req.query);
         res.json(result);
@@ -38,7 +40,7 @@ router.get('/', requireAdminRole, (0, validate_1.validate)(email_templates_schem
  * Get single email template
  * GET /email-templates/:id
  */
-router.get('/:id', requireAdminRole, async (req, res) => {
+router.get('/:id', requireBroadcastRole, async (req, res) => {
     try {
         const template = await email_templates_service_1.emailTemplatesService.getById(req.params.id);
         res.json(template);
@@ -56,7 +58,7 @@ router.get('/:id', requireAdminRole, async (req, res) => {
  * Create email template
  * POST /email-templates
  */
-router.post('/', requireAdminRole, (0, validate_1.validate)(email_templates_schemas_1.createEmailTemplateSchema), async (req, res) => {
+router.post('/', requireBroadcastRole, (0, validate_1.validate)(email_templates_schemas_1.createEmailTemplateSchema), async (req, res) => {
     try {
         const template = await email_templates_service_1.emailTemplatesService.create(req.body, req.user.id);
         res.status(201).json(template);
@@ -78,7 +80,7 @@ router.post('/', requireAdminRole, (0, validate_1.validate)(email_templates_sche
  * Update email template
  * PUT /email-templates/:id
  */
-router.put('/:id', requireAdminRole, (0, validate_1.validate)(email_templates_schemas_1.updateEmailTemplateSchema), async (req, res) => {
+router.put('/:id', requireBroadcastRole, (0, validate_1.validate)(email_templates_schemas_1.updateEmailTemplateSchema), async (req, res) => {
     try {
         const template = await email_templates_service_1.emailTemplatesService.update(req.params.id, req.body, req.user.id);
         // Clear cache so changes take effect immediately
@@ -103,7 +105,7 @@ router.put('/:id', requireAdminRole, (0, validate_1.validate)(email_templates_sc
  * Delete email template
  * DELETE /email-templates/:id
  */
-router.delete('/:id', requireAdminRole, async (req, res) => {
+router.delete('/:id', requireBroadcastRole, async (req, res) => {
     try {
         // Fetch template before deleting to get the key
         const template = await email_templates_service_1.emailTemplatesService.getById(req.params.id);
@@ -130,7 +132,7 @@ router.delete('/:id', requireAdminRole, async (req, res) => {
  * Get version history
  * GET /email-templates/:id/versions
  */
-router.get('/:id/versions', requireAdminRole, async (req, res) => {
+router.get('/:id/versions', requireBroadcastRole, async (req, res) => {
     try {
         const versions = await email_templates_service_1.emailTemplatesService.getVersions(req.params.id);
         res.json(versions);
@@ -144,7 +146,7 @@ router.get('/:id/versions', requireAdminRole, async (req, res) => {
  * Get specific version
  * GET /email-templates/:id/versions/:versionNumber
  */
-router.get('/:id/versions/:versionNumber', requireAdminRole, async (req, res) => {
+router.get('/:id/versions/:versionNumber', requireBroadcastRole, async (req, res) => {
     try {
         const version = await email_templates_service_1.emailTemplatesService.getVersion(req.params.id, parseInt(req.params.versionNumber, 10));
         res.json(version);
@@ -162,7 +164,7 @@ router.get('/:id/versions/:versionNumber', requireAdminRole, async (req, res) =>
  * Rollback to previous version
  * POST /email-templates/:id/rollback
  */
-router.post('/:id/rollback', requireAdminRole, (0, validate_1.validate)(email_templates_schemas_1.rollbackToVersionSchema), async (req, res) => {
+router.post('/:id/rollback', requireBroadcastRole, (0, validate_1.validate)(email_templates_schemas_1.rollbackToVersionSchema), async (req, res) => {
     try {
         const template = await email_templates_service_1.emailTemplatesService.rollbackToVersion(req.params.id, req.body, req.user.id);
         res.json(template);
@@ -180,7 +182,7 @@ router.post('/:id/rollback', requireAdminRole, (0, validate_1.validate)(email_te
  * Validate template syntax
  * POST /email-templates/validate
  */
-router.post('/validate', requireAdminRole, (0, validate_1.validate)(email_templates_schemas_1.validateTemplateSchema), async (req, res) => {
+router.post('/validate', requireBroadcastRole, (0, validate_1.validate)(email_templates_schemas_1.validateTemplateSchema), async (req, res) => {
     try {
         const result = email_templates_service_1.emailTemplatesService.validateTemplate(req.body);
         res.json(result);
@@ -195,7 +197,7 @@ router.post('/validate', requireAdminRole, (0, validate_1.validate)(email_templa
  * POST /email-templates/:id/test
  * Rate limited to 10 per 15 minutes per user
  */
-router.post('/:id/test', requireAdminRole, (0, express_rate_limit_1.default)({
+router.post('/:id/test', requireBroadcastRole, (0, express_rate_limit_1.default)({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 10,
     standardHeaders: true,
@@ -223,7 +225,7 @@ router.post('/:id/test', requireAdminRole, (0, express_rate_limit_1.default)({
  * Get test logs for template
  * GET /email-templates/:id/test-logs
  */
-router.get('/:id/test-logs', requireAdminRole, async (req, res) => {
+router.get('/:id/test-logs', requireBroadcastRole, async (req, res) => {
     try {
         const limit = req.query.limit ? parseInt(req.query.limit, 10) : 10;
         const logs = await email_templates_service_1.emailTemplatesService.getTestLogs(req.params.id, limit);
@@ -240,16 +242,9 @@ router.get('/:id/test-logs', requireAdminRole, async (req, res) => {
  */
 router.post('/seed', (0, rbac_middleware_1.requireRole)(client_1.UserRole.SUPER_ADMIN), async (req, res) => {
     try {
-        // This is a placeholder - the actual seeding is done via the script
-        // But we keep this endpoint for manual triggering if needed
-        const { exec } = require('child_process');
-        const { promisify } = require('util');
-        const execAsync = promisify(exec);
-        const result = await execAsync('npx tsx src/scripts/seed-email-templates.ts', {
-            cwd: '/app',
-        });
+        await (0, seed_email_templates_1.seedEmailTemplates)();
         logger_1.logger.info('Email templates seeded via API');
-        res.json({ success: true, output: result.stdout });
+        res.json({ success: true, message: 'Templates seeded successfully' });
     }
     catch (error) {
         logger_1.logger.error('Error seeding templates:', error);

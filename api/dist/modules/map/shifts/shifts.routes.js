@@ -2,19 +2,20 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.shiftsVolunteerRouter = exports.shiftsPublicRouter = exports.shiftsAdminRouter = void 0;
 const express_1 = require("express");
-const client_1 = require("@prisma/client");
 const shifts_service_1 = require("./shifts.service");
 const shifts_schemas_1 = require("./shifts.schemas");
 const validate_1 = require("../../../middleware/validate");
 const auth_middleware_1 = require("../../../middleware/auth.middleware");
 const rbac_middleware_1 = require("../../../middleware/rbac.middleware");
 const rate_limit_1 = require("../../../middleware/rate-limit");
-const MAP_ADMIN_ROLES = [client_1.UserRole.SUPER_ADMIN, client_1.UserRole.MAP_ADMIN];
+const database_1 = require("../../../config/database");
+const redis_1 = require("../../../config/redis");
+const roles_1 = require("../../../utils/roles");
 // --- Admin Router ---
 const adminRouter = (0, express_1.Router)();
 exports.shiftsAdminRouter = adminRouter;
 adminRouter.use(auth_middleware_1.authenticate);
-adminRouter.use((0, rbac_middleware_1.requireRole)(...MAP_ADMIN_ROLES));
+adminRouter.use((0, rbac_middleware_1.requireRole)(...roles_1.SCHEDULING_ROLES));
 // GET /api/map/shifts — list paginated
 adminRouter.get('/', (0, validate_1.validate)(shifts_schemas_1.listShiftsSchema, 'query'), async (req, res, next) => {
     try {
@@ -114,6 +115,28 @@ adminRouter.delete('/:id/signups/:signupId', async (req, res, next) => {
         next(err);
     }
 });
+// POST /api/map/shifts/:id/meeting — create and link a video briefing meeting
+adminRouter.post('/:id/meeting', async (req, res, next) => {
+    try {
+        const id = req.params.id;
+        const meeting = await shifts_service_1.shiftsService.createMeetingForShift(id, req.user.id);
+        res.status(201).json(meeting);
+    }
+    catch (err) {
+        next(err);
+    }
+});
+// DELETE /api/map/shifts/:id/meeting — remove video briefing from shift
+adminRouter.delete('/:id/meeting', async (req, res, next) => {
+    try {
+        const id = req.params.id;
+        await shifts_service_1.shiftsService.removeMeetingFromShift(id);
+        res.status(204).send();
+    }
+    catch (err) {
+        next(err);
+    }
+});
 // POST /api/map/shifts/:id/email-details — email all volunteers
 adminRouter.post('/:id/email-details', async (req, res, next) => {
     try {
@@ -190,6 +213,49 @@ publicRouter.post('/public/:id/signup', rate_limit_1.shiftSignupRateLimit, (0, v
         const id = req.params.id;
         const result = await shifts_service_1.shiftsService.publicSignup(id, req.body);
         res.status(201).json(result);
+    }
+    catch (err) {
+        next(err);
+    }
+});
+// GET /api/map/shifts/public/related — related active campaigns
+publicRouter.get('/public/related', async (_req, res, next) => {
+    try {
+        const cacheKey = 'shifts:related:campaigns';
+        try {
+            const cached = await redis_1.redis.get(cacheKey);
+            if (cached) {
+                res.json(JSON.parse(cached));
+                return;
+            }
+        }
+        catch { /* cache miss */ }
+        const campaigns = await database_1.prisma.campaign.findMany({
+            where: { status: 'ACTIVE' },
+            select: {
+                id: true,
+                slug: true,
+                title: true,
+                description: true,
+                _count: { select: { emails: true } },
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 3,
+        });
+        const result = {
+            campaigns: campaigns.map(c => ({
+                id: c.id,
+                slug: c.slug,
+                title: c.title,
+                description: c.description?.slice(0, 150) ?? null,
+                emailCount: c._count.emails,
+            })),
+        };
+        try {
+            await redis_1.redis.setex(cacheKey, 300, JSON.stringify(result));
+        }
+        catch { /* non-critical */ }
+        res.json(result);
     }
     catch (err) {
         next(err);

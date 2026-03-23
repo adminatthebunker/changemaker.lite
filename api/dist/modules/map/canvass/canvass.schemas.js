@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.volunteerCreateLocationSchema = exports.volunteerUpdateLocationSchema = exports.adminVisitsSchema = exports.adminActivitySchema = exports.listMyVisitsSchema = exports.walkingRouteSchema = exports.endSessionSchema = exports.startSessionSchema = exports.bulkRecordVisitSchema = exports.recordVisitSchema = void 0;
+exports.outcomeTrendsQuerySchema = exports.volunteerCreateLocationSchema = exports.volunteerUpdateLocationSchema = exports.adminVisitsSchema = exports.adminActivitySchema = exports.listMyVisitsSchema = exports.walkingRouteSchema = exports.endSessionSchema = exports.startSessionSchema = exports.bulkRecordVisitSchema = exports.recordVisitSchema = void 0;
 const zod_1 = require("zod");
 const client_1 = require("@prisma/client");
 exports.recordVisitSchema = zod_1.z.object({
@@ -85,5 +85,10 @@ exports.volunteerCreateLocationSchema = zod_1.z.object({
     lastName: zod_1.z.string().optional(),
     email: zod_1.z.string().email().optional().or(zod_1.z.literal('')),
     phone: zod_1.z.string().optional(),
+});
+exports.outcomeTrendsQuerySchema = zod_1.z.object({
+    granularity: zod_1.z.enum(['day', 'week']).default('day'),
+    dateFrom: zod_1.z.string().optional(),
+    dateTo: zod_1.z.string().optional(),
 });
 //# sourceMappingURL=canvass.schemas.js.map

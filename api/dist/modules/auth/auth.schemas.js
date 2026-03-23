@@ -15,6 +15,7 @@ exports.registerSchema = zod_1.z.object({
         .regex(/[0-9]/, 'Password must contain at least one digit'),
     name: zod_1.z.string().optional(),
     phone: zod_1.z.string().optional(),
+    inviteCode: zod_1.z.string().max(20).optional(),
     // Role removed from public registration - must be set server-side only
 });
 exports.refreshSchema = zod_1.z.object({

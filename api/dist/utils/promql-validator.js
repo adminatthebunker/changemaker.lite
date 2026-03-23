@@ -39,7 +39,7 @@ function validatePromQLQuery(query) {
     }
     // Basic structure validation: queries should contain alphanumeric, underscores, colons, and safe operators
     // This is a permissive check to catch obvious malicious input
-    const safePattern = /^[a-zA-Z0-9_:(){}\[\],.+\-*/<>=!\s"'%]+$/;
+    const safePattern = /^[a-zA-Z0-9_:(){}\[\],.+\-*/<>=!~\s"'%]+$/;
     if (!safePattern.test(query)) {
         throw new Error('Invalid PromQL query: contains unsafe characters');
     }

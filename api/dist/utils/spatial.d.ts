@@ -32,6 +32,18 @@ export declare function haversineDistance(lat1: number, lng1: number, lat2: numb
  * Calculate the centroid of an array of [lng, lat] coordinate pairs.
  * Returns { lat, lng }.
  */
+/**
+ * Calculate a bounding box from a map center point and zoom level.
+ * Uses Web Mercator tile math to derive the geographic extent visible
+ * on a map of the given pixel dimensions at the given zoom.
+ * Default viewport: 1024x768 pixels.
+ */
+export declare function boundsFromCenterZoom(lat: number, lng: number, zoom: number, widthPx?: number, heightPx?: number): {
+    minLat: number;
+    maxLat: number;
+    minLng: number;
+    maxLng: number;
+};
 export declare function calculateCentroid(coordinates: number[][]): {
     lat: number;
     lng: number;

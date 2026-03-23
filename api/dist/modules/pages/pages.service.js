@@ -26,6 +26,7 @@ const landingPageSelect = {
     mkdocsHideToc: true,
     mkdocsSkipExport: true,
     published: true,
+    listed: true,
     seoTitle: true,
     seoDescription: true,
     seoImage: true,
@@ -172,6 +173,17 @@ async function exportToMkDocs(opts) {
         else {
             content = wrapInMaterialOverride(html, css);
         }
+        // Rewrite relative media/gallery URLs to absolute for MkDocs context
+        const adminUrl = env_1.env.ADMIN_URL || 'http://localhost:3000';
+        content = content.replace(/src="\/media\/public\//g, `src="${adminUrl}/media/public/`);
+        content = content.replace(/href="\/gallery\/watch\//g, `href="${adminUrl}/gallery/watch/`);
+        content = content.replace(/href="\/gallery\?expanded=/g, `href="${adminUrl}/gallery?expanded=`);
+        content = content.replace(/src="http:\/\/localhost:4100\//g, `src="${adminUrl.replace(/:\d+$/, ':4100')}/`);
+        // Rewrite payment page URLs to absolute for MkDocs context
+        content = content.replace(/href="\/donate"/g, `href="${adminUrl}/donate"`);
+        content = content.replace(/href="\/pricing"/g, `href="${adminUrl}/pricing"`);
+        content = content.replace(/href="\/shop"/g, `href="${adminUrl}/shop"`);
+        content = content.replace(/href="\/payments\/success"/g, `href="${adminUrl}/payments/success"`);
         await promises_1.default.writeFile(filePath, content, 'utf-8');
         logger_1.logger.info(`Exported landing page to MkDocs: ${mkdocsPath} (${editorMode}/${exportMode})`);
         // Write the .md stub

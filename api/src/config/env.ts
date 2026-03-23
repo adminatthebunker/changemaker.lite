@@ -172,6 +172,11 @@ const envSchema = z.object({
   MEDIA_UPLOADS: z.string().default('/media/uploads'),
   MAX_UPLOAD_SIZE_GB: z.coerce.number().default(10),
 
+  // Container Registry
+  GITEA_REGISTRY: z.string().default('gitea.bnkops.com/admin'),
+  GITEA_REGISTRY_USER: z.string().default(''),
+  GITEA_REGISTRY_PASS: z.string().default(''),
+
   // Gitea Docs Comments
   GITEA_COMMENTS_ENABLED: z.string().default('false'),
   GITEA_API_TOKEN: z.string().default(''),

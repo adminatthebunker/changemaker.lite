@@ -2,17 +2,16 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.bulkGeocodeRouter = void 0;
 const express_1 = require("express");
-const client_1 = require("@prisma/client");
 const geocode_queue_service_1 = require("../../../services/geocode-queue.service");
 const bulk_geocode_schemas_1 = require("./bulk-geocode.schemas");
 const validate_1 = require("../../../middleware/validate");
 const auth_middleware_1 = require("../../../middleware/auth.middleware");
 const rbac_middleware_1 = require("../../../middleware/rbac.middleware");
-const MAP_ADMIN_ROLES = [client_1.UserRole.SUPER_ADMIN, client_1.UserRole.MAP_ADMIN];
+const roles_1 = require("../../../utils/roles");
 const router = (0, express_1.Router)();
 exports.bulkGeocodeRouter = router;
 router.use(auth_middleware_1.authenticate);
-router.use((0, rbac_middleware_1.requireRole)(...MAP_ADMIN_ROLES));
+router.use((0, rbac_middleware_1.requireRole)(...roles_1.MAP_ROLES));
 // POST /api/map/locations/bulk-geocode — start bulk geocoding job
 router.post('/', (0, validate_1.validate)(bulk_geocode_schemas_1.bulkGeocodeSchema), async (req, res, next) => {
     try {

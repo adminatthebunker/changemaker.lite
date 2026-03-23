@@ -1002,6 +1002,8 @@ model SiteSettings {
   autoUpgradeSchedule       String   @default("daily-3am") @map("auto_upgrade_schedule")
   autoUpgradePullServices   Boolean  @default(false) @map("auto_upgrade_pull_services")
   notifyAdminAutoUpgrade    Boolean  @default(true)  @map("notify_admin_auto_upgrade")
+  useRegistryForUpgrade     Boolean  @default(false) @map("use_registry_for_upgrade")
+  giteaRegistryUrl          String   @default("gitea.bnkops.com/admin") @map("gitea_registry_url")
 
   // Navigation configuration (JSON: { items: NavItem[] })
   navConfig              Json?    @map("nav_config")

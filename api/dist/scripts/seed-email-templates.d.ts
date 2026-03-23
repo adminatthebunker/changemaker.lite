@@ -5,5 +5,6 @@
  * Migrates existing email templates from filesystem to database.
  * Run with: npx tsx api/src/scripts/seed-email-templates.ts
  */
-export {};
+declare function seedEmailTemplates(): Promise<void>;
+export { seedEmailTemplates };
 //# sourceMappingURL=seed-email-templates.d.ts.map

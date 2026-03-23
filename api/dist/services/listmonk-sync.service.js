@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.listmonkSyncService = void 0;
+exports.listmonkSyncService = exports.SUPPORT_LEVEL_LIST_MAP = void 0;
 const env_1 = require("../config/env");
 const database_1 = require("../config/database");
 const logger_1 = require("../utils/logger");
@@ -16,8 +16,12 @@ const LIST_DEFINITIONS = [
     { name: 'Support Level 4 (Opposition)', tags: ['v2', 'map', 'support'] },
     { name: 'Has Campaign Sign', tags: ['v2', 'map', 'signs'] },
     { name: 'Users', tags: ['v2', 'users'] },
+    { name: 'Volunteers', tags: ['v2', 'map', 'shifts'] },
+    { name: 'Canvassers', tags: ['v2', 'map', 'canvass'] },
+    { name: 'Subscribers', tags: ['v2', 'payments'] },
+    { name: 'Donors', tags: ['v2', 'payments'] },
 ];
-const SUPPORT_LEVEL_LIST_MAP = {
+exports.SUPPORT_LEVEL_LIST_MAP = {
     LEVEL_1: 'Support Level 1 (Strong)',
     LEVEL_2: 'Support Level 2 (Likely)',
     LEVEL_3: 'Support Level 3 (Unsure)',
@@ -49,6 +53,9 @@ class ListmonkSyncService {
         if (!this.initialized) {
             await this.initializeLists();
         }
+    }
+    getListId(name) {
+        return this.listIds[name];
     }
     async syncCampaignParticipants() {
         await this.ensureInitialized();
@@ -122,8 +129,8 @@ class ListmonkSyncService {
             try {
                 const listIds = [allContactsId, locationsAllId];
                 // Add support level list
-                if (addr.supportLevel && SUPPORT_LEVEL_LIST_MAP[addr.supportLevel]) {
-                    const levelListId = this.listIds[SUPPORT_LEVEL_LIST_MAP[addr.supportLevel]];
+                if (addr.supportLevel && exports.SUPPORT_LEVEL_LIST_MAP[addr.supportLevel]) {
+                    const levelListId = this.listIds[exports.SUPPORT_LEVEL_LIST_MAP[addr.supportLevel]];
                     if (levelListId)
                         listIds.push(levelListId);
                 }
@@ -189,14 +196,65 @@ class ListmonkSyncService {
         }
         return result;
     }
+    async syncCrmTags() {
+        await this.ensureInitialized();
+        const result = { total: 0, success: 0, failed: 0, errors: [] };
+        // Find all CRM tags that have a Listmonk list linked
+        const crmTags = await database_1.prisma.crmTag.findMany({
+            where: { listmonkListId: { not: null } },
+        });
+        for (const tag of crmTags) {
+            try {
+                // Find all contacts with this tag using raw SQL (JSONB query)
+                const contacts = await database_1.prisma.$queryRaw `
+          SELECT email, "displayName"
+          FROM contacts
+          WHERE "mergedIntoId" IS NULL
+            AND email IS NOT NULL
+            AND tags @> ${JSON.stringify([tag.name])}::jsonb
+        `;
+                result.total += contacts.length;
+                for (const contact of contacts) {
+                    try {
+                        await listmonk_client_1.listmonkClient.upsertSubscriber(contact.email, contact.displayName || '', [tag.listmonkListId], { source: 'crm_tag', tag_name: tag.name, last_synced: new Date().toISOString() });
+                        result.success++;
+                    }
+                    catch (err) {
+                        result.failed++;
+                        const msg = `Failed to sync tag "${tag.name}" for ${contact.email}: ${err instanceof Error ? err.message : String(err)}`;
+                        result.errors.push(msg);
+                        logger_1.logger.warn(msg);
+                    }
+                }
+                // Update denormalized count
+                const countResult = await database_1.prisma.$queryRaw `
+          SELECT COUNT(*) as count
+          FROM contacts
+          WHERE "mergedIntoId" IS NULL
+            AND tags @> ${JSON.stringify([tag.name])}::jsonb
+        `;
+                await database_1.prisma.crmTag.update({
+                    where: { id: tag.id },
+                    data: { contactCount: Number(countResult[0]?.count ?? 0) },
+                });
+            }
+            catch (err) {
+                const msg = `Failed to sync CRM tag "${tag.name}": ${err instanceof Error ? err.message : String(err)}`;
+                result.errors.push(msg);
+                logger_1.logger.warn(msg);
+            }
+        }
+        return result;
+    }
     async syncAll() {
         this.lastError = null;
         try {
             const participants = await this.syncCampaignParticipants();
             const locations = await this.syncLocations();
             const users = await this.syncUsers();
+            const crmTags = await this.syncCrmTags();
             this.lastSyncAt = new Date();
-            return { participants, locations, users };
+            return { participants, locations, users, crmTags };
         }
         catch (err) {
             this.lastError = err instanceof Error ? err.message : String(err);

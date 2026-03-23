@@ -40,11 +40,15 @@ WORKDIR /app
 # Install ffmpeg for video metadata, vips-dev for sharp HEIC support, yt-dlp for video fetching
 RUN apk add --no-cache ffmpeg vips-dev python3 py3-pip && pip3 install --break-system-packages yt-dlp
 
-# Copy built files and node_modules
+# Copy manifests and install production-only deps (no devDeps like typescript)
+COPY --from=build /app/package*.json ./
+RUN npm ci --omit=dev --ignore-scripts && \
+    npm install --no-save @img/sharp-linuxmusl-x64
+
+# Copy built output and schema
 COPY --from=build /app/dist ./dist
-COPY --from=build /app/node_modules ./node_modules
-COPY --from=build /app/package.json ./
 COPY --from=build /app/prisma ./prisma
+RUN npx prisma generate
 
 # Run as non-root user
 USER node

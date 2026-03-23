@@ -15,8 +15,13 @@ function authenticate(req, _res, next) {
     }
     const token = header.slice(7);
     try {
-        const payload = jsonwebtoken_1.default.verify(token, env_1.env.JWT_ACCESS_SECRET);
-        req.user = { id: payload.id, email: payload.email, role: payload.role };
+        const payload = jsonwebtoken_1.default.verify(token, env_1.env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] });
+        req.user = {
+            id: payload.id,
+            email: payload.email,
+            role: payload.role,
+            roles: payload.roles || [payload.role], // Backwards compat: old JWTs without roles
+        };
         next();
     }
     catch {
@@ -31,8 +36,13 @@ function optionalAuth(req, _res, next) {
     }
     const token = header.slice(7);
     try {
-        const payload = jsonwebtoken_1.default.verify(token, env_1.env.JWT_ACCESS_SECRET);
-        req.user = { id: payload.id, email: payload.email, role: payload.role };
+        const payload = jsonwebtoken_1.default.verify(token, env_1.env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] });
+        req.user = {
+            id: payload.id,
+            email: payload.email,
+            role: payload.role,
+            roles: payload.roles || [payload.role],
+        };
     }
     catch {
         // Token invalid — continue without user

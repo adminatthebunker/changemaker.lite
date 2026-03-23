@@ -82,11 +82,11 @@ export declare const listAdminResponsesSchema: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     limit: number;
     page: number;
-    status?: "PENDING" | "APPROVED" | "REJECTED" | undefined;
+    status?: "APPROVED" | "PENDING" | "REJECTED" | undefined;
     search?: string | undefined;
     campaignId?: string | undefined;
 }, {
-    status?: "PENDING" | "APPROVED" | "REJECTED" | undefined;
+    status?: "APPROVED" | "PENDING" | "REJECTED" | undefined;
     search?: string | undefined;
     limit?: number | undefined;
     page?: number | undefined;
@@ -99,9 +99,9 @@ export declare const updateResponseStatusSchema: z.ZodObject<{
         REJECTED: "REJECTED";
     }>;
 }, "strip", z.ZodTypeAny, {
-    status: "PENDING" | "APPROVED" | "REJECTED";
+    status: "APPROVED" | "PENDING" | "REJECTED";
 }, {
-    status: "PENDING" | "APPROVED" | "REJECTED";
+    status: "APPROVED" | "PENDING" | "REJECTED";
 }>;
 export type SubmitResponseInput = z.infer<typeof submitResponseSchema>;
 export type ListPublicResponsesInput = z.infer<typeof listPublicResponsesSchema>;

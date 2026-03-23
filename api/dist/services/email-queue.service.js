@@ -8,6 +8,7 @@ const database_1 = require("../config/database");
 const logger_1 = require("../utils/logger");
 const email_service_1 = require("./email.service");
 const metrics_1 = require("../utils/metrics");
+const listmonk_event_sync_service_1 = require("./listmonk-event-sync.service");
 class EmailQueueService {
     queue;
     worker = null;
@@ -44,6 +45,13 @@ class EmailQueueService {
             });
             if (result.success) {
                 (0, metrics_1.recordEmailSent)(campaignId);
+                // Listmonk event sync
+                listmonk_event_sync_service_1.listmonkEventSyncService.onCampaignEmailSent({
+                    email: emailData.userEmail,
+                    name: emailData.userName,
+                    campaignSlug: emailData.campaignTitle,
+                    postalCode: emailData.postalCode,
+                }).catch(() => { });
             }
             else {
                 (0, metrics_1.recordEmailFailed)(campaignId, 'send_failure');

@@ -7,6 +7,7 @@ exports.isPointInPolygon = isPointInPolygon;
 exports.parseGeoJsonPolygon = parseGeoJsonPolygon;
 exports.calculateBounds = calculateBounds;
 exports.haversineDistance = haversineDistance;
+exports.boundsFromCenterZoom = boundsFromCenterZoom;
 exports.calculateCentroid = calculateCentroid;
 /**
  * Ray-casting algorithm to determine if a point is inside a polygon.
@@ -86,6 +87,30 @@ function haversineDistance(lat1, lng1, lat2, lng2) {
  * Calculate the centroid of an array of [lng, lat] coordinate pairs.
  * Returns { lat, lng }.
  */
+/**
+ * Calculate a bounding box from a map center point and zoom level.
+ * Uses Web Mercator tile math to derive the geographic extent visible
+ * on a map of the given pixel dimensions at the given zoom.
+ * Default viewport: 1024x768 pixels.
+ */
+function boundsFromCenterZoom(lat, lng, zoom, widthPx = 1024, heightPx = 768) {
+    // Meters per pixel at a given zoom level at the equator
+    const metersPerPixelAtEquator = 156543.03392;
+    const metersPerPixel = metersPerPixelAtEquator * Math.cos((lat * Math.PI) / 180) / Math.pow(2, zoom);
+    const halfWidthMeters = (widthPx / 2) * metersPerPixel;
+    const halfHeightMeters = (heightPx / 2) * metersPerPixel;
+    // Convert meters offset to degrees
+    const latDegPerMeter = 1 / 111320;
+    const lngDegPerMeter = 1 / (111320 * Math.cos((lat * Math.PI) / 180));
+    const latOffset = halfHeightMeters * latDegPerMeter;
+    const lngOffset = halfWidthMeters * lngDegPerMeter;
+    return {
+        minLat: lat - latOffset,
+        maxLat: lat + latOffset,
+        minLng: lng - lngOffset,
+        maxLng: lng + lngOffset,
+    };
+}
 function calculateCentroid(coordinates) {
     let sumLat = 0;
     let sumLng = 0;

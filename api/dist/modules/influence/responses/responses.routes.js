@@ -2,7 +2,6 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.responsesAdminRouter = exports.responsesPublicRouter = exports.responseCampaignPublicRouter = void 0;
 const express_1 = require("express");
-const client_1 = require("@prisma/client");
 const responses_service_1 = require("./responses.service");
 const responses_schemas_1 = require("./responses.schemas");
 const validate_1 = require("../../../middleware/validate");
@@ -10,7 +9,7 @@ const auth_middleware_1 = require("../../../middleware/auth.middleware");
 const auth_middleware_2 = require("../../../middleware/auth.middleware");
 const rbac_middleware_1 = require("../../../middleware/rbac.middleware");
 const rate_limit_1 = require("../../../middleware/rate-limit");
-const ADMIN_ROLES = [client_1.UserRole.SUPER_ADMIN, client_1.UserRole.INFLUENCE_ADMIN, client_1.UserRole.MAP_ADMIN];
+const roles_1 = require("../../../utils/roles");
 // --- Campaign-scoped public routes (mount at /api/campaigns) ---
 const campaignPublicRouter = (0, express_1.Router)();
 exports.responseCampaignPublicRouter = campaignPublicRouter;
@@ -111,7 +110,7 @@ responsesPublicRouter.get('/:id/report/:token', async (req, res, next) => {
 const responsesAdminRouter = (0, express_1.Router)();
 exports.responsesAdminRouter = responsesAdminRouter;
 responsesAdminRouter.use(auth_middleware_1.authenticate);
-responsesAdminRouter.use((0, rbac_middleware_1.requireRole)(...ADMIN_ROLES));
+responsesAdminRouter.use((0, rbac_middleware_1.requireRole)(...roles_1.INFLUENCE_ROLES));
 // GET /api/responses
 responsesAdminRouter.get('/', (0, validate_1.validate)(responses_schemas_1.listAdminResponsesSchema, 'query'), async (req, res, next) => {
     try {

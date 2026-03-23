@@ -9,10 +9,10 @@ export declare const cutsService: {
             updatedAt: Date;
             category: import(".prisma/client").$Enums.CutCategory | null;
             description: string | null;
+            isPublic: boolean;
             createdByUserId: string | null;
             color: string;
             opacity: Prisma.Decimal;
-            isPublic: boolean;
             isOfficial: boolean;
             geojson: string;
             bounds: string | null;
@@ -37,10 +37,10 @@ export declare const cutsService: {
         updatedAt: Date;
         category: import(".prisma/client").$Enums.CutCategory | null;
         description: string | null;
+        isPublic: boolean;
         createdByUserId: string | null;
         color: string;
         opacity: Prisma.Decimal;
-        isPublic: boolean;
         isOfficial: boolean;
         geojson: string;
         bounds: string | null;
@@ -58,10 +58,10 @@ export declare const cutsService: {
         updatedAt: Date;
         category: import(".prisma/client").$Enums.CutCategory | null;
         description: string | null;
+        isPublic: boolean;
         createdByUserId: string | null;
         color: string;
         opacity: Prisma.Decimal;
-        isPublic: boolean;
         isOfficial: boolean;
         geojson: string;
         bounds: string | null;
@@ -79,10 +79,10 @@ export declare const cutsService: {
         updatedAt: Date;
         category: import(".prisma/client").$Enums.CutCategory | null;
         description: string | null;
+        isPublic: boolean;
         createdByUserId: string | null;
         color: string;
         opacity: Prisma.Decimal;
-        isPublic: boolean;
         isOfficial: boolean;
         geojson: string;
         bounds: string | null;
@@ -110,8 +110,9 @@ export declare const cutsService: {
         updatedAt: Date;
         latitude: Prisma.Decimal;
         longitude: Prisma.Decimal;
-        address: string;
         createdByUserId: string | null;
+        updatedByUserId: string | null;
+        address: string;
         postalCode: string | null;
         province: string | null;
         federalDistrict: string | null;
@@ -122,7 +123,6 @@ export declare const cutsService: {
         buildingNotes: string | null;
         geocodeConfidence: number | null;
         geocodeProvider: import(".prisma/client").$Enums.GeocodeProvider | null;
-        updatedByUserId: string | null;
     }[]>;
     exportSingleGeoJson(id: string): Promise<{
         type: "Feature";

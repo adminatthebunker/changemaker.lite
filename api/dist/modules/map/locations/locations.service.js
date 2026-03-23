@@ -14,6 +14,7 @@ const geocoding_service_1 = require("../geocoding/geocoding.service");
 const logger_1 = require("../../../utils/logger");
 const metrics_1 = require("../../../utils/metrics");
 const spatial_1 = require("../../../utils/spatial");
+const settings_service_1 = require("../settings/settings.service");
 // Statistics Canada Lambert Conformal Conic projection (EPSG:3347) → WGS84 (EPSG:4326)
 proj4_1.default.defs('EPSG:3347', '+proj=lcc +lat_1=49 +lat_2=77 +lat_0=63.390675 +lon_0=-91.86666666666666 +x_0=6200000 +y_0=3000000 +ellps=GRS80 +units=m +no_defs');
 // Map CSV header names to our fields (case-insensitive, flexible)
@@ -685,6 +686,21 @@ exports.locationsService = {
             },
             take: 5000, // Safety limit
         });
+        // Server-side enforcement: strip sensitive fields based on map visibility settings
+        const mapSettings = await settings_service_1.mapSettingsService.get();
+        if (!mapSettings.publicShowSupportLevels || !mapSettings.publicShowSignInfo) {
+            for (const loc of locations) {
+                for (const addr of loc.addresses) {
+                    if (!mapSettings.publicShowSupportLevels) {
+                        addr.supportLevel = null;
+                    }
+                    if (!mapSettings.publicShowSignInfo) {
+                        addr.sign = false;
+                        addr.signSize = null;
+                    }
+                }
+            }
+        }
         const durationSeconds = (Date.now() - startTime) / 1000;
         (0, metrics_1.recordLocationQuery)('public', !!bounds, locations.length, durationSeconds);
         return locations;
@@ -1099,6 +1115,14 @@ exports.locationsService = {
             include: { addresses: true },
             orderBy: { createdAt: 'desc' },
         });
+        // Sanitize a field value against CSV formula injection.
+        // Spreadsheet apps treat cells starting with =, +, -, @, \t, \r as formulas.
+        // Prefixing with an apostrophe causes Excel/Sheets to treat the value as plain text.
+        function sanitizeCsvField(value) {
+            if (/^[=+\-@\t\r]/.test(value))
+                return `'${value}`;
+            return value;
+        }
         // Flatten: one row per address
         const rows = [];
         for (const loc of locations) {
@@ -1109,16 +1133,16 @@ exports.locationsService = {
                 if (filters?.hasSign !== undefined && addr.sign !== filters.hasSign)
                     continue;
                 rows.push({
-                    address: loc.address || '',
-                    unitNumber: addr.unitNumber || '',
-                    firstName: addr.firstName || '',
-                    lastName: addr.lastName || '',
-                    email: addr.email || '',
-                    phone: addr.phone || '',
+                    address: sanitizeCsvField(loc.address || ''),
+                    unitNumber: sanitizeCsvField(addr.unitNumber || ''),
+                    firstName: sanitizeCsvField(addr.firstName || ''),
+                    lastName: sanitizeCsvField(addr.lastName || ''),
+                    email: sanitizeCsvField(addr.email || ''),
+                    phone: sanitizeCsvField(addr.phone || ''),
                     supportLevel: addr.supportLevel || '',
                     sign: addr.sign ? 'Yes' : 'No',
                     signSize: addr.signSize || '',
-                    notes: addr.notes || '',
+                    notes: sanitizeCsvField(addr.notes || ''),
                     latitude: loc.latitude?.toString() || '',
                     longitude: loc.longitude?.toString() || '',
                     geocodeConfidence: loc.geocodeConfidence?.toString() || '',

@@ -100,8 +100,9 @@ export declare const responsesService: {
         createdAt: Date;
         updatedAt: Date;
         upvoteCount: number;
-        campaignSlug: string;
+        submittedByUserId: string | null;
         campaignId: string;
+        campaignSlug: string;
         representativeName: string;
         representativeTitle: string | null;
         representativeLevel: import(".prisma/client").$Enums.GovernmentLevel;
@@ -119,7 +120,6 @@ export declare const responsesService: {
         verifiedAt: Date | null;
         verifiedBy: string | null;
         submittedIp: string | null;
-        submittedByUserId: string | null;
     }>;
     deleteResponse(id: string): Promise<void>;
     resendVerification(id: string): Promise<{

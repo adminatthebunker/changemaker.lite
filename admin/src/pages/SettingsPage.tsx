@@ -713,6 +713,7 @@ function SystemUpgradeTab() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [skipBackup, setSkipBackup] = useState(false);
   const [pullServices, setPullServices] = useState(false);
+  const [useRegistry, setUseRegistry] = useState(false);
   const [history, setHistory] = useState<UpgradeResult[]>([]);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const checkStartRef = useRef<string | null>(null);
@@ -818,7 +819,7 @@ function SystemUpgradeTab() {
     setUpgrading(true);
     setResult(null);
     try {
-      await api.post('/upgrade/start', { skipBackup, pullServices });
+      await api.post('/upgrade/start', { skipBackup, pullServices, useRegistry });
       startUpgradePoll();
     } catch {
       setUpgrading(false);
@@ -1125,6 +1126,40 @@ function SystemUpgradeTab() {
         </Space>
       </Card>
 
+      {/* Container Registry */}
+      <Card
+        size="small"
+        title={<Space><CloudSyncOutlined /> Container Registry</Space>}
+        style={{ marginBottom: 16 }}
+      >
+        <Space direction="vertical" style={{ width: '100%' }} size={12}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <Switch
+              checked={settings?.useRegistryForUpgrade ?? false}
+              onChange={(v) => handleAutoUpgradeToggle('useRegistryForUpgrade', v)}
+            />
+            <div>
+              <Text>Use Gitea registry for upgrades</Text>
+              <br />
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                Pull pre-built production images instead of compiling from source. Faster upgrades.
+                Requires <Text code style={{ fontSize: 12 }}>scripts/build-and-push.sh</Text> to have been run first.
+              </Text>
+            </div>
+          </div>
+          {settings?.useRegistryForUpgrade && (
+            <div>
+              <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 2 }}>
+                Registry URL
+              </Text>
+              <Text code style={{ fontSize: 12 }}>
+                {settings?.giteaRegistryUrl || 'gitea.bnkops.com/admin'}
+              </Text>
+            </div>
+          )}
+        </Space>
+      </Card>
+
       {/* Recent Commits Feed */}
       {status?.changelog && status.changelog.length > 0 && status.commitsBehind === 0 && (
         <Card
@@ -1257,6 +1292,12 @@ function SystemUpgradeTab() {
             onChange={(e) => setSkipBackup(e.target.checked)}
           >
             <Text type="danger">Skip backup (not recommended)</Text>
+          </Checkbox>
+          <Checkbox
+            checked={useRegistry}
+            onChange={(e) => setUseRegistry(e.target.checked)}
+          >
+            Use registry images (faster — needs build-and-push.sh run first)
           </Checkbox>
         </Space>
       </Modal>

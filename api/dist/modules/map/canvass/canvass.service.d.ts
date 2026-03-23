@@ -1,5 +1,5 @@
 import { Prisma, UserRole } from '@prisma/client';
-import type { RecordVisitInput, BulkRecordVisitInput, StartSessionInput, WalkingRouteInput, ListMyVisitsInput, AdminActivityInput, AdminVisitsInput, VolunteerUpdateLocationInput } from './canvass.schemas';
+import type { RecordVisitInput, BulkRecordVisitInput, StartSessionInput, WalkingRouteInput, ListMyVisitsInput, AdminActivityInput, AdminVisitsInput, VolunteerUpdateLocationInput, OutcomeTrendsQueryInput } from './canvass.schemas';
 export declare const canvassService: {
     getMyAssignments(userId: string): Promise<{
         shiftId: string;
@@ -32,12 +32,12 @@ export declare const canvassService: {
             durationSeconds: number | null;
             userId: string;
             sessionId: string | null;
+            notes: string | null;
             outcome: import(".prisma/client").$Enums.VisitOutcome;
             shiftId: string | null;
             supportLevel: import(".prisma/client").$Enums.SupportLevel | null;
-            signSize: string | null;
-            notes: string | null;
             signRequested: boolean;
+            signSize: string | null;
             visitedAt: Date;
             addressId: string;
         })[];
@@ -61,12 +61,12 @@ export declare const canvassService: {
         status: import(".prisma/client").$Enums.CanvassSessionStatus;
         id: string;
         userId: string;
+        cutId: string;
         shiftId: string | null;
         startedAt: Date;
         endedAt: Date | null;
         startLatitude: Prisma.Decimal | null;
         startLongitude: Prisma.Decimal | null;
-        cutId: string;
     }) | null>;
     startSession(userId: string, data: StartSessionInput): Promise<{
         shift: {
@@ -81,23 +81,23 @@ export declare const canvassService: {
         status: import(".prisma/client").$Enums.CanvassSessionStatus;
         id: string;
         userId: string;
+        cutId: string;
         shiftId: string | null;
         startedAt: Date;
         endedAt: Date | null;
         startLatitude: Prisma.Decimal | null;
         startLongitude: Prisma.Decimal | null;
-        cutId: string;
     }>;
     endSession(sessionId: string, userId: string): Promise<{
         status: import(".prisma/client").$Enums.CanvassSessionStatus;
         id: string;
         userId: string;
+        cutId: string;
         shiftId: string | null;
         startedAt: Date;
         endedAt: Date | null;
         startLatitude: Prisma.Decimal | null;
         startLongitude: Prisma.Decimal | null;
-        cutId: string;
     }>;
     getCutLocationsForCanvass(cutId: string, userId: string, bounds?: {
         minLat: number;
@@ -121,13 +121,13 @@ export declare const canvassService: {
         id: string;
         email: string | null;
         phone: string | null;
-        unitNumber: string | null;
+        notes: string | null;
         firstName: string | null;
         lastName: string | null;
         supportLevel: import(".prisma/client").$Enums.SupportLevel | null;
+        unitNumber: string | null;
         sign: boolean;
         signSize: string | null;
-        notes: string | null;
     }[]>;
     getAllLocationsForCanvass(userId: string, bounds?: {
         minLat: number;
@@ -151,13 +151,13 @@ export declare const canvassService: {
         id: string;
         email: string | null;
         phone: string | null;
-        unitNumber: string | null;
+        notes: string | null;
         firstName: string | null;
         lastName: string | null;
         supportLevel: import(".prisma/client").$Enums.SupportLevel | null;
+        unitNumber: string | null;
         sign: boolean;
         signSize: string | null;
-        notes: string | null;
     }[]>;
     updateAddressAsVolunteer(addressId: string, userId: string, role: UserRole, data: VolunteerUpdateLocationInput): Promise<{
         id: string;
@@ -165,16 +165,16 @@ export declare const canvassService: {
         phone: string | null;
         createdAt: Date;
         updatedAt: Date;
+        notes: string | null;
         createdByUserId: string | null;
         updatedByUserId: string | null;
-        unitNumber: string | null;
-        addrGuid: string | null;
         firstName: string | null;
         lastName: string | null;
         supportLevel: import(".prisma/client").$Enums.SupportLevel | null;
+        unitNumber: string | null;
+        addrGuid: string | null;
         sign: boolean;
         signSize: string | null;
-        notes: string | null;
         locationId: string;
     }>;
     getWalkingRoute(cutId: string, userId: string, filters: WalkingRouteInput): Promise<import("./canvass-route.service").RouteResult>;
@@ -191,12 +191,12 @@ export declare const canvassService: {
         durationSeconds: number | null;
         userId: string;
         sessionId: string | null;
+        notes: string | null;
         outcome: import(".prisma/client").$Enums.VisitOutcome;
         shiftId: string | null;
         supportLevel: import(".prisma/client").$Enums.SupportLevel | null;
-        signSize: string | null;
-        notes: string | null;
         signRequested: boolean;
+        signSize: string | null;
         visitedAt: Date;
         addressId: string;
     }>;
@@ -207,12 +207,12 @@ export declare const canvassService: {
             durationSeconds: number | null;
             userId: string;
             sessionId: string | null;
+            notes: string | null;
             outcome: import(".prisma/client").$Enums.VisitOutcome;
             shiftId: string | null;
             supportLevel: import(".prisma/client").$Enums.SupportLevel | null;
-            signSize: string | null;
-            notes: string | null;
             signRequested: boolean;
+            signSize: string | null;
             visitedAt: Date;
             addressId: string;
         }[];
@@ -252,12 +252,12 @@ export declare const canvassService: {
             durationSeconds: number | null;
             userId: string;
             sessionId: string | null;
+            notes: string | null;
             outcome: import(".prisma/client").$Enums.VisitOutcome;
             shiftId: string | null;
             supportLevel: import(".prisma/client").$Enums.SupportLevel | null;
-            signSize: string | null;
-            notes: string | null;
             signRequested: boolean;
+            signSize: string | null;
             visitedAt: Date;
             addressId: string;
         })[];
@@ -301,12 +301,12 @@ export declare const canvassService: {
             durationSeconds: number | null;
             userId: string;
             sessionId: string | null;
+            notes: string | null;
             outcome: import(".prisma/client").$Enums.VisitOutcome;
             shiftId: string | null;
             supportLevel: import(".prisma/client").$Enums.SupportLevel | null;
-            signSize: string | null;
-            notes: string | null;
             signRequested: boolean;
+            signSize: string | null;
             visitedAt: Date;
             addressId: string;
         })[];
@@ -316,6 +316,15 @@ export declare const canvassService: {
             total: number;
             totalPages: number;
         };
+    }>;
+    getOutcomeTrends(filters: OutcomeTrendsQueryInput): Promise<{
+        granularity: "week" | "day";
+        dateFrom: string;
+        dateTo: string;
+        series: {
+            date: string;
+        }[];
+        totals: Record<string, number>;
     }>;
     recalculateCutCompletion(cutId: string): Promise<void>;
     closeAbandonedSessions(): Promise<number>;

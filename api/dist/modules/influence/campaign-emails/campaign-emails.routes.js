@@ -2,14 +2,13 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.campaignEmailsAdminRouter = exports.campaignEmailsPublicRouter = void 0;
 const express_1 = require("express");
-const client_1 = require("@prisma/client");
 const campaign_emails_service_1 = require("./campaign-emails.service");
 const campaign_emails_schemas_1 = require("./campaign-emails.schemas");
 const validate_1 = require("../../../middleware/validate");
 const auth_middleware_1 = require("../../../middleware/auth.middleware");
 const rbac_middleware_1 = require("../../../middleware/rbac.middleware");
 const rate_limit_1 = require("../../../middleware/rate-limit");
-const ADMIN_ROLES = [client_1.UserRole.SUPER_ADMIN, client_1.UserRole.INFLUENCE_ADMIN, client_1.UserRole.MAP_ADMIN];
+const roles_1 = require("../../../utils/roles");
 // --- Public Routes (no auth) ---
 const publicRouter = (0, express_1.Router)();
 exports.campaignEmailsPublicRouter = publicRouter;
@@ -41,7 +40,7 @@ publicRouter.post('/:slug/track-mailto', rate_limit_1.emailRateLimit, (0, valida
 const adminRouter = (0, express_1.Router)();
 exports.campaignEmailsAdminRouter = adminRouter;
 adminRouter.use(auth_middleware_1.authenticate);
-adminRouter.use((0, rbac_middleware_1.requireRole)(...ADMIN_ROLES));
+adminRouter.use((0, rbac_middleware_1.requireRole)(...roles_1.INFLUENCE_ROLES));
 // GET /api/campaigns/:id/emails
 adminRouter.get('/:id/emails', (0, validate_1.validate)(campaign_emails_schemas_1.listCampaignEmailsSchema, 'query'), async (req, res, next) => {
     try {

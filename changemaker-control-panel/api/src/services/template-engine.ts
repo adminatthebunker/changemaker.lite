@@ -1,6 +1,7 @@
 import Handlebars from 'handlebars';
 import fs from 'fs/promises';
 import path from 'path';
+import { env } from '../config/env';
 import { logger } from '../utils/logger';
 
 // Register helpers
@@ -96,6 +97,11 @@ export interface TemplateContext {
 
   // Git
   gitBranch: string;
+
+  // Container Registry
+  registryUrl: string;
+  useRegistry: boolean;
+  imageTag: string;
 }
 
 /** Subset of Instance fields needed to build a TemplateContext. */
@@ -195,6 +201,9 @@ export function buildTemplateContext(
     smtpFrom: instance.smtpFrom || '',
     emailTestMode: instance.emailTestMode,
     gitBranch: instance.gitBranch,
+    registryUrl: env.GITEA_REGISTRY,
+    useRegistry: env.USE_REGISTRY_IMAGES,
+    imageTag: env.IMAGE_TAG,
   };
 }
 

@@ -54,6 +54,7 @@ import { areaImportRouter } from './modules/map/locations/area-import.routes';
 import emailTemplatesRouter from './modules/email-templates/email-templates-admin.routes';
 import { observabilityRouter } from './modules/observability/observability.routes';
 import { upgradeRouter } from './modules/upgrade/upgrade.routes';
+import { registryRouter } from './modules/registry/registry.routes';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes';
 import { initEncryption } from './utils/crypto';
 import { emailService } from './services/email.service';
@@ -253,6 +254,7 @@ app.use('/api/rocketchat', rocketchatRouter);              // Rocket.Chat SSO + 
 app.use('/api/jitsi', jitsiRouter);                        // Jitsi Meet JWT + status (auth required)
 app.use('/api/observability', observabilityRouter);        // Observability / monitoring (SUPER_ADMIN)
 app.use('/api/upgrade', upgradeRouter);                      // System upgrade management (SUPER_ADMIN)
+app.use('/api/registry', registryRouter);                    // Container registry management (SUPER_ADMIN)
 app.use('/api/dashboard', dashboardRouter);                  // Dashboard summary (ADMIN roles)
 app.use('/api/donation-pages', donationPagesPublicRouter);    // Public donation pages (no auth)
 app.use('/api/payments', paymentsPublicRouter);              // Public payment routes (plans, checkout, my subscription)

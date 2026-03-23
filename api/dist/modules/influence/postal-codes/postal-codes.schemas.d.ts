@@ -13,9 +13,9 @@ export declare const postalCodeParamSchema: z.ZodObject<{
 export declare const postalCodeQuerySchema: z.ZodObject<{
     refresh: z.ZodDefault<z.ZodOptional<z.ZodEnum<["true", "false"]>>>;
 }, "strip", z.ZodTypeAny, {
-    refresh: "true" | "false";
+    refresh: "false" | "true";
 }, {
-    refresh?: "true" | "false" | undefined;
+    refresh?: "false" | "true" | undefined;
 }>;
 export type PostalCodeParam = z.infer<typeof postalCodeParamSchema>;
 export type PostalCodeQuery = z.infer<typeof postalCodeQuerySchema>;

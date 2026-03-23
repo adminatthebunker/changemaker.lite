@@ -15,7 +15,8 @@ const DOCS_ROOT = (0, path_1.resolve)(env_1.env.MKDOCS_DOCS_PATH);
 // Redis cache configuration
 const CACHE_KEY_PREFIX = 'DOCS_CACHE:';
 const TREE_CACHE_KEY = `${CACHE_KEY_PREFIX}tree`;
-const FILE_CACHE_TTL = 60 * 60; // 1 hour
+const TREE_CACHE_TTL = 30; // 30 seconds — short so external changes show quickly
+const FILE_CONTENT_CACHE_TTL = 60 * 60; // 1 hour for file content
 function hashFilePath(path) {
     return crypto_1.default.createHash('sha256').update(path).digest('hex').substring(0, 16);
 }
@@ -26,7 +27,8 @@ function hashFilePath(path) {
 function safeResolve(relativePath) {
     const normalized = (0, path_1.normalize)(relativePath).replace(/^(\.\.(\/|\\|$))+/, '');
     const resolved = (0, path_1.resolve)(DOCS_ROOT, normalized);
-    if (!resolved.startsWith(DOCS_ROOT)) {
+    // Use DOCS_ROOT + sep to prevent prefix attacks (e.g., /mkdocs/docs-evil matching /mkdocs/docs)
+    if (resolved !== DOCS_ROOT && !resolved.startsWith(DOCS_ROOT + '/')) {
         throw new PathTraversalError();
     }
     return resolved;
@@ -89,7 +91,7 @@ async function listTree(dir = DOCS_ROOT, relBase = '') {
     // Cache root result
     if (dir === DOCS_ROOT && !relBase) {
         try {
-            await redis_1.redis.setex(TREE_CACHE_KEY, FILE_CACHE_TTL, JSON.stringify(nodes));
+            await redis_1.redis.setex(TREE_CACHE_KEY, TREE_CACHE_TTL, JSON.stringify(nodes));
         }
         catch (err) {
             logger_1.logger.warn('Failed to cache docs tree:', err);
@@ -118,7 +120,7 @@ async function readFileContent(relativePath) {
         const content = await (0, promises_1.readFile)(fullPath, 'utf-8');
         // Cache the result
         try {
-            await redis_1.redis.setex(cacheKey, FILE_CACHE_TTL, content);
+            await redis_1.redis.setex(cacheKey, FILE_CONTENT_CACHE_TTL, content);
         }
         catch (err) {
             logger_1.logger.warn('Failed to cache file content:', err);
@@ -235,6 +237,65 @@ function isEditableFile(relativePath) {
     const ext = (0, path_1.extname)(relativePath).toLowerCase();
     return ['.md', '.txt', '.yml', '.yaml', '.json', '.css', '.html', '.js'].includes(ext);
 }
+const ALLOWED_UPLOAD_EXTENSIONS = new Set([
+    '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.ico',
+    '.pdf', '.zip',
+]);
+async function uploadFile(relativePath, sourcePath) {
+    const ext = (0, path_1.extname)(relativePath).toLowerCase();
+    if (!ALLOWED_UPLOAD_EXTENSIONS.has(ext)) {
+        throw new Error(`File type not allowed: ${ext}`);
+    }
+    const fullPath = safeResolve(relativePath);
+    await (0, promises_1.mkdir)((0, path_1.dirname)(fullPath), { recursive: true });
+    await (0, promises_1.copyFile)(sourcePath, fullPath);
+    // Invalidate tree cache (structure changed)
+    try {
+        await redis_1.redis.del(TREE_CACHE_KEY);
+    }
+    catch (err) {
+        logger_1.logger.warn('Failed to invalidate tree cache after upload:', err);
+    }
+}
+async function invalidateTreeCache() {
+    try {
+        await redis_1.redis.del(TREE_CACHE_KEY);
+    }
+    catch (err) {
+        logger_1.logger.warn('Failed to invalidate tree cache:', err);
+    }
+}
+/**
+ * Flatten a FileNode tree into file-only entries, then filter by
+ * case-insensitive query match on name or path.  Name matches score
+ * higher so they sort first.
+ */
+async function searchFiles(query, limit = 5) {
+    const tree = await listTree();
+    const q = query.toLowerCase();
+    const matches = [];
+    function walk(nodes) {
+        for (const node of nodes) {
+            if (node.isDirectory) {
+                if (node.children)
+                    walk(node.children);
+            }
+            else {
+                const nameLower = node.name.toLowerCase();
+                const pathLower = node.path.toLowerCase();
+                if (nameLower.includes(q)) {
+                    matches.push({ name: node.name, path: node.path, score: 2 });
+                }
+                else if (pathLower.includes(q)) {
+                    matches.push({ name: node.name, path: node.path, score: 1 });
+                }
+            }
+        }
+    }
+    walk(tree);
+    matches.sort((a, b) => b.score - a.score);
+    return matches.slice(0, limit).map(({ name, path }) => ({ name, path }));
+}
 exports.docsFilesService = {
     listTree,
     readFileContent,
@@ -242,7 +303,10 @@ exports.docsFilesService = {
     createFile,
     deleteFile,
     renameFile,
+    uploadFile,
     safeResolve,
     isEditableFile,
+    invalidateTreeCache,
+    searchFiles,
 };
 //# sourceMappingURL=docs-files.service.js.map

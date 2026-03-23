@@ -6,6 +6,7 @@ import path from 'path';
 import { prisma } from '../../lib/prisma';
 import { env } from '../../config/env';
 import { decryptJson } from '../../utils/encryption';
+
 import { renderAllTemplates, buildTemplateContext } from '../../services/template-engine';
 import * as docker from '../../services/docker.service';
 import { logger } from '../../utils/logger';
@@ -115,10 +116,15 @@ export async function provision(instanceId: string): Promise<void> {
       logger.warn(`[provisioner] ${instance.slug}: Pull warning: ${(err as Error).message}`);
     }
 
-    // ── Step 7: Build custom images ────────────────────────────────
-    await updateStatus(instanceId, InstanceStatus.PROVISIONING, stepMsg('Building Docker images'));
-    logger.info(`[provisioner] ${instance.slug}: Building images`);
-    await docker.composeBuild(basePath, composeProject);
+    // ── Step 7: Build custom images (skipped in registry mode) ─────
+    if (env.USE_REGISTRY_IMAGES) {
+      step++; // Advance step counter but skip the build
+      logger.info(`[provisioner] ${instance.slug}: Skipping build (registry mode — images pulled from ${env.GITEA_REGISTRY})`);
+    } else {
+      await updateStatus(instanceId, InstanceStatus.PROVISIONING, stepMsg('Building Docker images'));
+      logger.info(`[provisioner] ${instance.slug}: Building images`);
+      await docker.composeBuild(basePath, composeProject);
+    }
 
     // ── Step 8: Start infrastructure (Postgres + Redis) ────────────
     await updateStatus(instanceId, InstanceStatus.PROVISIONING, stepMsg('Starting database and cache'));

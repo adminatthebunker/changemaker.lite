@@ -10,23 +10,32 @@ const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const client_1 = require("@prisma/client");
 const database_1 = require("../../../config/database");
 const env_1 = require("../../../config/env");
+const roles_1 = require("../../../utils/roles");
 /**
  * Authenticate user via V2 JWT access token
  * Verifies token and checks user status in Prisma database
  */
 async function authenticate(request, reply) {
     const authHeader = request.headers.authorization;
-    if (!authHeader?.startsWith('Bearer ')) {
+    const queryToken = request.query?.token;
+    // Support both Authorization header and ?token= query param (for <img>/<video> src)
+    let token = null;
+    if (authHeader?.startsWith('Bearer ')) {
+        token = authHeader.substring(7);
+    }
+    else if (queryToken) {
+        token = queryToken;
+    }
+    if (!token) {
         return reply.status(401).send({
             error: 'Authentication required',
             code: 'AUTH_REQUIRED'
         });
     }
-    const token = authHeader.substring(7);
     // Verify JWT with V2 access secret
     let payload;
     try {
-        payload = jsonwebtoken_1.default.verify(token, env_1.env.JWT_ACCESS_SECRET);
+        payload = jsonwebtoken_1.default.verify(token, env_1.env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] });
     }
     catch (error) {
         return reply.status(401).send({
@@ -41,6 +50,7 @@ async function authenticate(request, reply) {
             id: true,
             email: true,
             role: true,
+            roles: true,
             status: true,
             expiresAt: true,
         },
@@ -65,10 +75,12 @@ async function authenticate(request, reply) {
         });
     }
     // Attach user to request
+    const userRoles = (0, roles_1.getUserRoles)(user);
     request.user = {
         id: user.id,
         email: user.email,
         role: user.role,
+        roles: userRoles,
     };
 }
 /**
@@ -82,9 +94,8 @@ async function requireAdminRole(request, reply) {
     if (reply.sent) {
         return;
     }
-    // Check admin role (allow all admin roles)
-    const ADMIN_ROLES = ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'];
-    if (!request.user || !ADMIN_ROLES.includes(request.user.role)) {
+    // Check admin role using multi-role utility
+    if (!request.user || !(0, roles_1.hasAnyRole)(request.user, roles_1.MEDIA_ROLES)) {
         return reply.status(403).send({
             error: 'Admin access required',
             code: 'ADMIN_REQUIRED'
@@ -97,12 +108,19 @@ async function requireAdminRole(request, reply) {
  */
 async function optionalAuth(request, _reply) {
     const authHeader = request.headers.authorization;
-    if (!authHeader?.startsWith('Bearer ')) {
+    const queryToken = request.query?.token;
+    let token = null;
+    if (authHeader?.startsWith('Bearer ')) {
+        token = authHeader.substring(7);
+    }
+    else if (queryToken) {
+        token = queryToken;
+    }
+    if (!token) {
         return;
     }
-    const token = authHeader.substring(7);
     try {
-        const payload = jsonwebtoken_1.default.verify(token, env_1.env.JWT_ACCESS_SECRET);
+        const payload = jsonwebtoken_1.default.verify(token, env_1.env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] });
         // Verify user exists and is active
         const user = await database_1.prisma.user.findUnique({
             where: { id: payload.id },
@@ -110,14 +128,17 @@ async function optionalAuth(request, _reply) {
                 id: true,
                 email: true,
                 role: true,
+                roles: true,
                 status: true,
             },
         });
         if (user && user.status === client_1.UserStatus.ACTIVE) {
+            const userRoles = (0, roles_1.getUserRoles)(user);
             request.user = {
                 id: user.id,
                 email: user.email,
                 role: user.role,
+                roles: userRoles,
             };
         }
     }

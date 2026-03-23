@@ -1,43 +1,11 @@
 "use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
-    Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
-    o["default"] = v;
-});
-var __importStar = (this && this.__importStar) || (function () {
-    var ownKeys = function(o) {
-        ownKeys = Object.getOwnPropertyNames || function (o) {
-            var ar = [];
-            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
-            return ar;
-        };
-        return ownKeys(o);
-    };
-    return function (mod) {
-        if (mod && mod.__esModule) return mod;
-        var result = {};
-        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
-        __setModuleDefault(result, mod);
-        return result;
-    };
-})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.pangolinRouter = void 0;
 const express_1 = require("express");
+const zod_1 = require("zod");
 const express_rate_limit_1 = __importDefault(require("express-rate-limit"));
 const rate_limit_redis_1 = __importDefault(require("rate-limit-redis"));
 const fs_1 = require("fs");
@@ -47,6 +15,7 @@ const auth_middleware_1 = require("../../middleware/auth.middleware");
 const rbac_middleware_1 = require("../../middleware/rbac.middleware");
 const redis_1 = require("../../config/redis");
 const pangolin_client_1 = require("../../services/pangolin.client");
+const env_writer_service_1 = require("../../services/env-writer.service");
 const docker_service_1 = require("../../services/docker.service");
 const env_1 = require("../../config/env");
 const logger_1 = require("../../utils/logger");
@@ -80,8 +49,14 @@ function loadResourceDefinitions() {
             logger_1.logger.error('Invalid resources.yml format');
             return [];
         }
-        logger_1.logger.info(`Loaded ${config.resources.length} resource definitions from YAML`);
-        return config.resources;
+        // Apply defaults for target_ip/target_port
+        const resources = config.resources.map(r => ({
+            ...r,
+            target_ip: r.target_ip || 'nginx',
+            target_port: r.target_port || 80,
+        }));
+        logger_1.logger.info(`Loaded ${resources.length} resource definitions from YAML`);
+        return resources;
     }
     catch (err) {
         logger_1.logger.error('Failed to load resource definitions:', err);
@@ -90,11 +65,9 @@ function loadResourceDefinitions() {
 }
 /**
  * Validate container is running before creating resource
- * @returns { valid: boolean, warning?: string, shouldSkip: boolean }
  */
 async function validateContainer(def) {
     try {
-        // Check monitoring profile
         if (def.profile === 'monitoring') {
             const grafanaStatus = await docker_service_1.dockerService.getContainerStatus('grafana-changemaker');
             if (!grafanaStatus.running) {
@@ -105,7 +78,6 @@ async function validateContainer(def) {
                 };
             }
         }
-        // Check container status
         const status = await docker_service_1.dockerService.getContainerStatus(def.container);
         if (!status.running) {
             if (def.required) {
@@ -135,172 +107,39 @@ async function validateContainer(def) {
     }
 }
 /**
- * Check if resource needs update (compare existing vs desired state)
- */
-function resourceNeedsUpdate(existing, desired) {
-    return (existing.name !== desired.name ||
-        existing.ssl !== desired.ssl ||
-        existing.proxyPort !== desired.proxyPort ||
-        existing.protocol !== desired.protocol ||
-        existing.fullDomain !== desired.fullDomain);
-}
-/**
  * Suggest next available subnet based on existing sites
- * Returns subnet in format "100.89.128.X/30" (increments by 4)
  */
 function suggestNextSubnet(sites) {
     if (!sites || sites.length === 0) {
-        return '100.89.128.4/30'; // Default first subnet (start at .4, not .0)
+        return '100.89.128.4/30';
     }
-    // Extract subnet field from existing sites (NOT address field)
     const subnets = sites
-        .map(s => s.subnet) // Use subnet field specifically
+        .map(s => s.subnet)
         .filter((s) => Boolean(s))
         .map(s => {
-        // Parse octet for numeric sorting
         const match = s.match(/^100\.89\.128\.(\d+)\/30$/);
         return { subnet: s, octet: match ? parseInt(match[1], 10) : 0 };
     })
-        .sort((a, b) => a.octet - b.octet); // Sort numerically by octet
+        .sort((a, b) => a.octet - b.octet);
     if (subnets.length === 0) {
         return '100.89.128.4/30';
     }
-    // Get the highest octet value
     const lastSubnet = subnets[subnets.length - 1].subnet;
     if (!lastSubnet) {
         return '100.89.128.4/30';
     }
-    // Match format: 100.89.128.X/30
     const match = lastSubnet.match(/^100\.89\.128\.(\d+)\/30$/);
     if (match && match[1]) {
         const lastOctet = parseInt(match[1], 10);
-        const nextOctet = lastOctet + 4; // /30 subnets increment by 4
-        if (nextOctet <= 252) { // Max is 252 (252-255 is last /30)
+        const nextOctet = lastOctet + 4;
+        if (nextOctet <= 252) {
             return `100.89.128.${nextOctet}/30`;
         }
     }
-    // Fallback if parsing fails
     return '100.89.128.4/30';
 }
 const router = (0, express_1.Router)();
-// --- Internal Endpoints (No Auth Required) ---
-// POST /api/pangolin/sync-daemon — Internal sync endpoint for cron job (no auth, no rate limit)
-// This endpoint is called by nginx cron job every hour
-router.post('/sync-daemon', async (_req, res) => {
-    try {
-        if (!pangolin_client_1.pangolinClient.configured) {
-            res.status(400).json({ error: { message: 'Pangolin not configured', code: 'NOT_CONFIGURED' } });
-            return;
-        }
-        const siteId = env_1.env.PANGOLIN_SITE_ID;
-        if (!siteId) {
-            // Silently skip if not configured (not an error state)
-            logger_1.logger.info('Pangolin sync skipped - PANGOLIN_SITE_ID not set');
-            res.json({ success: true, skipped: true, reason: 'not_configured' });
-            return;
-        }
-        const domain = env_1.env.DOMAIN;
-        // Load resource definitions from YAML
-        const resourceDefs = loadResourceDefinitions();
-        if (resourceDefs.length === 0) {
-            logger_1.logger.warn('No resource definitions found - check configs/pangolin/resources.yml');
-            res.json({ success: false, error: 'No resource definitions found' });
-            return;
-        }
-        // Get existing resources
-        const existing = await pangolin_client_1.pangolinClient.listResources();
-        const existingByDomain = new Map(existing.map(r => [r.fullDomain || '', r]));
-        const created = [];
-        const updated = [];
-        const skipped = [];
-        const warnings = [];
-        const errors = [];
-        for (const def of resourceDefs) {
-            const fullDomain = def.subdomain ? `${def.subdomain}.${domain}` : domain;
-            // Validate container before creating/updating resource
-            const validation = await validateContainer(def);
-            if (!validation.valid) {
-                if (validation.shouldSkip) {
-                    warnings.push(`${fullDomain}: ${validation.warning}`);
-                    continue;
-                }
-                else {
-                    errors.push(`${fullDomain}: ${validation.warning}`);
-                    continue;
-                }
-            }
-            const existingResource = existingByDomain.get(fullDomain);
-            if (existingResource) {
-                // Check if resource needs update
-                const desired = {
-                    name: def.name,
-                    ssl: true,
-                    proxyPort: 80,
-                    protocol: 'http',
-                    fullDomain,
-                };
-                if (resourceNeedsUpdate(existingResource, desired)) {
-                    try {
-                        await pangolin_client_1.pangolinClient.updateResource(existingResource.resourceId, {
-                            name: desired.name,
-                            ssl: desired.ssl,
-                            proxyPort: desired.proxyPort,
-                            protocol: desired.protocol,
-                            fullDomain: desired.fullDomain,
-                        });
-                        updated.push(fullDomain);
-                    }
-                    catch (err) {
-                        const msg = err instanceof Error ? err.message : 'Unknown error';
-                        errors.push(`${fullDomain} (update): ${msg}`);
-                    }
-                }
-                else {
-                    skipped.push(fullDomain);
-                }
-            }
-            else {
-                // Create new resource
-                try {
-                    await pangolin_client_1.pangolinClient.createResource({
-                        name: def.name,
-                        siteId,
-                        subdomain: def.subdomain || undefined,
-                        fullDomain,
-                        ssl: true,
-                        http: true,
-                        protocol: 'http',
-                        proxyPort: 80,
-                    });
-                    created.push(fullDomain);
-                }
-                catch (err) {
-                    const msg = err instanceof Error ? err.message : 'Unknown error';
-                    errors.push(`${fullDomain}: ${msg}`);
-                }
-            }
-        }
-        // Log summary
-        if (created.length > 0 || updated.length > 0 || errors.length > 0) {
-            logger_1.logger.info(`Pangolin sync completed: ${created.length} created, ${updated.length} updated, ${errors.length} errors`);
-        }
-        res.json({
-            success: true,
-            created: created.length,
-            updated: updated.length,
-            skipped: skipped.length,
-            warnings: warnings.length,
-            errors: errors.length,
-            details: { created, updated, skipped, warnings, errors },
-        });
-    }
-    catch (err) {
-        const msg = err instanceof Error ? err.message : 'Unknown error';
-        logger_1.logger.error('Pangolin sync daemon failed:', err);
-        res.status(500).json({ error: { message: msg, code: 'PANGOLIN_ERROR' } });
-    }
-});
-// --- Authenticated Endpoints (Require SUPER_ADMIN) ---
+// --- All endpoints require SUPER_ADMIN authentication ---
 router.use(auth_middleware_1.authenticate);
 router.use((0, rbac_middleware_1.requireRole)('SUPER_ADMIN'));
 // GET /api/pangolin/status — Health + connection info
@@ -417,6 +256,131 @@ router.get('/exit-nodes', async (_req, res) => {
         });
     }
 });
+// GET /api/pangolin/resource-definitions — List resource definitions from YAML config
+router.get('/resource-definitions', (_req, res) => {
+    try {
+        const resourceDefs = loadResourceDefinitions();
+        res.json({
+            domain: env_1.env.DOMAIN,
+            resources: resourceDefs.map(def => ({
+                name: def.name,
+                subdomain: def.subdomain,
+                fullDomain: def.subdomain ? `${def.subdomain}.${env_1.env.DOMAIN}` : env_1.env.DOMAIN,
+                port: def.port,
+                container: def.container,
+                target_ip: def.target_ip,
+                target_port: def.target_port,
+                required: def.required,
+            })),
+        });
+    }
+    catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unknown error';
+        logger_1.logger.error('Failed to load resource definitions:', err);
+        res.status(500).json({ error: { message: msg, code: 'CONFIG_ERROR' } });
+    }
+});
+// GET /api/pangolin/resource-status — Cross-referenced live status of all resources
+router.get('/resource-status', async (_req, res) => {
+    try {
+        if (!pangolin_client_1.pangolinClient.configured) {
+            res.status(400).json({ error: { message: 'Pangolin not configured', code: 'NOT_CONFIGURED' } });
+            return;
+        }
+        const domain = env_1.env.DOMAIN;
+        const siteId = env_1.env.PANGOLIN_SITE_ID || '';
+        const resourceDefs = loadResourceDefinitions();
+        const liveResources = await pangolin_client_1.pangolinClient.listResources();
+        // Build lookup by fullDomain
+        const liveByDomain = new Map(liveResources.map(r => [r.fullDomain || '', r]));
+        // Cross-reference YAML definitions with live state
+        const resources = resourceDefs.map(def => {
+            const fullDomain = def.subdomain ? `${def.subdomain}.${domain}` : domain;
+            const live = liveByDomain.get(fullDomain);
+            // Find matching target (from inline targets array)
+            const targets = live?.targets || [];
+            const target = targets[0]; // Primary target
+            const expectedIp = def.target_ip;
+            const expectedPort = def.target_port;
+            const targetCorrect = target
+                ? target.ip === expectedIp && target.port === expectedPort
+                : false;
+            // Remove from map so we can find "extras" later
+            if (live)
+                liveByDomain.delete(fullDomain);
+            return {
+                name: def.name,
+                subdomain: def.subdomain,
+                fullDomain,
+                required: def.required,
+                container: def.container,
+                profile: def.profile || null,
+                expectedTargetIp: expectedIp,
+                expectedTargetPort: expectedPort,
+                exists: !!live,
+                resourceId: live?.resourceId || null,
+                hasTarget: !!target,
+                targetCorrect,
+                actualTargetIp: target?.ip || null,
+                actualTargetPort: target?.port || null,
+                targetId: target?.targetId || null,
+                targetEnabled: target?.enabled ?? null,
+                ssl: live?.ssl ?? null,
+                sso: live?.blockAccess ?? null,
+                blockAccess: live?.blockAccess ?? null,
+                enabled: live?.active ?? null,
+            };
+        });
+        // Remaining entries in liveByDomain are "extras" — in Pangolin but not in YAML
+        const extras = Array.from(liveByDomain.values()).map(r => {
+            const target = r.targets?.[0];
+            return {
+                name: r.name,
+                subdomain: r.subdomain || null,
+                fullDomain: r.fullDomain || '',
+                required: false,
+                container: null,
+                profile: null,
+                expectedTargetIp: null,
+                expectedTargetPort: null,
+                exists: true,
+                resourceId: r.resourceId,
+                hasTarget: !!target,
+                targetCorrect: true, // No expected value to compare against
+                actualTargetIp: target?.ip || null,
+                actualTargetPort: target?.port || null,
+                targetId: target?.targetId || null,
+                targetEnabled: target?.enabled ?? null,
+                ssl: r.ssl ?? null,
+                sso: r.blockAccess ?? null,
+                blockAccess: r.blockAccess ?? null,
+                enabled: r.active ?? null,
+            };
+        });
+        // Summary counts
+        const healthy = resources.filter(r => r.exists && r.hasTarget && r.targetCorrect).length;
+        const misconfigured = resources.filter(r => r.exists && (!r.hasTarget || !r.targetCorrect)).length;
+        const missing = resources.filter(r => !r.exists).length;
+        res.json({
+            resources,
+            extras,
+            summary: {
+                total: resources.length,
+                healthy,
+                misconfigured,
+                missing,
+                extras: extras.length,
+            },
+            siteId,
+            domain,
+        });
+    }
+    catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unknown error';
+        logger_1.logger.error('Resource status check failed:', err);
+        res.status(500).json({ error: { message: msg, code: 'PANGOLIN_ERROR' } });
+    }
+});
 // GET /api/pangolin/resources — List resources
 router.get('/resources', async (_req, res) => {
     try {
@@ -428,7 +392,7 @@ router.get('/resources', async (_req, res) => {
         res.status(500).json({ error: { message: msg, code: 'PANGOLIN_ERROR' } });
     }
 });
-// POST /api/pangolin/setup — Create site + all resources
+// POST /api/pangolin/setup — Full automated setup: site + resources + targets + .env update
 router.post('/setup', pangolinSetupLimiter, async (req, res) => {
     try {
         if (!pangolin_client_1.pangolinClient.configured) {
@@ -439,117 +403,102 @@ router.post('/setup', pangolinSetupLimiter, async (req, res) => {
         }
         const domain = env_1.env.DOMAIN;
         const siteName = req.body?.siteName || `changemaker-${domain}`;
-        const subnet = req.body?.subnet;
         const exitNodeId = req.body?.exitNodeId;
-        // Validate subnet format if provided
-        if (subnet) {
-            // Basic format check
-            const cidrRegex = /^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/;
-            if (!cidrRegex.test(subnet)) {
-                res.status(400).json({
-                    error: { message: 'Invalid subnet format. Expected CIDR notation (e.g., "100.90.128.0/24")', code: 'INVALID_SUBNET' },
-                });
-                return;
-            }
-            // Validate IP octets and prefix
-            const [ip, prefixStr] = subnet.split('/');
-            const octets = ip.split('.').map(Number);
-            const prefix = parseInt(prefixStr, 10);
-            // Check octet ranges (0-255)
-            if (octets.some((o) => isNaN(o) || o < 0 || o > 255)) {
-                res.status(400).json({
-                    error: { message: 'Invalid subnet IP address. Octets must be 0-255.', code: 'INVALID_SUBNET' },
-                });
-                return;
-            }
-            // Check prefix range (0-32 for IPv4)
-            if (isNaN(prefix) || prefix < 0 || prefix > 32) {
-                res.status(400).json({
-                    error: { message: 'Invalid CIDR prefix. Must be 0-32 for IPv4.', code: 'INVALID_SUBNET' },
-                });
-                return;
-            }
-            // Block reserved IP ranges
-            const firstOctet = octets[0];
-            const isReserved = firstOctet === 0 || // 0.0.0.0/8 - Broadcast
-                firstOctet === 127 || // 127.0.0.0/8 - Loopback
-                firstOctet >= 224; // 224.0.0.0/4 - Multicast, Reserved
-            if (isReserved) {
-                res.status(400).json({
-                    error: {
-                        message: 'Subnet uses reserved IP range (loopback, multicast, or broadcast)',
-                        code: 'INVALID_SUBNET'
-                    },
-                });
-                return;
-            }
-        }
-        // Validate exit node ID ONLY if provided
+        const autoWriteEnv = req.body?.autoWriteEnv !== false; // Default true
+        // Validate exit node ID if provided
         if (exitNodeId !== undefined && exitNodeId !== null && exitNodeId !== '') {
-            // Basic format check
-            if (typeof exitNodeId !== 'string') {
-                res.status(400).json({
-                    error: { message: 'Exit node ID must be a string', code: 'INVALID_EXIT_NODE' },
-                });
-                return;
-            }
-            // Length validation (IDs should be reasonable length)
-            if (exitNodeId.length < 3 || exitNodeId.length > 100) {
+            if (typeof exitNodeId !== 'string' || exitNodeId.length < 3 || exitNodeId.length > 100) {
                 res.status(400).json({
                     error: { message: 'Invalid exit node ID format', code: 'INVALID_EXIT_NODE' },
                 });
                 return;
             }
-            // Verify exit node exists in org's available nodes (only if we can list them)
             try {
                 const availableNodes = await pangolin_client_1.pangolinClient.listExitNodes();
                 if (availableNodes.length > 0) {
-                    // Only validate if exit nodes are available
                     const node = availableNodes.find(n => n.exitNodeId === exitNodeId);
                     if (!node) {
                         res.status(400).json({
-                            error: {
-                                message: 'Exit node not found in available nodes',
-                                code: 'EXIT_NODE_NOT_FOUND'
-                            },
+                            error: { message: 'Exit node not found in available nodes', code: 'EXIT_NODE_NOT_FOUND' },
                         });
                         return;
                     }
                     if (!node.online) {
-                        logger_1.logger.warn(`Creating site with offline exit node: ${exitNodeId} (${node.name})`);
+                        logger_1.logger.warn(`Creating site with offline exit node: ${exitNodeId}`);
                     }
                 }
             }
-            catch (err) {
-                logger_1.logger.warn('Could not verify exit node (exit-nodes endpoint unavailable)');
-                // Don't fail - proceed with site creation
+            catch {
+                logger_1.logger.warn('Could not verify exit node (endpoint unavailable)');
             }
         }
-        else {
-            logger_1.logger.info('Creating site without exit node (self-hosted mode)');
+        // === STEP 1: Get Newt credentials from Pangolin ===
+        logger_1.logger.info('Setup Step 1: Fetching Newt credentials via pickSiteDefaults...');
+        let newtId;
+        let newtSecret;
+        let address;
+        let usedPickDefaults = false;
+        try {
+            const defaults = await pangolin_client_1.pangolinClient.pickSiteDefaults();
+            newtId = defaults.newtId;
+            newtSecret = defaults.newtSecret;
+            address = defaults.address;
+            usedPickDefaults = true;
+            logger_1.logger.info(`pickSiteDefaults succeeded: newtId=${newtId}`);
         }
-        // Create site (returns newt credentials)
-        logger_1.logger.info(`Creating Pangolin site: ${siteName}${subnet ? ` with subnet ${subnet}` : ''}${exitNodeId ? ` via exit node ${exitNodeId}` : ''}`);
-        const site = await pangolin_client_1.pangolinClient.createSite({
+        catch (err) {
+            // Fallback: older Pangolin versions may not have this endpoint
+            logger_1.logger.warn('pickSiteDefaults not available, will parse Newt creds from site creation response');
+            newtId = '';
+            newtSecret = '';
+            address = '';
+        }
+        // === STEP 2: Create site ===
+        logger_1.logger.info(`Setup Step 2: Creating site "${siteName}"...`);
+        const sitePayload = {
             name: siteName,
             type: 'newt',
-            ...(subnet && { subnet }),
-            ...(exitNodeId && { exitNodeId })
-        });
+            ...(exitNodeId && { exitNodeId }),
+        };
+        // Pass Newt credentials from pickSiteDefaults if available
+        if (usedPickDefaults) {
+            sitePayload.newtId = newtId;
+            sitePayload.secret = newtSecret;
+            if (address)
+                sitePayload.address = address;
+        }
+        const site = await pangolin_client_1.pangolinClient.createSite(sitePayload);
         const siteId = site.siteId;
         logger_1.logger.info(`Site created: ${siteId}`);
-        // Load resource definitions from YAML
+        // If we didn't use pickSiteDefaults, try to get creds from site response
+        if (!usedPickDefaults && site.newt) {
+            newtId = site.newt.newtId;
+            newtSecret = site.newt.secret;
+            logger_1.logger.info(`Got Newt credentials from site creation response: newtId=${newtId}`);
+        }
+        // === STEP 3: Get domain ID (once, for all resources) ===
+        logger_1.logger.info('Setup Step 3: Looking up domain...');
+        const domains = await pangolin_client_1.pangolinClient.listDomains();
+        const matchingDomain = domains.find(d => domain.endsWith(d.baseDomain));
+        if (!matchingDomain) {
+            res.status(400).json({
+                error: { message: `Domain "${domain}" not registered in Pangolin. Register it first.`, code: 'DOMAIN_NOT_FOUND' },
+            });
+            return;
+        }
+        logger_1.logger.info(`Using domain: ${matchingDomain.baseDomain} (ID: ${matchingDomain.domainId})`);
+        // === STEP 4: Create resources + targets ===
+        logger_1.logger.info('Setup Step 4: Creating resources and targets...');
         const resourceDefs = loadResourceDefinitions();
         if (resourceDefs.length === 0) {
             logger_1.logger.error('No resource definitions found - check configs/pangolin/resources.yml');
         }
-        // Create resources for all subdomains
         const created = [];
         const errors = [];
         const warnings = [];
         for (const def of resourceDefs) {
             const fullDomain = def.subdomain ? `${def.subdomain}.${domain}` : domain;
-            // Validate container before creating resource
+            // Validate container
             const validation = await validateContainer(def);
             if (!validation.valid) {
                 if (validation.shouldSkip) {
@@ -564,17 +513,45 @@ router.post('/setup', pangolinSetupLimiter, async (req, res) => {
                 }
             }
             try {
-                const resource = await pangolin_client_1.pangolinClient.createResource({
+                // Step 4a: Create HTTP resource
+                const resourcePayload = {
                     name: def.name,
-                    siteId,
-                    subdomain: def.subdomain || undefined,
-                    fullDomain,
-                    ssl: true,
+                    domainId: matchingDomain.domainId,
+                    subdomain: def.subdomain || '',
                     http: true,
-                    protocol: 'http',
-                    proxyPort: 80,
-                });
-                created.push({ subdomain: def.subdomain || '(root)', name: def.name, resourceId: resource.resourceId });
+                    protocol: 'tcp',
+                };
+                const resource = await pangolin_client_1.pangolinClient.createResource(resourcePayload);
+                const resourceId = resource.resourceId;
+                logger_1.logger.info(`Created resource: ${fullDomain} (ID: ${resourceId})`);
+                // Make resource publicly accessible
+                try {
+                    await pangolin_client_1.pangolinClient.updateResource(resourceId, { blockAccess: false });
+                    logger_1.logger.info(`Set ${fullDomain} as publicly accessible`);
+                }
+                catch (updateErr) {
+                    logger_1.logger.warn(`Created ${fullDomain} but failed to set public access:`, updateErr);
+                }
+                // Step 4b: Create target (THE MISSING STEP!)
+                let targetCreated = false;
+                try {
+                    const targetPayload = {
+                        siteId,
+                        ip: def.target_ip,
+                        port: def.target_port,
+                        method: 'http',
+                        enabled: true,
+                    };
+                    await pangolin_client_1.pangolinClient.createTarget(resourceId, targetPayload);
+                    targetCreated = true;
+                    logger_1.logger.info(`Created target for ${fullDomain}: ${def.target_ip}:${def.target_port}`);
+                }
+                catch (targetErr) {
+                    const msg = targetErr instanceof Error ? targetErr.message : 'Unknown error';
+                    errors.push(`${fullDomain} (target): ${msg}`);
+                    logger_1.logger.error(`Failed to create target for ${fullDomain}: ${msg}`);
+                }
+                created.push({ subdomain: def.subdomain || '(root)', name: def.name, resourceId, targetCreated });
             }
             catch (err) {
                 const msg = err instanceof Error ? err.message : 'Unknown error';
@@ -582,32 +559,77 @@ router.post('/setup', pangolinSetupLimiter, async (req, res) => {
                 logger_1.logger.warn(`Failed to create resource for ${fullDomain}: ${msg}`);
             }
         }
+        // === STEP 5: Auto-write .env file ===
+        let envWriteResult = null;
+        if (autoWriteEnv && newtId && newtSecret) {
+            logger_1.logger.info('Setup Step 5: Writing credentials to .env...');
+            const pangolinEndpoint = env_1.env.PANGOLIN_ENDPOINT || env_1.env.PANGOLIN_API_URL.replace('/v1', '');
+            envWriteResult = (0, env_writer_service_1.updateEnvFile)({
+                PANGOLIN_SITE_ID: siteId,
+                PANGOLIN_NEWT_ID: newtId,
+                PANGOLIN_NEWT_SECRET: newtSecret,
+                PANGOLIN_ENDPOINT: pangolinEndpoint,
+            });
+            if (envWriteResult.success) {
+                logger_1.logger.info('Credentials written to .env successfully');
+            }
+            else {
+                logger_1.logger.error(`Failed to write .env: ${envWriteResult.error}`);
+                warnings.push(`.env auto-write failed: ${envWriteResult.error}`);
+            }
+        }
+        // === STEP 6: Restart Newt container ===
+        let newtRestarted = false;
+        if (autoWriteEnv && envWriteResult?.success) {
+            logger_1.logger.info('Setup Step 6: Restarting Newt container...');
+            try {
+                const result = await docker_service_1.dockerService.restartContainer('newt');
+                newtRestarted = result.success;
+                if (!result.success) {
+                    warnings.push(`Newt restart failed: ${result.output}`);
+                }
+            }
+            catch (err) {
+                const msg = err instanceof Error ? err.message : 'Unknown error';
+                warnings.push(`Newt restart error: ${msg}`);
+            }
+        }
         res.json({
             success: true,
             site: {
                 siteId,
                 name: siteName,
-                newt: site.newt ? {
-                    newtId: site.newt.newtId,
-                    secret: site.newt.secret,
-                } : null,
+            },
+            newt: {
+                newtId: newtId || null,
+                newtSecret: newtSecret ? '***' : null, // Don't expose in response when auto-written
+                credentialsAutoWritten: envWriteResult?.success || false,
+                containerRestarted: newtRestarted,
             },
             resources: {
                 created: created.length,
                 total: resourceDefs.length,
                 items: created,
                 errors,
-                warnings
+                warnings,
             },
-            instructions: site.newt ? [
-                'Add these to your .env file:',
-                `PANGOLIN_SITE_ID=${siteId}`,
-                `PANGOLIN_NEWT_ID=${site.newt.newtId}`,
-                `PANGOLIN_NEWT_SECRET=${site.newt.secret}`,
-                `PANGOLIN_ENDPOINT=${env_1.env.PANGOLIN_ENDPOINT || 'https://api.bnkserve.org'}`,
-                `# Assigned subnet: ${site.subnet || subnet || 'auto-assigned'}`,
-                'Then restart the newt container: docker compose up -d newt',
-            ] : ['Site created but no Newt credentials returned. Check Pangolin dashboard.'],
+            envUpdate: envWriteResult ? {
+                success: envWriteResult.success,
+                updated: envWriteResult.updated,
+                added: envWriteResult.added,
+                error: envWriteResult.error,
+            } : null,
+            // Fallback instructions if auto-write failed
+            ...(!envWriteResult?.success && newtId && {
+                manualInstructions: [
+                    'Auto-write to .env failed. Add these manually:',
+                    `PANGOLIN_SITE_ID=${siteId}`,
+                    `PANGOLIN_NEWT_ID=${newtId}`,
+                    `PANGOLIN_NEWT_SECRET=${newtSecret}`,
+                    `PANGOLIN_ENDPOINT=${env_1.env.PANGOLIN_ENDPOINT || env_1.env.PANGOLIN_API_URL.replace('/v1', '')}`,
+                    'Then restart the newt container: docker compose up -d newt',
+                ],
+            }),
         });
     }
     catch (err) {
@@ -616,365 +638,32 @@ router.post('/setup', pangolinSetupLimiter, async (req, res) => {
         res.status(500).json({ error: { message: msg, code: 'PANGOLIN_ERROR' } });
     }
 });
-// POST /api/pangolin/setup-automated — Automated one-command setup (create site, update .env, restart Newt)
-router.post('/setup-automated', pangolinSetupLimiter, async (req, res) => {
-    try {
-        if (!pangolin_client_1.pangolinClient.configured) {
-            res.status(400).json({
-                error: { message: 'Pangolin not configured. Set PANGOLIN_API_URL, PANGOLIN_API_KEY, and PANGOLIN_ORG_ID in .env', code: 'NOT_CONFIGURED' },
-            });
-            return;
-        }
-        const domain = req.body?.domain || env_1.env.DOMAIN;
-        const siteName = req.body?.siteName || `changemaker-${domain}`;
-        logger_1.logger.info(`Starting automated Pangolin setup for domain: ${domain}`);
-        // --- Step 1: Check for existing site ---
-        let siteId;
-        let newtId;
-        let newtSecret;
-        let siteCreated = false;
-        const existingSites = await pangolin_client_1.pangolinClient.listSites();
-        // Debug: log existing sites subnets
-        logger_1.logger.info(`Existing sites: ${existingSites.map(s => `${s.name} (subnet: ${s.subnet || s.address})`).join(', ')}`);
-        // Auto-allocate subnet if not provided
-        let subnet = req.body?.subnet;
-        if (!subnet) {
-            subnet = suggestNextSubnet(existingSites);
-            logger_1.logger.info(`Auto-allocated subnet: ${subnet}`);
-        }
-        // Auto-select exit node if not provided
-        let exitNodeId = req.body?.exitNodeId;
-        if (!exitNodeId) {
-            // Try to get exit nodes from dedicated endpoint
-            const exitNodes = await pangolin_client_1.pangolinClient.listExitNodes();
-            if (exitNodes && exitNodes.length > 0) {
-                // Prefer online exit nodes, fallback to any available
-                const onlineNode = exitNodes.find(n => n.online);
-                const selectedNode = onlineNode || exitNodes[0];
-                exitNodeId = selectedNode.exitNodeId;
-                logger_1.logger.info(`Auto-selected exit node: ${exitNodeId} (${selectedNode.name || 'unnamed'})`);
-            }
-            else {
-                // Fallback: reuse exit node from existing site (self-hosted mode)
-                logger_1.logger.info('No dedicated exit nodes endpoint, checking existing sites for exit node ID');
-                if (existingSites.length > 0) {
-                    // Find a site with an exit node configured
-                    const siteWithExitNode = existingSites.find(s => s.exitNodeId);
-                    if (siteWithExitNode && siteWithExitNode.exitNodeId) {
-                        exitNodeId = siteWithExitNode.exitNodeId;
-                        logger_1.logger.info(`Reusing exit node from existing site: ${exitNodeId}`);
-                    }
-                    else {
-                        logger_1.logger.warn('Existing sites found but none have exitNodeId configured');
-                        // Last resort: try creating without exitNodeId (might work for self-hosted)
-                        logger_1.logger.info('Attempting site creation without exitNodeId (self-hosted mode)');
-                        exitNodeId = undefined;
-                    }
-                }
-                else {
-                    logger_1.logger.warn('No existing sites to reuse exit node from');
-                    // Try without exitNodeId for self-hosted mode
-                    exitNodeId = undefined;
-                }
-            }
-        }
-        // Ensure existingSites is an array (handle API errors gracefully)
-        if (!Array.isArray(existingSites)) {
-            logger_1.logger.error('listSites did not return an array:', existingSites);
-            res.status(500).json({
-                error: {
-                    message: 'Failed to retrieve existing sites from Pangolin API',
-                    code: 'PANGOLIN_ERROR'
-                }
-            });
-            return;
-        }
-        const existingSite = existingSites.find(s => s.name === siteName);
-        if (existingSite && existingSite.siteId) {
-            logger_1.logger.info(`Using existing site: ${existingSite.siteId}`);
-            siteId = existingSite.siteId;
-            // Use existing credentials if available
-            if (env_1.env.PANGOLIN_NEWT_ID && env_1.env.PANGOLIN_NEWT_SECRET) {
-                newtId = env_1.env.PANGOLIN_NEWT_ID;
-                newtSecret = env_1.env.PANGOLIN_NEWT_SECRET;
-            }
-        }
-        else {
-            // Create new site
-            const logMsg = exitNodeId
-                ? `Creating new site: ${siteName} with subnet ${subnet} and exit node ${exitNodeId}`
-                : `Creating new site: ${siteName} with subnet ${subnet} (no exit node - self-hosted mode)`;
-            logger_1.logger.info(logMsg);
-            const payload = {
-                name: siteName,
-                type: 'newt',
-                subnet,
-                ...(exitNodeId && { exitNodeId: String(exitNodeId) }) // Ensure exitNodeId is a string
-            };
-            logger_1.logger.info(`Pangolin createSite payload: ${JSON.stringify(payload)}`);
-            const site = await pangolin_client_1.pangolinClient.createSite(payload);
-            siteId = site.siteId;
-            newtId = site.newt?.newtId;
-            newtSecret = site.newt?.secret;
-            siteCreated = true;
-            logger_1.logger.info(`Site created: ${siteId}`);
-        }
-        // --- Step 2: Load resource definitions and create resources ---
-        const resourceDefs = loadResourceDefinitions();
-        if (resourceDefs.length === 0) {
-            logger_1.logger.warn('No resource definitions found - check configs/pangolin/resources.yml');
-        }
-        const created = [];
-        const updated = [];
-        const skipped = [];
-        const warnings = [];
-        const errors = [];
-        // Get domain ID for the domain
-        const domains = await pangolin_client_1.pangolinClient.listDomains();
-        logger_1.logger.info(`Fetched ${domains.length} domains from Pangolin: ${domains.map(d => d.baseDomain).join(', ')}`);
-        const matchingDomain = domains.find(d => domain.endsWith(d.baseDomain));
-        if (!matchingDomain) {
-            logger_1.logger.error(`Domain not found in Pangolin: ${domain}. Available domains: ${domains.map(d => d.baseDomain).join(', ')}`);
-            res.status(400).json({
-                error: {
-                    message: `Domain "${domain}" not registered in Pangolin. Please register it first in the Pangolin dashboard under Domains.`,
-                    code: 'DOMAIN_NOT_FOUND',
-                    availableDomains: domains.map(d => d.baseDomain)
-                }
-            });
-            return;
-        }
-        logger_1.logger.info(`Using domain: ${matchingDomain.baseDomain} (ID: ${matchingDomain.domainId})`);
-        // Get existing resources
-        const existingResources = await pangolin_client_1.pangolinClient.listResources();
-        const existingByDomain = new Map(existingResources.map(r => [r.fullDomain || '', r]));
-        for (const def of resourceDefs) {
-            const fullDomain = def.subdomain ? `${def.subdomain}.${domain}` : domain;
-            // Validate container before creating/updating resource
-            const validation = await validateContainer(def);
-            if (!validation.valid) {
-                if (validation.shouldSkip) {
-                    warnings.push(`${fullDomain}: ${validation.warning}`);
-                    logger_1.logger.warn(validation.warning);
-                    continue;
-                }
-                else {
-                    errors.push(`${fullDomain}: ${validation.warning}`);
-                    logger_1.logger.error(validation.warning);
-                    continue;
-                }
-            }
-            const existingResource = existingByDomain.get(fullDomain);
-            if (existingResource) {
-                // Check if resource needs update
-                const desired = {
-                    name: def.name,
-                    ssl: true,
-                    proxyPort: 80,
-                    protocol: 'http',
-                    fullDomain,
-                };
-                if (resourceNeedsUpdate(existingResource, desired)) {
-                    try {
-                        await pangolin_client_1.pangolinClient.updateResource(existingResource.resourceId, {
-                            name: desired.name,
-                            ssl: desired.ssl,
-                            proxyPort: desired.proxyPort,
-                            protocol: desired.protocol,
-                            fullDomain: desired.fullDomain,
-                        });
-                        updated.push(fullDomain);
-                        logger_1.logger.info(`Updated resource: ${fullDomain}`);
-                    }
-                    catch (err) {
-                        const msg = err instanceof Error ? err.message : 'Unknown error';
-                        errors.push(`${fullDomain} (update): ${msg}`);
-                        logger_1.logger.error(`Failed to update resource ${fullDomain}:`, err);
-                    }
-                }
-                else {
-                    skipped.push(fullDomain);
-                }
-            }
-            else {
-                // Create new HTTP resource
-                try {
-                    const resource = await pangolin_client_1.pangolinClient.createResource({
-                        name: def.name,
-                        type: 'http',
-                        domainId: matchingDomain.domainId,
-                        subdomain: def.subdomain,
-                        http: true,
-                        ssl: true,
-                        enabled: true,
-                    });
-                    // Add target after resource creation
-                    try {
-                        await pangolin_client_1.pangolinClient.createTarget(resource.resourceId, {
-                            method: def.protocol === 'https' ? 'https' : 'http',
-                            host: 'nginx', // All resources proxy through nginx
-                            port: def.port,
-                        });
-                        created.push(fullDomain);
-                        logger_1.logger.info(`Created resource and target: ${fullDomain} -> nginx:${def.port}`);
-                    }
-                    catch (targetErr) {
-                        const msg = targetErr instanceof Error ? targetErr.message : 'Unknown error';
-                        warnings.push(`${fullDomain}: Resource created but target failed: ${msg}`);
-                        logger_1.logger.warn(`Failed to add target for ${fullDomain}:`, targetErr);
-                    }
-                }
-                catch (err) {
-                    const msg = err instanceof Error ? err.message : 'Unknown error';
-                    errors.push(`${fullDomain}: ${msg}`);
-                    logger_1.logger.error(`Failed to create resource ${fullDomain}:`, err);
-                }
-            }
-        }
-        // --- Step 3: Update .env file atomically (only if new site with credentials) ---
-        let envUpdated = false;
-        if (siteCreated && newtId && newtSecret) {
-            try {
-                const { readFileSync, writeFileSync } = await Promise.resolve().then(() => __importStar(require('fs')));
-                const { join } = await Promise.resolve().then(() => __importStar(require('path')));
-                const envPath = join(process.cwd(), '.env');
-                const backupPath = join(process.cwd(), `.env.backup.${Date.now()}`);
-                // Read current .env
-                let envContent = readFileSync(envPath, 'utf8');
-                // Create backup
-                writeFileSync(backupPath, envContent, 'utf8');
-                logger_1.logger.info(`Created .env backup: ${backupPath}`);
-                // Helper to update or add env var
-                const updateEnvVar = (content, key, value) => {
-                    const regex = new RegExp(`^${key}=.*$`, 'm');
-                    if (regex.test(content)) {
-                        return content.replace(regex, `${key}=${value}`);
-                    }
-                    else {
-                        return content + `\n${key}=${value}`;
-                    }
-                };
-                // Update all Pangolin credentials
-                envContent = updateEnvVar(envContent, 'PANGOLIN_SITE_ID', siteId);
-                envContent = updateEnvVar(envContent, 'PANGOLIN_NEWT_ID', newtId);
-                envContent = updateEnvVar(envContent, 'PANGOLIN_NEWT_SECRET', newtSecret);
-                envContent = updateEnvVar(envContent, 'PANGOLIN_ENDPOINT', env_1.env.PANGOLIN_ENDPOINT || 'https://api.bnkserve.org');
-                envContent = updateEnvVar(envContent, 'DOMAIN', domain);
-                // Atomic write
-                writeFileSync(envPath, envContent, 'utf8');
-                envUpdated = true;
-                logger_1.logger.info('.env file updated with Newt credentials');
-            }
-            catch (err) {
-                logger_1.logger.error('Failed to update .env file:', err);
-                errors.push('Failed to update .env file - manual update required');
-            }
-        }
-        // --- Step 4: Restart Newt container (only if credentials updated) ---
-        let containerRestarted = false;
-        if (envUpdated) {
-            try {
-                const result = await docker_service_1.dockerService.restartContainer('newt');
-                if (result.success) {
-                    containerRestarted = true;
-                    logger_1.logger.info('Newt container restarted successfully');
-                }
-                else {
-                    logger_1.logger.error('Failed to restart Newt container:', result.output);
-                    errors.push('Failed to restart Newt container - manual restart required');
-                }
-            }
-            catch (err) {
-                logger_1.logger.error('Failed to restart Newt container:', err);
-                errors.push('Failed to restart Newt container - manual restart required');
-            }
-        }
-        // --- Step 5: Verify tunnel operational (only if container restarted) ---
-        let tunnelReady = false;
-        if (containerRestarted) {
-            // Wait a few seconds for container to start
-            await new Promise(resolve => setTimeout(resolve, 5000));
-            try {
-                const testUrl = `https://app.${domain}/api/health`;
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout
-                const response = await fetch(testUrl, {
-                    method: 'GET',
-                    signal: controller.signal,
-                });
-                clearTimeout(timeoutId);
-                tunnelReady = response.ok;
-                if (tunnelReady) {
-                    logger_1.logger.info('Tunnel verification successful');
-                }
-                else {
-                    logger_1.logger.warn('Tunnel verification failed - may still be initializing');
-                }
-            }
-            catch (err) {
-                logger_1.logger.warn('Tunnel verification failed - may still be initializing:', err);
-            }
-        }
-        // --- Return full status ---
-        res.json({
-            success: true,
-            site: {
-                siteId,
-                name: siteName,
-                created: siteCreated,
-                credentials: newtId && newtSecret ? {
-                    newtId: `${newtId.substring(0, 8)}...`, // Masked for security
-                    secretMasked: `${newtSecret.substring(0, 8)}...`,
-                } : null,
-            },
-            resources: {
-                created: created.length,
-                updated: updated.length,
-                skipped: skipped.length,
-                total: resourceDefs.length,
-                warnings: warnings.length,
-                errors: errors.length,
-                details: { created, updated, skipped, warnings, errors },
-            },
-            automation: {
-                envUpdated,
-                containerRestarted,
-                tunnelReady,
-            },
-            instructions: !envUpdated ? [
-                'Site already exists. To update credentials:',
-                '1. Check .env file for existing PANGOLIN_NEWT_ID and PANGOLIN_NEWT_SECRET',
-                '2. If missing, retrieve from Pangolin dashboard',
-                '3. Restart Newt container: docker compose up -d newt',
-            ] : [
-                '✓ Site created',
-                '✓ Resources synced',
-                '✓ .env updated automatically',
-                '✓ Newt container restarted',
-                tunnelReady ? '✓ Tunnel verified operational' : '⚠ Tunnel initializing (check status in a few minutes)',
-            ],
-        });
-    }
-    catch (err) {
-        const msg = err instanceof Error ? err.message : 'Unknown error';
-        logger_1.logger.error('Automated Pangolin setup failed:', err);
-        res.status(500).json({ error: { message: msg, code: 'PANGOLIN_ERROR' } });
-    }
-});
-// POST /api/pangolin/sync — Sync resources (create missing, update changed, report status)
+// POST /api/pangolin/sync — Sync resources (create missing, verify targets)
 router.post('/sync', pangolinSetupLimiter, async (_req, res) => {
     try {
         if (!pangolin_client_1.pangolinClient.configured) {
             res.status(400).json({ error: { message: 'Pangolin not configured', code: 'NOT_CONFIGURED' } });
             return;
         }
-        const siteId = env_1.env.PANGOLIN_SITE_ID;
-        if (!siteId) {
+        const siteSlug = env_1.env.PANGOLIN_SITE_ID;
+        if (!siteSlug) {
             res.status(400).json({ error: { message: 'PANGOLIN_SITE_ID not set. Run setup first.', code: 'NO_SITE' } });
             return;
         }
+        // Resolve numeric siteId from slug (Pangolin targets require numeric siteId)
+        let siteId = siteSlug;
+        if (isNaN(Number(siteSlug))) {
+            const sites = await pangolin_client_1.pangolinClient.listSites();
+            const match = sites.find(s => s.niceId === siteSlug || s.name === siteSlug);
+            if (match) {
+                siteId = match.siteId;
+                logger_1.logger.info(`Resolved site slug "${siteSlug}" to numeric siteId ${siteId}`);
+            }
+            else {
+                logger_1.logger.warn(`Could not resolve site slug "${siteSlug}" to numeric ID, using as-is`);
+            }
+        }
         const domain = env_1.env.DOMAIN;
-        // Load resource definitions from YAML
         const resourceDefs = loadResourceDefinitions();
         if (resourceDefs.length === 0) {
             res.status(500).json({
@@ -982,77 +671,112 @@ router.post('/sync', pangolinSetupLimiter, async (_req, res) => {
             });
             return;
         }
-        // Get existing resources
-        const existing = await pangolin_client_1.pangolinClient.listResources();
+        // Get existing resources and domain info
+        const [existing, domains] = await Promise.all([
+            pangolin_client_1.pangolinClient.listResources(),
+            pangolin_client_1.pangolinClient.listDomains(),
+        ]);
+        const matchingDomain = domains.find(d => domain.endsWith(d.baseDomain));
+        if (!matchingDomain) {
+            res.status(400).json({
+                error: { message: `Domain "${domain}" not registered in Pangolin`, code: 'DOMAIN_NOT_FOUND' }
+            });
+            return;
+        }
+        // Build lookup by full domain
         const existingByDomain = new Map(existing.map(r => [r.fullDomain || '', r]));
         const created = [];
-        const updated = [];
+        const targetFixed = [];
         const skipped = [];
         const warnings = [];
         const errors = [];
         for (const def of resourceDefs) {
             const fullDomain = def.subdomain ? `${def.subdomain}.${domain}` : domain;
-            // Validate container before creating/updating resource
+            // Validate container
             const validation = await validateContainer(def);
             if (!validation.valid) {
                 if (validation.shouldSkip) {
                     warnings.push(`${fullDomain}: ${validation.warning}`);
-                    logger_1.logger.warn(validation.warning);
                     continue;
                 }
                 else {
                     errors.push(`${fullDomain}: ${validation.warning}`);
-                    logger_1.logger.error(validation.warning);
                     continue;
                 }
             }
             const existingResource = existingByDomain.get(fullDomain);
             if (existingResource) {
-                // Check if resource needs update
-                const desired = {
-                    name: def.name,
-                    ssl: true,
-                    proxyPort: 80,
-                    protocol: 'http',
-                    fullDomain,
-                };
-                if (resourceNeedsUpdate(existingResource, desired)) {
-                    try {
-                        await pangolin_client_1.pangolinClient.updateResource(existingResource.resourceId, {
-                            name: desired.name,
-                            ssl: desired.ssl,
-                            proxyPort: desired.proxyPort,
-                            protocol: desired.protocol,
-                            fullDomain: desired.fullDomain,
+                // Resource exists — verify it has a target
+                try {
+                    const targets = await pangolin_client_1.pangolinClient.listTargets(existingResource.resourceId);
+                    if (targets.length === 0) {
+                        // Missing target — create one
+                        logger_1.logger.info(`Resource ${fullDomain} has no target, creating one...`);
+                        await pangolin_client_1.pangolinClient.createTarget(existingResource.resourceId, {
+                            siteId,
+                            ip: def.target_ip,
+                            port: def.target_port,
+                            method: 'http',
+                            enabled: true,
                         });
-                        updated.push(fullDomain);
-                        logger_1.logger.info(`Updated resource: ${fullDomain}`);
+                        targetFixed.push(fullDomain);
+                        logger_1.logger.info(`Created missing target for ${fullDomain}`);
                     }
-                    catch (err) {
-                        const msg = err instanceof Error ? err.message : 'Unknown error';
-                        errors.push(`${fullDomain} (update): ${msg}`);
-                        logger_1.logger.error(`Failed to update resource ${fullDomain}:`, err);
+                    else {
+                        skipped.push(fullDomain);
                     }
                 }
-                else {
-                    skipped.push(fullDomain);
+                catch (err) {
+                    const msg = err instanceof Error ? err.message : 'Unknown error';
+                    // If listing targets fails, try to create one anyway
+                    try {
+                        await pangolin_client_1.pangolinClient.createTarget(existingResource.resourceId, {
+                            siteId,
+                            ip: def.target_ip,
+                            port: def.target_port,
+                            method: 'http',
+                            enabled: true,
+                        });
+                        targetFixed.push(fullDomain);
+                    }
+                    catch (targetErr) {
+                        errors.push(`${fullDomain} (target check): ${msg}`);
+                    }
                 }
             }
             else {
-                // Create new resource
+                // Create new resource + target
                 try {
-                    await pangolin_client_1.pangolinClient.createResource({
+                    const resource = await pangolin_client_1.pangolinClient.createResource({
                         name: def.name,
-                        siteId,
-                        subdomain: def.subdomain || undefined,
-                        fullDomain,
-                        ssl: true,
+                        domainId: matchingDomain.domainId,
+                        subdomain: def.subdomain || '',
                         http: true,
-                        protocol: 'http',
-                        proxyPort: 80,
+                        protocol: 'tcp',
                     });
+                    // Make publicly accessible (disable SSO auth + blockAccess)
+                    try {
+                        await pangolin_client_1.pangolinClient.updateResource(resource.resourceId, { sso: false, blockAccess: false });
+                    }
+                    catch {
+                        logger_1.logger.warn(`Created ${fullDomain} but failed to set public access`);
+                    }
+                    // Create target
+                    try {
+                        await pangolin_client_1.pangolinClient.createTarget(resource.resourceId, {
+                            siteId,
+                            ip: def.target_ip,
+                            port: def.target_port,
+                            method: 'http',
+                            enabled: true,
+                        });
+                    }
+                    catch (targetErr) {
+                        const msg = targetErr instanceof Error ? targetErr.message : 'Unknown error';
+                        errors.push(`${fullDomain} (target): ${msg}`);
+                    }
                     created.push(fullDomain);
-                    logger_1.logger.info(`Created resource: ${fullDomain}`);
+                    logger_1.logger.info(`Created resource + target: ${fullDomain}`);
                 }
                 catch (err) {
                     const msg = err instanceof Error ? err.message : 'Unknown error';
@@ -1064,11 +788,11 @@ router.post('/sync', pangolinSetupLimiter, async (_req, res) => {
         res.json({
             success: true,
             created: created.length,
-            updated: updated.length,
+            targetFixed: targetFixed.length,
             skipped: skipped.length,
             warnings: warnings.length,
             errors: errors.length,
-            details: { created, updated, skipped, warnings, errors },
+            details: { created, targetFixed, skipped, warnings, errors },
         });
     }
     catch (err) {
@@ -1089,11 +813,142 @@ router.delete('/resource/:id', async (req, res) => {
         res.status(500).json({ error: { message: msg, code: 'PANGOLIN_ERROR' } });
     }
 });
+// POST /api/pangolin/test-2step — Test 2-step resource + target creation (diagnostic endpoint)
+router.post('/test-2step', pangolinSetupLimiter, async (req, res) => {
+    try {
+        if (!pangolin_client_1.pangolinClient.configured) {
+            res.status(400).json({
+                error: { message: 'Pangolin not configured', code: 'NOT_CONFIGURED' },
+            });
+            return;
+        }
+        const domain = env_1.env.DOMAIN;
+        const testSubdomain = 'test-2step-' + Math.random().toString(36).substring(7);
+        logger_1.logger.info(`Starting 2-step test for ${testSubdomain}.${domain}`);
+        // Get domain info
+        const domains = await pangolin_client_1.pangolinClient.listDomains();
+        const matchingDomain = domains.find(d => domain.endsWith(d.baseDomain));
+        if (!matchingDomain) {
+            res.status(400).json({
+                error: { message: `Domain not found: ${domain}`, code: 'DOMAIN_NOT_FOUND' },
+            });
+            return;
+        }
+        // Get siteId
+        let siteId = env_1.env.PANGOLIN_SITE_ID;
+        if (!siteId) {
+            const sites = await pangolin_client_1.pangolinClient.listSites();
+            if (sites.length === 0) {
+                res.status(400).json({
+                    error: { message: 'No sites available. Run setup first.', code: 'NO_SITE' },
+                });
+                return;
+            }
+            siteId = sites[0].siteId;
+        }
+        const results = {
+            testName: `2-Step Resource + Target (${testSubdomain})`,
+            domainId: matchingDomain.domainId,
+            siteId,
+            steps: [],
+        };
+        // --- Step 1: Create resource ---
+        let resourceId;
+        try {
+            const createdResource = await pangolin_client_1.pangolinClient.createResource({
+                name: `Test 2-Step - ${testSubdomain}`,
+                domainId: matchingDomain.domainId,
+                subdomain: testSubdomain,
+                http: true,
+                protocol: 'tcp',
+            });
+            resourceId = createdResource.resourceId;
+            results.steps.push({
+                step: 1, name: 'Create HTTP resource', status: 'success', resourceId,
+            });
+        }
+        catch (err) {
+            const msg = err instanceof Error ? err.message : 'Unknown error';
+            results.steps.push({
+                step: 1, name: 'Create HTTP resource', status: 'failed', error: msg,
+            });
+            res.status(500).json({ success: false, results });
+            return;
+        }
+        // --- Step 2: Create target (PUT, correct payload) ---
+        try {
+            const targetPayload = {
+                siteId,
+                ip: 'nginx',
+                port: 80,
+                method: 'http',
+                enabled: true,
+            };
+            const createdTarget = await pangolin_client_1.pangolinClient.createTarget(resourceId, targetPayload);
+            results.steps.push({
+                step: 2, name: 'Create target', status: 'success',
+                payload: targetPayload, response: createdTarget,
+            });
+        }
+        catch (err) {
+            const msg = err instanceof Error ? err.message : 'Unknown error';
+            results.steps.push({
+                step: 2, name: 'Create target', status: 'failed',
+                error: msg,
+            });
+        }
+        // --- Step 3: Verify resource ---
+        try {
+            const verified = await pangolin_client_1.pangolinClient.getResource(resourceId);
+            results.steps.push({
+                step: 3, name: 'Verify resource', status: 'success', resource: verified,
+            });
+        }
+        catch (err) {
+            const msg = err instanceof Error ? err.message : 'Unknown error';
+            results.steps.push({
+                step: 3, name: 'Verify resource', status: 'failed', error: msg,
+            });
+        }
+        // --- Step 4: Cleanup ---
+        try {
+            await pangolin_client_1.pangolinClient.deleteResource(resourceId);
+            results.steps.push({
+                step: 4, name: 'Cleanup', status: 'success',
+            });
+        }
+        catch (err) {
+            const msg = err instanceof Error ? err.message : 'Unknown error';
+            results.steps.push({
+                step: 4, name: 'Cleanup', status: 'failed', error: msg, resourceId,
+            });
+        }
+        res.json({ success: true, message: '2-step test completed', results });
+    }
+    catch (err) {
+        const msg = err instanceof Error ? err.message : 'Unknown error';
+        logger_1.logger.error('2-step test failed:', err);
+        res.status(500).json({ error: { message: msg, code: 'PANGOLIN_ERROR' } });
+    }
+});
 // PUT /api/pangolin/resource/:id — Update a resource
+const updateResourceSchema = zod_1.z.object({
+    name: zod_1.z.string().max(200).optional(),
+    subdomain: zod_1.z.string().max(200).optional(),
+    ssl: zod_1.z.boolean().optional(),
+    blockAccess: zod_1.z.boolean().optional(),
+    proxyPort: zod_1.z.number().int().optional(),
+    protocol: zod_1.z.string().max(20).optional(),
+    domainId: zod_1.z.string().max(200).optional(),
+    isBaseDomain: zod_1.z.boolean().optional(),
+    http: zod_1.z.boolean().optional(),
+    https: zod_1.z.boolean().optional(),
+}).passthrough();
 router.put('/resource/:id', async (req, res) => {
     try {
         const resourceId = req.params.id;
-        const resource = await pangolin_client_1.pangolinClient.updateResource(resourceId, req.body);
+        const body = updateResourceSchema.parse(req.body);
+        const resource = await pangolin_client_1.pangolinClient.updateResource(resourceId, body);
         res.json({ success: true, resource });
     }
     catch (err) {
@@ -1115,10 +970,15 @@ router.get('/certificate/:domainId/:domain', async (req, res) => {
     }
 });
 // POST /api/pangolin/certificate/:certId — Update certificate
+const updateCertificateSchema = zod_1.z.object({
+    autoRenew: zod_1.z.boolean().optional(),
+    isWildcard: zod_1.z.boolean().optional(),
+}).passthrough();
 router.post('/certificate/:certId', async (req, res) => {
     try {
         const certId = req.params.certId;
-        const certificate = await pangolin_client_1.pangolinClient.updateCertificate(certId, req.body);
+        const body = updateCertificateSchema.parse(req.body);
+        const certificate = await pangolin_client_1.pangolinClient.updateCertificate(certId, body);
         res.json({ success: true, certificate });
     }
     catch (err) {

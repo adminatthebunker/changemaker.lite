@@ -12,18 +12,18 @@ export declare const postalCodesService: {
         city: string | null;
         postalCode: string;
         province: string | null;
+        lastUpdated: Date;
         centroidLat: Prisma.Decimal | null;
         centroidLng: Prisma.Decimal | null;
-        lastUpdated: Date;
     }>;
     findByPostalCode(code: string): Promise<{
         id: string;
         city: string | null;
         postalCode: string;
         province: string | null;
+        lastUpdated: Date;
         centroidLat: Prisma.Decimal | null;
         centroidLng: Prisma.Decimal | null;
-        lastUpdated: Date;
     } | null>;
     findAll(filters: {
         page: number;
@@ -35,9 +35,9 @@ export declare const postalCodesService: {
             city: string | null;
             postalCode: string;
             province: string | null;
+            lastUpdated: Date;
             centroidLat: Prisma.Decimal | null;
             centroidLng: Prisma.Decimal | null;
-            lastUpdated: Date;
         }[];
         pagination: {
             page: number;
@@ -51,9 +51,9 @@ export declare const postalCodesService: {
         city: string | null;
         postalCode: string;
         province: string | null;
+        lastUpdated: Date;
         centroidLat: Prisma.Decimal | null;
         centroidLng: Prisma.Decimal | null;
-        lastUpdated: Date;
     }>;
 };
 export {};

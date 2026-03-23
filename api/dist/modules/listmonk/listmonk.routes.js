@@ -2,16 +2,17 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.listmonkRouter = void 0;
 const express_1 = require("express");
-const client_1 = require("@prisma/client");
 const auth_middleware_1 = require("../../middleware/auth.middleware");
 const rbac_middleware_1 = require("../../middleware/rbac.middleware");
 const listmonk_client_1 = require("../../services/listmonk.client");
 const listmonk_sync_service_1 = require("../../services/listmonk-sync.service");
+const listmonk_event_sync_service_1 = require("../../services/listmonk-event-sync.service");
 const env_1 = require("../../config/env");
+const roles_1 = require("../../utils/roles");
 const router = (0, express_1.Router)();
 exports.listmonkRouter = router;
 router.use(auth_middleware_1.authenticate);
-router.use((0, rbac_middleware_1.requireRole)(client_1.UserRole.SUPER_ADMIN));
+router.use((0, rbac_middleware_1.requireRole)(...roles_1.BROADCAST_ROLES));
 // GET /api/listmonk — sync status
 router.get('/', async (_req, res, next) => {
     try {
@@ -118,6 +119,10 @@ router.post('/reinitialize', async (_req, res, next) => {
     catch (err) {
         next(err);
     }
+});
+// GET /api/listmonk/event-sync-stats — event-driven sync stats
+router.get('/event-sync-stats', (_req, res) => {
+    res.json(listmonk_event_sync_service_1.listmonkEventSyncService.getStats());
 });
 // GET /api/listmonk/proxy-url — get proxy port + token for iframe embedding
 router.get('/proxy-url', (req, res, _next) => {

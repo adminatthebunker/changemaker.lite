@@ -25,27 +25,27 @@ export declare const createLocationSchema: z.ZodObject<{
     phone?: string | undefined;
     latitude?: number | undefined;
     longitude?: number | undefined;
-    buildingNotes?: string | undefined;
-    unitNumber?: string | undefined;
+    notes?: string | undefined;
     firstName?: string | undefined;
     lastName?: string | undefined;
     supportLevel?: "LEVEL_1" | "LEVEL_2" | "LEVEL_3" | "LEVEL_4" | undefined;
+    unitNumber?: string | undefined;
+    buildingNotes?: string | undefined;
     signSize?: string | undefined;
-    notes?: string | undefined;
 }, {
     address: string;
     email?: string | undefined;
     phone?: string | undefined;
     latitude?: number | undefined;
     longitude?: number | undefined;
-    buildingNotes?: string | undefined;
-    unitNumber?: string | undefined;
+    notes?: string | undefined;
     firstName?: string | undefined;
     lastName?: string | undefined;
     supportLevel?: "LEVEL_1" | "LEVEL_2" | "LEVEL_3" | "LEVEL_4" | undefined;
+    unitNumber?: string | undefined;
+    buildingNotes?: string | undefined;
     sign?: boolean | undefined;
     signSize?: string | undefined;
-    notes?: string | undefined;
 }>;
 export declare const updateLocationSchema: z.ZodObject<{
     address: z.ZodOptional<z.ZodString>;
@@ -79,35 +79,35 @@ export declare const updateLocationSchema: z.ZodObject<{
     phone?: string | null | undefined;
     latitude?: number | null | undefined;
     longitude?: number | null | undefined;
+    notes?: string | null | undefined;
+    firstName?: string | null | undefined;
+    lastName?: string | null | undefined;
+    supportLevel?: "LEVEL_1" | "LEVEL_2" | "LEVEL_3" | "LEVEL_4" | null | undefined;
     address?: string | undefined;
+    unitNumber?: string | null | undefined;
     postalCode?: string | null | undefined;
     province?: string | null | undefined;
     buildingType?: "SINGLE_FAMILY" | "MULTI_UNIT" | "MIXED_USE" | "COMMERCIAL" | null | undefined;
     buildingNotes?: string | null | undefined;
-    unitNumber?: string | null | undefined;
-    firstName?: string | null | undefined;
-    lastName?: string | null | undefined;
-    supportLevel?: "LEVEL_1" | "LEVEL_2" | "LEVEL_3" | "LEVEL_4" | null | undefined;
     sign?: boolean | undefined;
     signSize?: string | null | undefined;
-    notes?: string | null | undefined;
 }, {
     email?: string | null | undefined;
     phone?: string | null | undefined;
     latitude?: number | null | undefined;
     longitude?: number | null | undefined;
+    notes?: string | null | undefined;
+    firstName?: string | null | undefined;
+    lastName?: string | null | undefined;
+    supportLevel?: "LEVEL_1" | "LEVEL_2" | "LEVEL_3" | "LEVEL_4" | null | undefined;
     address?: string | undefined;
+    unitNumber?: string | null | undefined;
     postalCode?: string | null | undefined;
     province?: string | null | undefined;
     buildingType?: "SINGLE_FAMILY" | "MULTI_UNIT" | "MIXED_USE" | "COMMERCIAL" | null | undefined;
     buildingNotes?: string | null | undefined;
-    unitNumber?: string | null | undefined;
-    firstName?: string | null | undefined;
-    lastName?: string | null | undefined;
-    supportLevel?: "LEVEL_1" | "LEVEL_2" | "LEVEL_3" | "LEVEL_4" | null | undefined;
     sign?: boolean | undefined;
     signSize?: string | null | undefined;
-    notes?: string | null | undefined;
 }>;
 export declare const listLocationsSchema: z.ZodObject<{
     page: z.ZodDefault<z.ZodNumber>;
@@ -126,21 +126,21 @@ export declare const listLocationsSchema: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     limit: number;
     page: number;
-    sortBy: "createdAt" | "address" | "supportLevel";
+    sortBy: "createdAt" | "supportLevel" | "address";
     sortOrder: "asc" | "desc";
     search?: string | undefined;
     supportLevel?: "LEVEL_1" | "LEVEL_2" | "LEVEL_3" | "LEVEL_4" | undefined;
     hasSign?: boolean | undefined;
-    confidenceLevel?: "high" | "medium" | "low" | "none" | undefined;
+    confidenceLevel?: "none" | "low" | "medium" | "high" | undefined;
 }, {
     search?: string | undefined;
     limit?: number | undefined;
     page?: number | undefined;
+    sortBy?: "createdAt" | "supportLevel" | "address" | undefined;
+    sortOrder?: "asc" | "desc" | undefined;
     supportLevel?: "LEVEL_1" | "LEVEL_2" | "LEVEL_3" | "LEVEL_4" | undefined;
     hasSign?: boolean | undefined;
-    confidenceLevel?: "high" | "medium" | "low" | "none" | undefined;
-    sortBy?: "createdAt" | "address" | "supportLevel" | undefined;
-    sortOrder?: "asc" | "desc" | undefined;
+    confidenceLevel?: "none" | "low" | "medium" | "high" | undefined;
 }>;
 export declare const locationIdSchema: z.ZodObject<{
     id: z.ZodString;
@@ -185,7 +185,7 @@ export declare const bulkImportSchema: z.ZodObject<{
     batchSize: z.ZodDefault<z.ZodNumber>;
 }, "strip", z.ZodTypeAny, {
     format: "standard" | "nar";
-    filterType: "city" | "cut" | "province" | "none" | "mapArea";
+    filterType: "none" | "city" | "cut" | "province" | "mapArea";
     residentialOnly: boolean;
     deduplicateRadius: number;
     skipGeocoding: boolean;
@@ -194,9 +194,9 @@ export declare const bulkImportSchema: z.ZodObject<{
     filterCity?: string | undefined;
     filterProvince?: string | undefined;
 }, {
-    cutId?: string | undefined;
     format?: "standard" | "nar" | undefined;
-    filterType?: "city" | "cut" | "province" | "none" | "mapArea" | undefined;
+    cutId?: string | undefined;
+    filterType?: "none" | "city" | "cut" | "province" | "mapArea" | undefined;
     filterCity?: string | undefined;
     filterProvince?: string | undefined;
     residentialOnly?: boolean | undefined;

@@ -6,13 +6,13 @@ export declare const bulkGeocodeSchema: z.ZodObject<{
     limit: z.ZodOptional<z.ZodNumber>;
 }, "strip", z.ZodTypeAny, {
     limit?: number | undefined;
-    buildingType?: "SINGLE_FAMILY" | "MULTI_UNIT" | "MIXED_USE" | "COMMERCIAL" | undefined;
     cutId?: string | undefined;
+    buildingType?: "SINGLE_FAMILY" | "MULTI_UNIT" | "MIXED_USE" | "COMMERCIAL" | undefined;
     confidenceThreshold?: number | undefined;
 }, {
     limit?: number | undefined;
-    buildingType?: "SINGLE_FAMILY" | "MULTI_UNIT" | "MIXED_USE" | "COMMERCIAL" | undefined;
     cutId?: string | undefined;
+    buildingType?: "SINGLE_FAMILY" | "MULTI_UNIT" | "MIXED_USE" | "COMMERCIAL" | undefined;
     confidenceThreshold?: number | undefined;
 }>;
 export type BulkGeocodeInput = z.infer<typeof bulkGeocodeSchema>;

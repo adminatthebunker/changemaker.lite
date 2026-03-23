@@ -14,6 +14,10 @@ router.get('/', async (req, res, next) => {
             res.status(400).json({ error: { message: 'text parameter is required' } });
             return;
         }
+        if (text.length > 2000) {
+            res.status(400).json({ error: { message: 'text parameter must be 2000 characters or fewer' } });
+            return;
+        }
         const rawSize = parseInt(req.query.size, 10);
         const size = Math.min(500, Math.max(50, isNaN(rawSize) ? 200 : rawSize));
         const buffer = await qrcode_1.default.toBuffer(text, {
@@ -24,6 +28,7 @@ router.get('/', async (req, res, next) => {
         });
         res.set('Content-Type', 'image/png');
         res.set('Cache-Control', 'public, max-age=3600');
+        res.set('Cross-Origin-Resource-Policy', 'cross-origin');
         res.send(buffer);
     }
     catch (err) {

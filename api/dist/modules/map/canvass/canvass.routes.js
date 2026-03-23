@@ -12,7 +12,7 @@ const validate_1 = require("../../../middleware/validate");
 const auth_middleware_1 = require("../../../middleware/auth.middleware");
 const rbac_middleware_1 = require("../../../middleware/rbac.middleware");
 const rate_limit_1 = require("../../../middleware/rate-limit");
-const MAP_ADMIN_ROLES = [client_1.UserRole.SUPER_ADMIN, client_1.UserRole.MAP_ADMIN];
+const roles_1 = require("../../../utils/roles");
 // ─── Volunteer Router ────────────────────────────────────────────────
 const volunteerRouter = (0, express_1.Router)();
 exports.canvassVolunteerRouter = volunteerRouter;
@@ -138,17 +138,17 @@ volunteerRouter.put('/locations/:id', (0, validate_1.validate)(canvass_schemas_1
 // POST /api/map/canvass/locations — create a new location (role-gated fields)
 volunteerRouter.post('/locations', (0, validate_1.validate)(canvass_schemas_1.volunteerCreateLocationSchema), async (req, res, next) => {
     try {
-        const role = req.user.role;
         const data = { ...req.body };
         // Strip fields based on role
-        const isAdmin = role === client_1.UserRole.SUPER_ADMIN || role === client_1.UserRole.MAP_ADMIN;
+        const userRoles = req.user.roles || [req.user.role];
+        const isAdmin = userRoles.some((r) => r === client_1.UserRole.SUPER_ADMIN || r === client_1.UserRole.MAP_ADMIN);
         if (!isAdmin) {
             delete data.firstName;
             delete data.lastName;
             delete data.email;
             delete data.phone;
         }
-        if (role === client_1.UserRole.TEMP) {
+        if (userRoles.length === 1 && userRoles[0] === client_1.UserRole.TEMP) {
             delete data.supportLevel;
             delete data.sign;
             delete data.signSize;
@@ -210,7 +210,7 @@ volunteerRouter.post('/visits/bulk', rate_limit_1.canvassBulkVisitRateLimit, // 
 const adminRouter = (0, express_1.Router)();
 exports.canvassAdminRouter = adminRouter;
 adminRouter.use(auth_middleware_1.authenticate);
-adminRouter.use((0, rbac_middleware_1.requireRole)(...MAP_ADMIN_ROLES));
+adminRouter.use((0, rbac_middleware_1.requireRole)(...roles_1.MAP_ROLES));
 // GET /api/map/canvass/stats
 adminRouter.get('/stats', async (_req, res, next) => {
     try {
@@ -267,6 +267,16 @@ adminRouter.get('/volunteers/:userId', async (req, res, next) => {
 adminRouter.get('/visits', (0, validate_1.validate)(canvass_schemas_1.adminVisitsSchema, 'query'), async (req, res, next) => {
     try {
         const result = await canvass_service_1.canvassService.getAdminVisits(req.query);
+        res.json(result);
+    }
+    catch (err) {
+        next(err);
+    }
+});
+// GET /api/map/canvass/trends
+adminRouter.get('/trends', (0, validate_1.validate)(canvass_schemas_1.outcomeTrendsQuerySchema, 'query'), async (req, res, next) => {
+    try {
+        const result = await canvass_service_1.canvassService.getOutcomeTrends(req.query);
         res.json(result);
     }
     catch (err) {

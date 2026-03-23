@@ -25,10 +25,13 @@ RUN npm run build
 # Production stage
 FROM node:22-alpine AS production
 WORKDIR /app
+# Copy compiled output and manifests
 COPY --from=build /app/dist ./dist
-COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./
+COPY --from=build /app/package-lock.json* ./
 COPY --from=build /app/prisma ./prisma
+# Install production-only deps and regenerate Prisma client
+RUN npm ci --omit=dev && npx prisma generate
 COPY --from=build /app/docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
     && mkdir -p /app/uploads && chown -R node:node /app/uploads

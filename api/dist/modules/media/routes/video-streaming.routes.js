@@ -1,12 +1,54 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.videoStreamingRoutes = videoStreamingRoutes;
 const fs_1 = require("fs");
 const promises_1 = require("fs/promises");
 const path_1 = require("path");
 const mime_types_1 = require("mime-types");
+const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
+const client_1 = require("@prisma/client");
 const database_1 = require("../../../config/database");
+const env_1 = require("../../../config/env");
 const logger_1 = require("../../../utils/logger");
+const roles_1 = require("../../../utils/roles");
+/**
+ * Check if the request is from an authenticated admin user.
+ * Supports JWT from Authorization header or ?token= query parameter
+ * (needed for <video src> and <img src> which can't send headers).
+ */
+async function isAdminRequest(request) {
+    try {
+        // Extract token from Authorization header (priority) or query param (fallback)
+        let token;
+        const authHeader = request.headers.authorization;
+        if (authHeader?.startsWith('Bearer ')) {
+            token = authHeader.substring(7);
+        }
+        else {
+            const query = request.query;
+            token = query.token;
+        }
+        if (!token)
+            return false;
+        // Verify JWT signature
+        const payload = jsonwebtoken_1.default.verify(token, env_1.env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] });
+        // Check admin role from token (multi-role aware)
+        if (!(0, roles_1.hasAnyRole)(payload, roles_1.MEDIA_ROLES))
+            return false;
+        // Verify user is still active in DB
+        const user = await database_1.prisma.user.findUnique({
+            where: { id: payload.id },
+            select: { status: true },
+        });
+        return user?.status === client_1.UserStatus.ACTIVE;
+    }
+    catch {
+        return false;
+    }
+}
 /**
  * Parse range header for video seeking
  * Example: "bytes=0-1024" or "bytes=1024-"
@@ -47,12 +89,15 @@ async function videoStreamingRoutes(fastify) {
             if (isNaN(videoId)) {
                 return reply.code(400).send({ message: 'Invalid video ID' });
             }
-            // Fetch video from database
-            const video = await database_1.prisma.video.findUnique({
-                where: { id: videoId },
+            // Admin bypass: skip publication filter for authenticated admin users
+            const admin = await isAdminRequest(request);
+            const video = await database_1.prisma.video.findFirst({
+                where: admin
+                    ? { id: videoId }
+                    : { id: videoId, isPublished: true, isLocked: false },
             });
             if (!video) {
-                return reply.code(404).send({ message: 'Video not found' });
+                return reply.code(404).send({ message: 'Video not found or not published' });
             }
             // Security: Validate path doesn't contain traversal attempts
             if (video.path.includes('..') || video.filename.includes('..')) {
@@ -128,12 +173,15 @@ async function videoStreamingRoutes(fastify) {
             if (isNaN(videoId)) {
                 return reply.code(400).send({ message: 'Invalid video ID' });
             }
-            // Fetch video from database
-            const video = await database_1.prisma.video.findUnique({
-                where: { id: videoId },
+            // Admin bypass: skip publication filter for authenticated admin users
+            const admin = await isAdminRequest(request);
+            const video = await database_1.prisma.video.findFirst({
+                where: admin
+                    ? { id: videoId }
+                    : { id: videoId, isPublished: true, isLocked: false },
             });
             if (!video) {
-                return reply.code(404).send({ message: 'Video not found' });
+                return reply.code(404).send({ message: 'Video not found or not published' });
             }
             // Check if thumbnail exists
             if (!video.thumbnailPath) {
@@ -179,18 +227,20 @@ async function videoStreamingRoutes(fastify) {
             if (isNaN(videoId)) {
                 return reply.code(400).send({ message: 'Invalid video ID' });
             }
-            // Fetch video from database
-            const video = await database_1.prisma.video.findUnique({
-                where: { id: videoId },
+            // Admin bypass: skip publication filter for authenticated admin users
+            const admin = await isAdminRequest(request);
+            const video = await database_1.prisma.video.findFirst({
+                where: admin
+                    ? { id: videoId }
+                    : { id: videoId, isPublished: true, isLocked: false },
             });
             if (!video) {
-                return reply.code(404).send({ message: 'Video not found' });
+                return reply.code(404).send({ message: 'Video not found or not published' });
             }
-            // Construct public URLs
-            const baseUrl = process.env.MEDIA_API_PUBLIC_URL || 'http://localhost:4100';
-            const streamUrl = `${baseUrl}/api/videos/${video.id}/stream`;
+            // Construct public URLs (use relative paths for nginx proxy routing)
+            const streamUrl = `/media/videos/${video.id}/stream`;
             const thumbnailUrl = video.thumbnailPath
-                ? `${baseUrl}/api/videos/${video.id}/thumbnail`
+                ? `/media/videos/${video.id}/thumbnail`
                 : null;
             // Return public metadata
             return {

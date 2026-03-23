@@ -28,15 +28,20 @@ export declare class EmailTemplatesService {
             versions: number;
             testLogs: number;
         };
+        createdBy: {
+            id: string;
+            email: string;
+            name: string | null;
+        };
         variables: {
             type: import(".prisma/client").$Enums.EmailTemplateVariableType;
             id: string;
             videoId: number | null;
-            description: string | null;
             key: string;
-            templateId: string;
-            label: string;
+            description: string | null;
             sortOrder: number;
+            label: string;
+            templateId: string;
             isRequired: boolean;
             isConditional: boolean;
             sampleValue: string | null;
@@ -46,26 +51,21 @@ export declare class EmailTemplatesService {
             email: string;
             name: string | null;
         } | null;
-        createdBy: {
-            id: string;
-            email: string;
-            name: string | null;
-        };
     } & {
         id: string;
         name: string;
         createdAt: Date;
         updatedAt: Date;
         category: import(".prisma/client").$Enums.EmailTemplateCategory;
-        description: string | null;
-        isActive: boolean;
         key: string;
-        createdByUserId: string;
-        updatedByUserId: string | null;
+        isActive: boolean;
+        description: string | null;
         subjectLine: string;
         htmlContent: string;
         textContent: string;
         isSystem: boolean;
+        createdByUserId: string;
+        updatedByUserId: string | null;
     }>;
     /**
      * Get template by key
@@ -75,11 +75,11 @@ export declare class EmailTemplatesService {
             type: import(".prisma/client").$Enums.EmailTemplateVariableType;
             id: string;
             videoId: number | null;
-            description: string | null;
             key: string;
-            templateId: string;
-            label: string;
+            description: string | null;
             sortOrder: number;
+            label: string;
+            templateId: string;
             isRequired: boolean;
             isConditional: boolean;
             sampleValue: string | null;
@@ -90,15 +90,15 @@ export declare class EmailTemplatesService {
         createdAt: Date;
         updatedAt: Date;
         category: import(".prisma/client").$Enums.EmailTemplateCategory;
-        description: string | null;
-        isActive: boolean;
         key: string;
-        createdByUserId: string;
-        updatedByUserId: string | null;
+        isActive: boolean;
+        description: string | null;
         subjectLine: string;
         htmlContent: string;
         textContent: string;
         isSystem: boolean;
+        createdByUserId: string;
+        updatedByUserId: string | null;
     }) | null>;
     /**
      * Create a new email template
@@ -108,11 +108,11 @@ export declare class EmailTemplatesService {
             type: import(".prisma/client").$Enums.EmailTemplateVariableType;
             id: string;
             videoId: number | null;
-            description: string | null;
             key: string;
-            templateId: string;
-            label: string;
+            description: string | null;
             sortOrder: number;
+            label: string;
+            templateId: string;
             isRequired: boolean;
             isConditional: boolean;
             sampleValue: string | null;
@@ -123,15 +123,15 @@ export declare class EmailTemplatesService {
         createdAt: Date;
         updatedAt: Date;
         category: import(".prisma/client").$Enums.EmailTemplateCategory;
-        description: string | null;
-        isActive: boolean;
         key: string;
-        createdByUserId: string;
-        updatedByUserId: string | null;
+        isActive: boolean;
+        description: string | null;
         subjectLine: string;
         htmlContent: string;
         textContent: string;
         isSystem: boolean;
+        createdByUserId: string;
+        updatedByUserId: string | null;
     }>;
     /**
      * Update an email template
@@ -141,11 +141,11 @@ export declare class EmailTemplatesService {
             type: import(".prisma/client").$Enums.EmailTemplateVariableType;
             id: string;
             videoId: number | null;
-            description: string | null;
             key: string;
-            templateId: string;
-            label: string;
+            description: string | null;
             sortOrder: number;
+            label: string;
+            templateId: string;
             isRequired: boolean;
             isConditional: boolean;
             sampleValue: string | null;
@@ -156,15 +156,15 @@ export declare class EmailTemplatesService {
         createdAt: Date;
         updatedAt: Date;
         category: import(".prisma/client").$Enums.EmailTemplateCategory;
-        description: string | null;
-        isActive: boolean;
         key: string;
-        createdByUserId: string;
-        updatedByUserId: string | null;
+        isActive: boolean;
+        description: string | null;
         subjectLine: string;
         htmlContent: string;
         textContent: string;
         isSystem: boolean;
+        createdByUserId: string;
+        updatedByUserId: string | null;
     }>;
     /**
      * Delete an email template
@@ -182,10 +182,10 @@ export declare class EmailTemplatesService {
     } & {
         id: string;
         createdAt: Date;
-        createdByUserId: string;
         subjectLine: string;
         htmlContent: string;
         textContent: string;
+        createdByUserId: string;
         versionNumber: number;
         changeNotes: string | null;
         templateId: string;
@@ -202,10 +202,10 @@ export declare class EmailTemplatesService {
     } & {
         id: string;
         createdAt: Date;
-        createdByUserId: string;
         subjectLine: string;
         htmlContent: string;
         textContent: string;
+        createdByUserId: string;
         versionNumber: number;
         changeNotes: string | null;
         templateId: string;
@@ -219,15 +219,15 @@ export declare class EmailTemplatesService {
         createdAt: Date;
         updatedAt: Date;
         category: import(".prisma/client").$Enums.EmailTemplateCategory;
-        description: string | null;
-        isActive: boolean;
         key: string;
-        createdByUserId: string;
-        updatedByUserId: string | null;
+        isActive: boolean;
+        description: string | null;
         subjectLine: string;
         htmlContent: string;
         textContent: string;
         isSystem: boolean;
+        createdByUserId: string;
+        updatedByUserId: string | null;
     }>;
     /**
      * Validate template syntax
@@ -252,12 +252,12 @@ export declare class EmailTemplatesService {
     } & {
         id: string;
         success: boolean;
+        messageId: string | null;
         recipientEmail: string;
         sentAt: Date;
         templateId: string;
         testData: Prisma.JsonValue;
         errorMessage: string | null;
-        messageId: string | null;
         sentByUserId: string;
     })[]>;
 }

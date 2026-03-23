@@ -30,20 +30,20 @@ export declare const recordVisitSchema: z.ZodObject<{
     updateLocation: boolean;
     durationSeconds?: number | undefined;
     sessionId?: string | undefined;
+    notes?: string | undefined;
     shiftId?: string | undefined;
     supportLevel?: "LEVEL_1" | "LEVEL_2" | "LEVEL_3" | "LEVEL_4" | undefined;
     signSize?: string | undefined;
-    notes?: string | undefined;
 }, {
     outcome: "NOT_HOME" | "REFUSED" | "MOVED" | "ALREADY_VOTED" | "SPOKE_WITH" | "LEFT_LITERATURE" | "COME_BACK_LATER";
     addressId: string;
     durationSeconds?: number | undefined;
     sessionId?: string | undefined;
+    notes?: string | undefined;
     shiftId?: string | undefined;
     supportLevel?: "LEVEL_1" | "LEVEL_2" | "LEVEL_3" | "LEVEL_4" | undefined;
-    signSize?: string | undefined;
-    notes?: string | undefined;
     signRequested?: boolean | undefined;
+    signSize?: string | undefined;
     updateLocation?: boolean | undefined;
 }>;
 export declare const bulkRecordVisitSchema: z.ZodObject<{
@@ -56,14 +56,14 @@ export declare const bulkRecordVisitSchema: z.ZodObject<{
     outcome: "NOT_HOME" | "REFUSED" | "MOVED";
     locationId: string;
     sessionId?: string | undefined;
-    shiftId?: string | undefined;
     notes?: string | undefined;
+    shiftId?: string | undefined;
 }, {
     outcome: "NOT_HOME" | "REFUSED" | "MOVED";
     locationId: string;
     sessionId?: string | undefined;
-    shiftId?: string | undefined;
     notes?: string | undefined;
+    shiftId?: string | undefined;
 }>;
 export declare const startSessionSchema: z.ZodObject<{
     cutId: z.ZodString;
@@ -156,17 +156,17 @@ export declare const adminVisitsSchema: z.ZodObject<{
     sortOrder: "asc" | "desc";
     userId?: string | undefined;
     outcome?: "NOT_HOME" | "REFUSED" | "MOVED" | "ALREADY_VOTED" | "SPOKE_WITH" | "LEFT_LITERATURE" | "COME_BACK_LATER" | undefined;
-    shiftId?: string | undefined;
     cutId?: string | undefined;
+    shiftId?: string | undefined;
 }, {
     limit?: number | undefined;
     userId?: string | undefined;
     page?: number | undefined;
-    outcome?: "NOT_HOME" | "REFUSED" | "MOVED" | "ALREADY_VOTED" | "SPOKE_WITH" | "LEFT_LITERATURE" | "COME_BACK_LATER" | undefined;
-    shiftId?: string | undefined;
-    cutId?: string | undefined;
     sortBy?: "outcome" | "visitedAt" | undefined;
     sortOrder?: "asc" | "desc" | undefined;
+    outcome?: "NOT_HOME" | "REFUSED" | "MOVED" | "ALREADY_VOTED" | "SPOKE_WITH" | "LEFT_LITERATURE" | "COME_BACK_LATER" | undefined;
+    cutId?: string | undefined;
+    shiftId?: string | undefined;
 }>;
 export declare const volunteerUpdateLocationSchema: z.ZodObject<{
     supportLevel: z.ZodOptional<z.ZodNullable<z.ZodNativeEnum<{
@@ -187,25 +187,25 @@ export declare const volunteerUpdateLocationSchema: z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     email?: string | null | undefined;
     phone?: string | null | undefined;
-    address?: string | null | undefined;
-    unitNumber?: string | null | undefined;
+    notes?: string | null | undefined;
     firstName?: string | null | undefined;
     lastName?: string | null | undefined;
     supportLevel?: "LEVEL_1" | "LEVEL_2" | "LEVEL_3" | "LEVEL_4" | null | undefined;
+    address?: string | null | undefined;
+    unitNumber?: string | null | undefined;
     sign?: boolean | undefined;
     signSize?: string | null | undefined;
-    notes?: string | null | undefined;
 }, {
     email?: string | null | undefined;
     phone?: string | null | undefined;
-    address?: string | null | undefined;
-    unitNumber?: string | null | undefined;
+    notes?: string | null | undefined;
     firstName?: string | null | undefined;
     lastName?: string | null | undefined;
     supportLevel?: "LEVEL_1" | "LEVEL_2" | "LEVEL_3" | "LEVEL_4" | null | undefined;
+    address?: string | null | undefined;
+    unitNumber?: string | null | undefined;
     sign?: boolean | undefined;
     signSize?: string | null | undefined;
-    notes?: string | null | undefined;
 }>;
 export declare const volunteerCreateLocationSchema: z.ZodObject<{
     address: z.ZodString;
@@ -232,25 +232,25 @@ export declare const volunteerCreateLocationSchema: z.ZodObject<{
     sign: boolean;
     email?: string | undefined;
     phone?: string | undefined;
-    unitNumber?: string | undefined;
+    notes?: string | undefined;
     firstName?: string | undefined;
     lastName?: string | undefined;
     supportLevel?: "LEVEL_1" | "LEVEL_2" | "LEVEL_3" | "LEVEL_4" | undefined;
+    unitNumber?: string | undefined;
     signSize?: string | undefined;
-    notes?: string | undefined;
 }, {
     latitude: number;
     longitude: number;
     address: string;
     email?: string | undefined;
     phone?: string | undefined;
-    unitNumber?: string | undefined;
+    notes?: string | undefined;
     firstName?: string | undefined;
     lastName?: string | undefined;
     supportLevel?: "LEVEL_1" | "LEVEL_2" | "LEVEL_3" | "LEVEL_4" | undefined;
+    unitNumber?: string | undefined;
     sign?: boolean | undefined;
     signSize?: string | undefined;
-    notes?: string | undefined;
 }>;
 export type RecordVisitInput = z.infer<typeof recordVisitSchema>;
 export type BulkRecordVisitInput = z.infer<typeof bulkRecordVisitSchema>;
@@ -259,6 +259,20 @@ export type WalkingRouteInput = z.infer<typeof walkingRouteSchema>;
 export type ListMyVisitsInput = z.infer<typeof listMyVisitsSchema>;
 export type AdminActivityInput = z.infer<typeof adminActivitySchema>;
 export type AdminVisitsInput = z.infer<typeof adminVisitsSchema>;
+export declare const outcomeTrendsQuerySchema: z.ZodObject<{
+    granularity: z.ZodDefault<z.ZodEnum<["day", "week"]>>;
+    dateFrom: z.ZodOptional<z.ZodString>;
+    dateTo: z.ZodOptional<z.ZodString>;
+}, "strip", z.ZodTypeAny, {
+    granularity: "week" | "day";
+    dateFrom?: string | undefined;
+    dateTo?: string | undefined;
+}, {
+    dateFrom?: string | undefined;
+    dateTo?: string | undefined;
+    granularity?: "week" | "day" | undefined;
+}>;
 export type VolunteerUpdateLocationInput = z.infer<typeof volunteerUpdateLocationSchema>;
 export type VolunteerCreateLocationInput = z.infer<typeof volunteerCreateLocationSchema>;
+export type OutcomeTrendsQueryInput = z.infer<typeof outcomeTrendsQuerySchema>;
 //# sourceMappingURL=canvass.schemas.d.ts.map

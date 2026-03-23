@@ -14,13 +14,13 @@ export declare const representativesService: {
             name: string | null;
             url: string | null;
             postalCode: string;
+            cachedAt: Date;
             districtName: string | null;
             electedOffice: string | null;
             partyName: string | null;
             representativeSetName: string | null;
             photoUrl: string | null;
             offices: Prisma.JsonValue | null;
-            cachedAt: Date;
         }[];
     } | {
         source: "api";
@@ -51,13 +51,13 @@ export declare const representativesService: {
             name: string | null;
             url: string | null;
             postalCode: string;
+            cachedAt: Date;
             districtName: string | null;
             electedOffice: string | null;
             partyName: string | null;
             representativeSetName: string | null;
             photoUrl: string | null;
             offices: Prisma.JsonValue | null;
-            cachedAt: Date;
         }[];
         pagination: {
             page: number;
@@ -72,13 +72,13 @@ export declare const representativesService: {
         name: string | null;
         url: string | null;
         postalCode: string;
+        cachedAt: Date;
         districtName: string | null;
         electedOffice: string | null;
         partyName: string | null;
         representativeSetName: string | null;
         photoUrl: string | null;
         offices: Prisma.JsonValue | null;
-        cachedAt: Date;
     }>;
     clearByPostalCode(code: string): Promise<{
         deleted: number;

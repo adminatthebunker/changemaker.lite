@@ -5,7 +5,6 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.locationsPublicRouter = exports.locationsAdminRouter = void 0;
 const express_1 = require("express");
-const client_1 = require("@prisma/client");
 const multer_1 = __importDefault(require("multer"));
 const locations_service_1 = require("./locations.service");
 const locations_schemas_1 = require("./locations.schemas");
@@ -14,7 +13,7 @@ const database_1 = require("../../../config/database");
 const validate_1 = require("../../../middleware/validate");
 const auth_middleware_1 = require("../../../middleware/auth.middleware");
 const rbac_middleware_1 = require("../../../middleware/rbac.middleware");
-const MAP_ADMIN_ROLES = [client_1.UserRole.SUPER_ADMIN, client_1.UserRole.MAP_ADMIN];
+const roles_1 = require("../../../utils/roles");
 // Multer config for CSV upload (memory storage, 10MB limit)
 const upload = (0, multer_1.default)({
     storage: multer_1.default.memoryStorage(),
@@ -45,7 +44,7 @@ const bulkUpload = (0, multer_1.default)({
 const adminRouter = (0, express_1.Router)();
 exports.locationsAdminRouter = adminRouter;
 adminRouter.use(auth_middleware_1.authenticate);
-adminRouter.use((0, rbac_middleware_1.requireRole)(...MAP_ADMIN_ROLES));
+adminRouter.use((0, rbac_middleware_1.requireRole)(...roles_1.MAP_ROLES));
 // GET /api/map/locations — list with pagination + filters
 adminRouter.get('/', (0, validate_1.validate)(locations_schemas_1.listLocationsSchema, 'query'), async (req, res, next) => {
     try {

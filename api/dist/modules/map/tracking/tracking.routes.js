@@ -2,14 +2,13 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.trackingAdminRouter = exports.trackingVolunteerRouter = void 0;
 const express_1 = require("express");
-const client_1 = require("@prisma/client");
 const tracking_service_1 = require("./tracking.service");
 const tracking_schemas_1 = require("./tracking.schemas");
 const validate_1 = require("../../../middleware/validate");
 const auth_middleware_1 = require("../../../middleware/auth.middleware");
 const rbac_middleware_1 = require("../../../middleware/rbac.middleware");
 const rate_limit_1 = require("../../../middleware/rate-limit");
-const MAP_ADMIN_ROLES = [client_1.UserRole.SUPER_ADMIN, client_1.UserRole.MAP_ADMIN];
+const roles_1 = require("../../../utils/roles");
 // ─── Volunteer Router ────────────────────────────────────────────────
 const volunteerRouter = (0, express_1.Router)();
 exports.trackingVolunteerRouter = volunteerRouter;
@@ -104,7 +103,7 @@ volunteerRouter.get('/my/sessions/:id/route', async (req, res, next) => {
 const adminRouter = (0, express_1.Router)();
 exports.trackingAdminRouter = adminRouter;
 adminRouter.use(auth_middleware_1.authenticate);
-adminRouter.use((0, rbac_middleware_1.requireRole)(...MAP_ADMIN_ROLES));
+adminRouter.use((0, rbac_middleware_1.requireRole)(...roles_1.MAP_ROLES));
 // GET /api/map/tracking/live — active volunteers with positions + recent trails
 adminRouter.get('/live', (0, validate_1.validate)(tracking_schemas_1.liveVolunteersQuerySchema, 'query'), async (req, res, next) => {
     try {

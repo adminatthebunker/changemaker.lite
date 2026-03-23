@@ -4,9 +4,9 @@ export declare const mapSettingsService: {
         id: string;
         createdAt: Date;
         updatedAt: Date;
+        createdBy: string | null;
         latitude: import("@prisma/client/runtime/library").Decimal | null;
         longitude: import("@prisma/client/runtime/library").Decimal | null;
-        createdBy: string | null;
         zoom: number | null;
         walkSheetTitle: string | null;
         walkSheetSubtitle: string | null;
@@ -17,14 +17,21 @@ export declare const mapSettingsService: {
         qrCode2Label: string | null;
         qrCode3Url: string | null;
         qrCode3Label: string | null;
+        publicMapEnabled: boolean;
+        publicShowLocations: boolean;
+        publicShowSupportLevels: boolean;
+        publicShowCuts: boolean;
+        publicShowEvents: boolean;
+        publicShowAddresses: boolean;
+        publicShowSignInfo: boolean;
     }>;
     update(data: UpdateMapSettingsInput): Promise<{
         id: string;
         createdAt: Date;
         updatedAt: Date;
+        createdBy: string | null;
         latitude: import("@prisma/client/runtime/library").Decimal | null;
         longitude: import("@prisma/client/runtime/library").Decimal | null;
-        createdBy: string | null;
         zoom: number | null;
         walkSheetTitle: string | null;
         walkSheetSubtitle: string | null;
@@ -35,6 +42,13 @@ export declare const mapSettingsService: {
         qrCode2Label: string | null;
         qrCode3Url: string | null;
         qrCode3Label: string | null;
+        publicMapEnabled: boolean;
+        publicShowLocations: boolean;
+        publicShowSupportLevels: boolean;
+        publicShowCuts: boolean;
+        publicShowEvents: boolean;
+        publicShowAddresses: boolean;
+        publicShowSignInfo: boolean;
     }>;
 };
 //# sourceMappingURL=settings.service.d.ts.map

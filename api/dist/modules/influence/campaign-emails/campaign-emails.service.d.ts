@@ -14,6 +14,7 @@ export declare const campaignEmailsService: {
         emails: {
             status: import(".prisma/client").$Enums.CampaignEmailStatus;
             id: string;
+            subject: string;
             userEmail: string | null;
             userName: string | null;
             userPostalCode: string | null;
@@ -21,7 +22,6 @@ export declare const campaignEmailsService: {
             recipientName: string | null;
             recipientLevel: import(".prisma/client").$Enums.GovernmentLevel | null;
             emailMethod: import(".prisma/client").$Enums.EmailMethod;
-            subject: string;
             sentAt: Date;
         }[];
         pagination: {

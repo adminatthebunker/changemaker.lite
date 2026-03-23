@@ -5,7 +5,7 @@ interface DockerContainerStatus {
     error?: string;
 }
 /**
- * Check if a container is running via Docker API.
+ * Check if a container is running via Docker socket proxy.
  */
 declare function getContainerStatus(containerName: string): Promise<DockerContainerStatus>;
 /**

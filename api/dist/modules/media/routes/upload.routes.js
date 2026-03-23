@@ -38,7 +38,18 @@ async function uploadVideo(request, reply) {
                 message: `Invalid file type. Allowed: ${ALLOWED_EXTENSIONS.join(', ')}`,
             });
         }
-        // Extract metadata fields from form data
+        // Generate unique filename
+        const filename = `${(0, crypto_1.randomUUID)()}${ext}`;
+        const inboxDir = '/media/local/inbox';
+        // Ensure inbox directory exists
+        await (0, promises_2.mkdir)(inboxDir, { recursive: true });
+        const filePath = (0, path_1.join)(inboxDir, filename);
+        tempFilePath = filePath;
+        // Stream file to disk (must consume file stream BEFORE reading metadata fields,
+        // because Fastify multipart/busboy only makes fields available after the file stream ends)
+        logger_1.logger.info(`Uploading video to ${filePath}`);
+        await (0, promises_1.pipeline)(data.file, (0, fs_1.createWriteStream)(filePath));
+        // Extract metadata fields from form data (now available after file stream consumed)
         const metadataFields = data.fields;
         const metadata = {
             title: metadataFields.title?.value,
@@ -47,16 +58,6 @@ async function uploadVideo(request, reply) {
         };
         // Validate metadata
         const validatedMetadata = UploadMetadataSchema.parse(metadata);
-        // Generate unique filename
-        const filename = `${(0, crypto_1.randomUUID)()}${ext}`;
-        const inboxDir = '/media/local/inbox';
-        // Ensure inbox directory exists
-        await (0, promises_2.mkdir)(inboxDir, { recursive: true });
-        const filePath = (0, path_1.join)(inboxDir, filename);
-        tempFilePath = filePath;
-        // Stream file to disk
-        logger_1.logger.info(`Uploading video to ${filePath}`);
-        await (0, promises_1.pipeline)(data.file, (0, fs_1.createWriteStream)(filePath));
         // Validate video file
         logger_1.logger.info(`Validating video file: ${filePath}`);
         const isValid = await (0, ffprobe_service_1.validateVideoFile)(filePath);
@@ -83,6 +84,7 @@ async function uploadVideo(request, reply) {
                 fileSize: videoMetadata.fileSize,
                 directoryType: 'inbox',
                 isValid: true,
+                isShort: videoMetadata.durationSeconds != null && videoMetadata.durationSeconds <= 60,
                 producer: validatedMetadata.producer || null,
                 creator: validatedMetadata.creator || null,
             },
@@ -192,6 +194,7 @@ async function uploadBatch(request, reply) {
                         fileSize: videoMetadata.fileSize,
                         directoryType: 'inbox',
                         isValid: true,
+                        isShort: videoMetadata.durationSeconds != null && videoMetadata.durationSeconds <= 60,
                     },
                 });
                 // Generate thumbnail

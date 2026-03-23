@@ -2,15 +2,14 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.emailQueueRouter = void 0;
 const express_1 = require("express");
-const client_1 = require("@prisma/client");
 const auth_middleware_1 = require("../../../middleware/auth.middleware");
 const rbac_middleware_1 = require("../../../middleware/rbac.middleware");
 const email_queue_service_1 = require("../../../services/email-queue.service");
-const ADMIN_ROLES = [client_1.UserRole.SUPER_ADMIN, client_1.UserRole.INFLUENCE_ADMIN, client_1.UserRole.MAP_ADMIN];
+const roles_1 = require("../../../utils/roles");
 const router = (0, express_1.Router)();
 exports.emailQueueRouter = router;
 router.use(auth_middleware_1.authenticate);
-router.use((0, rbac_middleware_1.requireRole)(...ADMIN_ROLES));
+router.use((0, rbac_middleware_1.requireRole)(...roles_1.INFLUENCE_ROLES));
 // GET /api/email-queue/stats
 router.get('/stats', async (_req, res, next) => {
     try {

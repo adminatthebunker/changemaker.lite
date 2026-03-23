@@ -6,7 +6,7 @@ services:
   # ─── Core Infrastructure ───────────────────────────────────
 
   v2-postgres:
-    image: postgres:16-alpine
+    image: {{registryUrl}}/postgres:16-alpine
     container_name: {{containerPrefix}}-postgres
     restart: unless-stopped
     environment:
@@ -29,7 +29,7 @@ services:
       retries: 5
 
   redis:
-    image: redis:7-alpine
+    image: {{registryUrl}}/redis:7-alpine
     container_name: {{containerPrefix}}-redis
     restart: unless-stopped
     command: "redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction --requirepass {{secrets.redisPassword}}"
@@ -59,10 +59,14 @@ services:
   # ─── Application Services ──────────────────────────────────
 
   api:
+{{#if useRegistry}}
+    image: {{registryUrl}}/changemaker-api:{{imageTag}}
+{{else}}
     build:
       context: ./api
       dockerfile: Dockerfile
       target: development
+{{/if}}
     container_name: {{containerPrefix}}-api
     restart: unless-stopped
     depends_on:
@@ -123,9 +127,13 @@ services:
           memory: 256M
 
   admin:
+{{#if useRegistry}}
+    image: {{registryUrl}}/changemaker-admin:{{imageTag}}
+{{else}}
     build:
       context: ./admin
       target: development
+{{/if}}
     container_name: {{containerPrefix}}-admin
     restart: unless-stopped
     depends_on:
@@ -153,10 +161,14 @@ services:
 
 {{#if enableMedia}}
   media-api:
+{{#if useRegistry}}
+    image: {{registryUrl}}/changemaker-media-api:{{imageTag}}
+{{else}}
     build:
       context: ./api
       dockerfile: Dockerfile.media
       target: development
+{{/if}}
     container_name: {{containerPrefix}}-media-api
     restart: unless-stopped
     depends_on:
@@ -200,7 +212,7 @@ services:
   # ─── Reverse Proxy ─────────────────────────────────────────
 
   nginx:
-    image: nginx:alpine
+    image: {{registryUrl}}/nginx:alpine
     container_name: {{containerPrefix}}-nginx
     restart: unless-stopped
     depends_on:
@@ -238,7 +250,7 @@ services:
   # ─── Supporting Services ───────────────────────────────────
 
   nocodb-v2:
-    image: nocodb/nocodb:latest
+    image: {{registryUrl}}/nocodb:0.301.3
     container_name: {{containerPrefix}}-nocodb
     restart: unless-stopped
     depends_on:
@@ -254,7 +266,7 @@ services:
       - {{networkName}}
 
   mailhog:
-    image: mailhog/mailhog:latest
+    image: {{registryUrl}}/mailhog:v1.0.1
     container_name: {{containerPrefix}}-mailhog
     restart: unless-stopped
     networks:
@@ -266,7 +278,7 @@ services:
         max-file: "2"
 
   mkdocs:
-    image: squidfunk/mkdocs-material:latest
+    image: {{registryUrl}}/mkdocs-material:latest
     container_name: {{containerPrefix}}-mkdocs
     restart: unless-stopped
     volumes:
@@ -294,7 +306,7 @@ services:
 
 {{#if enableListmonk}}
   listmonk-db:
-    image: postgres:17-alpine
+    image: {{registryUrl}}/postgres:17-alpine
     container_name: {{containerPrefix}}-listmonk-db
     restart: unless-stopped
     environment:
@@ -312,7 +324,7 @@ services:
       retries: 6
 
   listmonk-app:
-    image: listmonk/listmonk:latest
+    image: {{registryUrl}}/listmonk:v6.0.0
     container_name: {{containerPrefix}}-listmonk
     restart: unless-stopped
     depends_on:
@@ -342,7 +354,7 @@ services:
       start_period: 30s
 
   listmonk-init:
-    image: postgres:17-alpine
+    image: {{registryUrl}}/postgres:17-alpine
     container_name: {{containerPrefix}}-listmonk-init
     depends_on:
       listmonk-app:
@@ -393,7 +405,7 @@ services:
   # Without config.json, Gancio enters first-time setup mode and crashes
   # with "Non empty db!" if the database was previously initialized.
   gancio-config:
-    image: alpine:latest
+    image: {{registryUrl}}/alpine:3
     container_name: {{containerPrefix}}-gancio-config
     depends_on:
       v2-postgres:
@@ -429,7 +441,7 @@ services:
       - {{networkName}}
 
   gancio:
-    image: cisti/gancio:latest
+    image: {{registryUrl}}/gancio:1.28.2
     container_name: {{containerPrefix}}-gancio
     restart: unless-stopped
     depends_on:
@@ -460,7 +472,7 @@ services:
 
   # Gancio post-start seeder — seeds theme settings after Gancio creates its tables
   gancio-init:
-    image: postgres:16-alpine
+    image: {{registryUrl}}/postgres:16-alpine
     container_name: {{containerPrefix}}-gancio-init
     depends_on:
       gancio:
@@ -487,7 +499,7 @@ services:
 
 {{#if enableChat}}
   nats-rocketchat:
-    image: nats:2.11-alpine
+    image: {{registryUrl}}/nats:2.11-alpine
     container_name: {{containerPrefix}}-nats
     restart: unless-stopped
     command: --http_port 8222
@@ -495,7 +507,7 @@ services:
       - {{networkName}}
 
   mongodb-rocketchat:
-    image: mongo:6.0
+    image: {{registryUrl}}/mongo:6.0
     container_name: {{containerPrefix}}-mongodb
     restart: unless-stopped
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
@@ -511,7 +523,7 @@ services:
       start_period: 30s
 
   rocketchat:
-    image: rocketchat/rocket.chat:7.9.7
+    image: {{registryUrl}}/rocketchat:7.9.7
     container_name: {{containerPrefix}}-rocketchat
     restart: unless-stopped
     depends_on:
@@ -560,7 +572,7 @@ services:
   # ─── Pangolin Tunnel ───────────────────────────────────────
 
   newt:
-    image: fosrl/newt
+    image: {{registryUrl}}/newt:latest
     container_name: {{containerPrefix}}-newt
     restart: unless-stopped
     depends_on:
@@ -577,7 +589,7 @@ services:
   # ─── Jitsi Meet (Video Conferencing) ────────────────────
 
   jitsi-web:
-    image: jitsi/web:stable-9823
+    image: {{registryUrl}}/jitsi-web:stable-9823
     container_name: {{containerPrefix}}-jitsi-web
     restart: unless-stopped
     depends_on:
@@ -602,7 +614,7 @@ services:
       - {{networkName}}
 
   jitsi-prosody:
-    image: jitsi/prosody:stable-9823
+    image: {{registryUrl}}/jitsi-prosody:stable-9823
     container_name: {{containerPrefix}}-jitsi-prosody
     restart: unless-stopped
     environment:
@@ -631,7 +643,7 @@ services:
       - {{networkName}}
 
   jitsi-jicofo:
-    image: jitsi/jicofo:stable-9823
+    image: {{registryUrl}}/jitsi-jicofo:stable-9823
     container_name: {{containerPrefix}}-jitsi-jicofo
     restart: unless-stopped
     depends_on:
@@ -651,7 +663,7 @@ services:
       - {{networkName}}
 
   jitsi-jvb:
-    image: jitsi/jvb:stable-9823
+    image: {{registryUrl}}/jitsi-jvb:stable-9823
     container_name: {{containerPrefix}}-jitsi-jvb
     restart: unless-stopped
     depends_on:
@@ -678,14 +690,14 @@ services:
   # ─── Always-On Utilities ──────────────────────────────────
 
   mini-qr:
-    image: ghcr.io/lyqht/mini-qr:latest
+    image: {{registryUrl}}/mini-qr:v0.26.0
     container_name: {{containerPrefix}}-mini-qr
     restart: unless-stopped
     networks:
       - {{networkName}}
 
   mkdocs-site-server:
-    image: nginx:alpine
+    image: {{registryUrl}}/nginx:alpine
     container_name: {{containerPrefix}}-mkdocs-site
     restart: unless-stopped
     volumes:
@@ -697,7 +709,7 @@ services:
   # ─── Dev Tools ────────────────────────────────────────────
 
   code-server:
-    image: lscr.io/linuxserver/code-server:latest
+    image: {{registryUrl}}/code-server:latest
     container_name: {{containerPrefix}}-code-server
     restart: unless-stopped
     environment:
@@ -709,7 +721,7 @@ services:
       - {{networkName}}
 
   gitea:
-    image: gitea/gitea:latest
+    image: {{registryUrl}}/gitea:1.23.7
     container_name: {{containerPrefix}}-gitea
     restart: unless-stopped
     depends_on:
@@ -745,7 +757,7 @@ services:
   # Gitea init — creates admin user after Gitea is healthy (idempotent)
   # Must run as git user (UID 1000) — Gitea refuses to run as root
   gitea-init:
-    image: gitea/gitea:latest
+    image: {{registryUrl}}/gitea:1.23.7
     container_name: {{containerPrefix}}-gitea-init
     user: "1000:1000"
     depends_on:
@@ -785,7 +797,7 @@ services:
       - {{networkName}}
 
   n8n:
-    image: n8nio/n8n:latest
+    image: {{registryUrl}}/n8n:latest
     container_name: {{containerPrefix}}-n8n
     restart: unless-stopped
     environment:
@@ -805,7 +817,7 @@ services:
       retries: 3
 
   docker-socket-proxy:
-    image: ghcr.io/tecnativa/docker-socket-proxy:latest
+    image: {{registryUrl}}/docker-socket-proxy:v0.4.2
     container_name: {{containerPrefix}}-docker-socket-proxy
     restart: unless-stopped
     environment:
@@ -821,7 +833,7 @@ services:
       - {{networkName}}
 
   homepage:
-    image: ghcr.io/gethomepage/homepage:latest
+    image: {{registryUrl}}/homepage:v0.7.2
     container_name: {{containerPrefix}}-homepage
     restart: unless-stopped
     environment:
@@ -834,7 +846,7 @@ services:
       - {{networkName}}
 
   excalidraw:
-    image: excalidraw/excalidraw:latest
+    image: {{registryUrl}}/excalidraw:latest
     container_name: {{containerPrefix}}-excalidraw
     restart: unless-stopped
     networks:
@@ -842,7 +854,7 @@ services:
 
   # Vaultwarden — Password manager (Bitwarden-compatible)
   vaultwarden:
-    image: vaultwarden/server:latest
+    image: {{registryUrl}}/vaultwarden:1.35.4
     container_name: {{containerPrefix}}-vaultwarden
     restart: unless-stopped
     environment:
@@ -872,7 +884,7 @@ services:
 
   # Vaultwarden init — invites the initial admin user (safe to re-run)
   vaultwarden-init:
-    image: alpine/curl:latest
+    image: {{registryUrl}}/alpine-curl:8.11.1
     container_name: {{containerPrefix}}-vaultwarden-init
     depends_on:
       vaultwarden:
@@ -939,7 +951,7 @@ services:
   # ─── Monitoring Stack ──────────────────────────────────────
 
   prometheus:
-    image: prom/prometheus:latest
+    image: {{registryUrl}}/prometheus:v3.10.0
     container_name: {{containerPrefix}}-prometheus
     restart: unless-stopped
     command:
@@ -953,7 +965,7 @@ services:
       - {{networkName}}
 
   grafana:
-    image: grafana/grafana:latest
+    image: {{registryUrl}}/grafana:12.3.0
     container_name: {{containerPrefix}}-grafana
     restart: unless-stopped
     environment:
@@ -970,7 +982,7 @@ services:
       - {{networkName}}
 
   alertmanager:
-    image: prom/alertmanager:latest
+    image: {{registryUrl}}/alertmanager:v0.31.1
     container_name: {{containerPrefix}}-alertmanager
     restart: unless-stopped
     command:
@@ -983,7 +995,7 @@ services:
       - {{networkName}}
 
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:latest
+    image: {{registryUrl}}/cadvisor:v0.55.1
     container_name: {{containerPrefix}}-cadvisor
     restart: unless-stopped
     volumes:
@@ -995,7 +1007,7 @@ services:
       - {{networkName}}
 
   node-exporter:
-    image: prom/node-exporter:latest
+    image: {{registryUrl}}/node-exporter:v1.10.2
     container_name: {{containerPrefix}}-node-exporter
     restart: unless-stopped
     command:
@@ -1006,7 +1018,7 @@ services:
       - {{networkName}}
 
   redis-exporter:
-    image: oliver006/redis_exporter:latest
+    image: {{registryUrl}}/redis_exporter:v1.81.0
     container_name: {{containerPrefix}}-redis-exporter
     restart: unless-stopped
     environment:
@@ -1018,7 +1030,7 @@ services:
       - {{networkName}}
 
   gotify:
-    image: gotify/server:latest
+    image: {{registryUrl}}/gotify:v2.9.0
     container_name: {{containerPrefix}}-gotify
     restart: unless-stopped
     volumes:

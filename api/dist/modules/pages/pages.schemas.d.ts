@@ -12,6 +12,7 @@ export declare const createLandingPageSchema: z.ZodObject<{
     mkdocsHideToc: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
     mkdocsSkipExport: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
     published: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+    listed: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
     seoTitle: z.ZodOptional<z.ZodString>;
     seoDescription: z.ZodOptional<z.ZodString>;
     seoImage: z.ZodOptional<z.ZodString>;
@@ -23,6 +24,7 @@ export declare const createLandingPageSchema: z.ZodObject<{
     mkdocsHideToc: boolean;
     mkdocsSkipExport: boolean;
     published: boolean;
+    listed: boolean;
     blocks?: any;
     description?: string | undefined;
     htmlOutput?: string | undefined;
@@ -35,15 +37,16 @@ export declare const createLandingPageSchema: z.ZodObject<{
     title: string;
     blocks?: any;
     description?: string | undefined;
-    editorMode?: "VISUAL" | "CODE" | undefined;
     htmlOutput?: string | undefined;
     cssOutput?: string | undefined;
+    editorMode?: "VISUAL" | "CODE" | undefined;
     mkdocsPath?: string | undefined;
     mkdocsExportMode?: "THEMED" | "STANDALONE" | undefined;
     mkdocsHideNav?: boolean | undefined;
     mkdocsHideToc?: boolean | undefined;
     mkdocsSkipExport?: boolean | undefined;
     published?: boolean | undefined;
+    listed?: boolean | undefined;
     seoTitle?: string | undefined;
     seoDescription?: string | undefined;
     seoImage?: string | undefined;
@@ -61,6 +64,7 @@ export declare const updateLandingPageSchema: z.ZodObject<{
     mkdocsHideToc: z.ZodOptional<z.ZodBoolean>;
     mkdocsSkipExport: z.ZodOptional<z.ZodBoolean>;
     published: z.ZodOptional<z.ZodBoolean>;
+    listed: z.ZodOptional<z.ZodBoolean>;
     seoTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     seoDescription: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     seoImage: z.ZodOptional<z.ZodNullable<z.ZodString>>;
@@ -68,15 +72,16 @@ export declare const updateLandingPageSchema: z.ZodObject<{
     blocks?: any;
     title?: string | undefined;
     description?: string | null | undefined;
-    editorMode?: "VISUAL" | "CODE" | undefined;
     htmlOutput?: string | null | undefined;
     cssOutput?: string | null | undefined;
+    editorMode?: "VISUAL" | "CODE" | undefined;
     mkdocsPath?: string | null | undefined;
     mkdocsExportMode?: "THEMED" | "STANDALONE" | undefined;
     mkdocsHideNav?: boolean | undefined;
     mkdocsHideToc?: boolean | undefined;
     mkdocsSkipExport?: boolean | undefined;
     published?: boolean | undefined;
+    listed?: boolean | undefined;
     seoTitle?: string | null | undefined;
     seoDescription?: string | null | undefined;
     seoImage?: string | null | undefined;
@@ -84,15 +89,16 @@ export declare const updateLandingPageSchema: z.ZodObject<{
     blocks?: any;
     title?: string | undefined;
     description?: string | null | undefined;
-    editorMode?: "VISUAL" | "CODE" | undefined;
     htmlOutput?: string | null | undefined;
     cssOutput?: string | null | undefined;
+    editorMode?: "VISUAL" | "CODE" | undefined;
     mkdocsPath?: string | null | undefined;
     mkdocsExportMode?: "THEMED" | "STANDALONE" | undefined;
     mkdocsHideNav?: boolean | undefined;
     mkdocsHideToc?: boolean | undefined;
     mkdocsSkipExport?: boolean | undefined;
     published?: boolean | undefined;
+    listed?: boolean | undefined;
     seoTitle?: string | null | undefined;
     seoDescription?: string | null | undefined;
     seoImage?: string | null | undefined;
@@ -106,12 +112,12 @@ export declare const listLandingPagesSchema: z.ZodObject<{
     limit: number;
     page: number;
     search?: string | undefined;
-    published?: "true" | "false" | undefined;
+    published?: "false" | "true" | undefined;
 }, {
     search?: string | undefined;
     limit?: number | undefined;
     page?: number | undefined;
-    published?: "true" | "false" | undefined;
+    published?: "false" | "true" | undefined;
 }>;
 export declare const createPageBlockSchema: z.ZodObject<{
     type: z.ZodString;
@@ -123,8 +129,8 @@ export declare const createPageBlockSchema: z.ZodObject<{
     sortOrder: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
 }, "strip", z.ZodTypeAny, {
     type: string;
-    label: string;
     sortOrder: number;
+    label: string;
     schema?: any;
     category?: string | undefined;
     defaults?: any;
@@ -150,16 +156,16 @@ export declare const updatePageBlockSchema: z.ZodObject<{
     type?: string | undefined;
     schema?: any;
     category?: string | null | undefined;
-    label?: string | undefined;
     sortOrder?: number | undefined;
+    label?: string | undefined;
     defaults?: any;
     thumbnail?: string | null | undefined;
 }, {
     type?: string | undefined;
     schema?: any;
     category?: string | null | undefined;
-    label?: string | undefined;
     sortOrder?: number | undefined;
+    label?: string | undefined;
     defaults?: any;
     thumbnail?: string | null | undefined;
 }>;

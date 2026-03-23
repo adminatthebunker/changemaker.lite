@@ -14,12 +14,12 @@ export declare class ShiftSeriesService {
             updatedAt: Date;
             location: string | null;
             title: string;
-            description: string | null;
             startDate: Date;
             endDate: Date | null;
+            description: string | null;
+            createdBy: string | null;
             isPublic: boolean;
             cutId: string | null;
-            createdBy: string | null;
             startTime: string;
             endTime: string;
             maxVolunteers: number;
@@ -29,42 +29,25 @@ export declare class ShiftSeriesService {
         generatedShiftsCount: number;
     }>;
     /**
+     * Get count of non-exception shifts in a series
+     */
+    static getShiftCount(seriesId: string): Promise<number>;
+    /**
      * Get series with all its shifts
      */
     static getSeries(seriesId: string): Promise<{
-        cut: {
-            id: string;
-            name: string;
-            createdAt: Date;
-            updatedAt: Date;
-            category: import(".prisma/client").$Enums.CutCategory | null;
-            description: string | null;
-            createdByUserId: string | null;
-            color: string;
-            opacity: import("@prisma/client/runtime/library").Decimal;
-            isPublic: boolean;
-            isOfficial: boolean;
-            geojson: string;
-            bounds: string | null;
-            showLocations: boolean;
-            exportEnabled: boolean;
-            assignedTo: string | null;
-            filterSettings: import("@prisma/client/runtime/library").JsonValue | null;
-            lastCanvassed: Date | null;
-            completionPercentage: number;
-        } | null;
         shifts: ({
             signups: {
                 status: import(".prisma/client").$Enums.SignupStatus;
                 id: string;
                 userId: string | null;
                 userEmail: string;
+                shiftId: string;
                 userName: string | null;
                 shiftTitle: string | null;
                 userPhone: string | null;
                 signupDate: Date;
                 signupSource: import(".prisma/client").$Enums.SignupSource;
-                shiftId: string;
             }[];
         } & {
             status: import(".prisma/client").$Enums.ShiftStatus;
@@ -75,28 +58,51 @@ export declare class ShiftSeriesService {
             location: string | null;
             title: string;
             description: string | null;
+            createdBy: string | null;
             isPublic: boolean;
             cutId: string | null;
-            createdBy: string | null;
             startTime: string;
             endTime: string;
-            maxVolunteers: number;
-            currentVolunteers: number;
+            gancioEventId: number | null;
+            meetingId: string | null;
             seriesId: string | null;
             isException: boolean;
+            maxVolunteers: number;
+            currentVolunteers: number;
         })[];
+        cut: {
+            id: string;
+            name: string;
+            createdAt: Date;
+            updatedAt: Date;
+            category: import(".prisma/client").$Enums.CutCategory | null;
+            description: string | null;
+            isPublic: boolean;
+            createdByUserId: string | null;
+            color: string;
+            opacity: import("@prisma/client/runtime/library").Decimal;
+            isOfficial: boolean;
+            geojson: string;
+            bounds: string | null;
+            showLocations: boolean;
+            exportEnabled: boolean;
+            assignedTo: string | null;
+            filterSettings: import("@prisma/client/runtime/library").JsonValue | null;
+            lastCanvassed: Date | null;
+            completionPercentage: number;
+        } | null;
     } & {
         id: string;
         createdAt: Date;
         updatedAt: Date;
         location: string | null;
         title: string;
-        description: string | null;
         startDate: Date;
         endDate: Date | null;
+        description: string | null;
+        createdBy: string | null;
         isPublic: boolean;
         cutId: string | null;
-        createdBy: string | null;
         startTime: string;
         endTime: string;
         maxVolunteers: number;
@@ -107,39 +113,18 @@ export declare class ShiftSeriesService {
      * Update series shifts based on edit mode
      */
     static updateSeries(seriesId: string, input: UpdateShiftSeriesInput): Promise<{
-        cut: {
-            id: string;
-            name: string;
-            createdAt: Date;
-            updatedAt: Date;
-            category: import(".prisma/client").$Enums.CutCategory | null;
-            description: string | null;
-            createdByUserId: string | null;
-            color: string;
-            opacity: import("@prisma/client/runtime/library").Decimal;
-            isPublic: boolean;
-            isOfficial: boolean;
-            geojson: string;
-            bounds: string | null;
-            showLocations: boolean;
-            exportEnabled: boolean;
-            assignedTo: string | null;
-            filterSettings: import("@prisma/client/runtime/library").JsonValue | null;
-            lastCanvassed: Date | null;
-            completionPercentage: number;
-        } | null;
         shifts: ({
             signups: {
                 status: import(".prisma/client").$Enums.SignupStatus;
                 id: string;
                 userId: string | null;
                 userEmail: string;
+                shiftId: string;
                 userName: string | null;
                 shiftTitle: string | null;
                 userPhone: string | null;
                 signupDate: Date;
                 signupSource: import(".prisma/client").$Enums.SignupSource;
-                shiftId: string;
             }[];
         } & {
             status: import(".prisma/client").$Enums.ShiftStatus;
@@ -150,28 +135,51 @@ export declare class ShiftSeriesService {
             location: string | null;
             title: string;
             description: string | null;
+            createdBy: string | null;
             isPublic: boolean;
             cutId: string | null;
-            createdBy: string | null;
             startTime: string;
             endTime: string;
-            maxVolunteers: number;
-            currentVolunteers: number;
+            gancioEventId: number | null;
+            meetingId: string | null;
             seriesId: string | null;
             isException: boolean;
+            maxVolunteers: number;
+            currentVolunteers: number;
         })[];
+        cut: {
+            id: string;
+            name: string;
+            createdAt: Date;
+            updatedAt: Date;
+            category: import(".prisma/client").$Enums.CutCategory | null;
+            description: string | null;
+            isPublic: boolean;
+            createdByUserId: string | null;
+            color: string;
+            opacity: import("@prisma/client/runtime/library").Decimal;
+            isOfficial: boolean;
+            geojson: string;
+            bounds: string | null;
+            showLocations: boolean;
+            exportEnabled: boolean;
+            assignedTo: string | null;
+            filterSettings: import("@prisma/client/runtime/library").JsonValue | null;
+            lastCanvassed: Date | null;
+            completionPercentage: number;
+        } | null;
     } & {
         id: string;
         createdAt: Date;
         updatedAt: Date;
         location: string | null;
         title: string;
-        description: string | null;
         startDate: Date;
         endDate: Date | null;
+        description: string | null;
+        createdBy: string | null;
         isPublic: boolean;
         cutId: string | null;
-        createdBy: string | null;
         startTime: string;
         endTime: string;
         maxVolunteers: number;

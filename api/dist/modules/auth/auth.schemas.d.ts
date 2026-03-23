@@ -14,16 +14,19 @@ export declare const registerSchema: z.ZodObject<{
     password: z.ZodString;
     name: z.ZodOptional<z.ZodString>;
     phone: z.ZodOptional<z.ZodString>;
+    inviteCode: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     email: string;
     password: string;
     name?: string | undefined;
     phone?: string | undefined;
+    inviteCode?: string | undefined;
 }, {
     email: string;
     password: string;
     name?: string | undefined;
     phone?: string | undefined;
+    inviteCode?: string | undefined;
 }>;
 export declare const refreshSchema: z.ZodObject<{
     refreshToken: z.ZodString;

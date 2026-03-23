@@ -12,7 +12,8 @@ declare function validateYaml(content: string): string | null;
 declare function readConfig(): Promise<string>;
 declare function writeConfig(content: string): Promise<void>;
 /**
- * Execute `mkdocs build` inside the running MkDocs container via Docker Engine API.
+ * Trigger `mkdocs build --clean` via the build trigger HTTP server
+ * running inside the MkDocs container on port 8001.
  */
 declare function triggerBuild(): Promise<{
     success: boolean;

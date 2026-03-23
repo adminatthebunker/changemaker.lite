@@ -14,6 +14,10 @@ const envSchema = zod_1.z.object({
     API_URL: zod_1.z.string().default('http://localhost:4000'),
     ADMIN_URL: zod_1.z.string().default('http://localhost:3000'),
     DOMAIN: zod_1.z.string().default('cmlite.org'),
+    // Bunker Ops (Fleet Management)
+    INSTANCE_LABEL: zod_1.z.string().default(''),
+    BUNKER_OPS_ENABLED: zod_1.z.string().default('false'),
+    BUNKER_OPS_REMOTE_WRITE_URL: zod_1.z.string().default(''),
     // Database
     DATABASE_URL: zod_1.z.string(),
     // Redis
@@ -21,13 +25,15 @@ const envSchema = zod_1.z.object({
     // JWT
     JWT_ACCESS_SECRET: zod_1.z.string().min(32),
     JWT_REFRESH_SECRET: zod_1.z.string().min(32),
+    JWT_INVITE_SECRET: zod_1.z.string().min(32),
     JWT_ACCESS_EXPIRY: zod_1.z.string().default('15m'),
     JWT_REFRESH_EXPIRY: zod_1.z.string().default('7d'),
     // Encryption (for DB-stored secrets like SMTP password; falls back to JWT_ACCESS_SECRET)
-    ENCRYPTION_KEY: zod_1.z.string().optional(),
+    ENCRYPTION_KEY: zod_1.z.string().min(32, 'ENCRYPTION_KEY must be at least 32 characters').optional(),
     // Initial Super Admin (auto-created during database seeding)
     INITIAL_ADMIN_EMAIL: zod_1.z.string().email().default('admin@cmlite.org'),
-    INITIAL_ADMIN_PASSWORD: zod_1.z.string().min(12).default('REQUIRED_STRONG_PASSWORD_CHANGE_THIS'),
+    INITIAL_ADMIN_PASSWORD: zod_1.z.string().min(12).default('REQUIRED_STRONG_PASSWORD_CHANGE_THIS')
+        .refine((val) => val !== 'REQUIRED_STRONG_PASSWORD_CHANGE_THIS', { message: 'INITIAL_ADMIN_PASSWORD must be changed from the default placeholder value' }),
     // SMTP
     SMTP_HOST: zod_1.z.string().default('mailhog-changemaker'),
     SMTP_PORT: zod_1.z.coerce.number().default(1025),
@@ -42,6 +48,7 @@ const envSchema = zod_1.z.object({
     LISTMONK_ADMIN_USER: zod_1.z.string().default('admin'),
     LISTMONK_ADMIN_PASSWORD: zod_1.z.string().default(''),
     LISTMONK_SYNC_ENABLED: zod_1.z.string().default('false'),
+    LISTMONK_WEBHOOK_SECRET: zod_1.z.string().default(''),
     LISTMONK_PROXY_PORT: zod_1.z.coerce.number().default(9002),
     // Represent API (Canadian electoral data)
     REPRESENT_API_URL: zod_1.z.string().default('https://represent.opennorth.ca'),
@@ -84,6 +91,32 @@ const envSchema = zod_1.z.object({
     EXCALIDRAW_URL: zod_1.z.string().default('http://excalidraw-changemaker:80'),
     EXCALIDRAW_PORT: zod_1.z.coerce.number().default(8090),
     EXCALIDRAW_EMBED_PORT: zod_1.z.coerce.number().default(8886),
+    // Homepage (service dashboard)
+    HOMEPAGE_URL: zod_1.z.string().default('http://homepage-changemaker:3000'),
+    HOMEPAGE_EMBED_PORT: zod_1.z.coerce.number().default(8887),
+    // Vaultwarden (password manager)
+    VAULTWARDEN_URL: zod_1.z.string().default('http://vaultwarden-changemaker:80'),
+    VAULTWARDEN_ADMIN_TOKEN: zod_1.z.string().default(''),
+    VAULTWARDEN_EMBED_PORT: zod_1.z.coerce.number().default(8890),
+    // Rocket.Chat (team chat)
+    ROCKETCHAT_URL: zod_1.z.string().default('http://rocketchat-changemaker:3000'),
+    ROCKETCHAT_ADMIN_USER: zod_1.z.string().default(''),
+    ROCKETCHAT_ADMIN_PASSWORD: zod_1.z.string().default(''),
+    ROCKETCHAT_EMBED_PORT: zod_1.z.coerce.number().default(8891),
+    ENABLE_CHAT: zod_1.z.string().default('false'),
+    // Gancio (event management)
+    GANCIO_URL: zod_1.z.string().default('http://gancio-changemaker:13120'),
+    GANCIO_PORT: zod_1.z.coerce.number().default(8092),
+    GANCIO_EMBED_PORT: zod_1.z.coerce.number().default(8892),
+    GANCIO_ADMIN_USER: zod_1.z.string().default('admin'),
+    GANCIO_ADMIN_PASSWORD: zod_1.z.string().default(''),
+    GANCIO_SYNC_ENABLED: zod_1.z.string().default('false'),
+    // Jitsi Meet (video conferencing)
+    ENABLE_MEET: zod_1.z.string().default('false'),
+    JITSI_APP_ID: zod_1.z.string().default('changemaker'),
+    JITSI_APP_SECRET: zod_1.z.string().default(''),
+    JITSI_URL: zod_1.z.string().default('http://jitsi-web-changemaker:80'),
+    JITSI_EMBED_PORT: zod_1.z.coerce.number().default(8893),
     // Pangolin (tunnel / reverse proxy)
     PANGOLIN_API_URL: zod_1.z.string()
         .default('')
@@ -96,6 +129,12 @@ const envSchema = zod_1.z.object({
     PANGOLIN_NEWT_SECRET: zod_1.z.string().default(''),
     // NAR (National Address Register)
     NAR_DATA_DIR: zod_1.z.string().default('/data'),
+    // Overpass / Area Import
+    OVERPASS_API_URL: zod_1.z.string().default('https://overpass-api.de/api/interpreter'),
+    OVERPASS_MIN_DELAY_MS: zod_1.z.coerce.number().default(30000),
+    AREA_IMPORT_MAX_GRID_POINTS: zod_1.z.coerce.number().default(500),
+    // Payments (Stripe)
+    ENABLE_PAYMENTS: zod_1.z.string().default('false'),
     // Media Management
     ENABLE_MEDIA_FEATURES: zod_1.z.string().default('false'),
     MEDIA_API_PORT: zod_1.z.coerce.number().default(4100),
@@ -103,7 +142,25 @@ const envSchema = zod_1.z.object({
     MEDIA_ROOT: zod_1.z.string().default('/media/library'),
     MEDIA_UPLOADS: zod_1.z.string().default('/media/uploads'),
     MAX_UPLOAD_SIZE_GB: zod_1.z.coerce.number().default(10),
-    PUBLIC_MEDIA_PORT: zod_1.z.coerce.number().default(3100),
+    // Container Registry
+    GITEA_REGISTRY: zod_1.z.string().default('gitea.bnkops.com/admin'),
+    GITEA_REGISTRY_USER: zod_1.z.string().default(''),
+    GITEA_REGISTRY_PASS: zod_1.z.string().default(''),
+    // Gitea Docs Comments
+    GITEA_COMMENTS_ENABLED: zod_1.z.string().default('false'),
+    GITEA_API_TOKEN: zod_1.z.string().default(''),
+    GITEA_COMMENTS_REPO_OWNER: zod_1.z.string().default(''),
+    GITEA_COMMENTS_REPO_NAME: zod_1.z.string().default('docs-comments'),
+    GITEA_OAUTH_CLIENT_ID: zod_1.z.string().default(''),
+    GITEA_OAUTH_CLIENT_SECRET: zod_1.z.string().default(''),
+    // SMS Campaigns (Termux Android bridge)
+    ENABLE_SMS: zod_1.z.string().default('false'),
+    TERMUX_API_URL: zod_1.z.string().default('http://10.0.0.193:5001'),
+    TERMUX_API_KEY: zod_1.z.string().default(''),
+    SMS_DELAY_BETWEEN_MS: zod_1.z.coerce.number().default(3000),
+    SMS_MAX_RETRIES: zod_1.z.coerce.number().default(3),
+    SMS_RESPONSE_SYNC_INTERVAL_MS: zod_1.z.coerce.number().default(30000),
+    SMS_DEVICE_MONITOR_INTERVAL_MS: zod_1.z.coerce.number().default(30000),
     // Docs / Code Server
     CODE_SERVER_URL: zod_1.z.string().default('http://code-server-changemaker:8080'),
     CODE_SERVER_PORT: zod_1.z.coerce.number().default(8888),
@@ -119,8 +176,10 @@ const envSchema = zod_1.z.object({
     PROMETHEUS_PORT: zod_1.z.coerce.number().default(9090),
     GRAFANA_URL: zod_1.z.string().default('http://grafana-changemaker:3000'),
     GRAFANA_PORT: zod_1.z.coerce.number().default(3005),
+    GRAFANA_EMBED_PORT: zod_1.z.coerce.number().default(8894),
     ALERTMANAGER_URL: zod_1.z.string().default('http://alertmanager-changemaker:9093'),
     ALERTMANAGER_PORT: zod_1.z.coerce.number().default(9093),
+    ALERTMANAGER_EMBED_PORT: zod_1.z.coerce.number().default(8895),
     CADVISOR_URL: zod_1.z.string().default('http://cadvisor-changemaker:8080'),
     CADVISOR_PORT: zod_1.z.coerce.number().default(8086),
     NODE_EXPORTER_URL: zod_1.z.string().default('http://node-exporter-changemaker:9100'),

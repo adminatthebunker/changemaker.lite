@@ -19,9 +19,9 @@ export declare const createCutSchema: z.ZodObject<{
     assignedTo: z.ZodOptional<z.ZodString>;
 }, "strip", z.ZodTypeAny, {
     name: string;
+    isPublic: boolean;
     color: string;
     opacity: number;
-    isPublic: boolean;
     isOfficial: boolean;
     geojson: string;
     showLocations: boolean;
@@ -35,9 +35,9 @@ export declare const createCutSchema: z.ZodObject<{
     geojson: string;
     category?: "CUSTOM" | "WARD" | "NEIGHBORHOOD" | "DISTRICT" | undefined;
     description?: string | undefined;
+    isPublic?: boolean | undefined;
     color?: string | undefined;
     opacity?: number | undefined;
-    isPublic?: boolean | undefined;
     isOfficial?: boolean | undefined;
     bounds?: string | undefined;
     showLocations?: boolean | undefined;
@@ -68,9 +68,9 @@ export declare const updateCutSchema: z.ZodObject<{
     name?: string | undefined;
     category?: "CUSTOM" | "WARD" | "NEIGHBORHOOD" | "DISTRICT" | null | undefined;
     description?: string | null | undefined;
+    isPublic?: boolean | undefined;
     color?: string | undefined;
     opacity?: number | undefined;
-    isPublic?: boolean | undefined;
     isOfficial?: boolean | undefined;
     geojson?: string | undefined;
     bounds?: string | null | undefined;
@@ -83,9 +83,9 @@ export declare const updateCutSchema: z.ZodObject<{
     name?: string | undefined;
     category?: "CUSTOM" | "WARD" | "NEIGHBORHOOD" | "DISTRICT" | null | undefined;
     description?: string | null | undefined;
+    isPublic?: boolean | undefined;
     color?: string | undefined;
     opacity?: number | undefined;
-    isPublic?: boolean | undefined;
     isOfficial?: boolean | undefined;
     geojson?: string | undefined;
     bounds?: string | null | undefined;
@@ -112,8 +112,8 @@ export declare const listCutsSchema: z.ZodObject<{
     category?: "CUSTOM" | "WARD" | "NEIGHBORHOOD" | "DISTRICT" | undefined;
 }, {
     search?: string | undefined;
-    limit?: number | undefined;
     category?: "CUSTOM" | "WARD" | "NEIGHBORHOOD" | "DISTRICT" | undefined;
+    limit?: number | undefined;
     page?: number | undefined;
 }>;
 export type CreateCutInput = z.infer<typeof createCutSchema>;

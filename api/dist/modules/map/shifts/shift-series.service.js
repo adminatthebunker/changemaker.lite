@@ -105,6 +105,14 @@ class ShiftSeriesService {
         };
     }
     /**
+     * Get count of non-exception shifts in a series
+     */
+    static async getShiftCount(seriesId) {
+        return database_1.prisma.shift.count({
+            where: { seriesId, isException: false },
+        });
+    }
+    /**
      * Get series with all its shifts
      */
     static async getSeries(seriesId) {

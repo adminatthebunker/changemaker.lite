@@ -49,6 +49,11 @@ const envSchema = z.object({
   PORT_RANGE_EMBED_START: z.coerce.number().default(12000),
   PORT_RANGE_EMBED_END: z.coerce.number().default(12499),
 
+  // Container Registry (for provisioned instances)
+  GITEA_REGISTRY: z.string().default('gitea.bnkops.com/admin'),
+  USE_REGISTRY_IMAGES: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  IMAGE_TAG: z.string().default('latest'),
+
   // Pangolin (optional)
   PANGOLIN_API_URL: z.string().default(''),
   PANGOLIN_API_KEY: z.string().default(''),

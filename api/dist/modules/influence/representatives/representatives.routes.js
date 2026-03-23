@@ -2,14 +2,13 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.representativesRouter = void 0;
 const express_1 = require("express");
-const client_1 = require("@prisma/client");
 const representatives_service_1 = require("./representatives.service");
 const representatives_schemas_1 = require("./representatives.schemas");
 const postal_codes_schemas_1 = require("../postal-codes/postal-codes.schemas");
 const validate_1 = require("../../../middleware/validate");
 const auth_middleware_1 = require("../../../middleware/auth.middleware");
 const rbac_middleware_1 = require("../../../middleware/rbac.middleware");
-const ADMIN_ROLES = [client_1.UserRole.SUPER_ADMIN, client_1.UserRole.INFLUENCE_ADMIN, client_1.UserRole.MAP_ADMIN];
+const roles_1 = require("../../../utils/roles");
 const router = (0, express_1.Router)();
 exports.representativesRouter = router;
 // =============================================
@@ -41,7 +40,7 @@ router.get('/test-connection', async (_req, res, next) => {
 // ADMIN ROUTES (auth + role required)
 // =============================================
 router.use(auth_middleware_1.authenticate);
-router.use((0, rbac_middleware_1.requireRole)(...ADMIN_ROLES));
+router.use((0, rbac_middleware_1.requireRole)(...roles_1.INFLUENCE_ROLES));
 // GET /api/representatives/cache-stats — cache statistics
 router.get('/cache-stats', async (_req, res, next) => {
     try {

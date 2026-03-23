@@ -2,17 +2,42 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.pagesAdminRouter = void 0;
 const express_1 = require("express");
-const client_1 = require("@prisma/client");
 const pages_service_1 = require("./pages.service");
 const pages_schemas_1 = require("./pages.schemas");
 const validate_1 = require("../../middleware/validate");
 const auth_middleware_1 = require("../../middleware/auth.middleware");
 const rbac_middleware_1 = require("../../middleware/rbac.middleware");
-const ADMIN_ROLES = [client_1.UserRole.SUPER_ADMIN, client_1.UserRole.INFLUENCE_ADMIN, client_1.UserRole.MAP_ADMIN];
+const database_1 = require("../../config/database");
+const roles_1 = require("../../utils/roles");
 const router = (0, express_1.Router)();
 exports.pagesAdminRouter = router;
 router.use(auth_middleware_1.authenticate);
-router.use((0, rbac_middleware_1.requireRole)(...ADMIN_ROLES));
+router.use((0, rbac_middleware_1.requireRole)(...roles_1.CONTENT_ROLES));
+// GET /api/pages/view-counts — landing page view counts (last 30d)
+router.get('/view-counts', async (_req, res, next) => {
+    try {
+        const since = new Date();
+        since.setDate(since.getDate() - 30);
+        const rows = await database_1.prisma.docsPageView.groupBy({
+            by: ['path'],
+            where: {
+                path: { startsWith: '/p/' },
+                createdAt: { gte: since },
+            },
+            _count: { id: true },
+        });
+        const counts = {};
+        for (const row of rows) {
+            // Extract slug from /p/:slug
+            const slug = row.path.replace(/^\/p\//, '');
+            counts[slug] = row._count.id;
+        }
+        res.json(counts);
+    }
+    catch (err) {
+        next(err);
+    }
+});
 // POST /api/pages/sync — sync MkDocs overrides (must be before /:id routes)
 router.post('/sync', async (_req, res, next) => {
     try {

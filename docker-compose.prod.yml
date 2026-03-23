@@ -200,7 +200,7 @@ services:
 
   # PostgreSQL 16 (v2 database)
   v2-postgres:
-    image: postgres:16-alpine
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/postgres:16-alpine
     container_name: changemaker-v2-postgres
     restart: unless-stopped
     ports:
@@ -262,7 +262,7 @@ services:
 
   # NocoDB v2 — pointed at v2 PostgreSQL as read-only data browser
   nocodb-v2:
-    image: nocodb/nocodb:0.301.3
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/nocodb:0.301.3
     container_name: changemaker-v2-nocodb
     restart: unless-stopped
     ports:
@@ -288,7 +288,7 @@ services:
 
   # NocoDB Init — auto-registers changemaker_v2 as a browsable data source
   nocodb-init:
-    image: alpine:3
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/alpine:3
     container_name: nocodb-init
     depends_on:
       nocodb-v2:
@@ -317,7 +317,7 @@ services:
 
   # Shared Redis — sessions, BullMQ queues, cache
   redis:
-    image: redis:7-alpine
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/redis:7-alpine
     container_name: redis-changemaker
     command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru --requirepass "${REDIS_PASSWORD}"
     ports:
@@ -348,7 +348,7 @@ services:
 
   # Listmonk — Email marketing (kept as Docker image, controlled via REST API)
   listmonk-app:
-    image: listmonk/listmonk:v6.0.0
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/listmonk:v6.0.0
     container_name: listmonk-app
     restart: unless-stopped
     ports:
@@ -379,7 +379,7 @@ services:
       - changemaker-lite
 
   listmonk-db:
-    image: postgres:17-alpine
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/postgres:17-alpine
     container_name: listmonk-db
     restart: unless-stopped
     ports:
@@ -401,7 +401,7 @@ services:
   # One-shot: creates the Listmonk API user for V2 integration after tables exist.
   # Safe to re-run (upserts). Exits 0 on success. Set LISTMONK_API_TOKEN in .env.
   listmonk-init:
-    image: postgres:17-alpine
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/postgres:17-alpine
     container_name: listmonk-init
     depends_on:
       listmonk-app:
@@ -495,7 +495,7 @@ services:
 
   # MkDocs — Live documentation preview
   mkdocs:
-    image: squidfunk/mkdocs-material
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/mkdocs-material:latest
     container_name: mkdocs-changemaker
     volumes:
       - ./mkdocs:/docs:rw
@@ -523,7 +523,7 @@ services:
 
   # MkDocs built site — Nginx static server
   mkdocs-site-server:
-    image: lscr.io/linuxserver/nginx:1.28.2
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/ls-nginx:1.28.2
     container_name: mkdocs-site-server-changemaker
     environment:
       - PUID=${USER_ID:-1000}
@@ -540,7 +540,7 @@ services:
 
   # n8n — Workflow automation
   n8n:
-    image: docker.n8n.io/n8nio/n8n
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/n8n:latest
     container_name: n8n-changemaker
     restart: unless-stopped
     ports:
@@ -570,7 +570,7 @@ services:
 
   # Homepage dashboard
   homepage:
-    image: ghcr.io/gethomepage/homepage:v0.7.2
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/homepage:v0.7.2
     container_name: homepage-changemaker
     ports:
       - "127.0.0.1:${HOMEPAGE_PORT:-3010}:3000"
@@ -591,7 +591,7 @@ services:
 
   # Gitea — Git hosting
   gitea-app:
-    image: gitea/gitea:1.23.7
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/gitea:1.23.7
     container_name: gitea-changemaker
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000/"]
@@ -631,7 +631,7 @@ services:
       - changemaker-lite
 
   gitea-db:
-    image: mysql:8
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/mysql:8
     container_name: gitea-mysql
     restart: unless-stopped
     environment:
@@ -651,7 +651,7 @@ services:
 
   # Mini QR — QR code generator
   mini-qr:
-    image: ghcr.io/lyqht/mini-qr:v0.26.0
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/mini-qr:v0.26.0
     container_name: mini-qr
     ports:
       - "127.0.0.1:${MINI_QR_PORT:-8089}:8080"
@@ -661,7 +661,7 @@ services:
 
   # Excalidraw — Collaborative whiteboard
   excalidraw:
-    image: excalidraw/excalidraw:latest
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/excalidraw:latest
     container_name: excalidraw-changemaker
     restart: unless-stopped
     ports:
@@ -679,7 +679,7 @@ services:
 
   # Vaultwarden — Password manager (Bitwarden-compatible)
   vaultwarden:
-    image: vaultwarden/server:1.35.4
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/vaultwarden:1.35.4
     container_name: vaultwarden-changemaker
     restart: unless-stopped
     ports:
@@ -713,7 +713,7 @@ services:
   # Uses the admin panel API to send an invitation email (lands in MailHog or real SMTP).
   # Safe to re-run (Vaultwarden ignores duplicate invites for existing users). Exits 0 on success.
   vaultwarden-init:
-    image: alpine/curl:8.11.1
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/alpine-curl:8.11.1
     container_name: vaultwarden-init
     depends_on:
       vaultwarden:
@@ -777,7 +777,7 @@ services:
 
   # Rocket.Chat — Team coordination chat
   rocketchat:
-    image: rocketchat/rocket.chat:7.9.7
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/rocketchat:7.9.7
     container_name: rocketchat-changemaker
     restart: unless-stopped
     depends_on:
@@ -823,7 +823,7 @@ services:
 
   # NATS (required by Rocket.Chat 7.x+ for microservice messaging)
   nats-rocketchat:
-    image: nats:2.11-alpine
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/nats:2.11-alpine
     container_name: nats-rocketchat
     restart: unless-stopped
     command: --http_port 8222
@@ -832,7 +832,7 @@ services:
 
   # MongoDB (required by Rocket.Chat — replica set for oplog tailing)
   mongodb-rocketchat:
-    image: mongo:6.0
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/mongo:6.0
     container_name: mongodb-rocketchat
     restart: unless-stopped
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
@@ -849,7 +849,7 @@ services:
 
   # Gancio — Event management platform (uses shared PostgreSQL)
   gancio:
-    image: cisti/gancio:1.28.2
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/gancio:1.28.2
     container_name: gancio-changemaker
     restart: unless-stopped
     depends_on:
@@ -881,7 +881,7 @@ services:
   # Gancio Init — Creates admin user + seeds default theme settings after Gancio creates its tables
   # Runs once after Gancio is healthy, then exits. Idempotent (ON CONFLICT DO NOTHING).
   gancio-init:
-    image: postgres:16-alpine
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/postgres:16-alpine
     container_name: gancio-init
     depends_on:
       gancio:
@@ -925,7 +925,7 @@ services:
 
   # Jitsi Web — Frontend UI (served via nginx at meet.${DOMAIN})
   jitsi-web:
-    image: jitsi/web:stable-9823
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/jitsi-web:stable-9823
     container_name: jitsi-web-changemaker
     restart: unless-stopped
     depends_on:
@@ -959,7 +959,7 @@ services:
 
   # Jitsi Prosody — XMPP server + JWT validation
   jitsi-prosody:
-    image: jitsi/prosody:stable-9823
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/jitsi-prosody:stable-9823
     container_name: jitsi-prosody-changemaker
     restart: unless-stopped
     environment:
@@ -992,7 +992,7 @@ services:
 
   # Jitsi Jicofo — Conference focus / room management
   jitsi-jicofo:
-    image: jitsi/jicofo:stable-9823
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/jitsi-jicofo:stable-9823
     container_name: jitsi-jicofo-changemaker
     restart: unless-stopped
     depends_on:
@@ -1015,7 +1015,7 @@ services:
 
   # Jitsi JVB — Video bridge (media relay for audio/video)
   jitsi-jvb:
-    image: jitsi/jvb:stable-9823
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/jitsi-jvb:stable-9823
     container_name: jitsi-jvb-changemaker
     restart: unless-stopped
     depends_on:
@@ -1040,7 +1040,7 @@ services:
 
   # MailHog — Email testing (dev)
   mailhog:
-    image: mailhog/mailhog:v1.0.1
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/mailhog:v1.0.1
     container_name: mailhog-changemaker
     ports:
       - "127.0.0.1:${MAILHOG_WEB_PORT:-8025}:8025"
@@ -1060,7 +1060,7 @@ services:
 
   # Newt — Pangolin tunnel connector (connects to Pangolin server)
   newt:
-    image: fosrl/newt
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/newt:latest
     container_name: newt-changemaker
     restart: unless-stopped
     environment:
@@ -1074,7 +1074,7 @@ services:
 
   # Docker socket proxy — read-only access for container status monitoring
   docker-socket-proxy:
-    image: tecnativa/docker-socket-proxy:v0.4.2
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/docker-socket-proxy:v0.4.2
     container_name: docker-socket-proxy
     restart: unless-stopped
     environment:
@@ -1095,7 +1095,7 @@ services:
   # =========================================================================
 
   prometheus:
-    image: prom/prometheus:v3.10.0
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/prometheus:v3.10.0
     container_name: prometheus-changemaker
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
@@ -1113,7 +1113,7 @@ services:
       - monitoring
 
   grafana:
-    image: grafana/grafana:12.3.0
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/grafana:12.3.0
     container_name: grafana-changemaker
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
@@ -1136,7 +1136,7 @@ services:
       - monitoring
 
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.55.1
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/cadvisor:v0.55.1
     container_name: cadvisor-changemaker
     ports:
       - "127.0.0.1:${CADVISOR_PORT:-8080}:8080"
@@ -1157,7 +1157,7 @@ services:
       - monitoring
 
   node-exporter:
-    image: prom/node-exporter:v1.10.2
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/node-exporter:v1.10.2
     container_name: node-exporter-changemaker
     ports:
       - "127.0.0.1:${NODE_EXPORTER_PORT:-9100}:9100"
@@ -1177,7 +1177,7 @@ services:
       - monitoring
 
   redis-exporter:
-    image: oliver006/redis_exporter:v1.81.0
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/redis_exporter:v1.81.0
     container_name: redis-exporter-changemaker
     ports:
       - "127.0.0.1:${REDIS_EXPORTER_PORT:-9121}:9121"
@@ -1193,7 +1193,7 @@ services:
       - monitoring
 
   alertmanager:
-    image: prom/alertmanager:v0.31.1
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/alertmanager:v0.31.1
     container_name: alertmanager-changemaker
     ports:
       - "127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"
@@ -1210,7 +1210,7 @@ services:
       - monitoring
 
   gotify:
-    image: gotify/server:v2.9.0
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/gotify:v2.9.0
     container_name: gotify-changemaker
     ports:
       - "127.0.0.1:${GOTIFY_PORT:-8889}:80"

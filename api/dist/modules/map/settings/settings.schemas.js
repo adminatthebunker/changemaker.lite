@@ -15,5 +15,12 @@ exports.updateMapSettingsSchema = zod_1.z.object({
     qrCode2Label: zod_1.z.string().nullable().optional(),
     qrCode3Url: zod_1.z.string().url().nullable().optional().or(zod_1.z.literal('')),
     qrCode3Label: zod_1.z.string().nullable().optional(),
+    publicMapEnabled: zod_1.z.boolean().optional(),
+    publicShowLocations: zod_1.z.boolean().optional(),
+    publicShowSupportLevels: zod_1.z.boolean().optional(),
+    publicShowCuts: zod_1.z.boolean().optional(),
+    publicShowEvents: zod_1.z.boolean().optional(),
+    publicShowAddresses: zod_1.z.boolean().optional(),
+    publicShowSignInfo: zod_1.z.boolean().optional(),
 });
 //# sourceMappingURL=settings.schemas.js.map

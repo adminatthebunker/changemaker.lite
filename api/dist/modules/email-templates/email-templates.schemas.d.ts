@@ -14,8 +14,8 @@ export declare const emailTemplateVariableSchema: z.ZodEffects<z.ZodObject<{
 }, "strip", z.ZodTypeAny, {
     type: "VIDEO" | "TEXT";
     key: string;
-    label: string;
     sortOrder: number;
+    label: string;
     isRequired: boolean;
     isConditional: boolean;
     videoId?: number | undefined;
@@ -34,8 +34,8 @@ export declare const emailTemplateVariableSchema: z.ZodEffects<z.ZodObject<{
 }>, {
     type: "VIDEO" | "TEXT";
     key: string;
-    label: string;
     sortOrder: number;
+    label: string;
     isRequired: boolean;
     isConditional: boolean;
     videoId?: number | undefined;
@@ -60,20 +60,21 @@ export declare const listEmailTemplatesSchema: z.ZodObject<{
         INFLUENCE: "INFLUENCE";
         MAP: "MAP";
         SYSTEM: "SYSTEM";
+        PAYMENT: "PAYMENT";
     }>>;
     isActive: z.ZodOptional<z.ZodBoolean>;
 }, "strip", z.ZodTypeAny, {
     limit: number;
     page: number;
     search?: string | undefined;
-    category?: "INFLUENCE" | "MAP" | "SYSTEM" | undefined;
+    category?: "INFLUENCE" | "MAP" | "SYSTEM" | "PAYMENT" | undefined;
     isActive?: boolean | undefined;
 }, {
     search?: string | undefined;
+    category?: "INFLUENCE" | "MAP" | "SYSTEM" | "PAYMENT" | undefined;
     limit?: number | undefined;
-    category?: "INFLUENCE" | "MAP" | "SYSTEM" | undefined;
-    page?: number | undefined;
     isActive?: boolean | undefined;
+    page?: number | undefined;
 }>;
 export type ListEmailTemplatesDto = z.infer<typeof listEmailTemplatesSchema>;
 export declare const createEmailTemplateSchema: z.ZodObject<{
@@ -84,6 +85,7 @@ export declare const createEmailTemplateSchema: z.ZodObject<{
         INFLUENCE: "INFLUENCE";
         MAP: "MAP";
         SYSTEM: "SYSTEM";
+        PAYMENT: "PAYMENT";
     }>;
     subjectLine: z.ZodString;
     htmlContent: z.ZodString;
@@ -102,8 +104,8 @@ export declare const createEmailTemplateSchema: z.ZodObject<{
     }, "strip", z.ZodTypeAny, {
         type: "VIDEO" | "TEXT";
         key: string;
-        label: string;
         sortOrder: number;
+        label: string;
         isRequired: boolean;
         isConditional: boolean;
         videoId?: number | undefined;
@@ -122,8 +124,8 @@ export declare const createEmailTemplateSchema: z.ZodObject<{
     }>, {
         type: "VIDEO" | "TEXT";
         key: string;
-        label: string;
         sortOrder: number;
+        label: string;
         isRequired: boolean;
         isConditional: boolean;
         videoId?: number | undefined;
@@ -142,9 +144,9 @@ export declare const createEmailTemplateSchema: z.ZodObject<{
     }>, "many">>;
 }, "strip", z.ZodTypeAny, {
     name: string;
-    category: "INFLUENCE" | "MAP" | "SYSTEM";
-    isActive: boolean;
+    category: "INFLUENCE" | "MAP" | "SYSTEM" | "PAYMENT";
     key: string;
+    isActive: boolean;
     subjectLine: string;
     htmlContent: string;
     textContent: string;
@@ -152,8 +154,8 @@ export declare const createEmailTemplateSchema: z.ZodObject<{
     variables?: {
         type: "VIDEO" | "TEXT";
         key: string;
-        label: string;
         sortOrder: number;
+        label: string;
         isRequired: boolean;
         isConditional: boolean;
         videoId?: number | undefined;
@@ -162,13 +164,13 @@ export declare const createEmailTemplateSchema: z.ZodObject<{
     }[] | undefined;
 }, {
     name: string;
-    category: "INFLUENCE" | "MAP" | "SYSTEM";
+    category: "INFLUENCE" | "MAP" | "SYSTEM" | "PAYMENT";
     key: string;
     subjectLine: string;
     htmlContent: string;
     textContent: string;
-    description?: string | undefined;
     isActive?: boolean | undefined;
+    description?: string | undefined;
     variables?: {
         key: string;
         label: string;
@@ -189,6 +191,7 @@ export declare const updateEmailTemplateSchema: z.ZodObject<{
         INFLUENCE: "INFLUENCE";
         MAP: "MAP";
         SYSTEM: "SYSTEM";
+        PAYMENT: "PAYMENT";
     }>>;
     subjectLine: z.ZodOptional<z.ZodString>;
     htmlContent: z.ZodOptional<z.ZodString>;
@@ -207,8 +210,8 @@ export declare const updateEmailTemplateSchema: z.ZodObject<{
     }, "strip", z.ZodTypeAny, {
         type: "VIDEO" | "TEXT";
         key: string;
-        label: string;
         sortOrder: number;
+        label: string;
         isRequired: boolean;
         isConditional: boolean;
         videoId?: number | undefined;
@@ -227,8 +230,8 @@ export declare const updateEmailTemplateSchema: z.ZodObject<{
     }>, {
         type: "VIDEO" | "TEXT";
         key: string;
-        label: string;
         sortOrder: number;
+        label: string;
         isRequired: boolean;
         isConditional: boolean;
         videoId?: number | undefined;
@@ -247,17 +250,17 @@ export declare const updateEmailTemplateSchema: z.ZodObject<{
     }>, "many">>;
 }, "strip", z.ZodTypeAny, {
     name?: string | undefined;
-    category?: "INFLUENCE" | "MAP" | "SYSTEM" | undefined;
-    description?: string | null | undefined;
+    category?: "INFLUENCE" | "MAP" | "SYSTEM" | "PAYMENT" | undefined;
     isActive?: boolean | undefined;
+    description?: string | null | undefined;
     subjectLine?: string | undefined;
     htmlContent?: string | undefined;
     textContent?: string | undefined;
     variables?: {
         type: "VIDEO" | "TEXT";
         key: string;
-        label: string;
         sortOrder: number;
+        label: string;
         isRequired: boolean;
         isConditional: boolean;
         videoId?: number | undefined;
@@ -266,9 +269,9 @@ export declare const updateEmailTemplateSchema: z.ZodObject<{
     }[] | undefined;
 }, {
     name?: string | undefined;
-    category?: "INFLUENCE" | "MAP" | "SYSTEM" | undefined;
-    description?: string | null | undefined;
+    category?: "INFLUENCE" | "MAP" | "SYSTEM" | "PAYMENT" | undefined;
     isActive?: boolean | undefined;
+    description?: string | null | undefined;
     subjectLine?: string | undefined;
     htmlContent?: string | undefined;
     textContent?: string | undefined;

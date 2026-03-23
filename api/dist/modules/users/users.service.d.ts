@@ -8,7 +8,9 @@ export declare const usersService: {
             email: string;
             name: string | null;
             phone: string | null;
+            pronouns: string | null;
             role: import(".prisma/client").$Enums.UserRole;
+            roles: Prisma.JsonValue;
             permissions: Prisma.JsonValue;
             createdVia: import(".prisma/client").$Enums.UserCreatedVia;
             expiresAt: Date | null;
@@ -31,7 +33,9 @@ export declare const usersService: {
         email: string;
         name: string | null;
         phone: string | null;
+        pronouns: string | null;
         role: import(".prisma/client").$Enums.UserRole;
+        roles: Prisma.JsonValue;
         permissions: Prisma.JsonValue;
         createdVia: import(".prisma/client").$Enums.UserCreatedVia;
         expiresAt: Date | null;
@@ -47,7 +51,9 @@ export declare const usersService: {
         email: string;
         name: string | null;
         phone: string | null;
+        pronouns: string | null;
         role: import(".prisma/client").$Enums.UserRole;
+        roles: Prisma.JsonValue;
         permissions: Prisma.JsonValue;
         createdVia: import(".prisma/client").$Enums.UserCreatedVia;
         expiresAt: Date | null;
@@ -63,7 +69,9 @@ export declare const usersService: {
         email: string;
         name: string | null;
         phone: string | null;
+        pronouns: string | null;
         role: import(".prisma/client").$Enums.UserRole;
+        roles: Prisma.JsonValue;
         permissions: Prisma.JsonValue;
         createdVia: import(".prisma/client").$Enums.UserCreatedVia;
         expiresAt: Date | null;

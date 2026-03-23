@@ -9,6 +9,13 @@ export declare const shiftsService: {
                 id: string;
                 name: string;
             } | null;
+            meeting: {
+                id: string;
+                title: string;
+                isActive: boolean;
+                slug: string;
+                jitsiRoom: string;
+            } | null;
         } & {
             status: import(".prisma/client").$Enums.ShiftStatus;
             date: Date;
@@ -18,15 +25,17 @@ export declare const shiftsService: {
             location: string | null;
             title: string;
             description: string | null;
+            createdBy: string | null;
             isPublic: boolean;
             cutId: string | null;
-            createdBy: string | null;
             startTime: string;
             endTime: string;
-            maxVolunteers: number;
-            currentVolunteers: number;
+            gancioEventId: number | null;
+            meetingId: string | null;
             seriesId: string | null;
             isException: boolean;
+            maxVolunteers: number;
+            currentVolunteers: number;
         })[];
         pagination: {
             page: number;
@@ -43,6 +52,13 @@ export declare const shiftsService: {
             id: string;
             name: string;
         } | null;
+        meeting: {
+            id: string;
+            title: string;
+            isActive: boolean;
+            slug: string;
+            jitsiRoom: string;
+        } | null;
         signups: ({
             user: {
                 id: string;
@@ -55,12 +71,12 @@ export declare const shiftsService: {
             id: string;
             userId: string | null;
             userEmail: string;
+            shiftId: string;
             userName: string | null;
             shiftTitle: string | null;
             userPhone: string | null;
             signupDate: Date;
             signupSource: import(".prisma/client").$Enums.SignupSource;
-            shiftId: string;
         })[];
     } & {
         status: import(".prisma/client").$Enums.ShiftStatus;
@@ -71,15 +87,17 @@ export declare const shiftsService: {
         location: string | null;
         title: string;
         description: string | null;
+        createdBy: string | null;
         isPublic: boolean;
         cutId: string | null;
-        createdBy: string | null;
         startTime: string;
         endTime: string;
-        maxVolunteers: number;
-        currentVolunteers: number;
+        gancioEventId: number | null;
+        meetingId: string | null;
         seriesId: string | null;
         isException: boolean;
+        maxVolunteers: number;
+        currentVolunteers: number;
     }>;
     create(data: CreateShiftInput, userId: string): Promise<{
         status: import(".prisma/client").$Enums.ShiftStatus;
@@ -90,15 +108,17 @@ export declare const shiftsService: {
         location: string | null;
         title: string;
         description: string | null;
+        createdBy: string | null;
         isPublic: boolean;
         cutId: string | null;
-        createdBy: string | null;
         startTime: string;
         endTime: string;
-        maxVolunteers: number;
-        currentVolunteers: number;
+        gancioEventId: number | null;
+        meetingId: string | null;
         seriesId: string | null;
         isException: boolean;
+        maxVolunteers: number;
+        currentVolunteers: number;
     }>;
     update(id: string, data: UpdateShiftInput): Promise<{
         status: import(".prisma/client").$Enums.ShiftStatus;
@@ -109,17 +129,33 @@ export declare const shiftsService: {
         location: string | null;
         title: string;
         description: string | null;
+        createdBy: string | null;
         isPublic: boolean;
         cutId: string | null;
-        createdBy: string | null;
         startTime: string;
         endTime: string;
-        maxVolunteers: number;
-        currentVolunteers: number;
+        gancioEventId: number | null;
+        meetingId: string | null;
         seriesId: string | null;
         isException: boolean;
+        maxVolunteers: number;
+        currentVolunteers: number;
     }>;
     delete(id: string): Promise<void>;
+    createMeetingForShift(shiftId: string, userId: string): Promise<{
+        id: string;
+        createdAt: Date;
+        updatedAt: Date;
+        title: string;
+        isActive: boolean;
+        description: string | null;
+        slug: string;
+        createdByUserId: string;
+        jitsiRoom: string;
+        startTime: Date | null;
+        endTime: Date | null;
+    }>;
+    removeMeetingFromShift(shiftId: string): Promise<void>;
     getStats(): Promise<{
         total: number;
         open: number;
@@ -140,24 +176,24 @@ export declare const shiftsService: {
         id: string;
         userId: string | null;
         userEmail: string;
+        shiftId: string;
         userName: string | null;
         shiftTitle: string | null;
         userPhone: string | null;
         signupDate: Date;
         signupSource: import(".prisma/client").$Enums.SignupSource;
-        shiftId: string;
     })[]>;
     addSignup(shiftId: string, data: AddSignupInput): Promise<{
         status: import(".prisma/client").$Enums.SignupStatus;
         id: string;
         userId: string | null;
         userEmail: string;
+        shiftId: string;
         userName: string | null;
         shiftTitle: string | null;
         userPhone: string | null;
         signupDate: Date;
         signupSource: import(".prisma/client").$Enums.SignupSource;
-        shiftId: string;
     }>;
     removeSignup(signupId: string): Promise<void>;
     publicSignup(shiftId: string, data: PublicSignupInput): Promise<{
@@ -166,12 +202,12 @@ export declare const shiftsService: {
             id: string;
             userId: string | null;
             userEmail: string;
+            shiftId: string;
             userName: string | null;
             shiftTitle: string | null;
             userPhone: string | null;
             signupDate: Date;
             signupSource: import(".prisma/client").$Enums.SignupSource;
-            shiftId: string;
         };
         isNewUser: boolean;
     }>;
@@ -184,6 +220,11 @@ export declare const shiftsService: {
         location: string | null;
         title: string;
         description: string | null;
+        meeting: {
+            id: string;
+            isActive: boolean;
+            slug: string;
+        } | null;
         startTime: string;
         endTime: string;
         maxVolunteers: number;
@@ -194,12 +235,12 @@ export declare const shiftsService: {
         id: string;
         userId: string | null;
         userEmail: string;
+        shiftId: string;
         userName: string | null;
         shiftTitle: string | null;
         userPhone: string | null;
         signupDate: Date;
         signupSource: import(".prisma/client").$Enums.SignupSource;
-        shiftId: string;
     }>;
     cancelVolunteerSignup(shiftId: string, userId: string): Promise<void>;
     getMySignups(userId: string): Promise<({
@@ -210,6 +251,11 @@ export declare const shiftsService: {
             location: string | null;
             title: string;
             description: string | null;
+            meeting: {
+                id: string;
+                isActive: boolean;
+                slug: string;
+            } | null;
             startTime: string;
             endTime: string;
             maxVolunteers: number;
@@ -220,12 +266,12 @@ export declare const shiftsService: {
         id: string;
         userId: string | null;
         userEmail: string;
+        shiftId: string;
         userName: string | null;
         shiftTitle: string | null;
         userPhone: string | null;
         signupDate: Date;
         signupSource: import(".prisma/client").$Enums.SignupSource;
-        shiftId: string;
     })[]>;
     getPublicShifts(): Promise<{
         status: import(".prisma/client").$Enums.ShiftStatus;
@@ -234,6 +280,11 @@ export declare const shiftsService: {
         location: string | null;
         title: string;
         description: string | null;
+        meeting: {
+            id: string;
+            isActive: boolean;
+            slug: string;
+        } | null;
         startTime: string;
         endTime: string;
         maxVolunteers: number;

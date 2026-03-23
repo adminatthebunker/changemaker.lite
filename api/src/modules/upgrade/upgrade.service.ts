@@ -66,6 +66,7 @@ interface TriggerPayload {
   skipBackup?: boolean;
   pullServices?: boolean;
   dryRun?: boolean;
+  useRegistry?: boolean;
   triggeredAt: string;
   triggeredBy: string;
 }
@@ -136,7 +137,7 @@ function triggerCheck(triggeredBy: string, branch?: string): void {
 
 function triggerUpgrade(
   triggeredBy: string,
-  options: { skipBackup?: boolean; pullServices?: boolean; dryRun?: boolean; branch?: string } = {},
+  options: { skipBackup?: boolean; pullServices?: boolean; dryRun?: boolean; branch?: string; useRegistry?: boolean } = {},
 ): void {
   if (isRunning()) {
     throw new Error('An upgrade is already in progress');

@@ -7,7 +7,7 @@ exports.ThumbnailService = void 0;
 const child_process_1 = require("child_process");
 const promises_1 = __importDefault(require("fs/promises"));
 const path_1 = __importDefault(require("path"));
-const logger_1 = require("@/utils/logger");
+const logger_1 = require("../../../utils/logger");
 class ThumbnailService {
     static THUMBNAIL_DIR = '/media/local/thumbnails';
     static FFMPEG_TIMEOUT = 30000; // 30 seconds

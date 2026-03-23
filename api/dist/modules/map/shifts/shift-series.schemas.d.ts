@@ -25,8 +25,8 @@ export declare const createShiftSeriesSchema: z.ZodEffects<z.ZodObject<{
     maxVolunteers: number;
     frequency: "DAILY" | "WEEKLY" | "MONTHLY";
     location?: string | undefined;
-    description?: string | undefined;
     endDate?: string | undefined;
+    description?: string | undefined;
     cutId?: string | undefined;
     daysOfWeek?: number[] | undefined;
 }, {
@@ -37,8 +37,8 @@ export declare const createShiftSeriesSchema: z.ZodEffects<z.ZodObject<{
     maxVolunteers: number;
     frequency: "DAILY" | "WEEKLY" | "MONTHLY";
     location?: string | undefined;
-    description?: string | undefined;
     endDate?: string | undefined;
+    description?: string | undefined;
     isPublic?: boolean | undefined;
     cutId?: string | undefined;
     daysOfWeek?: number[] | undefined;
@@ -51,8 +51,8 @@ export declare const createShiftSeriesSchema: z.ZodEffects<z.ZodObject<{
     maxVolunteers: number;
     frequency: "DAILY" | "WEEKLY" | "MONTHLY";
     location?: string | undefined;
-    description?: string | undefined;
     endDate?: string | undefined;
+    description?: string | undefined;
     cutId?: string | undefined;
     daysOfWeek?: number[] | undefined;
 }, {
@@ -63,8 +63,8 @@ export declare const createShiftSeriesSchema: z.ZodEffects<z.ZodObject<{
     maxVolunteers: number;
     frequency: "DAILY" | "WEEKLY" | "MONTHLY";
     location?: string | undefined;
-    description?: string | undefined;
     endDate?: string | undefined;
+    description?: string | undefined;
     isPublic?: boolean | undefined;
     cutId?: string | undefined;
     daysOfWeek?: number[] | undefined;

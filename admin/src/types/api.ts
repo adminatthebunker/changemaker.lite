@@ -1184,6 +1184,9 @@ export interface SiteSettings {
   autoUpgradeSchedule?: 'daily-3am' | 'daily-4am' | 'daily-5am' | 'weekly-sun-3am' | 'weekly-mon-3am' | '12h' | '24h';
   autoUpgradePullServices?: boolean;
   notifyAdminAutoUpgrade?: boolean;
+  // Registry settings
+  useRegistryForUpgrade?: boolean;
+  giteaRegistryUrl?: string;
   // Navigation configuration
   navConfig: NavConfig | null;
   // User Provisioning

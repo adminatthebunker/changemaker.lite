@@ -334,7 +334,7 @@ export declare const videos: import("drizzle-orm/pg-core").PgTableWithColumns<{
             tableName: "videos";
             dataType: "string";
             columnType: "PgText";
-            data: "videos" | "studios" | "gifs" | "private" | "inbox" | "curated" | "playback" | "compilations" | "highlights";
+            data: "studios" | "gifs" | "private" | "inbox" | "curated" | "playback" | "compilations" | "videos" | "highlights";
             driverParam: string;
             notNull: false;
             hasDefault: false;
@@ -346,7 +346,7 @@ export declare const videos: import("drizzle-orm/pg-core").PgTableWithColumns<{
             identity: undefined;
             generated: undefined;
         }, {}, {
-            $type: "videos" | "studios" | "gifs" | "private" | "inbox" | "curated" | "playback" | "compilations" | "highlights";
+            $type: "studios" | "gifs" | "private" | "inbox" | "curated" | "playback" | "compilations" | "videos" | "highlights";
         }>;
         publicViewCount: import("drizzle-orm/pg-core").PgColumn<{
             name: "public_view_count";
@@ -12527,7 +12527,7 @@ export declare const performerFaces: import("drizzle-orm/pg-core").PgTableWithCo
             tableName: "performer_faces";
             dataType: "string";
             columnType: "PgText";
-            data: "pending" | "assigned" | "ignored" | "skipped";
+            data: "pending" | "skipped" | "ignored" | "assigned";
             driverParam: string;
             notNull: false;
             hasDefault: true;
@@ -12539,7 +12539,7 @@ export declare const performerFaces: import("drizzle-orm/pg-core").PgTableWithCo
             identity: undefined;
             generated: undefined;
         }, {}, {
-            $type: "pending" | "assigned" | "ignored" | "skipped";
+            $type: "pending" | "skipped" | "ignored" | "assigned";
         }>;
         matchConfidence: import("drizzle-orm/pg-core").PgColumn<{
             name: "match_confidence";
@@ -12822,7 +12822,7 @@ export declare const performerDiscrepancies: import("drizzle-orm/pg-core").PgTab
             tableName: "performer_discrepancies";
             dataType: "string";
             columnType: "PgText";
-            data: "pending" | "rejected" | "merged" | "ignored" | "confirmed";
+            data: "pending" | "rejected" | "ignored" | "merged" | "confirmed";
             driverParam: string;
             notNull: true;
             hasDefault: true;
@@ -12834,7 +12834,7 @@ export declare const performerDiscrepancies: import("drizzle-orm/pg-core").PgTab
             identity: undefined;
             generated: undefined;
         }, {}, {
-            $type: "pending" | "rejected" | "merged" | "ignored" | "confirmed";
+            $type: "pending" | "rejected" | "ignored" | "merged" | "confirmed";
         }>;
         resolvedBy: import("drizzle-orm/pg-core").PgColumn<{
             name: "resolved_by";
@@ -12993,7 +12993,7 @@ export declare const pipelines: import("drizzle-orm/pg-core").PgTableWithColumns
             tableName: "pipelines";
             dataType: "string";
             columnType: "PgText";
-            data: "pending" | "completed" | "failed" | "paused" | "cancelled" | "queued" | "running";
+            data: "cancelled" | "pending" | "completed" | "failed" | "paused" | "running" | "queued";
             driverParam: string;
             notNull: true;
             hasDefault: true;
@@ -13005,7 +13005,7 @@ export declare const pipelines: import("drizzle-orm/pg-core").PgTableWithColumns
             identity: undefined;
             generated: undefined;
         }, {}, {
-            $type: "pending" | "completed" | "failed" | "paused" | "cancelled" | "queued" | "running";
+            $type: "cancelled" | "pending" | "completed" | "failed" | "paused" | "running" | "queued";
         }>;
         priority: import("drizzle-orm/pg-core").PgColumn<{
             name: "priority";
@@ -15300,7 +15300,7 @@ export declare const notifications: import("drizzle-orm/pg-core").PgTableWithCol
             tableName: "notifications";
             dataType: "string";
             columnType: "PgText";
-            data: "poke" | "friend_request" | "friend_request_accepted" | "video_recommendation" | "watch_party_invite" | "achievement_unlocked" | "comment_reply" | "digest_completed" | "digest_failed" | "upload_approved" | "upload_rejected" | "system";
+            data: "friend_request" | "poke" | "upload_approved" | "upload_rejected" | "system" | "friend_request_accepted" | "video_recommendation" | "watch_party_invite" | "achievement_unlocked" | "comment_reply" | "digest_completed" | "digest_failed";
             driverParam: string;
             notNull: true;
             hasDefault: false;
@@ -15312,7 +15312,7 @@ export declare const notifications: import("drizzle-orm/pg-core").PgTableWithCol
             identity: undefined;
             generated: undefined;
         }, {}, {
-            $type: "poke" | "friend_request" | "friend_request_accepted" | "video_recommendation" | "watch_party_invite" | "achievement_unlocked" | "comment_reply" | "digest_completed" | "digest_failed" | "upload_approved" | "upload_rejected" | "system";
+            $type: "friend_request" | "poke" | "upload_approved" | "upload_rejected" | "system" | "friend_request_accepted" | "video_recommendation" | "watch_party_invite" | "achievement_unlocked" | "comment_reply" | "digest_completed" | "digest_failed";
         }>;
         title: import("drizzle-orm/pg-core").PgColumn<{
             name: "title";
@@ -16253,7 +16253,7 @@ export declare const publishedInboxFiles: import("drizzle-orm/pg-core").PgTableW
             tableName: "published_inbox_files";
             dataType: "string";
             columnType: "PgText";
-            data: "video" | "clip" | "scene";
+            data: "video" | "scene" | "clip";
             driverParam: string;
             notNull: true;
             hasDefault: false;
@@ -16265,7 +16265,7 @@ export declare const publishedInboxFiles: import("drizzle-orm/pg-core").PgTableW
             identity: undefined;
             generated: undefined;
         }, {}, {
-            $type: "video" | "clip" | "scene";
+            $type: "video" | "scene" | "clip";
         }>;
     };
     dialect: "pg";

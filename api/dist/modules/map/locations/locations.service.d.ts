@@ -16,10 +16,10 @@ export declare const locationsService: {
         locations: ({
             addresses: {
                 id: string;
-                unitNumber: string | null;
                 firstName: string | null;
                 lastName: string | null;
                 supportLevel: import(".prisma/client").$Enums.SupportLevel | null;
+                unitNumber: string | null;
                 sign: boolean;
             }[];
         } & {
@@ -28,8 +28,9 @@ export declare const locationsService: {
             updatedAt: Date;
             latitude: Prisma.Decimal;
             longitude: Prisma.Decimal;
-            address: string;
             createdByUserId: string | null;
+            updatedByUserId: string | null;
+            address: string;
             postalCode: string | null;
             province: string | null;
             federalDistrict: string | null;
@@ -40,7 +41,6 @@ export declare const locationsService: {
             buildingNotes: string | null;
             geocodeConfidence: number | null;
             geocodeProvider: import(".prisma/client").$Enums.GeocodeProvider | null;
-            updatedByUserId: string | null;
         })[];
         pagination: {
             page: number;
@@ -54,13 +54,13 @@ export declare const locationsService: {
             id: string;
             email: string | null;
             phone: string | null;
-            unitNumber: string | null;
+            notes: string | null;
             firstName: string | null;
             lastName: string | null;
             supportLevel: import(".prisma/client").$Enums.SupportLevel | null;
+            unitNumber: string | null;
             sign: boolean;
             signSize: string | null;
-            notes: string | null;
         }[];
     } & {
         id: string;
@@ -68,8 +68,9 @@ export declare const locationsService: {
         updatedAt: Date;
         latitude: Prisma.Decimal;
         longitude: Prisma.Decimal;
-        address: string;
         createdByUserId: string | null;
+        updatedByUserId: string | null;
+        address: string;
         postalCode: string | null;
         province: string | null;
         federalDistrict: string | null;
@@ -80,16 +81,16 @@ export declare const locationsService: {
         buildingNotes: string | null;
         geocodeConfidence: number | null;
         geocodeProvider: import(".prisma/client").$Enums.GeocodeProvider | null;
-        updatedByUserId: string | null;
     }>;
-    create(data: CreateLocationInput, userId: string): Promise<{
+    create(data: CreateLocationInput, userId: string | null): Promise<{
         id: string;
         createdAt: Date;
         updatedAt: Date;
         latitude: Prisma.Decimal;
         longitude: Prisma.Decimal;
-        address: string;
         createdByUserId: string | null;
+        updatedByUserId: string | null;
+        address: string;
         postalCode: string | null;
         province: string | null;
         federalDistrict: string | null;
@@ -100,7 +101,6 @@ export declare const locationsService: {
         buildingNotes: string | null;
         geocodeConfidence: number | null;
         geocodeProvider: import(".prisma/client").$Enums.GeocodeProvider | null;
-        updatedByUserId: string | null;
     }>;
     update(id: string, data: UpdateLocationInput, userId: string): Promise<{
         id: string;
@@ -108,8 +108,9 @@ export declare const locationsService: {
         updatedAt: Date;
         latitude: Prisma.Decimal;
         longitude: Prisma.Decimal;
-        address: string;
         createdByUserId: string | null;
+        updatedByUserId: string | null;
+        address: string;
         postalCode: string | null;
         province: string | null;
         federalDistrict: string | null;
@@ -120,7 +121,6 @@ export declare const locationsService: {
         buildingNotes: string | null;
         geocodeConfidence: number | null;
         geocodeProvider: import(".prisma/client").$Enums.GeocodeProvider | null;
-        updatedByUserId: string | null;
     }>;
     delete(id: string): Promise<void>;
     bulkDelete(ids: string[]): Promise<{
@@ -139,11 +139,11 @@ export declare const locationsService: {
             createdAt: Date;
             userId: string | null;
             action: import(".prisma/client").$Enums.LocationHistoryAction;
+            metadata: Prisma.JsonValue | null;
             locationId: string;
             field: string | null;
             oldValue: string | null;
             newValue: string | null;
-            metadata: Prisma.JsonValue | null;
         })[];
         pagination: {
             page: number;
@@ -195,13 +195,13 @@ export declare const locationsService: {
             id: string;
             email: string | null;
             phone: string | null;
-            unitNumber: string | null;
+            notes: string | null;
             firstName: string | null;
             lastName: string | null;
             supportLevel: import(".prisma/client").$Enums.SupportLevel | null;
+            unitNumber: string | null;
             sign: boolean;
             signSize: string | null;
-            notes: string | null;
         }[];
     } & {
         id: string;
@@ -209,8 +209,9 @@ export declare const locationsService: {
         updatedAt: Date;
         latitude: Prisma.Decimal;
         longitude: Prisma.Decimal;
-        address: string;
         createdByUserId: string | null;
+        updatedByUserId: string | null;
+        address: string;
         postalCode: string | null;
         province: string | null;
         federalDistrict: string | null;
@@ -221,7 +222,6 @@ export declare const locationsService: {
         buildingNotes: string | null;
         geocodeConfidence: number | null;
         geocodeProvider: import(".prisma/client").$Enums.GeocodeProvider | null;
-        updatedByUserId: string | null;
     })[]>;
     getPublicLocations(bounds?: {
         minLat: number;
@@ -232,14 +232,14 @@ export declare const locationsService: {
         id: string;
         latitude: Prisma.Decimal;
         longitude: Prisma.Decimal;
-        address: string;
         addresses: {
             id: string;
-            unitNumber: string | null;
             supportLevel: import(".prisma/client").$Enums.SupportLevel | null;
+            unitNumber: string | null;
             sign: boolean;
             signSize: string | null;
         }[];
+        address: string;
     }[]>;
     importFromCsv(buffer: Buffer, userId: string): Promise<{
         total: number;

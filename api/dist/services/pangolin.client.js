@@ -23,8 +23,9 @@ class PangolinClient {
         }
         const url = `${this.baseUrl}${path}`;
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 10000);
+        const timeout = setTimeout(() => controller.abort(), 15000);
         try {
+            logger_1.logger.debug(`Pangolin ${method} ${path}${body ? ` body=${JSON.stringify(body)}` : ''}`);
             const res = await fetch(url, {
                 method,
                 headers: {
@@ -36,17 +37,36 @@ class PangolinClient {
             });
             if (!res.ok) {
                 const text = await res.text().catch(() => '');
+                logger_1.logger.error(`Pangolin API ${method} ${path} returned ${res.status}: ${text}`);
                 throw new Error(`Pangolin API ${method} ${path} returned ${res.status}: ${text}`);
             }
             const contentType = res.headers.get('content-type') || '';
             if (contentType.includes('application/json')) {
-                return await res.json();
+                const json = await res.json();
+                // Pangolin wraps responses in { data: {...}, success, status }
+                // Unwrap if present
+                return this.unwrapResponse(json);
             }
             return {};
         }
         finally {
             clearTimeout(timeout);
         }
+    }
+    /**
+     * Unwrap Pangolin's response envelope: { data: {...}, success, status }
+     * Returns the inner data object, or the raw response if not wrapped.
+     */
+    unwrapResponse(json) {
+        if (json && typeof json === 'object' && !Array.isArray(json)) {
+            const obj = json;
+            // If it has a 'data' key and 'success' key, it's a wrapped response
+            if ('data' in obj && 'success' in obj) {
+                logger_1.logger.debug('Unwrapped Pangolin response envelope');
+                return obj.data;
+            }
+        }
+        return json;
     }
     async healthCheck() {
         try {
@@ -68,83 +88,42 @@ class PangolinClient {
             return false;
         }
     }
+    // --- Site Defaults ---
+    /**
+     * Get pre-generated Newt credentials for a new site.
+     * Must be called BEFORE createSite() and passed into it.
+     * Endpoint: GET /org/{orgId}/pick-site-defaults
+     */
+    async pickSiteDefaults() {
+        const res = await this.request('GET', `/org/${this.orgId}/pick-site-defaults`);
+        const obj = res;
+        // Response format: { newtId, newtSecret, clientAddress, subnet, ... }
+        // Note: `address` is the exit node address, `clientAddress` is the site address
+        const newtId = obj.newtId || '';
+        const newtSecret = obj.newtSecret || obj.secret || '';
+        const address = obj.clientAddress || obj.address || '';
+        if (!newtId || !newtSecret) {
+            logger_1.logger.warn('pickSiteDefaults response missing newtId/newtSecret:', JSON.stringify(res));
+            throw new Error('Pangolin did not return Newt credentials from pick-site-defaults');
+        }
+        logger_1.logger.info(`pickSiteDefaults: newtId=${newtId}, address=${address}`);
+        return { newtId, newtSecret, address };
+    }
     // --- Sites ---
     async listSites() {
         const res = await this.request('GET', `/org/${this.orgId}/sites`);
-        // Handle direct array (edge case)
-        if (Array.isArray(res)) {
-            logger_1.logger.info('listSites: received direct array');
-            return res;
-        }
-        const obj = res;
-        // Official Pangolin format: { data: { sites: [...], pagination: {...} } }
-        if (obj.data && typeof obj.data === 'object') {
-            const dataObj = obj.data;
-            if (Array.isArray(dataObj.sites)) {
-                logger_1.logger.info(`listSites: extracted ${dataObj.sites.length} sites from data.sites`);
-                return dataObj.sites;
-            }
-        }
-        // Fallback: { sites: [...] } or { data: [...] }
-        if (Array.isArray(obj.sites)) {
-            logger_1.logger.info(`listSites: extracted ${obj.sites.length} sites from sites`);
-            return obj.sites;
-        }
-        if (Array.isArray(obj.data)) {
-            logger_1.logger.info(`listSites: extracted ${obj.data.length} sites from data`);
-            return obj.data;
-        }
-        logger_1.logger.warn('listSites: could not extract sites array from response, returning empty');
-        return [];
+        return this.extractArray(res, 'sites', 'listSites');
     }
     async listExitNodes() {
         try {
             const res = await this.request('GET', `/org/${this.orgId}/exit-nodes`);
-            // Handle direct array (edge case)
-            if (Array.isArray(res)) {
-                logger_1.logger.info('listExitNodes: received direct array');
-                return res.filter(node => node &&
-                    typeof node.exitNodeId === 'string' &&
-                    typeof node.name === 'string' &&
-                    typeof node.online === 'boolean');
-            }
-            const obj = res;
-            // Official Pangolin format: { data: { exitNodes: [...], pagination: {...} } }
-            if (obj.data && typeof obj.data === 'object') {
-                const dataObj = obj.data;
-                if (Array.isArray(dataObj.exitNodes)) {
-                    logger_1.logger.info(`listExitNodes: extracted ${dataObj.exitNodes.length} exit nodes from data.exitNodes`);
-                    return dataObj.exitNodes.filter(node => node &&
-                        typeof node.exitNodeId === 'string' &&
-                        typeof node.name === 'string' &&
-                        typeof node.online === 'boolean');
-                }
-            }
-            // Fallback: { exitNodes: [...] } or { data: [...] }
-            if (Array.isArray(obj.exitNodes)) {
-                logger_1.logger.info(`listExitNodes: extracted ${obj.exitNodes.length} exit nodes from exitNodes`);
-                return obj.exitNodes.filter(node => node &&
-                    typeof node.exitNodeId === 'string' &&
-                    typeof node.name === 'string' &&
-                    typeof node.online === 'boolean');
-            }
-            if (Array.isArray(obj.data)) {
-                logger_1.logger.info(`listExitNodes: extracted ${obj.data.length} exit nodes from data`);
-                return obj.data.filter(node => node &&
-                    typeof node.exitNodeId === 'string' &&
-                    typeof node.name === 'string' &&
-                    typeof node.online === 'boolean');
-            }
-            logger_1.logger.warn('listExitNodes: could not extract exit nodes array from response, returning empty');
-            return [];
+            return this.extractArray(res, 'exitNodes', 'listExitNodes');
         }
         catch (err) {
-            // Exit nodes endpoint not available (404) - this is OK for self-hosted
             if (err instanceof Error && err.message.includes('404')) {
-                logger_1.logger.info('Pangolin exit-nodes endpoint not available (self-hosted mode without separate exit nodes)');
+                logger_1.logger.info('Pangolin exit-nodes endpoint not available (self-hosted mode)');
                 return [];
             }
-            // Other errors - log but don't fail
             logger_1.logger.warn('Failed to fetch exit nodes:', err);
             return [];
         }
@@ -158,99 +137,62 @@ class PangolinClient {
     async deleteSite(siteId) {
         await this.request('DELETE', `/site/${siteId}`);
     }
-    // --- Resources ---
+    // --- HTTP Resources (public proxy) ---
+    /**
+     * List HTTP proxy resources (public resources).
+     * Endpoint: GET /org/{orgId}/resources (NOT /site-resources)
+     */
     async listResources() {
-        const res = await this.request('GET', `/org/${this.orgId}/site-resources`);
-        // DEBUG: Log full response structure
-        logger_1.logger.info(`listResources raw response: ${JSON.stringify(res, null, 2)}`);
-        // Handle direct array (edge case)
-        if (Array.isArray(res)) {
-            logger_1.logger.info(`listResources: received direct array with ${res.length} items`);
-            if (res.length > 0) {
-                logger_1.logger.info(`First resource: ${JSON.stringify(res[0], null, 2)}`);
-            }
-            return res;
-        }
-        const obj = res;
-        // Official Pangolin format: { data: { resources: [...], pagination: {...} } }
-        if (obj.data && typeof obj.data === 'object') {
-            const dataObj = obj.data;
-            if (Array.isArray(dataObj.resources)) {
-                logger_1.logger.info(`listResources: extracted ${dataObj.resources.length} resources from data.resources`);
-                if (dataObj.resources.length > 0) {
-                    logger_1.logger.info(`First resource from data.resources: ${JSON.stringify(dataObj.resources[0], null, 2)}`);
-                }
-                return dataObj.resources;
-            }
-        }
-        // Fallback: { resources: [...] } or { data: [...] }
-        if (Array.isArray(obj.resources)) {
-            logger_1.logger.info(`listResources: extracted ${obj.resources.length} resources from .resources`);
-            if (obj.resources.length > 0) {
-                logger_1.logger.info(`First resource from .resources: ${JSON.stringify(obj.resources[0], null, 2)}`);
-            }
-            return obj.resources;
-        }
-        if (Array.isArray(obj.data)) {
-            logger_1.logger.info(`listResources: extracted ${obj.data.length} resources from .data`);
-            if (obj.data.length > 0) {
-                logger_1.logger.info(`First resource from .data: ${JSON.stringify(obj.data[0], null, 2)}`);
-            }
-            return obj.data;
-        }
-        logger_1.logger.warn('listResources: could not extract resources array from response, returning empty');
-        return [];
+        const res = await this.request('GET', `/org/${this.orgId}/resources`);
+        return this.extractArray(res, 'resources', 'listResources');
     }
     async getResource(resourceId) {
-        return this.request('GET', `/site-resource/${resourceId}`);
+        return this.request('GET', `/resource/${resourceId}`);
     }
+    /**
+     * Create an HTTP proxy resource (public resource).
+     * Endpoint: PUT /org/{orgId}/resource (NOT /site-resource)
+     */
     async createResource(data) {
-        // Use different endpoints for different resource types
-        const endpoint = data.type === 'http'
-            ? `/org/${this.orgId}/site-resource` // HTTP/HTTPS resources
-            : `/org/${this.orgId}/resource`; // TCP/UDP resources
-        return this.request('PUT', endpoint, data);
+        logger_1.logger.info(`createResource: ${data.name} (subdomain: ${data.subdomain || '(root)'})`);
+        return this.request('PUT', `/org/${this.orgId}/resource`, data);
     }
     async updateResource(resourceId, data) {
-        return this.request('POST', `/site-resource/${resourceId}`, data);
+        return this.request('POST', `/resource/${resourceId}`, data);
     }
     async deleteResource(resourceId) {
-        await this.request('DELETE', `/site-resource/${resourceId}`);
+        await this.request('DELETE', `/resource/${resourceId}`);
     }
+    // --- Targets ---
+    /**
+     * Create a target for a resource (routes traffic to a backend).
+     * Endpoint: PUT /resource/{resourceId}/target (PUT, not POST)
+     */
     async createTarget(resourceId, data) {
-        return this.request('POST', `/resource/${resourceId}/target`, data);
+        logger_1.logger.info(`createTarget: resource=${resourceId}, ip=${data.ip}:${data.port}, method=${data.method}`);
+        // Pangolin expects siteId as a number, not a string
+        const payload = { ...data, siteId: Number(data.siteId) };
+        return this.request('PUT', `/resource/${resourceId}/target`, payload);
+    }
+    /**
+     * List targets for a resource.
+     * Endpoint: GET /resource/{resourceId}/targets (plural — NOT /target)
+     */
+    async listTargets(resourceId) {
+        const res = await this.request('GET', `/resource/${resourceId}/targets`);
+        return this.extractArray(res, 'targets', 'listTargets');
+    }
+    /**
+     * Delete a target by ID.
+     * Endpoint: DELETE /target/{targetId} (NOT nested under /resource/)
+     */
+    async deleteTarget(targetId) {
+        await this.request('DELETE', `/target/${targetId}`);
     }
     // --- Domains ---
     async listDomains() {
         const res = await this.request('GET', `/org/${this.orgId}/domains`);
-        // Handle direct array
-        if (Array.isArray(res)) {
-            return res;
-        }
-        const obj = res;
-        // Check nested data.domains
-        if (obj.data && typeof obj.data === 'object') {
-            const dataObj = obj.data;
-            if (Array.isArray(dataObj.domains)) {
-                return dataObj.domains;
-            }
-        }
-        // Fallback
-        if (Array.isArray(obj.domains)) {
-            return obj.domains;
-        }
-        if (Array.isArray(obj.data)) {
-            return obj.data;
-        }
-        logger_1.logger.warn('listDomains: could not extract domains array, returning empty');
-        return [];
-    }
-    async listResourcesForSite(siteId) {
-        const res = await this.request('GET', `/org/${this.orgId}/site/${siteId}/resources`);
-        return Array.isArray(res) ? res : (res.data || []);
-    }
-    async getResourceByNiceId(siteId, niceId) {
-        return this.request('GET', `/org/${this.orgId}/site/${siteId}/resource/nice/${niceId}`);
+        return this.extractArray(res, 'domains', 'listDomains');
     }
     // --- Certificates ---
     async getCertificate(domainId, domain) {
@@ -260,9 +202,41 @@ class PangolinClient {
         return this.request('POST', `/certificate/${certId}`, data);
     }
     // --- Clients ---
-    async listClients(siteResourceId) {
-        const res = await this.request('GET', `/site-resource/${siteResourceId}/clients`);
-        return Array.isArray(res) ? res : (res.data || []);
+    async listClients(resourceId) {
+        const res = await this.request('GET', `/resource/${resourceId}/clients`);
+        return this.extractArray(res, 'clients', 'listClients');
+    }
+    // --- Helpers ---
+    /**
+     * Extract an array from a Pangolin response that may be:
+     * - A direct array
+     * - An object with the array under a named key (e.g., { sites: [...] })
+     * - An object with { data: [...] }
+     */
+    extractArray(res, key, context) {
+        if (Array.isArray(res)) {
+            return res;
+        }
+        if (res && typeof res === 'object') {
+            const obj = res;
+            // Check named key (e.g., "sites", "resources", "domains")
+            if (Array.isArray(obj[key])) {
+                return obj[key];
+            }
+            // Check nested data.{key}
+            if (obj.data && typeof obj.data === 'object') {
+                const dataObj = obj.data;
+                if (Array.isArray(dataObj[key])) {
+                    return dataObj[key];
+                }
+            }
+            // Fallback: { data: [...] }
+            if (Array.isArray(obj.data)) {
+                return obj.data;
+            }
+        }
+        logger_1.logger.warn(`${context}: could not extract array from response, returning empty`);
+        return [];
     }
 }
 exports.pangolinClient = new PangolinClient();

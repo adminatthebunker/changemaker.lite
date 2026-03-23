@@ -81,6 +81,11 @@ case "$ACTION" in
       ARGS+=(--branch "$BRANCH")
     fi
 
+    USE_REGISTRY="$(echo "$TRIGGER_CONTENT" | grep -o '"useRegistry"[[:space:]]*:[[:space:]]*true' || true)"
+    if [[ -n "$USE_REGISTRY" ]]; then
+      ARGS+=(--use-registry)
+    fi
+
     "$SCRIPT_DIR/upgrade.sh" "${ARGS[@]}" 2>&1 | tee -a "${LOG_DIR}/upgrade-watcher.log"
     log "Upgrade complete."
     ;;

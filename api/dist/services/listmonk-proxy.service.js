@@ -77,8 +77,9 @@ function startProxy() {
                 return;
             }
             try {
-                const payload = jsonwebtoken_1.default.verify(token, env_1.env.JWT_ACCESS_SECRET);
-                if (payload.role !== client_1.UserRole.SUPER_ADMIN) {
+                const payload = jsonwebtoken_1.default.verify(token, env_1.env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] });
+                const payloadRoles = payload.roles || [payload.role];
+                if (!payloadRoles.includes(client_1.UserRole.SUPER_ADMIN)) {
                     res.writeHead(403, { 'Content-Type': 'text/plain' });
                     res.end('Forbidden — SUPER_ADMIN role required');
                     return;
