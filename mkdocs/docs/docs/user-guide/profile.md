@@ -2,6 +2,11 @@
 title: Self-Service Contact Profile
 description: Token-based CRM contact profiles where supporters can view their engagement history, edit their details, manage communication preferences, and opt out.
 icon: material/card-account-details
+status: new
+tags:
+  - guide
+  - user
+  - CRM
 ---
 
 # Self-Service Contact Profile

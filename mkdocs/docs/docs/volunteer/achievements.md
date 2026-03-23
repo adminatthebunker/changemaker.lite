@@ -2,6 +2,11 @@
 title: Achievements & Leaderboard
 description: Badge-based gamification and volunteer leaderboards to recognize and encourage platform participation.
 icon: material/trophy
+status: new
+tags:
+  - guide
+  - volunteer
+  - social
 ---
 
 # Achievements & Leaderboard

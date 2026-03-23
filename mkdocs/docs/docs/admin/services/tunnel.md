@@ -2,6 +2,11 @@
 title: Tunnel (Pangolin)
 description: Manage the Pangolin tunnel for exposing services to the internet without port forwarding.
 icon: material/tunnel
+tags:
+  - guide
+  - admin
+  - services
+  - networking
 ---
 
 # Tunnel (Pangolin)

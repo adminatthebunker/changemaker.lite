@@ -2,6 +2,11 @@
 title: Canvassing
 description: Canvass dashboard, walk sheets, session management, and contact export for door-to-door outreach.
 icon: material/walk
+tags:
+  - guide
+  - admin
+  - map
+  - canvassing
 ---
 
 # Canvassing

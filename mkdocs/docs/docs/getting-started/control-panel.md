@@ -2,6 +2,11 @@
 title: Control Panel (CCP)
 description: Multi-tenant management for provisioning and operating multiple Changemaker Lite instances.
 icon: material/console
+status: new
+tags:
+  - guide
+  - operator
+  - multi-tenant
 ---
 
 # Changemaker Control Panel (CCP)

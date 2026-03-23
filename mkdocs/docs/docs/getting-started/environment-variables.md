@@ -2,6 +2,11 @@
 title: Environment Variables
 description: Complete reference for every .env variable in Changemaker Lite.
 icon: material/file-cog
+tags:
+  - reference
+  - getting-started
+  - operator
+  - configuration
 ---
 
 # Environment Variables

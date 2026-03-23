@@ -2,6 +2,11 @@
 title: Gallery
 description: Watch campaign videos, browse photos, explore playlists, and view shorts.
 icon: material/play-box-multiple
+tags:
+  - guide
+  - user
+  - media
+  - gallery
 ---
 
 # Gallery

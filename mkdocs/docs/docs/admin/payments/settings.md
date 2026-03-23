@@ -2,6 +2,12 @@
 title: Payment Settings
 description: Configure Stripe API keys with encrypted storage for secure payment processing.
 icon: material/credit-card-settings
+status: new
+tags:
+  - guide
+  - admin
+  - payments
+  - configuration
 ---
 
 # Payment Settings

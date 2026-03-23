@@ -2,6 +2,11 @@
 title: Plans
 description: Recurring subscription plans with monthly and yearly billing via Stripe.
 icon: material/card-account-details-star
+status: new
+tags:
+  - guide
+  - admin
+  - payments
 ---
 
 # Plans

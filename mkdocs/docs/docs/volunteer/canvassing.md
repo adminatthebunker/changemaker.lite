@@ -2,6 +2,11 @@
 title: Canvassing
 description: GPS-guided door-to-door canvassing with the volunteer map, visit recording, and walking routes.
 icon: material/map-marker-path
+tags:
+  - guide
+  - volunteer
+  - map
+  - canvassing
 ---
 
 # Canvassing

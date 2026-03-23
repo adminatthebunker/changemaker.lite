@@ -2,6 +2,10 @@
 title: API Reference
 description: Complete REST API reference for both the Express API (port 4000) and Fastify Media API (port 4100).
 icon: material/api
+tags:
+  - reference
+  - developer
+  - API
 ---
 
 # API Reference

@@ -2,6 +2,11 @@
 title: Products
 description: Manage merchandise and one-time purchase items with inventory and Stripe checkout.
 icon: material/shopping
+status: new
+tags:
+  - guide
+  - admin
+  - payments
 ---
 
 # Products

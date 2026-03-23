@@ -2,6 +2,11 @@
 title: Donations
 description: Create branded donation pages with fundraising goals, suggested amounts, and tracking.
 icon: material/hand-heart
+status: new
+tags:
+  - guide
+  - admin
+  - payments
 ---
 
 # Donations

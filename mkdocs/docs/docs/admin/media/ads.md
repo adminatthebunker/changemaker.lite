@@ -2,6 +2,11 @@
 title: Gallery Ads
 description: Promotional cards with audience targeting, scheduling, and click-through analytics.
 icon: material/advertisements
+status: new
+tags:
+  - guide
+  - admin
+  - media
 ---
 
 # Gallery Ads

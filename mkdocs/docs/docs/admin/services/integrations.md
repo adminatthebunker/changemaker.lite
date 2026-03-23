@@ -2,6 +2,11 @@
 title: Integrations
 description: Chat, video conferencing, password manager, whiteboard, Git hosting, automation, and QR services.
 icon: material/puzzle
+tags:
+  - guide
+  - admin
+  - services
+  - integrations
 ---
 
 # Integrations

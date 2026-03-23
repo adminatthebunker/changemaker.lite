@@ -2,6 +2,11 @@
 title: Email Templates
 description: Create reusable email templates with variable substitution for campaign communications.
 icon: material/email-edit
+tags:
+  - guide
+  - admin
+  - broadcast
+  - email
 ---
 
 # Email Templates

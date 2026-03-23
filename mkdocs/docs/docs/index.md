@@ -2,6 +2,11 @@
 title: Documentation
 description: Changemaker Lite documentation hub — guides for users, admins, and operators.
 icon: material/book-open-variant
+tags:
+  - guide
+  - getting-started
+search:
+  boost: 2
 ---
 
 # Documentation
@@ -82,7 +87,7 @@ Welcome to the Changemaker Lite documentation. Whether you're a campaign volunte
 
     Prometheus metrics, Grafana dashboards, Alertmanager rules, and health checks.
 
-    [:octicons-arrow-right-24: Monitoring](../blog/index.md){ .md-button .md-button--secondary } *Coming soon*
+    [:octicons-arrow-right-24: Monitoring](admin/services/monitoring.md)
 
 </div>
 
@@ -120,7 +125,7 @@ Welcome to the Changemaker Lite documentation. Whether you're a campaign volunte
 
     Development setup, code style, git workflow, and pull request guidelines.
 
-    [:octicons-arrow-right-24: Contributing](../blog/index.md){ .md-button .md-button--secondary } *Coming soon*
+    [:octicons-arrow-right-24: Contributing](https://gitea.bnkops.com/admin/changemaker.lite){ target="_blank" }
 
 </div>
 

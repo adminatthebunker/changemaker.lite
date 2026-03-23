@@ -2,6 +2,10 @@
 title: Broadcast
 description: Newsletter sync, email templates, and SMS campaigns for reaching supporters.
 icon: material/bullhorn
+tags:
+  - guide
+  - admin
+  - broadcast
 ---
 
 # Broadcast

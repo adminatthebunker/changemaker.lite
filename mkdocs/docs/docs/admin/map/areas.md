@@ -2,6 +2,11 @@
 title: Areas (Cuts)
 description: Draw polygon canvassing territories on the map and organize locations into manageable regions.
 icon: material/vector-polygon
+tags:
+  - guide
+  - admin
+  - map
+  - canvassing
 ---
 
 # Areas (Cuts)

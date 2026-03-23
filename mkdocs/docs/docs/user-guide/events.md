@@ -2,6 +2,10 @@
 title: Events (Gancio)
 description: Self-hosted event management with automatic shift-to-event sync powered by Gancio.
 icon: material/calendar-star
+tags:
+  - guide
+  - user
+  - events
 ---
 
 # Events (Gancio)

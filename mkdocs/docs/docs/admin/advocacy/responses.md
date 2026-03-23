@@ -2,6 +2,11 @@
 title: Response Moderation
 description: Moderate the public response wall where supporters share how representatives replied.
 icon: material/message-reply-text
+tags:
+  - guide
+  - admin
+  - influence
+  - moderation
 ---
 
 # Response Moderation

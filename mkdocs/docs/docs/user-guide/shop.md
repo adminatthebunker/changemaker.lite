@@ -2,6 +2,11 @@
 title: Shop & Pricing
 description: Browse campaign merchandise and membership subscription plans.
 icon: material/shopping
+status: new
+tags:
+  - guide
+  - user
+  - payments
 ---
 
 # Shop & Pricing

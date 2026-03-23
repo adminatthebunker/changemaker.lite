@@ -2,6 +2,10 @@
 title: Your Shifts
 description: View your assigned volunteer shifts, activity history, and canvassing stats.
 icon: material/calendar-check
+tags:
+  - guide
+  - volunteer
+  - shifts
 ---
 
 # Your Shifts

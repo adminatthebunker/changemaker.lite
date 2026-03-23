@@ -2,6 +2,10 @@
 title: Services
 description: Tunnel management, monitoring, and third-party service integrations.
 icon: material/server-network
+tags:
+  - guide
+  - admin
+  - services
 ---
 
 # Services

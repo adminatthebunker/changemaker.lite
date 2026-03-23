@@ -2,6 +2,11 @@
 title: Advocacy Campaigns
 description: Help supporters contact elected representatives through email campaigns with postal code lookup and response tracking.
 icon: material/email-fast
+tags:
+  - guide
+  - admin
+  - influence
+  - campaigns
 ---
 
 # Advocacy Campaigns

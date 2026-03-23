@@ -2,6 +2,9 @@
 title: Volunteer Guide
 description: Getting started as a volunteer — shifts, canvassing, social connections, and achievements.
 icon: material/walk
+tags:
+  - guide
+  - volunteer
 ---
 
 # Volunteer Guide

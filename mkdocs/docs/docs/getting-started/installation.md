@@ -2,6 +2,13 @@
 title: Installation
 description: System requirements, configuration wizard walkthrough, and initial service startup.
 icon: material/download
+tags:
+  - guide
+  - getting-started
+  - operator
+  - docker
+search:
+  boost: 2
 ---
 
 # Installation

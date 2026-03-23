@@ -2,6 +2,9 @@
 title: User Guide
 description: How to use Changemaker Lite as a public visitor or registered supporter.
 icon: material/account
+tags:
+  - guide
+  - user
 ---
 
 # User Guide

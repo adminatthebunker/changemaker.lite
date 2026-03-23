@@ -2,6 +2,10 @@
 title: Web Content
 description: Landing pages, homepage configuration, navigation, and documentation management.
 icon: material/web
+tags:
+  - guide
+  - admin
+  - content
 ---
 
 # Web Content

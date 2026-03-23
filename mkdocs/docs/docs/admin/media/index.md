@@ -2,6 +2,10 @@
 title: Media
 description: Video and photo library, analytics, playlists, comment moderation, and gallery ad management.
 icon: material/play-box-multiple
+tags:
+  - guide
+  - admin
+  - media
 ---
 
 # Media

@@ -2,6 +2,11 @@
 title: Library
 description: Upload and manage videos and photos with metadata extraction, scheduled publishing, and preview links.
 icon: material/folder-play
+tags:
+  - guide
+  - admin
+  - media
+  - videos
 ---
 
 # Library

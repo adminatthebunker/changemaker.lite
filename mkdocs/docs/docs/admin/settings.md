@@ -2,6 +2,10 @@
 title: Platform Settings
 description: Multi-tab admin settings for organization branding, theme colors, email configuration, feature toggles, and notification controls.
 icon: material/cog
+tags:
+  - guide
+  - admin
+  - configuration
 ---
 
 # Platform Settings

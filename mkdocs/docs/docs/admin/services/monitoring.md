@@ -2,6 +2,11 @@
 title: Monitoring
 description: Prometheus metrics, Grafana dashboards, and Alertmanager for platform observability.
 icon: material/chart-timeline-variant
+tags:
+  - guide
+  - admin
+  - services
+  - monitoring
 ---
 
 # Monitoring

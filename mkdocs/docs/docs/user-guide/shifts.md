@@ -2,6 +2,10 @@
 title: Shifts
 description: Sign up for volunteer shifts, join canvassing teams, and get started quickly with QR codes.
 icon: material/calendar-clock
+tags:
+  - guide
+  - user
+  - shifts
 ---
 
 # Shifts

@@ -2,6 +2,11 @@
 title: User Provisioning
 description: Automatic account creation and sync across integrated services.
 icon: material/account-sync
+status: new
+tags:
+  - guide
+  - admin
+  - services
 ---
 
 # User Provisioning

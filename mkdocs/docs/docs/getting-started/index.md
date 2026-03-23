@@ -2,6 +2,12 @@
 title: Getting Started
 description: Install and configure Changemaker Lite from scratch.
 icon: material/rocket-launch
+tags:
+  - guide
+  - getting-started
+  - operator
+search:
+  boost: 2
 ---
 
 # Getting Started

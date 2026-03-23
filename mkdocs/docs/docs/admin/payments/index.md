@@ -2,6 +2,11 @@
 title: Payments
 description: Stripe-powered products, donations, subscription plans, and payment configuration.
 icon: material/credit-card
+status: new
+tags:
+  - guide
+  - admin
+  - payments
 ---
 
 # Payments

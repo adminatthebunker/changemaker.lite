@@ -2,6 +2,10 @@
 title: Map & Canvassing
 description: Location management, canvassing territories, volunteer shifts, and door-to-door outreach coordination.
 icon: material/map-marker-multiple
+tags:
+  - guide
+  - admin
+  - map
 ---
 
 # Map & Canvassing

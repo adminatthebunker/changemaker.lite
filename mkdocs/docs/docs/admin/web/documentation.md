@@ -2,6 +2,10 @@
 title: Documentation
 description: MkDocs site management, page analytics, comment moderation, and documentation settings.
 icon: material/book-open-variant
+tags:
+  - guide
+  - admin
+  - content
 ---
 
 # Documentation

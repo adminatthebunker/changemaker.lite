@@ -2,6 +2,11 @@
 title: Locations
 description: Import, geocode, and manage addresses for canvassing and public map display.
 icon: material/map-marker-plus
+tags:
+  - guide
+  - admin
+  - map
+  - locations
 ---
 
 # Locations

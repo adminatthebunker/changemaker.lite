@@ -2,6 +2,9 @@
 title: Dashboard
 description: Admin dashboard with live stats, activity feed, upcoming shifts, and service health indicators.
 icon: material/view-dashboard
+tags:
+  - guide
+  - admin
 ---
 
 # Dashboard

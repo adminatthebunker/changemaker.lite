@@ -2,6 +2,11 @@
 title: Services
 description: All services that make up the Changemaker Lite platform — configuration, ports, and links to upstream docs.
 icon: material/server-network
+tags:
+  - reference
+  - operator
+  - services
+  - docker
 ---
 
 # Services

@@ -2,6 +2,12 @@
 title: First Steps
 description: Log in, explore the dashboard, and set up your first campaign and volunteer shift.
 icon: material/shoe-print
+tags:
+  - tutorial
+  - getting-started
+  - admin
+search:
+  boost: 2
 ---
 
 # First Steps

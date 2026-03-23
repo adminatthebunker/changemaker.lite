@@ -2,6 +2,11 @@
 title: Social Connections
 description: Connect with fellow volunteers through friend requests, activity feeds, groups, and real-time notifications.
 icon: material/account-heart
+status: new
+tags:
+  - guide
+  - volunteer
+  - social
 ---
 
 # Social Connections

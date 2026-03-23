@@ -2,6 +2,10 @@
 title: Navigation Settings
 description: Customize the public-facing navigation menu from the admin panel.
 icon: material/menu
+tags:
+  - guide
+  - admin
+  - content
 ---
 
 # Navigation Settings

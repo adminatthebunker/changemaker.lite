@@ -2,6 +2,11 @@
 title: Services Overview
 description: Complete catalog of all Docker services, ports, and startup commands.
 icon: material/docker
+tags:
+  - reference
+  - getting-started
+  - operator
+  - docker
 ---
 
 # Services Overview

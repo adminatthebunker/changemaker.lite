@@ -2,6 +2,10 @@
 title: Updates & Upgrades
 description: Keep Changemaker Lite up to date via the admin GUI or command line.
 icon: material/update
+tags:
+  - guide
+  - operator
+  - upgrades
 ---
 
 # Updates & Upgrades

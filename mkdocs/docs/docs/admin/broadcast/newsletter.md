@@ -2,6 +2,11 @@
 title: Newsletter (Listmonk)
 description: Integrated opt-in mailing lists and newsletter campaigns powered by Listmonk.
 icon: material/newspaper-variant
+tags:
+  - guide
+  - admin
+  - broadcast
+  - email
 ---
 
 # Newsletter (Listmonk)

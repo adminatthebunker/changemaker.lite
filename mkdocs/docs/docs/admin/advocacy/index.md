@@ -2,6 +2,10 @@
 title: Advocacy
 description: Manage email campaigns, moderate responses, and monitor email delivery.
 icon: material/email-fast
+tags:
+  - guide
+  - admin
+  - influence
 ---
 
 # Advocacy

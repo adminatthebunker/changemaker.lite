@@ -2,6 +2,11 @@
 title: Donations
 description: Support the cause with one-time donations on branded pages with goals and suggested amounts.
 icon: material/hand-heart
+status: new
+tags:
+  - guide
+  - user
+  - payments
 ---
 
 # Donations

@@ -2,6 +2,11 @@
 title: Data Quality
 description: Geocoding quality metrics, provider distribution, and confidence analysis.
 icon: material/chart-box
+tags:
+  - guide
+  - admin
+  - map
+  - analytics
 ---
 
 # Data Quality

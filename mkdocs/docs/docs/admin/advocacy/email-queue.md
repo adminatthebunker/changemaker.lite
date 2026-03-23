@@ -2,6 +2,11 @@
 title: Email Queue
 description: Monitor and manage the BullMQ advocacy email delivery queue.
 icon: material/email-sync
+tags:
+  - guide
+  - admin
+  - influence
+  - email
 ---
 
 # Email Queue

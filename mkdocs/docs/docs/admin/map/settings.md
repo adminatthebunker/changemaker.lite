@@ -2,6 +2,11 @@
 title: Map Settings
 description: Configure map center coordinates, default zoom level, and QR code links for walk sheets.
 icon: material/cog
+tags:
+  - guide
+  - admin
+  - map
+  - configuration
 ---
 
 # Map Settings

@@ -2,6 +2,11 @@
 title: People & Access
 description: Manage users, roles, and the unified People CRM.
 icon: material/account-group
+status: new
+tags:
+  - guide
+  - admin
+  - CRM
 ---
 
 # People & Access

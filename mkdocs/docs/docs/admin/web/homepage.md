@@ -2,6 +2,10 @@
 title: Public Homepage
 description: Dynamic landing page that aggregates campaigns, shifts, media, events, and platform stats for public visitors.
 icon: material/home-variant
+tags:
+  - guide
+  - admin
+  - content
 ---
 
 # Public Homepage

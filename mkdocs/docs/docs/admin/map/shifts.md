@@ -2,6 +2,11 @@
 title: Shifts
 description: Schedule volunteer time slots with recurring patterns, calendar views, and area assignments.
 icon: material/calendar-clock
+tags:
+  - guide
+  - admin
+  - map
+  - shifts
 ---
 
 # Shifts

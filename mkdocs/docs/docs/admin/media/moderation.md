@@ -2,6 +2,11 @@
 title: Moderation
 description: Review and manage comments across media content with word filters and moderation tools.
 icon: material/shield-check
+tags:
+  - guide
+  - admin
+  - media
+  - moderation
 ---
 
 # Moderation

@@ -2,6 +2,11 @@
 title: Curated Gallery
 description: Manage playlists, the shorts feed, and featured content for the public video gallery.
 icon: material/playlist-play
+tags:
+  - guide
+  - admin
+  - media
+  - gallery
 ---
 
 # Curated Gallery

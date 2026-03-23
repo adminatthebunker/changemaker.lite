@@ -2,6 +2,12 @@
 title: CrowdSec & Security
 description: CrowdSec Manager web UI, Tinyauth forward-auth, CrowdSec tuning, and Cloudflare Turnstile captcha on the Pangolin server.
 icon: material/shield-lock
+status: new
+tags:
+  - guide
+  - admin
+  - services
+  - security
 ---
 
 # CrowdSec Manager & Security Configuration

@@ -2,6 +2,11 @@
 title: Landing Pages
 description: Build campaign microsites with a drag-and-drop GrapesJS visual editor.
 icon: material/application-edit
+tags:
+  - guide
+  - admin
+  - content
+  - landing-pages
 ---
 
 # Landing Pages

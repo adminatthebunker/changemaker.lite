@@ -2,6 +2,11 @@
 title: Analytics
 description: Video engagement metrics including views, watch time, completion rates, and traffic sources.
 icon: material/chart-line
+tags:
+  - guide
+  - admin
+  - media
+  - analytics
 ---
 
 # Analytics

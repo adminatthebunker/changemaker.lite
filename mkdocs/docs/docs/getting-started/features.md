@@ -2,6 +2,11 @@
 title: Features at a Glance
 description: A visual overview of every Changemaker Lite module.
 icon: material/star-shooting
+tags:
+  - reference
+  - getting-started
+search:
+  boost: 2
 ---
 
 # Features at a Glance

@@ -2,6 +2,11 @@
 title: Campaigns
 description: Find advocacy campaigns, look up your representatives by postal code, and send emails.
 icon: material/email-fast
+tags:
+  - guide
+  - user
+  - influence
+  - campaigns
 ---
 
 # Campaigns

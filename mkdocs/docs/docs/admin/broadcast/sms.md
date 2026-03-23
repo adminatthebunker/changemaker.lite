@@ -2,6 +2,12 @@
 title: SMS Campaigns
 description: Complete guide to setting up the Termux Android SMS bridge for text message outreach, contact management, and response tracking.
 icon: material/message-text
+status: new
+tags:
+  - guide
+  - admin
+  - broadcast
+  - sms
 ---
 
 # SMS Campaigns

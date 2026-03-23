@@ -1,6 +1,10 @@
 ---
 title: Philosophy
 description: Why we build Changemaker Lite — and why your movement should own its infrastructure.
+tags:
+  - concept
+  - philosophy
+  - FOSS
 ---
 
 # Philosophy

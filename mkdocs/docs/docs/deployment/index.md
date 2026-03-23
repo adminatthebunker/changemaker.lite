@@ -2,6 +2,11 @@
 title: Deployment
 description: Deploy Changemaker Lite to production with Docker, SSL, backups, and monitoring.
 icon: material/docker
+tags:
+  - guide
+  - operator
+  - deployment
+  - docker
 ---
 
 # Deployment

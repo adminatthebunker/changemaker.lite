@@ -2,6 +2,10 @@
 title: Map
 description: Explore the interactive community map showing locations across your area.
 icon: material/map
+tags:
+  - guide
+  - user
+  - map
 ---
 
 # Map

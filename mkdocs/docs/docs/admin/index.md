@@ -2,6 +2,9 @@
 title: Admin Guide
 description: Day-to-day administration of users, campaigns, content, maps, media, and platform services.
 icon: material/shield-account
+tags:
+  - guide
+  - admin
 ---
 
 # Admin Guide
@@ -82,8 +85,14 @@ The admin panel at `/app` is your command center for managing the entire platfor
 
 | Role | Access Level |
 |------|-------------|
-| `SUPER_ADMIN` | Full platform access |
-| `INFLUENCE_ADMIN` | Campaigns, responses, email queue |
-| `MAP_ADMIN` | Locations, areas, shifts, canvassing |
+| `SUPER_ADMIN` | Full platform access — implicitly bypasses all role checks |
+| `INFLUENCE_ADMIN` | Campaigns, responses, representatives, email queue |
+| `MAP_ADMIN` | Locations, areas, shifts, canvassing, data quality |
+| `BROADCAST_ADMIN` | Newsletter sync, email templates |
+| `CONTENT_ADMIN` | Landing pages, homepage, navigation, documentation |
+| `MEDIA_ADMIN` | Video library, analytics, gallery, moderation, ads |
+| `PAYMENTS_ADMIN` | Products, donations, plans, Stripe configuration |
+| `EVENTS_ADMIN` | Gancio event sync and calendar management |
+| `SOCIAL_ADMIN` | Social connections, achievements, calendar layers |
 | `USER` | Volunteer portal only |
-| `TEMP` | Limited volunteer access (auto-created) |
+| `TEMP` | Limited volunteer access (auto-created on shift signup) |
