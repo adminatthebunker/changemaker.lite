@@ -1241,3 +1241,4 @@ echo ""
 
 release_lock
 trap - EXIT
+
