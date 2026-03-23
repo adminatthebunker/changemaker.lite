@@ -82,7 +82,7 @@ export interface CreateSitePayload {
 export interface CreateHttpResourcePayload {
   name: string;
   domainId: string;
-  subdomain: string;  // Subdomain only (e.g., "app") or empty string for root
+  subdomain?: string;  // Subdomain only (e.g., "app"); omit entirely for root domain
   http: true;         // REQUIRED: marks as HTTP proxy resource
   protocol: 'tcp';    // REQUIRED for HTTP resources
   // Note: ssl and enabled are NOT valid creation fields — set via updateResource()

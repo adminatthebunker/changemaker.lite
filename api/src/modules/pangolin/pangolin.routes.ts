@@ -571,10 +571,11 @@ router.post('/setup', pangolinSetupLimiter, async (req: Request, res: Response) 
 
       try {
         // Step 4a: Create HTTP resource
+        // Root domain: omit subdomain field entirely (Pangolin rejects empty string but accepts absent field)
         const resourcePayload: CreateHttpResourcePayload = {
           name: def.name,
           domainId: matchingDomain.domainId,
-          subdomain: def.subdomain || '',
+          ...(def.subdomain ? { subdomain: def.subdomain } : {}),
           http: true,
           protocol: 'tcp',
         };
@@ -583,10 +584,10 @@ router.post('/setup', pangolinSetupLimiter, async (req: Request, res: Response) 
         const resourceId = resource.resourceId;
         logger.info(`Created resource: ${fullDomain} (ID: ${resourceId})`);
 
-        // Make resource publicly accessible
+        // Make resource publicly accessible (no SSO auth, no access block)
         try {
-          await pangolinClient.updateResource(resourceId, { blockAccess: false });
-          logger.info(`Set ${fullDomain} as publicly accessible`);
+          await pangolinClient.updateResource(resourceId, { sso: false, blockAccess: false });
+          logger.info(`Set ${fullDomain} as public (no auth)`);
         } catch (updateErr) {
           logger.warn(`Created ${fullDomain} but failed to set public access:`, updateErr);
         }
@@ -814,10 +815,11 @@ router.post('/sync', pangolinSetupLimiter, async (_req: Request, res: Response) 
       } else {
         // Create new resource + target
         try {
+          // Root domain: omit subdomain field entirely (Pangolin rejects empty string)
           const resource = await pangolinClient.createResource({
             name: def.name,
             domainId: matchingDomain.domainId,
-            subdomain: def.subdomain || '',
+            ...(def.subdomain ? { subdomain: def.subdomain } : {}),
             http: true,
             protocol: 'tcp',
           });
