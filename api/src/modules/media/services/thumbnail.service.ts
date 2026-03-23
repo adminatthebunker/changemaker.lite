@@ -1,7 +1,7 @@
 import { spawn } from 'child_process';
 import fs from 'fs/promises';
 import path from 'path';
-import { logger } from '@/utils/logger';
+import { logger } from '../../../utils/logger';
 
 export interface ThumbnailOptions {
   videoPath: string;

@@ -9,6 +9,7 @@ services:
 
   # Unified Express.js API
   api:
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/changemaker-api:${IMAGE_TAG:-local}
     build:
       context: ./api
       target: ${BUILD_TARGET:-development}
@@ -97,6 +98,10 @@ services:
       - SMS_DEVICE_MONITOR_INTERVAL_MS=${SMS_DEVICE_MONITOR_INTERVAL_MS:-30000}
       # Docker container status via socket proxy (read-only, containers endpoint only)
       - DOCKER_PROXY_URL=http://docker-socket-proxy:2375
+      # Container Registry
+      - GITEA_REGISTRY=${GITEA_REGISTRY:-gitea.bnkops.com/admin}
+      - GITEA_REGISTRY_USER=${GITEA_REGISTRY_USER:-}
+      - GITEA_REGISTRY_PASS=${GITEA_REGISTRY_PASS:-}
     volumes:
       - ./api:/app
       - /app/node_modules
@@ -123,6 +128,7 @@ services:
 
   # Fastify Media API (Microservice for Media Management)
   media-api:
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/changemaker-media-api:${IMAGE_TAG:-local}
     build:
       context: ./api
       dockerfile: Dockerfile.media
@@ -144,6 +150,7 @@ services:
       - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-changemaker:6379
       - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
+      - JWT_INVITE_SECRET=${JWT_INVITE_SECRET}
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost:3100}
       - ENABLE_MEDIA_FEATURES=${ENABLE_MEDIA_FEATURES:-true}
       - MEDIA_ROOT=/media/local
@@ -174,6 +181,7 @@ services:
 
   # React Admin GUI (Vite dev server)
   admin:
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/changemaker-admin:${IMAGE_TAG:-local}
     build:
       context: ./admin
       target: ${BUILD_TARGET:-development}
@@ -228,6 +236,7 @@ services:
 
   # Nginx reverse proxy
   nginx:
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/changemaker-nginx:${IMAGE_TAG:-local}
     build:
       context: ./nginx
     container_name: changemaker-v2-nginx
@@ -478,6 +487,7 @@ services:
 
   # Code Server — Browser IDE
   code-server:
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/changemaker-code-server:${IMAGE_TAG:-local}
     build:
       context: .
       dockerfile: Dockerfile.code-server
@@ -1196,7 +1206,7 @@ services:
       - REDIS_PASSWORD=${REDIS_PASSWORD}
     restart: always
     depends_on:
-      - redis-changemaker
+      - redis
     networks:
       - changemaker-lite
     profiles:

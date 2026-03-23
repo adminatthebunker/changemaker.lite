@@ -47,6 +47,7 @@ FORCE=false
 BRANCH=""
 ROLLBACK=false
 API_MODE=false
+USE_REGISTRY=false
 
 # --- Colors (respects NO_COLOR convention) ---
 if [[ -t 1 ]] && [[ -z "${NO_COLOR:-}" ]]; then
@@ -145,7 +146,9 @@ restore_user_paths() {
     if [[ -e "$USER_SAVE_DIR/$p" ]]; then
       # Ensure parent directory exists (in case pull deleted it)
       mkdir -p "$PROJECT_DIR/$(dirname "$p")"
-      rm -rf "$PROJECT_DIR/$p"
+      # Use docker alpine to remove if regular rm fails (root-owned files from containers)
+      rm -rf "$PROJECT_DIR/$p" 2>/dev/null || \
+        docker run --rm -v "$PROJECT_DIR:/project" alpine rm -rf "/project/$p" 2>/dev/null || true
       cp -a "$USER_SAVE_DIR/$p" "$PROJECT_DIR/$p"
       restored=$((restored + 1))
     fi
@@ -279,6 +282,7 @@ Usage: ./scripts/upgrade.sh [OPTIONS]
 Options:
   --skip-backup       Skip backup phase (requires --force)
   --pull-services     Also pull new third-party Docker images
+  --use-registry      Pull pre-built images from Gitea registry instead of rebuilding
   --dry-run           Show what would happen without executing
   --force             Continue past non-critical warnings
   --branch BRANCH     Git branch to pull (default: current branch)
@@ -287,7 +291,8 @@ Options:
   --help              Show this help message
 
 Examples:
-  ./scripts/upgrade.sh                    # Standard upgrade
+  ./scripts/upgrade.sh                    # Standard upgrade (build from source)
+  ./scripts/upgrade.sh --use-registry     # Fast upgrade using pre-built Gitea images
   ./scripts/upgrade.sh --dry-run          # Preview changes
   ./scripts/upgrade.sh --pull-services    # Also update PostgreSQL, Redis, etc.
   ./scripts/upgrade.sh --rollback         # Revert last upgrade
@@ -304,6 +309,7 @@ while [[ $# -gt 0 ]]; do
     --branch)         BRANCH="$2"; shift 2 ;;
     --rollback)       ROLLBACK=true; shift ;;
     --api-mode)       API_MODE=true; shift ;;
+    --use-registry)   USE_REGISTRY=true; shift ;;
     --help|-h)        show_help ;;
     *) error "Unknown option: $1"; echo "Run with --help for usage."; exit 1 ;;
   esac
@@ -677,6 +683,15 @@ fi
 # Step 4b: Restore user-modifiable paths (unconditionally overwrites with saved copies)
 restore_user_paths
 
+# Step 4c: Restore any tracked files accidentally deleted by restore_user_paths
+# (can happen when save_user_paths can't read root-owned files in user paths)
+DELETED_TRACKED="$(git ls-files --deleted 2>/dev/null || true)"
+if [[ -n "$DELETED_TRACKED" ]]; then
+  info "Restoring $(echo "$DELETED_TRACKED" | wc -l | xargs) tracked file(s) deleted during restore..."
+  echo "$DELETED_TRACKED" | xargs git checkout HEAD -- 2>/dev/null || true
+  success "Tracked files restored from HEAD"
+fi
+
 # Step 5: Detect new env vars
 info "Checking for new environment variables..."
 if [[ -f "$PROJECT_DIR/.env.example" ]] && [[ -f "$PROJECT_DIR/.env" ]]; then
@@ -729,37 +744,89 @@ fi
 # =============================================================================
 
 phase "4" "Container Rebuild"
-write_progress 4 "Container Rebuild" 50 "Rebuilding containers..."
+write_progress 4 "Container Rebuild" 50 "Preparing containers..."
 
-# Always rebuild source-built containers
-info "Rebuilding source containers: $SOURCE_CONTAINERS"
-docker compose build $SOURCE_CONTAINERS
-success "Source containers rebuilt"
-
-# Conditionally rebuild containers whose Dockerfiles changed
 CHANGED_FILES="$(git diff --name-only "$PRE_UPGRADE_COMMIT..HEAD" 2>/dev/null || true)"
-for svc in $CONDITIONAL_CONTAINERS; do
-  case "$svc" in
-    nginx)
-      if echo "$CHANGED_FILES" | grep -q "^nginx/"; then
-        info "Rebuilding nginx (config changed)..."
-        docker compose build nginx
-        success "nginx rebuilt"
-      else
-        info "nginx unchanged, skipping rebuild"
+
+if [[ "$USE_REGISTRY" == "true" ]]; then
+  # --- Registry pull path: pull pre-built production images from Gitea ---
+  REGISTRY="${GITEA_REGISTRY:-gitea.bnkops.com/admin}"
+  REGISTRY_TAG="$(git rev-parse --short HEAD 2>/dev/null || echo "latest")"
+  export GITEA_REGISTRY="$REGISTRY"
+  export IMAGE_TAG="$REGISTRY_TAG"
+  export BUILD_TARGET=production
+
+  info "Registry mode: ${REGISTRY} (tag: ${REGISTRY_TAG})"
+  write_progress 4 "Container Rebuild" 55 "Pulling images from registry..."
+
+  # Pull core app containers; fall back to source build if registry unavailable
+  if docker compose pull api admin media-api 2>/dev/null; then
+    success "Core images pulled from registry"
+  else
+    warn "Registry pull failed — falling back to source build"
+    docker compose build $SOURCE_CONTAINERS
+    success "Source containers rebuilt (registry fallback)"
+  fi
+
+  # nginx: pull if available, else rebuild only if config changed
+  if ! docker compose pull nginx 2>/dev/null; then
+    if echo "$CHANGED_FILES" | grep -q "^nginx/"; then
+      info "Rebuilding nginx (config changed, not in registry)..."
+      docker compose build nginx
+      success "nginx rebuilt"
+    else
+      info "nginx unchanged, skipping rebuild"
+    fi
+  fi
+
+  # code-server: pull from registry if Dockerfile changed; never build during upgrade
+  # (code-server is 9GB+ and takes 30+ min to build — run build-and-push.sh separately)
+  CS_IMAGE="${REGISTRY}/changemaker-code-server"
+  if docker image inspect "${CS_IMAGE}:${REGISTRY_TAG}" &>/dev/null 2>&1; then
+    info "code-server:${REGISTRY_TAG} already present, skipping"
+  elif docker compose pull code-server 2>/dev/null; then
+    success "code-server pulled from registry"
+  else
+    # Retag any existing local code-server image so compose up doesn't try to build it
+    for fallback_tag in local latest; do
+      if docker image inspect "${CS_IMAGE}:${fallback_tag}" &>/dev/null 2>&1; then
+        docker tag "${CS_IMAGE}:${fallback_tag}" "${CS_IMAGE}:${REGISTRY_TAG}" 2>/dev/null || true
+        info "Tagged code-server:${fallback_tag} → :${REGISTRY_TAG} (registry push pending)"
+        break
       fi
-      ;;
-    code-server)
-      if echo "$CHANGED_FILES" | grep -q "^Dockerfile.code-server"; then
-        info "Rebuilding code-server (Dockerfile changed)..."
-        docker compose build code-server
-        success "code-server rebuilt"
-      else
-        info "code-server unchanged, skipping rebuild"
-      fi
-      ;;
-  esac
-done
+    done
+  fi
+
+else
+  # --- Source build path (original behaviour) ---
+  info "Rebuilding source containers: $SOURCE_CONTAINERS"
+  docker compose build $SOURCE_CONTAINERS
+  success "Source containers rebuilt"
+
+  # Conditionally rebuild containers whose Dockerfiles changed
+  for svc in $CONDITIONAL_CONTAINERS; do
+    case "$svc" in
+      nginx)
+        if echo "$CHANGED_FILES" | grep -q "^nginx/"; then
+          info "Rebuilding nginx (config changed)..."
+          docker compose build nginx
+          success "nginx rebuilt"
+        else
+          info "nginx unchanged, skipping rebuild"
+        fi
+        ;;
+      code-server)
+        if echo "$CHANGED_FILES" | grep -q "^Dockerfile.code-server"; then
+          info "Rebuilding code-server (Dockerfile changed)..."
+          docker compose build code-server
+          success "code-server rebuilt"
+        else
+          info "code-server unchanged, skipping rebuild"
+        fi
+        ;;
+    esac
+  done
+fi
 
 # Optionally pull third-party images
 if [[ "$PULL_SERVICES" == "true" ]]; then
@@ -960,8 +1027,11 @@ fi
 # Restart monitoring if it was running before
 if [[ "$MONITORING_WAS_RUNNING" == "true" ]]; then
   info "Restarting monitoring stack..."
-  docker compose --profile monitoring up -d
-  success "Monitoring stack restarted"
+  if docker compose --profile monitoring up -d 2>&1; then
+    success "Monitoring stack restarted"
+  else
+    warn "Monitoring stack restart had errors (non-fatal, services may already be running)"
+  fi
 fi
 
 # =============================================================================
