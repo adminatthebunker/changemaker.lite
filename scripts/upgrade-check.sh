@@ -24,6 +24,70 @@ done
 cd "$PROJECT_DIR"
 mkdir -p "$UPGRADE_DIR"
 
+# --- Detect install mode ---
+if [[ -f "$PROJECT_DIR/VERSION" ]] && [[ ! -d "$PROJECT_DIR/.git" ]]; then
+  INSTALL_MODE="release"
+else
+  INSTALL_MODE="source"
+fi
+
+# --- Release mode: check Gitea Releases API ---
+if [[ "$INSTALL_MODE" == "release" ]]; then
+  GITEA_API="https://gitea.bnkops.com/api/v1"
+  CURRENT_VERSION=$(head -1 "$PROJECT_DIR/VERSION" 2>/dev/null || echo "unknown")
+  CURRENT_SHA=$(sed -n '2p' "$PROJECT_DIR/VERSION" 2>/dev/null || echo "unknown")
+  CURRENT_DATE=$(sed -n '3p' "$PROJECT_DIR/VERSION" 2>/dev/null || echo "")
+
+  RELEASE_JSON=$(curl -sf "${GITEA_API}/repos/admin/changemaker.lite/releases/latest" 2>/dev/null || true)
+  if [[ -z "$RELEASE_JSON" ]]; then
+    cat > "$STATUS_FILE" <<EOF
+{
+  "branch": "release",
+  "currentCommit": "${CURRENT_SHA}",
+  "currentCommitFull": "${CURRENT_SHA}",
+  "currentMessage": "Release ${CURRENT_VERSION}",
+  "currentDate": "${CURRENT_DATE}",
+  "remoteCommit": null,
+  "commitsBehind": 0,
+  "changelog": [],
+  "checkedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "error": "Failed to reach Gitea API"
+}
+EOF
+    exit 1
+  fi
+
+  LATEST_TAG=$(echo "$RELEASE_JSON" | python3 -c "import sys,json; print(json.load(sys.stdin).get('tag_name',''))" 2>/dev/null)
+  LATEST_DATE=$(echo "$RELEASE_JSON" | python3 -c "import sys,json; print(json.load(sys.stdin).get('created_at',''))" 2>/dev/null)
+  LATEST_BODY=$(echo "$RELEASE_JSON" | python3 -c "import sys,json; print(json.load(sys.stdin).get('body','').replace('\"','\\\\\"')[:200])" 2>/dev/null)
+
+  if [[ "$CURRENT_VERSION" == "$LATEST_TAG" ]]; then
+    COMMITS_BEHIND=0
+  else
+    COMMITS_BEHIND=1
+  fi
+
+  cat > "$STATUS_FILE" <<EOF
+{
+  "branch": "release",
+  "currentCommit": "${CURRENT_SHA}",
+  "currentCommitFull": "${CURRENT_SHA}",
+  "currentMessage": "Release ${CURRENT_VERSION}",
+  "currentDate": "${CURRENT_DATE}",
+  "remoteCommit": "${LATEST_TAG}",
+  "remoteCommitFull": "${LATEST_TAG}",
+  "commitsBehind": ${COMMITS_BEHIND},
+  "changelog": [{"hash":"${LATEST_TAG}","message":"${LATEST_BODY}","date":"${LATEST_DATE}","author":"release"}],
+  "checkedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "error": null
+}
+EOF
+  echo "Update check complete (release mode): ${CURRENT_VERSION} → ${LATEST_TAG} (${COMMITS_BEHIND} update(s) available)"
+  exit 0
+fi
+
+# --- Source mode: git-based check ---
+
 # Determine branch
 if [[ -z "$BRANCH" ]]; then
   BRANCH="$(git rev-parse --abbrev-ref HEAD)"

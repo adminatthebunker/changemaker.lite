@@ -12,6 +12,17 @@ ENV_EXAMPLE="$SCRIPT_DIR/.env.example"
 MKDOCS_YML="$SCRIPT_DIR/mkdocs/mkdocs.yml"
 SERVICES_YAML="$SCRIPT_DIR/configs/homepage/services.yaml"
 
+# --- Detect install mode ---
+# Release mode: installed from tarball (has VERSION file, no .git directory)
+# Source mode: cloned from git repository
+if [[ -f "$SCRIPT_DIR/VERSION" ]] && [[ ! -d "$SCRIPT_DIR/.git" ]]; then
+  INSTALL_MODE="release"
+  RELEASE_VERSION=$(head -1 "$SCRIPT_DIR/VERSION")
+else
+  INSTALL_MODE="source"
+  RELEASE_VERSION=""
+fi
+
 # --- Colors (respects NO_COLOR convention) ---
 if [[ -t 1 ]] && [[ -z "${NO_COLOR:-}" ]]; then
   RED='\033[0;31m'  GREEN='\033[0;32m'  YELLOW='\033[0;33m'
@@ -275,17 +286,19 @@ configure_admin() {
 generate_all_secrets() {
   header "Generating Secrets"
 
-  info "Auto-generating 21 unique secrets and passwords..."
+  info "Auto-generating 22 unique secrets and passwords..."
   echo ""
 
   # JWT & Encryption (64-char hex)
-  local jwt_access jwt_refresh enc_key
+  local jwt_access jwt_refresh jwt_invite enc_key
   jwt_access=$(generate_secret)
   jwt_refresh=$(generate_secret)
+  jwt_invite=$(generate_secret)
   enc_key=$(generate_secret)
 
   update_env_var "JWT_ACCESS_SECRET" "$jwt_access"
   update_env_var "JWT_REFRESH_SECRET" "$jwt_refresh"
+  update_env_var "JWT_INVITE_SECRET" "$jwt_invite"
   update_env_var "ENCRYPTION_KEY" "$enc_key"
   success "JWT secrets + encryption key"
 
@@ -1082,7 +1095,7 @@ print_summary() {
   echo -e "  ${BOLD}Bunker Ops:${NC}      ${BUNKER_OPS_ENABLED:-no}"
   echo -e "  ${BOLD}Pangolin:${NC}        ${PANGOLIN_CONFIGURED:-no}"
   echo -e "  ${BOLD}Upgrade watcher:${NC} ${UPGRADE_WATCHER:-skipped}"
-  echo -e "  ${BOLD}Secrets:${NC}         21 auto-generated"
+  echo -e "  ${BOLD}Secrets:${NC}         22 auto-generated"
   echo ""
   echo -e "  ${DIM}Config file: $ENV_FILE${NC}"
 }
@@ -1093,29 +1106,50 @@ print_next_steps() {
   echo -e "${BOLD}${BLUE}  Next Steps${NC}"
   echo -e "${BOLD}${BLUE}══════════════════════════════════════${NC}"
   echo ""
-  echo -e "  ${BOLD}1.${NC} Start core services:"
-  echo -e "     ${CYAN}docker compose up -d v2-postgres redis api admin${NC}"
-  echo ""
-  echo -e "  ${BOLD}2.${NC} Run database setup:"
-  echo -e "     ${CYAN}docker compose exec api npx prisma migrate deploy${NC}"
-  echo -e "     ${CYAN}docker compose exec api npx prisma db seed${NC}"
-  echo ""
-  echo -e "  ${BOLD}3.${NC} Access the application:"
-  echo -e "     Admin GUI:  ${CYAN}http://localhost:3000${NC}"
-  echo -e "     API:        ${CYAN}http://localhost:4000${NC}"
-  echo ""
-  echo -e "  ${BOLD}4.${NC} Optional — start additional services:"
-  echo -e "     ${CYAN}docker compose up -d nginx${NC}              # Reverse proxy"
-  echo -e "     ${CYAN}docker compose up -d media-api${NC}          # Video library"
-  echo -e "     ${CYAN}docker compose up -d listmonk-app${NC}       # Newsletters"
-  echo -e "     ${CYAN}docker compose up -d rocketchat${NC}          # Team chat"
-  echo -e "     ${CYAN}docker compose up -d jitsi-web jitsi-prosody jitsi-jicofo jitsi-jvb${NC}  # Video calls"
-  echo -e "     ${CYAN}docker compose up -d homepage${NC}            # Service dashboard"
-  echo -e "     ${CYAN}docker compose --profile monitoring up -d${NC} # Monitoring"
-  echo ""
-  echo -e "  ${BOLD}5.${NC} Or start everything at once:"
-  echo -e "     ${CYAN}docker compose up -d${NC}"
-  echo ""
+
+  if [[ "$INSTALL_MODE" == "release" ]]; then
+    # Release mode: simpler instructions (production images, auto-migration)
+    echo -e "  ${BOLD}1.${NC} Start all services:"
+    echo -e "     ${CYAN}docker compose up -d${NC}"
+    echo ""
+    echo -e "     Pre-built images will be pulled from the registry (~2 min first time)."
+    echo -e "     Database migrations and seeding run automatically on startup."
+    echo ""
+    echo -e "  ${BOLD}2.${NC} Access the application:"
+    echo -e "     Admin GUI:  ${CYAN}http://localhost:3000${NC}"
+    echo -e "     API:        ${CYAN}http://localhost:4000${NC}"
+    echo ""
+    echo -e "  ${BOLD}3.${NC} Check status:"
+    echo -e "     ${CYAN}docker compose ps${NC}"
+    echo -e "     ${CYAN}docker compose logs -f api --tail 20${NC}"
+    echo ""
+  else
+    # Source mode: existing instructions
+    echo -e "  ${BOLD}1.${NC} Start core services:"
+    echo -e "     ${CYAN}docker compose up -d v2-postgres redis api admin${NC}"
+    echo ""
+    echo -e "  ${BOLD}2.${NC} Run database setup:"
+    echo -e "     ${CYAN}docker compose exec api npx prisma migrate deploy${NC}"
+    echo -e "     ${CYAN}docker compose exec api npx prisma db seed${NC}"
+    echo ""
+    echo -e "  ${BOLD}3.${NC} Access the application:"
+    echo -e "     Admin GUI:  ${CYAN}http://localhost:3000${NC}"
+    echo -e "     API:        ${CYAN}http://localhost:4000${NC}"
+    echo ""
+    echo -e "  ${BOLD}4.${NC} Optional — start additional services:"
+    echo -e "     ${CYAN}docker compose up -d nginx${NC}              # Reverse proxy"
+    echo -e "     ${CYAN}docker compose up -d media-api${NC}          # Video library"
+    echo -e "     ${CYAN}docker compose up -d listmonk-app${NC}       # Newsletters"
+    echo -e "     ${CYAN}docker compose up -d rocketchat${NC}          # Team chat"
+    echo -e "     ${CYAN}docker compose up -d jitsi-web jitsi-prosody jitsi-jicofo jitsi-jvb${NC}  # Video calls"
+    echo -e "     ${CYAN}docker compose up -d homepage${NC}            # Service dashboard"
+    echo -e "     ${CYAN}docker compose --profile monitoring up -d${NC} # Monitoring"
+    echo ""
+    echo -e "  ${BOLD}5.${NC} Or start everything at once:"
+    echo -e "     ${CYAN}docker compose up -d${NC}"
+    echo ""
+  fi
+
   echo -e "  ${YELLOW}IMPORTANT: Change your admin password after first login!${NC}"
   echo -e "  ${YELLOW}JITSI: Ensure UDP port 10000 is open in your firewall for video/audio.${NC}"
   echo ""
@@ -1141,6 +1175,14 @@ main() {
   generate_services_yaml
   fix_container_permissions
   install_upgrade_watcher
+
+  # Release mode: auto-set production defaults
+  if [[ "$INSTALL_MODE" == "release" ]]; then
+    header "Release Mode Settings"
+    update_env_var "IMAGE_TAG" "latest"
+    update_env_var "NODE_ENV" "production"
+    success "Set IMAGE_TAG=latest, NODE_ENV=production (pre-built images)"
+  fi
 
   print_summary
   print_next_steps

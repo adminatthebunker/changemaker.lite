@@ -71,6 +71,7 @@ The system fetches from the git remote and shows:
 3. Optionally configure:
     - **Skip backup** — skip the database backup phase (not recommended)
     - **Pull images** — also update third-party Docker images (PostgreSQL, Redis, etc.)
+    - **Use registry images** — pull pre-built images from Gitea instead of compiling from source (faster — requires `scripts/build-and-push.sh` to have been run first)
     - **Dry run** — preview what would happen without making changes
 4. Monitor the 6-phase progress indicator
 
@@ -87,7 +88,7 @@ Both the GUI and CLI methods execute the same 6-phase process:
 | **1** | 5% | Pre-flight Checks | Verifies Docker, git, disk space (2 GB minimum), remote reachability, and clean working directory |
 | **2** | 15% | Backup | Runs `scripts/backup.sh` (pg_dump + archive), backs up user-modifiable content, saves pre-upgrade commit hash |
 | **3** | 30% | Code Update | Saves user paths, stashes local changes, `git pull`, pops stash with auto-conflict resolution, detects new `.env` variables |
-| **4** | 50% | Container Rebuild | Rebuilds `api`, `admin`, `media-api`; conditionally rebuilds `nginx` and `code-server` if their configs changed; optionally pulls third-party images |
+| **4** | 50% | Container Rebuild | Rebuilds `api`, `admin`, `media-api` from source (default) **or** pulls pre-built images from the Gitea registry (`--use-registry`); conditionally rebuilds `nginx` and `code-server` if their configs changed; optionally pulls third-party images |
 | **5** | 70% | Service Restart | Stops app containers, force-recreates LSIO containers, verifies Gancio config, starts infrastructure, waits for PostgreSQL, starts API (runs migrations), starts everything else, restarts Newt tunnel and monitoring if they were running |
 | **6** | 90% | Verification | Health checks for API, Admin, Media API, Gancio, MkDocs; detects containers in restart loops |
 
@@ -126,6 +127,7 @@ Run the upgrade script directly:
 |------|-------------|
 | `--skip-backup` | Skip the backup phase (requires `--force`) |
 | `--pull-services` | Also pull new third-party Docker images |
+| `--use-registry` | Pull pre-built images from Gitea instead of compiling from source |
 | `--dry-run` | Show what would happen without executing |
 | `--force` | Continue past non-critical warnings |
 | `--branch BRANCH` | Git branch to pull (default: current branch) |
@@ -144,9 +146,49 @@ Run the upgrade script directly:
 # Full upgrade including third-party image updates
 ./scripts/upgrade.sh --pull-services
 
+# Upgrade using pre-built images from Gitea registry (faster, no TypeScript compile)
+./scripts/upgrade.sh --use-registry --force --skip-backup
+
 # Rollback to the last pre-upgrade state
 ./scripts/upgrade.sh --rollback
 ```
+
+---
+
+## Registry Mode (Fast Upgrades)
+
+By default, the upgrade script compiles TypeScript from source (`npm run build`) and rebuilds Docker images on the deployment server. **Registry mode** skips this by pulling pre-built production images from the Gitea container registry — faster and requires no build tooling on the server.
+
+### How It Works
+
+1. Run `scripts/build-and-push.sh` on a machine with Docker (usually your dev machine) to build and push production images tagged with the current commit SHA
+2. During the next upgrade, pass `--use-registry` (CLI) or enable the checkbox (GUI)
+3. The upgrade script pulls `gitea.bnkops.com/admin/changemaker-{service}:{sha}` instead of rebuilding from source
+4. If a registry image is unavailable (e.g., the SHA wasn't pushed), it automatically falls back to a source build
+
+### Building and Pushing Images
+
+```bash
+# Build and push all core services (api, admin, media-api, nginx)
+./scripts/build-and-push.sh
+
+# Skip code-server (9 GB — push only when Dockerfile changes)
+./scripts/build-and-push.sh --services api,admin,media-api,nginx
+
+# Build only, no push (verify locally first)
+./scripts/build-and-push.sh --no-push
+
+# Also mirror third-party images (postgres, redis, etc.) to Gitea
+./scripts/mirror-images.sh
+```
+
+!!! note "Registry prerequisites"
+    - Run `docker login gitea.bnkops.com` once per machine before pushing
+    - Set `GITEA_REGISTRY_USER` and `GITEA_REGISTRY_PASS` in `.env` for the admin GUI's Registry status endpoint
+    - gitea.bnkops.com must be reachable without proxies that limit upload size (Cloudflare free plan blocks blobs >100 MB)
+
+!!! info "Release installs upgrade automatically via registry"
+    If you installed from a release tarball (not git clone), the upgrade script automatically uses registry mode. It downloads the latest release package from Gitea instead of running `git pull`. No additional configuration needed.
 
 ---
 

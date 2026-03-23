@@ -39,6 +39,13 @@ USER_PATHS=(
   "nginx/conf.d/services.conf"
 )
 
+# --- Detect install mode ---
+if [[ -f "$PROJECT_DIR/VERSION" ]] && [[ ! -d "$PROJECT_DIR/.git" ]]; then
+  INSTALL_MODE="release"
+else
+  INSTALL_MODE="source"
+fi
+
 # --- Defaults ---
 SKIP_BACKUP=false
 PULL_SERVICES=false
@@ -48,6 +55,11 @@ BRANCH=""
 ROLLBACK=false
 API_MODE=false
 USE_REGISTRY=false
+
+# Release installs always use registry mode
+if [[ "$INSTALL_MODE" == "release" ]]; then
+  USE_REGISTRY=true
+fi
 
 # --- Colors (respects NO_COLOR convention) ---
 if [[ -t 1 ]] && [[ -z "${NO_COLOR:-}" ]]; then
@@ -582,7 +594,67 @@ fi
 phase "3" "Code Update"
 write_progress 3 "Code Update" 30 "Pulling latest code..."
 
-if [[ "$DRY_RUN" == "true" ]]; then
+# --- Release mode: download tarball instead of git pull ---
+if [[ "$INSTALL_MODE" == "release" ]]; then
+  GITEA_API="${GITEA_REGISTRY_URL:-https://gitea.bnkops.com}/api/v1"
+  CURRENT_VERSION=$(head -1 "$PROJECT_DIR/VERSION" 2>/dev/null || echo "unknown")
+
+  info "Release mode — checking for updates (current: ${CURRENT_VERSION})..."
+  RELEASE_JSON=$(curl -sf "${GITEA_API}/repos/admin/changemaker.lite/releases/latest" 2>/dev/null || true)
+
+  if [[ -z "$RELEASE_JSON" ]]; then
+    error "Could not reach Gitea API. Check network or GITEA_REGISTRY_URL."
+    exit 1
+  fi
+
+  LATEST_TAG=$(echo "$RELEASE_JSON" | python3 -c "import sys,json; print(json.load(sys.stdin).get('tag_name',''))" 2>/dev/null)
+  TARBALL_URL=$(echo "$RELEASE_JSON" | python3 -c "
+import sys, json
+for a in json.load(sys.stdin).get('assets', []):
+    if a['name'].endswith('.tar.gz'):
+        print(a['browser_download_url']); break
+" 2>/dev/null || true)
+
+  if [[ "$CURRENT_VERSION" == "$LATEST_TAG" ]] && [[ "$FORCE" != "true" ]]; then
+    info "Already at latest version: ${CURRENT_VERSION}"
+    write_progress 3 "Code Update" 45 "Already up to date"
+  elif [[ -z "$TARBALL_URL" ]]; then
+    error "No tarball found in release ${LATEST_TAG}"
+    exit 1
+  else
+    info "Updating ${CURRENT_VERSION} → ${LATEST_TAG}..."
+    write_progress 3 "Code Update" 35 "Downloading ${LATEST_TAG}..."
+
+    # Download
+    DOWNLOAD_DIR=$(mktemp -d)
+    curl -fSL "$TARBALL_URL" -o "${DOWNLOAD_DIR}/update.tar.gz"
+    tar xzf "${DOWNLOAD_DIR}/update.tar.gz" -C "$DOWNLOAD_DIR"
+    UPDATE_SRC=$(find "$DOWNLOAD_DIR" -maxdepth 1 -mindepth 1 -type d | head -1)
+
+    # Save user paths
+    save_user_paths
+
+    # Sync new files, preserving .env
+    write_progress 3 "Code Update" 40 "Applying update..."
+    rsync -a --exclude='.env' "$UPDATE_SRC/" "$PROJECT_DIR/"
+
+    # Restore user paths
+    restore_user_paths
+
+    # Restore tracked files that may have been overwritten
+    DELETED_TRACKED="$(git ls-files --deleted 2>/dev/null || true)"
+    if [[ -n "$DELETED_TRACKED" ]]; then
+      echo "$DELETED_TRACKED" | xargs git checkout HEAD -- 2>/dev/null || true
+    fi
+
+    rm -rf "$DOWNLOAD_DIR"
+    success "Updated to ${LATEST_TAG}"
+  fi
+
+  # Skip the git-based update flow below
+  POST_PULL_COMMIT="$(head -2 "$PROJECT_DIR/VERSION" | tail -1 2>/dev/null || echo "release")"
+
+elif [[ "$DRY_RUN" == "true" ]]; then
   info "[DRY RUN] Would fetch and show incoming changes:"
   git fetch origin "$BRANCH" 2>/dev/null || true
   INCOMING="$(git log --oneline HEAD..origin/"$BRANCH" 2>/dev/null || echo "(unable to preview)")"

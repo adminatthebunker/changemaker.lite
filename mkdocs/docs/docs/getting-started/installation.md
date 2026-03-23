@@ -49,6 +49,54 @@ Open **http://localhost:3000** and sign in with the admin credentials you config
 
 ---
 
+## Pre-built Image Installation
+
+For production deployments, you can skip cloning the source repository entirely. Pre-built Docker images are pulled from the Gitea container registry.
+
+### One-Line Install
+
+```bash
+curl -fsSL https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/v2/scripts/install.sh | bash
+```
+
+This script:
+
+1. Checks prerequisites (Docker, Docker Compose, OpenSSL)
+2. Downloads the latest release package from Gitea
+3. Extracts to `~/changemaker.lite/`
+4. Launches the configuration wizard (`config.sh`)
+
+After the wizard completes, start everything with `docker compose up -d`.
+
+### Manual Download
+
+If you prefer not to pipe to bash:
+
+```bash
+# Download latest release
+curl -LO https://gitea.bnkops.com/admin/changemaker.lite/releases/latest/download/changemaker-lite-latest.tar.gz
+tar xzf changemaker-lite-latest.tar.gz
+cd changemaker-lite
+bash config.sh
+docker compose up -d
+```
+
+### What's Different from Source Install
+
+| | Source Install | Pre-built Install |
+|---|---|---|
+| **Download size** | ~200 MB (full repo) | ~2 MB (config + scripts) |
+| **First startup** | 10+ min (TypeScript compile + Docker build) | ~2 min (image pull only) |
+| **Requires** | Git, full repo | Docker only |
+| **Upgrades** | `git pull` + rebuild | Download new release tarball |
+| **Development** | Edit source, hot-reload | Not for development |
+
+!!! tip "When to use which"
+    Use **pre-built install** for production deployments and quick evaluation.
+    Use **source install** when you want to modify the platform code or contribute to development.
+
+---
+
 ## Configuration Wizard (`config.sh`)
 
 The wizard performs **14 steps** to produce a fully configured `.env` file and prepare the system for startup. Each step is interactive with sensible defaults.
@@ -101,7 +149,7 @@ Auto-generates **21 unique secrets** — no placeholder passwords remain after t
 
 | Category | Count | Secrets |
 |----------|-------|---------|
-| JWT & Encryption | 3 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ENCRYPTION_KEY` (64-char hex) |
+| JWT & Encryption | 4 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_INVITE_SECRET` (each 64-char hex), `ENCRYPTION_KEY` (64-char hex, must differ from JWT secrets) |
 | Database | 2 | `V2_POSTGRES_PASSWORD`, `REDIS_PASSWORD` (24-char alphanumeric) |
 | Listmonk | 3 | `LISTMONK_DB_PASSWORD`, `LISTMONK_WEB_ADMIN_PASSWORD`, `LISTMONK_API_TOKEN` |
 | NocoDB | 1 | `NC_ADMIN_PASSWORD` |
@@ -227,7 +275,8 @@ V2_POSTGRES_PASSWORD=$(openssl rand -base64 48 | tr -dc 'a-zA-Z0-9' | head -c 24
 REDIS_PASSWORD=$(openssl rand -base64 48 | tr -dc 'a-zA-Z0-9' | head -c 24)
 JWT_ACCESS_SECRET=$(openssl rand -hex 32)
 JWT_REFRESH_SECRET=$(openssl rand -hex 32)
-ENCRYPTION_KEY=$(openssl rand -hex 32)
+JWT_INVITE_SECRET=$(openssl rand -hex 32)
+ENCRYPTION_KEY=$(openssl rand -hex 32)   # must differ from all JWT secrets
 ```
 
 Set your admin credentials (password must meet the 12+ char complexity requirement):
