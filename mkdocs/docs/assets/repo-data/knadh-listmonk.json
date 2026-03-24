@@ -4,13 +4,13 @@
   "description": "High performance, self-hosted, newsletter and mailing list manager with a modern dashboard. Single binary app.",
   "html_url": "https://github.com/knadh/listmonk",
   "language": "Go",
-  "stars_count": 19256,
-  "forks_count": 1946,
-  "open_issues_count": 101,
-  "updated_at": "2026-03-12T16:54:34Z",
+  "stars_count": 19329,
+  "forks_count": 1958,
+  "open_issues_count": 105,
+  "updated_at": "2026-03-23T23:36:16Z",
   "created_at": "2019-06-26T05:08:39Z",
   "clone_url": "https://github.com/knadh/listmonk.git",
   "ssh_url": "git@github.com:knadh/listmonk.git",
   "default_branch": "master",
-  "last_build_update": "2026-03-12T16:54:26Z"
+  "last_build_update": "2026-03-23T11:44:19Z"
 }

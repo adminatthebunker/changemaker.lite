@@ -668,11 +668,11 @@
   .cm-header-nav__hamburger { display: block; }
   .cm-header-nav__dropdown-menu { display: none !important; }
 }
-/* Tell Material that sidebar sticky offset = tabs height (blue header scrolls away) */
+/* Sidebar sticky offset = 0 since blue header scrolls away */
 :root {
   --md-header-height: 0px;
 }
-/* Hidden Material header — 0 height but search children overflow visibly */
+/* Hidden Material header — keeps search anchored near tabs */
 .md-header--cm-hidden {
   height: 0 !important;
   min-height: 0 !important;
@@ -763,7 +763,7 @@ body.cm-search-active .md-header--cm-hidden .md-search__output {
   height: 0 !important;
   overflow: hidden !important;
 }
-/* Material tabs: sticky at top (blue header scrolls away, tabs persist) */
+/* Material tabs: sticky at viewport top when blue header scrolls away */
 .md-tabs {
   position: sticky;
   top: 0;

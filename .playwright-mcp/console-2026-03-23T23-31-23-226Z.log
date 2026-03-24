@@ -1,0 +1,60 @@
+[      86ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[      87ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3212:41)
+    at async initSearch (http://localhost:4003/lander/:3277:9) @ http://localhost:4003/lander/:3224
+[  426459ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[  426459ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3213:41)
+    at async initSearch (http://localhost:4003/lander/:3278:9) @ http://localhost:4003/lander/:3225
+[  433706ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[  433706ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3214:41)
+    at async initSearch (http://localhost:4003/lander/:3279:9) @ http://localhost:4003/lander/:3226
+[  436108ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[  436108ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3214:41)
+    at async initSearch (http://localhost:4003/lander/:3279:9) @ http://localhost:4003/lander/:3226
+[  445396ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[  445396ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3237:41)
+    at async initSearch (http://localhost:4003/lander/:3302:9) @ http://localhost:4003/lander/:3249
+[  447757ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[  447757ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3237:41)
+    at async initSearch (http://localhost:4003/lander/:3302:9) @ http://localhost:4003/lander/:3249
+[  455113ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[  455113ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3237:41)
+    at async initSearch (http://localhost:4003/lander/:3302:9) @ http://localhost:4003/lander/:3249
+[  457733ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[  457733ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3237:41)
+    at async initSearch (http://localhost:4003/lander/:3302:9) @ http://localhost:4003/lander/:3249
+[  489124ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[  489124ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3252:41)
+    at async initSearch (http://localhost:4003/lander/:3317:9) @ http://localhost:4003/lander/:3264
+[  491509ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[  491509ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3252:41)
+    at async initSearch (http://localhost:4003/lander/:3317:9) @ http://localhost:4003/lander/:3264
+[  510185ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[  510185ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3257:41)
+    at async initSearch (http://localhost:4003/lander/:3322:9) @ http://localhost:4003/lander/:3269
+[  528536ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[  528536ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3262:41)
+    at async initSearch (http://localhost:4003/lander/:3327:9) @ http://localhost:4003/lander/:3274
+[  530976ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[  530976ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3262:41)
+    at async initSearch (http://localhost:4003/lander/:3327:9) @ http://localhost:4003/lander/:3274
+[  541596ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[  541596ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3322:41)
+    at async initSearch (http://localhost:4003/lander/:3387:9) @ http://localhost:4003/lander/:3334
+[  543950ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[  543950ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3322:41)
+    at async initSearch (http://localhost:4003/lander/:3387:9) @ http://localhost:4003/lander/:3334

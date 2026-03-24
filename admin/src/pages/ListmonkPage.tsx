@@ -175,14 +175,20 @@ export default function ListmonkPage() {
 
   const { setPageHeader } = useOutletContext<AppOutletContext>();
 
+  const buildProxyAuthUrl = useCallback((token: string) => {
+    if (!config) return null;
+    const base = buildServiceUrl(config.listmonkSubdomain, config.domain, config.listmonkPort);
+    return `${base}/auth?token=${encodeURIComponent(token)}`;
+  }, [config]);
+
   const loadIframe = useCallback(async () => {
     if (iframeInitialized.current && iframeSrc) return;
     setIframeLoading(true);
     setIframeError(null);
     try {
       const res = await api.get<{ port: number; token: string }>('/listmonk/proxy-url');
-      const { port, token } = res.data;
-      const url = `//${window.location.hostname}:${port}/auth?token=${encodeURIComponent(token)}`;
+      const url = buildProxyAuthUrl(res.data.token);
+      if (!url) throw new Error('Config not loaded');
       setIframeSrc(url);
       iframeInitialized.current = true;
     } catch {
@@ -190,11 +196,17 @@ export default function ListmonkPage() {
     } finally {
       setIframeLoading(false);
     }
-  }, [iframeSrc]);
+  }, [iframeSrc, buildProxyAuthUrl]);
 
-  const listmonkAdminUrl = config
-    ? buildServiceUrl(config.listmonkSubdomain, config.domain, config.listmonkPort)
-    : null;
+  const handleOpenListmonk = useCallback(async () => {
+    try {
+      const res = await api.get<{ port: number; token: string }>('/listmonk/proxy-url');
+      const url = buildProxyAuthUrl(res.data.token);
+      if (url) window.open(url, '_blank');
+    } catch {
+      message.error('Failed to get Listmonk auth URL');
+    }
+  }, [buildProxyAuthUrl]);
 
   useEffect(() => {
     setPageHeader({ title: 'Newsletter / Listmonk', fullBleed: activeTab === 'admin' });
@@ -234,12 +246,11 @@ export default function ListmonkPage() {
         >
           Test Connection
         </Button>
-        {listmonkAdminUrl && (
+        {config && (
           <Button
             size="small"
             icon={<LinkOutlined />}
-            href={listmonkAdminUrl}
-            target="_blank"
+            onClick={handleOpenListmonk}
           >
             Open Listmonk
           </Button>
