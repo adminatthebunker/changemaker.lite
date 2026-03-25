@@ -13,6 +13,7 @@ import {
 import ical, { ICalCalendarMethod } from 'ical-generator';
 import nodeIcal from 'node-ical';
 import { prisma } from '../../config/database';
+import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
 import { AppError } from '../../middleware/error-handler';
 import type { CreateFeedInput, UpdateFeedInput, CreateExportTokenInput } from './feed.schemas';
@@ -22,14 +23,37 @@ const FETCH_TIMEOUT_MS = 30_000;
 const FETCH_MAX_BYTES = 5 * 1024 * 1024; // 5MB
 const MATERIALIZE_MONTHS = 3;
 
-// SSRF protection: block requests to private/reserved IP ranges and internal hosts
-const BLOCKED_HOSTNAMES = new Set([
-  'localhost', '0.0.0.0', '[::]', '[::1]',
-  // Common Docker internal hostnames
-  'changemaker-v2-postgres', 'redis-changemaker', 'changemaker-v2-api',
-  'changemaker-v2-admin', 'changemaker-v2-nginx', 'changemaker-v2-nocodb',
-  'listmonk-app', 'listmonk-db', 'mailhog-changemaker',
-]);
+/** Extract hostname from a URL string, returning empty string on failure. */
+function extractHost(url: string): string {
+  try { return new URL(url).hostname; } catch { return ''; }
+}
+
+/**
+ * SSRF protection: build blocklist dynamically from env-configured service URLs.
+ * This adapts to any container naming convention used by the deployment.
+ */
+function buildBlockedHostnames(): Set<string> {
+  const hosts = new Set([
+    'localhost', '0.0.0.0', '[::]', '[::1]',
+  ]);
+  // Extract hostnames from all internal service URLs
+  const serviceUrls = [
+    env.REDIS_URL, env.NOCODB_URL, env.N8N_URL, env.GITEA_URL,
+    env.MAILHOG_URL, env.MINI_QR_URL, env.EXCALIDRAW_URL, env.HOMEPAGE_URL,
+    env.VAULTWARDEN_URL, env.ROCKETCHAT_URL, env.GANCIO_URL, env.JITSI_URL,
+    env.CODE_SERVER_URL, env.MKDOCS_PREVIEW_URL, env.MKDOCS_SITE_SERVER_URL,
+    env.PROMETHEUS_URL, env.GRAFANA_URL, env.ALERTMANAGER_URL, env.GOTIFY_URL,
+    env.CADVISOR_URL, env.NODE_EXPORTER_URL, env.REDIS_EXPORTER_URL,
+    env.DOCKER_PROXY_URL, env.API_URL,
+  ];
+  for (const url of serviceUrls) {
+    const h = extractHost(url);
+    if (h) hosts.add(h);
+  }
+  return hosts;
+}
+
+const BLOCKED_HOSTNAMES = buildBlockedHostnames();
 
 function isPrivateIP(ip: string): boolean {
   // IPv4 private/reserved ranges

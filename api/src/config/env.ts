@@ -205,6 +205,12 @@ const envSchema = z.object({
   MKDOCS_SITE_SERVER_URL: z.string().default('http://mkdocs-site-server-changemaker:80'),
   MKDOCS_SITE_SERVER_PORT: z.coerce.number().default(4004),
 
+  // Docker (container status dashboard + service management)
+  DOCKER_PROXY_URL: z.string().default('http://docker-socket-proxy:2375'),
+  DOCKER_NETWORK_NAME: z.string().default('changemaker-lite'),
+  NEWT_CONTAINER_NAME: z.string().default('newt-changemaker'),
+  NEWT_COMPOSE_SERVICE: z.string().default('newt'),
+
   // Monitoring Services (behind 'monitoring' profile)
   PROMETHEUS_URL: z.string().default('http://prometheus-changemaker:9090'),
   PROMETHEUS_PORT: z.coerce.number().default(9090),

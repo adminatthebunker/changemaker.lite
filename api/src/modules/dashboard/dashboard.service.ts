@@ -137,45 +137,9 @@ export interface WeatherData {
   time: string;
 }
 
-// --- Container definitions ---
-
-const CONTAINERS: { name: string; label: string }[] = [
-  // Core
-  { name: 'changemaker-v2-api', label: 'API' },
-  { name: 'changemaker-media-api', label: 'Media API' },
-  { name: 'changemaker-v2-admin', label: 'Admin' },
-  { name: 'changemaker-v2-postgres', label: 'PostgreSQL' },
-  { name: 'redis-changemaker', label: 'Redis' },
-  { name: 'changemaker-v2-nginx', label: 'Nginx' },
-  // Services
-  { name: 'changemaker-v2-nocodb', label: 'NocoDB' },
-  { name: 'listmonk-app', label: 'Listmonk' },
-  { name: 'listmonk-db', label: 'Listmonk DB' },
-  { name: 'n8n-changemaker', label: 'n8n' },
-  { name: 'homepage-changemaker', label: 'Homepage' },
-  { name: 'gitea-changemaker', label: 'Gitea' },
-  { name: 'gitea-mysql', label: 'Gitea MySQL' },
-  { name: 'mailhog-changemaker', label: 'MailHog' },
-  { name: 'mini-qr', label: 'Mini QR' },
-  { name: 'excalidraw-changemaker', label: 'Excalidraw' },
-  { name: 'code-server-changemaker', label: 'Code Server' },
-  { name: 'mkdocs-changemaker', label: 'MkDocs' },
-  { name: 'mkdocs-site-server-changemaker', label: 'MkDocs Site' },
-  // Communication
-  { name: 'rocketchat-changemaker', label: 'Rocket.Chat' },
-  { name: 'mongodb-rocketchat', label: 'RC MongoDB' },
-  { name: 'nats-rocketchat', label: 'RC NATS' },
-  { name: 'vaultwarden-changemaker', label: 'Vaultwarden' },
-  { name: 'gancio-changemaker', label: 'Gancio' },
-  // Jitsi Meet
-  { name: 'jitsi-web-changemaker', label: 'Jitsi Web' },
-  { name: 'jitsi-prosody-changemaker', label: 'Jitsi Prosody' },
-  { name: 'jitsi-jicofo-changemaker', label: 'Jitsi Jicofo' },
-  { name: 'jitsi-jvb-changemaker', label: 'Jitsi JVB' },
-  // Infrastructure
-  { name: 'newt-changemaker', label: 'Newt Tunnel' },
-  { name: 'docker-socket-proxy', label: 'Docker Proxy' },
-];
+// Container list is now auto-discovered from Docker network (no hardcoded names needed).
+// See dockerService.listNetworkContainers() — queries Docker API for all containers
+// on env.DOCKER_NETWORK_NAME and derives labels from compose service names.
 
 // --- WMO weather code descriptions ---
 
@@ -513,17 +477,8 @@ export function getSystemInfo(): SystemInfo {
 }
 
 export async function getContainerStatuses(): Promise<ContainerInfo[]> {
-  const results = await Promise.all(
-    CONTAINERS.map(async (c) => {
-      try {
-        const status = await dockerService.getContainerStatus(c.name);
-        return { name: c.name, label: c.label, running: status.running, status: status.status };
-      } catch {
-        return { name: c.name, label: c.label, running: false, status: 'unknown' };
-      }
-    }),
-  );
-  return results;
+  // Auto-discover containers from Docker network — no hardcoded list needed
+  return dockerService.listNetworkContainers();
 }
 
 export async function getWeather(): Promise<WeatherData | null> {
@@ -655,7 +610,11 @@ export async function getContainerResources(): Promise<ContainerResource[]> {
   const online = await isServiceOnline(`${env.PROMETHEUS_URL}/api/v1/status/config`);
   if (!online) return [];
 
-  const containerNames = CONTAINERS.map(c => c.name).join('|');
+  // Auto-discover containers from Docker network
+  const containers = await dockerService.listNetworkContainers();
+  if (containers.length === 0) return [];
+
+  const containerNames = containers.map(c => c.name).join('|');
   const nameFilter = `name=~"${containerNames}"`;
 
   const queries = [
@@ -689,7 +648,7 @@ export async function getContainerResources(): Promise<ContainerResource[]> {
       return isNaN(v) || !isFinite(v) ? 0 : v;
     };
 
-    return CONTAINERS.map(c => ({
+    return containers.map(c => ({
       name: c.name,
       label: c.label,
       cpuPercent: Math.round(getVal(cpuResults, c.name) * 100 * 100) / 100,

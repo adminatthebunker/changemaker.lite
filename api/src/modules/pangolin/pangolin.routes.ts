@@ -87,7 +87,8 @@ async function validateContainer(
 ): Promise<{ valid: boolean; warning?: string; shouldSkip: boolean }> {
   try {
     if (def.profile === 'monitoring') {
-      const grafanaStatus = await dockerService.getContainerStatus('grafana-changemaker');
+      const grafanaHost = new URL(env.GRAFANA_URL).hostname;
+      const grafanaStatus = await dockerService.getContainerStatus(grafanaHost);
       if (!grafanaStatus.running) {
         return {
           valid: false,
@@ -211,7 +212,7 @@ router.get('/config', (_req: Request, res: Response) => {
 // GET /api/pangolin/newt-status — Check newt container status
 router.get('/newt-status', async (_req: Request, res: Response) => {
   try {
-    const containerStatus = await dockerService.getContainerStatus('newt-changemaker');
+    const containerStatus = await dockerService.getContainerStatus(env.NEWT_CONTAINER_NAME);
 
     res.json({
       newtConfigured: !!(env.PANGOLIN_NEWT_ID && env.PANGOLIN_NEWT_SECRET),
@@ -241,7 +242,7 @@ router.post('/newt-restart', async (_req: Request, res: Response) => {
       return;
     }
 
-    const result = await dockerService.restartContainer('newt');
+    const result = await dockerService.restartContainer(env.NEWT_COMPOSE_SERVICE);
 
     if (!result.success) {
       res.status(500).json({
@@ -646,7 +647,7 @@ router.post('/setup', pangolinSetupLimiter, async (req: Request, res: Response) 
     if (autoWriteEnv && envWriteResult?.success) {
       logger.info('Setup Step 6: Restarting Newt container...');
       try {
-        const result = await dockerService.restartContainer('newt');
+        const result = await dockerService.restartContainer(env.NEWT_COMPOSE_SERVICE);
         newtRestarted = result.success;
         if (!result.success) {
           warnings.push(`Newt restart failed: ${result.output}`);

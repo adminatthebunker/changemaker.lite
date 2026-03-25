@@ -101,8 +101,11 @@ services:
       - SMS_MAX_RETRIES=${SMS_MAX_RETRIES:-3}
       - SMS_RESPONSE_SYNC_INTERVAL_MS=${SMS_RESPONSE_SYNC_INTERVAL_MS:-30000}
       - SMS_DEVICE_MONITOR_INTERVAL_MS=${SMS_DEVICE_MONITOR_INTERVAL_MS:-30000}
-      # Docker container status via socket proxy (read-only, containers endpoint only)
-      - DOCKER_PROXY_URL=http://docker-socket-proxy:2375
+      # Docker container management (socket proxy, network discovery, service names)
+      - DOCKER_PROXY_URL=${DOCKER_PROXY_URL:-http://docker-socket-proxy:2375}
+      - DOCKER_NETWORK_NAME=${DOCKER_NETWORK_NAME:-changemaker-lite}
+      - NEWT_CONTAINER_NAME=${NEWT_CONTAINER_NAME:-newt-changemaker}
+      - NEWT_COMPOSE_SERVICE=${NEWT_COMPOSE_SERVICE:-newt}
       # Container Registry
       - GITEA_REGISTRY=${GITEA_REGISTRY:-gitea.bnkops.com/admin}
       - GITEA_REGISTRY_USER=${GITEA_REGISTRY_USER:-}

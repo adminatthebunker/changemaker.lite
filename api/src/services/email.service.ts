@@ -73,7 +73,7 @@ class EmailService {
       let host: string, port: number, user: string, pass: string;
 
       if (provider === 'mailhog') {
-        host = 'mailhog-changemaker';
+        host = env.SMTP_HOST;
         port = 1025;
         user = '';
         pass = '';
@@ -499,7 +499,9 @@ class EmailService {
       const settings = await siteSettingsService.get();
       return settings.smtpActiveProvider === 'production' && !!settings.smtpHost;
     } catch {
-      return env.SMTP_HOST !== 'mailhog-changemaker' && !!env.SMTP_HOST;
+      // env.SMTP_HOST defaults to 'mailhog-changemaker' — if it's still the default, SMTP isn't configured
+      const defaultHost = 'mailhog';
+      return !env.SMTP_HOST.startsWith(defaultHost) && !!env.SMTP_HOST;
     }
   }
 

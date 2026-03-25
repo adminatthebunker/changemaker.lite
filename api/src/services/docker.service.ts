@@ -2,17 +2,22 @@ import { exec } from 'child_process';
 import { promisify } from 'util';
 import { request as httpRequest } from 'http';
 import { logger } from '../utils/logger';
+import { env } from '../config/env';
 
 const execAsync = promisify(exec);
-
-/** Docker socket proxy URL (tecnativa/docker-socket-proxy) — read-only container inspection */
-const DOCKER_PROXY_URL = process.env.DOCKER_PROXY_URL || 'http://docker-socket-proxy:2375';
 
 interface DockerContainerStatus {
   running: boolean;
   status: string;
   exitCode?: number;
   error?: string;
+}
+
+export interface DockerContainerInfo {
+  name: string;
+  label: string;
+  running: boolean;
+  status: string;
 }
 
 /**
@@ -23,12 +28,12 @@ function dockerRequest(
   path: string,
 ): Promise<{ statusCode: number; body: string }> {
   return new Promise((resolve, reject) => {
-    const url = new URL(path, DOCKER_PROXY_URL);
+    const url = new URL(path, env.DOCKER_PROXY_URL);
 
     const options = {
       hostname: url.hostname,
       port: url.port,
-      path: url.pathname,
+      path: url.pathname + (url.search || ''),
       method,
     };
 
@@ -79,14 +84,70 @@ async function getContainerStatus(containerName: string): Promise<DockerContaine
 }
 
 /**
+ * Derive a human-readable label from Docker Compose metadata.
+ * Prefers compose service name, falls back to container name.
+ */
+function deriveLabel(container: Record<string, unknown>): string {
+  const labels = (container.Labels || {}) as Record<string, string>;
+  // Docker Compose v2 sets this label on every container
+  const service = labels['com.docker.compose.service'];
+  if (service) {
+    // Capitalize and clean up: "media-api" → "Media API", "v2-postgres" → "V2 Postgres"
+    return service
+      .replace(/[-_]/g, ' ')
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+      .replace(/\bV2\b/i, 'V2')
+      .replace(/\bApi\b/, 'API')
+      .replace(/\bDb\b/, 'DB');
+  }
+  // Fallback: strip common prefixes from container name
+  const names = (container.Names || []) as string[];
+  const name = names[0]?.replace(/^\//, '') || 'unknown';
+  return name;
+}
+
+/**
+ * List all containers in the configured Docker network with their statuses.
+ * Eliminates the need for a hardcoded container name list.
+ */
+async function listNetworkContainers(): Promise<DockerContainerInfo[]> {
+  try {
+    const network = env.DOCKER_NETWORK_NAME;
+    const filterJson = JSON.stringify({ network: [network] });
+    const path = `/containers/json?all=true&filters=${encodeURIComponent(filterJson)}`;
+    const response = await dockerRequest('GET', path);
+
+    if (response.statusCode !== 200) {
+      logger.error(`Failed to list containers: HTTP ${response.statusCode}`);
+      return [];
+    }
+
+    const containers = JSON.parse(response.body) as Record<string, unknown>[];
+    return containers.map((c) => {
+      const names = (c.Names || []) as string[];
+      const name = names[0]?.replace(/^\//, '') || 'unknown';
+      const state = (c.State as string) || 'unknown';
+      return {
+        name,
+        label: deriveLabel(c),
+        running: state === 'running',
+        status: state,
+      };
+    });
+  } catch (err) {
+    logger.error('Failed to list network containers:', err);
+    return [];
+  }
+}
+
+/**
  * Restart/recreate a container using docker compose.
  * This ensures environment variables are picked up.
  */
-async function restartContainer(containerName: string): Promise<{ success: boolean; output: string }> {
+async function restartContainer(serviceName: string): Promise<{ success: boolean; output: string }> {
   try {
     // Use docker compose to recreate the container with updated env vars
-    // -d = detached mode, service name is 'newt' in docker-compose.yml
-    const { stdout, stderr } = await execAsync('docker compose up -d newt', {
+    const { stdout, stderr } = await execAsync(`docker compose up -d ${serviceName}`, {
       cwd: '/app', // Assuming docker-compose.yml is in /app
       timeout: 30000, // 30 second timeout
     });
@@ -98,12 +159,13 @@ async function restartContainer(containerName: string): Promise<{ success: boole
   } catch (err) {
     const error = err as { stdout?: string; stderr?: string; message: string };
     const output = (error.stdout || '') + (error.stderr || '') + error.message;
-    logger.error(`Failed to restart container: ${containerName}`, err);
+    logger.error(`Failed to restart container: ${serviceName}`, err);
     return { success: false, output };
   }
 }
 
 export const dockerService = {
   getContainerStatus,
+  listNetworkContainers,
   restartContainer,
 };

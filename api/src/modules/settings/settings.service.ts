@@ -39,7 +39,7 @@ export const siteSettingsService = {
     let host: string, port: number, user: string, hasPassword: boolean, fromAddress: string, fromName: string;
 
     if (provider === 'mailhog') {
-      host = 'mailhog-changemaker';
+      host = env.SMTP_HOST;
       port = 1025;
       user = '';
       hasPassword = false;
