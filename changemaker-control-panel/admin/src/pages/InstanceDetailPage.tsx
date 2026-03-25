@@ -38,11 +38,17 @@ import {
   CopyOutlined,
   CloudOutlined,
   DisconnectOutlined,
+  UploadOutlined,
+  BellOutlined,
+  CheckCircleOutlined,
+  WarningOutlined,
+  CloseCircleOutlined,
+  InfoCircleOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '@/lib/api';
-import type { Instance, HealthCheck, Backup } from '@/types/api';
+import type { Instance, HealthCheck, Backup, UpdateStatus, InstanceUpgrade, InstanceEvent } from '@/types/api';
 import ServiceHealthGrid, { type ServiceInfo } from '@/components/ServiceHealthGrid';
 import LogViewer from '@/components/LogViewer';
 
@@ -103,6 +109,20 @@ export default function InstanceDetailPage() {
   const [tunnelSaving, setTunnelSaving] = useState(false);
   const [tunnelRemoving, setTunnelRemoving] = useState(false);
 
+  // Upgrade state
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [upgradingInstance, setUpgradingInstance] = useState(false);
+  const [currentUpgrade, setCurrentUpgrade] = useState<InstanceUpgrade | null>(null);
+  const [upgradeHistory, setUpgradeHistory] = useState<InstanceUpgrade[]>([]);
+  const [upgradeHistoryLoading, setUpgradeHistoryLoading] = useState(false);
+  const upgradePollingRef = useRef<ReturnType<typeof setInterval>>(undefined);
+
+  // Events state
+  const [events, setEvents] = useState<InstanceEvent[]>([]);
+  const [eventsLoading, setEventsLoading] = useState(false);
+  const [eventsTotal, setEventsTotal] = useState(0);
+
   const fetchInstance = useCallback(async () => {
     try {
       const { data } = await api.get(`/instances/${id}`);
@@ -154,6 +174,43 @@ export default function InstanceDetailPage() {
     }
   }, [id]);
 
+  const fetchUpgradeStatus = useCallback(async () => {
+    if (!id) return;
+    try {
+      const { data } = await api.get(`/instances/${id}/upgrade-status`);
+      setCurrentUpgrade(data.data);
+    } catch {
+      // Silently fail
+    }
+  }, [id]);
+
+  const fetchUpgradeHistory = useCallback(async () => {
+    if (!id) return;
+    setUpgradeHistoryLoading(true);
+    try {
+      const { data } = await api.get(`/instances/${id}/upgrade-history`, { params: { limit: 20 } });
+      setUpgradeHistory(data.data);
+    } catch {
+      // Silently fail
+    } finally {
+      setUpgradeHistoryLoading(false);
+    }
+  }, [id]);
+
+  const fetchEvents = useCallback(async () => {
+    if (!id) return;
+    setEventsLoading(true);
+    try {
+      const { data } = await api.get(`/instances/${id}/events`, { params: { limit: 50 } });
+      setEvents(data.data);
+      setEventsTotal(data.total);
+    } catch {
+      // Silently fail
+    } finally {
+      setEventsLoading(false);
+    }
+  }, [id]);
+
   useEffect(() => {
     fetchInstance();
   }, [fetchInstance]);
@@ -182,6 +239,31 @@ export default function InstanceDetailPage() {
       fetchBackups();
     }
   }, [activeTab, fetchBackups]);
+
+  // Fetch upgrade status/history when on updates tab
+  useEffect(() => {
+    if (activeTab === 'updates') {
+      fetchUpgradeStatus();
+      fetchUpgradeHistory();
+    }
+  }, [activeTab, fetchUpgradeStatus, fetchUpgradeHistory]);
+
+  // Poll upgrade progress when an upgrade is in progress
+  useEffect(() => {
+    if (currentUpgrade?.status === 'IN_PROGRESS' || currentUpgrade?.status === 'PENDING') {
+      upgradePollingRef.current = setInterval(fetchUpgradeStatus, 2_000);
+    }
+    return () => {
+      if (upgradePollingRef.current) clearInterval(upgradePollingRef.current);
+    };
+  }, [currentUpgrade?.status, fetchUpgradeStatus]);
+
+  // Fetch events when on events tab
+  useEffect(() => {
+    if (activeTab === 'events') {
+      fetchEvents();
+    }
+  }, [activeTab, fetchEvents]);
 
   // Fetch secrets (only called after password verification)
   const fetchSecrets = useCallback(async () => {
@@ -345,6 +427,57 @@ export default function InstanceDetailPage() {
       message.error(resp?.message || 'Reconfiguration failed');
     } finally {
       setReconfiguring(false);
+    }
+  };
+
+  // Upgrade handlers
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    try {
+      const { data } = await api.post(`/instances/${id}/check-update`);
+      setUpdateStatus(data.data);
+    } catch (err: unknown) {
+      const resp = (err as { response?: { data?: { error?: { message?: string } } } })?.response
+        ?.data?.error;
+      message.error(resp?.message || 'Failed to check for updates');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const handleStartUpgrade = async () => {
+    setUpgradingInstance(true);
+    try {
+      const { data } = await api.post(`/instances/${id}/upgrade`, { skipBackup: true });
+      setCurrentUpgrade(data.data);
+      message.success('Upgrade started');
+    } catch (err: unknown) {
+      const resp = (err as { response?: { data?: { error?: { message?: string } } } })?.response
+        ?.data?.error;
+      message.error(resp?.message || 'Failed to start upgrade');
+    } finally {
+      setUpgradingInstance(false);
+    }
+  };
+
+  // Event handlers
+  const handleAcknowledgeEvent = async (eventId: string) => {
+    try {
+      await api.put(`/events/${eventId}/acknowledge`);
+      message.success('Event acknowledged');
+      fetchEvents();
+    } catch {
+      message.error('Failed to acknowledge event');
+    }
+  };
+
+  const handleAcknowledgeAll = async () => {
+    try {
+      await api.put(`/instances/${id}/events/acknowledge-all`);
+      message.success('All events acknowledged');
+      fetchEvents();
+    } catch {
+      message.error('Failed to acknowledge events');
     }
   };
 
@@ -1044,6 +1177,337 @@ export default function InstanceDetailPage() {
     </Space>
   );
 
+  // ─── Updates Tab ──────────────────────────────────────────────
+
+  const isUpgrading = currentUpgrade?.status === 'IN_PROGRESS' || currentUpgrade?.status === 'PENDING';
+
+  const upgradeStatusColors: Record<string, string> = {
+    PENDING: 'default',
+    IN_PROGRESS: 'processing',
+    COMPLETED: 'green',
+    FAILED: 'red',
+    ROLLED_BACK: 'orange',
+  };
+
+  const updatesTab = (
+    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+      {/* Version Info Card */}
+      <Card
+        title="Version Information"
+        size="small"
+        extra={
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={handleCheckUpdate}
+            loading={checkingUpdate}
+            disabled={isUpgrading}
+          >
+            Check for Updates
+          </Button>
+        }
+      >
+        <Descriptions bordered column={{ xs: 1, sm: 2 }}>
+          <Descriptions.Item label="Branch">{instance.gitBranch}</Descriptions.Item>
+          <Descriptions.Item label="Current Commit">
+            <Typography.Text code>{instance.gitCommit || updateStatus?.currentCommit || 'Unknown'}</Typography.Text>
+          </Descriptions.Item>
+          {updateStatus && (
+            <>
+              <Descriptions.Item label="Remote Commit">
+                <Typography.Text code>{updateStatus.remoteCommit || 'N/A'}</Typography.Text>
+              </Descriptions.Item>
+              <Descriptions.Item label="Updates Available">
+                {updateStatus.commitsBehind > 0 ? (
+                  <Tag color="blue">{updateStatus.commitsBehind} commit{updateStatus.commitsBehind !== 1 ? 's' : ''} behind</Tag>
+                ) : (
+                  <Tag color="green">Up to date</Tag>
+                )}
+              </Descriptions.Item>
+              {updateStatus.error && (
+                <Descriptions.Item label="Check Error" span={2}>
+                  <Typography.Text type="danger">{updateStatus.error}</Typography.Text>
+                </Descriptions.Item>
+              )}
+              <Descriptions.Item label="Last Checked" span={2}>
+                {dayjs(updateStatus.checkedAt).format('YYYY-MM-DD HH:mm:ss')}
+              </Descriptions.Item>
+            </>
+          )}
+        </Descriptions>
+      </Card>
+
+      {/* Changelog */}
+      {updateStatus && updateStatus.changelog.length > 0 && updateStatus.commitsBehind > 0 && (
+        <Card title="Changelog" size="small">
+          {updateStatus.changelog.map((entry, i) => (
+            <div key={i} style={{ marginBottom: 8 }}>
+              <Space>
+                <Typography.Text code style={{ fontSize: 12 }}>{entry.hash?.slice(0, 7)}</Typography.Text>
+                <Typography.Text>{entry.message}</Typography.Text>
+              </Space>
+              <br />
+              <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                {entry.author} — {dayjs(entry.date).format('MM-DD HH:mm')}
+              </Typography.Text>
+            </div>
+          ))}
+        </Card>
+      )}
+
+      {/* Upgrade Action */}
+      {!isRegistered && (
+        <Card title="Upgrade" size="small">
+          {isUpgrading && currentUpgrade ? (
+            <Space direction="vertical" style={{ width: '100%' }}>
+              <Alert
+                message={`Upgrading — Phase ${currentUpgrade.currentPhase}: ${currentUpgrade.phaseName || 'Starting...'}`}
+                description={currentUpgrade.progressMessage || 'Processing...'}
+                type="info"
+                showIcon
+                icon={<SyncOutlined spin />}
+              />
+              <Progress
+                percent={currentUpgrade.percentage}
+                status="active"
+                strokeColor={{ from: '#108ee9', to: '#87d068' }}
+              />
+            </Space>
+          ) : (
+            <Space direction="vertical" style={{ width: '100%' }}>
+              {currentUpgrade?.status === 'FAILED' && currentUpgrade.errorMessage && (
+                <Alert
+                  message="Last Upgrade Failed"
+                  description={currentUpgrade.errorMessage}
+                  type="error"
+                  showIcon
+                  closable
+                />
+              )}
+              {currentUpgrade?.status === 'COMPLETED' && (
+                <Alert
+                  message="Last Upgrade Succeeded"
+                  description={`Updated to ${currentUpgrade.newCommit || 'latest'} (${currentUpgrade.durationSeconds ? `${Math.round(currentUpgrade.durationSeconds / 60)}min ${currentUpgrade.durationSeconds % 60}s` : 'duration unknown'})`}
+                  type="success"
+                  showIcon
+                  closable
+                />
+              )}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Typography.Text type="secondary">
+                  Pulls latest code, runs migrations, and restarts services. CCP backup is recommended before upgrading.
+                </Typography.Text>
+                <Popconfirm
+                  title="Start upgrade?"
+                  description="This will pull the latest code, run database migrations, and restart all services. Brief downtime is expected."
+                  onConfirm={handleStartUpgrade}
+                  disabled={instance.status !== 'RUNNING' && instance.status !== 'STOPPED'}
+                >
+                  <Button
+                    type="primary"
+                    icon={<UploadOutlined />}
+                    loading={upgradingInstance}
+                    disabled={instance.status !== 'RUNNING' && instance.status !== 'STOPPED'}
+                  >
+                    Upgrade Now
+                  </Button>
+                </Popconfirm>
+              </div>
+            </Space>
+          )}
+        </Card>
+      )}
+
+      {isRegistered && (
+        <Alert
+          message="Upgrades are not managed by CCP for external instances"
+          description="Run the upgrade script directly on the instance or use its own upgrade mechanism."
+          type="info"
+          showIcon
+        />
+      )}
+
+      {/* Upgrade History */}
+      <Card title="Upgrade History" size="small">
+        {upgradeHistory.length > 0 ? (
+          <Table
+            dataSource={upgradeHistory}
+            rowKey="id"
+            loading={upgradeHistoryLoading}
+            size="small"
+            pagination={false}
+            columns={[
+              {
+                title: 'Status',
+                dataIndex: 'status',
+                width: 120,
+                render: (s: string) => <Tag color={upgradeStatusColors[s]}>{s}</Tag>,
+              },
+              {
+                title: 'Commits',
+                render: (_: unknown, r: InstanceUpgrade) => (
+                  <span>
+                    <Typography.Text code style={{ fontSize: 11 }}>{r.previousCommit || '?'}</Typography.Text>
+                    {' → '}
+                    <Typography.Text code style={{ fontSize: 11 }}>{r.newCommit || '?'}</Typography.Text>
+                  </span>
+                ),
+              },
+              {
+                title: 'Duration',
+                dataIndex: 'durationSeconds',
+                width: 90,
+                render: (s: number | null) => s != null ? `${Math.floor(s / 60)}m ${s % 60}s` : '-',
+              },
+              {
+                title: 'By',
+                dataIndex: ['triggeredBy', 'name'],
+                width: 120,
+                render: (name: string) => name || '-',
+              },
+              {
+                title: 'Date',
+                dataIndex: 'startedAt',
+                width: 140,
+                render: (d: string) => dayjs(d).format('MM-DD HH:mm'),
+              },
+              {
+                title: 'Warnings',
+                width: 80,
+                render: (_: unknown, r: InstanceUpgrade) => {
+                  const count = (r.warnings as string[] | undefined)?.length || 0;
+                  return count > 0 ? <Tag color="orange">{count}</Tag> : '-';
+                },
+              },
+            ]}
+          />
+        ) : (
+          <Empty description="No upgrades recorded" />
+        )}
+      </Card>
+    </Space>
+  );
+
+  // ─── Events Tab ──────────────────────────────────────────────
+
+  const severityIcons: Record<string, React.ReactNode> = {
+    ERROR: <CloseCircleOutlined style={{ color: '#ff4d4f' }} />,
+    WARNING: <WarningOutlined style={{ color: '#faad14' }} />,
+    INFO: <InfoCircleOutlined style={{ color: '#1677ff' }} />,
+  };
+
+  const severityColors: Record<string, string> = {
+    ERROR: 'red',
+    WARNING: 'orange',
+    INFO: 'blue',
+  };
+
+  const unacknowledgedCount = events.filter((e) => !e.acknowledged).length;
+
+  const eventsTab = (
+    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <Space>
+          <Typography.Text type="secondary">
+            {eventsTotal} event{eventsTotal !== 1 ? 's' : ''}
+          </Typography.Text>
+          {unacknowledgedCount > 0 && (
+            <Tag color="red">{unacknowledgedCount} unacknowledged</Tag>
+          )}
+        </Space>
+        <Space>
+          {unacknowledgedCount > 0 && (
+            <Popconfirm
+              title={`Acknowledge all ${unacknowledgedCount} event(s)?`}
+              onConfirm={handleAcknowledgeAll}
+            >
+              <Button icon={<CheckCircleOutlined />} size="small">
+                Acknowledge All
+              </Button>
+            </Popconfirm>
+          )}
+          <Button icon={<ReloadOutlined />} onClick={fetchEvents} loading={eventsLoading} size="small">
+            Refresh
+          </Button>
+        </Space>
+      </div>
+
+      {events.length > 0 ? (
+        <Table
+          dataSource={events}
+          rowKey="id"
+          loading={eventsLoading}
+          size="small"
+          pagination={{ pageSize: 20 }}
+          columns={[
+            {
+              title: 'Severity',
+              dataIndex: 'severity',
+              width: 100,
+              filters: [
+                { text: 'Error', value: 'ERROR' },
+                { text: 'Warning', value: 'WARNING' },
+                { text: 'Info', value: 'INFO' },
+              ],
+              onFilter: (value, record) => record.severity === value,
+              render: (s: string) => (
+                <Tag color={severityColors[s]} icon={severityIcons[s]}>
+                  {s}
+                </Tag>
+              ),
+            },
+            {
+              title: 'Source',
+              dataIndex: 'source',
+              width: 120,
+              render: (s: string) => <Tag>{s.replace('_', ' ')}</Tag>,
+            },
+            {
+              title: 'Title',
+              dataIndex: 'title',
+              ellipsis: true,
+            },
+            {
+              title: 'Message',
+              dataIndex: 'message',
+              ellipsis: true,
+              render: (msg: string) => (
+                <Typography.Text type="secondary" style={{ fontSize: 12 }} ellipsis={{ tooltip: msg }}>
+                  {msg}
+                </Typography.Text>
+              ),
+            },
+            {
+              title: 'Time',
+              dataIndex: 'createdAt',
+              width: 140,
+              render: (d: string) => dayjs(d).format('MM-DD HH:mm:ss'),
+            },
+            {
+              title: 'Status',
+              width: 120,
+              render: (_: unknown, record: InstanceEvent) => (
+                record.acknowledged ? (
+                  <Tag color="default" icon={<CheckCircleOutlined />}>Acknowledged</Tag>
+                ) : (
+                  <Button
+                    size="small"
+                    type="link"
+                    icon={<CheckCircleOutlined />}
+                    onClick={() => handleAcknowledgeEvent(record.id)}
+                  >
+                    Acknowledge
+                  </Button>
+                )
+              ),
+            },
+          ]}
+        />
+      ) : (
+        <Empty description="No events recorded" />
+      )}
+    </Space>
+  );
+
   const secretEntries = secrets ? Object.entries(secrets) : [];
   const isRegisteredSecrets = isRegistered;
 
@@ -1297,6 +1761,8 @@ export default function InstanceDetailPage() {
         onChange={setActiveTab}
         items={[
           { key: 'overview', label: 'Overview', children: overviewTab },
+          { key: 'updates', label: 'Updates', icon: <UploadOutlined />, children: updatesTab },
+          { key: 'events', label: unacknowledgedCount > 0 ? `Events (${unacknowledgedCount})` : 'Events', icon: <BellOutlined />, children: eventsTab },
           { key: 'credentials', label: 'Credentials', icon: <LockOutlined />, children: credentialsTab },
           { key: 'features', label: 'Features', children: featuresTab },
           { key: 'services', label: 'Services', children: servicesTab },

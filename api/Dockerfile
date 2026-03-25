@@ -30,8 +30,11 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/package.json ./
 COPY --from=build /app/package-lock.json* ./
 COPY --from=build /app/prisma ./prisma
-# Install production-only deps and regenerate Prisma client
-RUN npm ci --omit=dev && npx prisma generate
+# Copy source files needed by prisma/seed.ts (imports ../src/config/env and ../src/utils/crypto)
+COPY --from=build /app/src ./src
+COPY --from=build /app/tsconfig.json ./
+# Install production-only deps, tsx (needed for prisma db seed), and regenerate Prisma client
+RUN npm ci --omit=dev && npm install tsx && npx prisma generate
 COPY --from=build /app/docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
     && mkdir -p /app/uploads && chown -R node:node /app/uploads

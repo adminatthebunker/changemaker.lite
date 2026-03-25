@@ -8,6 +8,7 @@ import { createInstanceSchema, updateInstanceSchema, registerInstanceSchema, rec
 import * as instancesService from './instances.service';
 import * as healthService from '../../services/health.service';
 import * as backupService from '../../services/backup.service';
+import * as upgradeService from '../../services/upgrade.service';
 import { discoverInstances } from '../../services/discovery.service';
 
 const secretsLimiter = rateLimit({
@@ -262,6 +263,52 @@ router.get(
       since as string | undefined
     );
     res.json({ data: logs });
+  }
+);
+
+// ─── Upgrades ──────────────────────────────────────────────────────
+
+router.post(
+  '/:id/check-update',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (req: Request, res: Response) => {
+    const status = await upgradeService.checkForUpdates(req.params.id as string);
+    res.json({ data: status });
+  }
+);
+
+router.post(
+  '/:id/upgrade',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (req: Request, res: Response) => {
+    const { skipBackup, useRegistry, branch } = req.body || {};
+    const upgrade = await upgradeService.startUpgrade(
+      req.params.id as string,
+      req.user!.id,
+      req.ip,
+      { skipBackup, useRegistry, branch }
+    );
+    res.status(201).json({ data: upgrade });
+  }
+);
+
+router.get(
+  '/:id/upgrade-status',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (req: Request, res: Response) => {
+    const status = await upgradeService.getUpgradeStatus(req.params.id as string);
+    res.json({ data: status });
+  }
+);
+
+router.get(
+  '/:id/upgrade-history',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (req: Request, res: Response) => {
+    const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string, 10) || 20));
+    const result = await upgradeService.getUpgradeHistory(req.params.id as string, page, limit);
+    res.json(result);
   }
 );
 

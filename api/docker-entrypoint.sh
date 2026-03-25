@@ -27,8 +27,8 @@ npx prisma migrate deploy 2>&1
 echo "Migrations complete."
 
 echo "Running database seed..."
-npx prisma db seed 2>&1
-echo "Seed complete."
+npx prisma db seed 2>&1 || echo "WARNING: Seed failed (non-fatal — seed.ts may require source files not present in production image)"
+echo "Seed step done."
 
 # If running production mode (node dist/server.js) and dist is stale, recompile
 if [ -f "src/server.ts" ] && echo "$@" | grep -q "npm.*start\|node.*dist"; then

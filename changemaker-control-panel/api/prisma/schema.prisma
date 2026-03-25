@@ -24,8 +24,10 @@ model CcpUser {
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
-  refreshTokens CcpRefreshToken[]
-  auditLogs     AuditLog[]
+  refreshTokens   CcpRefreshToken[]
+  auditLogs       AuditLog[]
+  triggeredUpgrades InstanceUpgrade[]
+  acknowledgedEvents InstanceEvent[]
 
   @@map("ccp_users")
 }
@@ -115,6 +117,8 @@ model Instance {
   healthChecks    HealthCheck[]
   backups         Backup[]
   auditLogs       AuditLog[]
+  upgrades        InstanceUpgrade[]
+  events          InstanceEvent[]
 
   @@map("instances")
 }
@@ -226,6 +230,77 @@ model AuditLog {
   @@index([userId, createdAt])
   @@index([action, createdAt])
   @@map("audit_logs")
+}
+
+// ─── Instance Upgrades ────────────────────────────────────
+
+enum UpgradeStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  ROLLED_BACK
+}
+
+model InstanceUpgrade {
+  id              String        @id @default(uuid())
+  instanceId      String        @map("instance_id")
+  status          UpgradeStatus @default(PENDING)
+  previousCommit  String?       @map("previous_commit")
+  newCommit       String?       @map("new_commit")
+  commitCount     Int           @default(0) @map("commit_count")
+  branch          String        @default("v2")
+
+  // Progress tracking (updated from progress.json polling)
+  currentPhase    Int           @default(0) @map("current_phase")
+  phaseName       String?       @map("phase_name")
+  percentage      Int           @default(0)
+  progressMessage String?       @map("progress_message")
+
+  // Result
+  durationSeconds Int?          @map("duration_seconds")
+  errorMessage    String?       @map("error_message")
+  warnings        Json?
+  log             String?
+
+  triggeredById   String?       @map("triggered_by_id")
+  startedAt       DateTime      @default(now()) @map("started_at")
+  completedAt     DateTime?     @map("completed_at")
+
+  instance    Instance  @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  triggeredBy CcpUser?  @relation(fields: [triggeredById], references: [id], onDelete: SetNull)
+
+  @@index([instanceId, startedAt])
+  @@map("instance_upgrades")
+}
+
+// ─── Instance Events (Errors/Warnings) ───────────────────
+
+enum EventSeverity {
+  ERROR
+  WARNING
+  INFO
+}
+
+model InstanceEvent {
+  id               String        @id @default(uuid())
+  instanceId       String        @map("instance_id")
+  severity         EventSeverity
+  source           String        // 'health_check', 'upgrade', 'container', 'provisioning'
+  title            String
+  message          String
+  metadata         Json?
+  acknowledged     Boolean       @default(false)
+  acknowledgedAt   DateTime?     @map("acknowledged_at")
+  acknowledgedById String?       @map("acknowledged_by_id")
+  createdAt        DateTime      @default(now()) @map("created_at")
+
+  instance       Instance  @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  acknowledgedBy CcpUser?  @relation(fields: [acknowledgedById], references: [id], onDelete: SetNull)
+
+  @@index([instanceId, createdAt])
+  @@index([severity, acknowledged])
+  @@map("instance_events")
 }
 
 // ─── CCP Settings ──────────────────────────────────────────

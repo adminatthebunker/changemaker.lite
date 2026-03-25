@@ -10,6 +10,7 @@ import { decryptJson } from '../../utils/encryption';
 import { renderAllTemplates, buildTemplateContext } from '../../services/template-engine';
 import * as docker from '../../services/docker.service';
 import { logger } from '../../utils/logger';
+import { createEvent } from '../../services/event.service';
 const execFile = promisify(execFileCb);
 
 /**
@@ -142,30 +143,28 @@ export async function provision(instanceId: string): Promise<void> {
       docker.waitForHealthy(redisContainer, 60_000),
     ]);
 
-    // ── Step 10: Run database schema sync ─────────────────────────
-    await updateStatus(instanceId, InstanceStatus.PROVISIONING, stepMsg('Setting up database schema'));
-    logger.info(`[provisioner] ${instance.slug}: Pushing Prisma schema to database`);
-    // Use composeRun with --entrypoint "" to skip the API's startup entrypoint
-    // (which would try migrate deploy + seed and fail on schema drift)
-    await docker.composeRun(basePath, composeProject, 'api', 'npx prisma db push --accept-data-loss', 180_000);
-
-    // ── Step 11: Seed database ─────────────────────────────────────
-    await updateStatus(instanceId, InstanceStatus.PROVISIONING, stepMsg('Seeding database'));
-    logger.info(`[provisioner] ${instance.slug}: Seeding database`);
-    await docker.composeRun(basePath, composeProject, 'api', 'npx prisma db seed', 120_000);
-
-    // ── Step 12: Start all services ────────────────────────────────
+    // ── Step 10: Start all services ────────────────────────────────
+    // The API entrypoint (docker-entrypoint.sh) handles:
+    //   1. Wait for Postgres
+    //   2. prisma migrate deploy
+    //   3. prisma db seed (needs tsx — installed in production image)
+    //   4. Start the server
     await updateStatus(instanceId, InstanceStatus.PROVISIONING, stepMsg('Starting all services'));
-    logger.info(`[provisioner] ${instance.slug}: Starting all services`);
+    logger.info(`[provisioner] ${instance.slug}: Starting all services (entrypoint handles migrate + seed)`);
     await docker.composeUp(basePath, composeProject);
 
-    // ── Step 13: Health check ──────────────────────────────────────
-    await updateStatus(instanceId, InstanceStatus.PROVISIONING, stepMsg('Verifying instance health'));
+    // ── Step 11: Wait for API healthy ───────────────────────────────
+    await updateStatus(instanceId, InstanceStatus.PROVISIONING, stepMsg('Waiting for API to be ready'));
     logger.info(`[provisioner] ${instance.slug}: Waiting for API health check`);
     const ports = instance.portConfig as Record<string, number>;
-    // Use host.docker.internal to reach ports exposed on the Docker host
-    // (localhost inside the CCP container refers to the CCP container itself)
-    await docker.waitForHttp(`http://host.docker.internal:${ports.api}/api/health`, 120_000);
+    await docker.waitForHttp(`http://host.docker.internal:${ports.api}/api/health`, 180_000);
+
+    // ── Step 12: Verify instance health ─────────────────────────────
+    await updateStatus(instanceId, InstanceStatus.PROVISIONING, stepMsg('Verifying instance health'));
+    logger.info(`[provisioner] ${instance.slug}: Final health verification`);
+    await docker.waitForHttp(`http://host.docker.internal:${ports.api}/api/health`, 30_000);
+
+    // ── Step 13: done (below) ───────────────────────────────────────
 
     // ── Done! ──────────────────────────────────────────────────────
     await updateStatus(instanceId, InstanceStatus.RUNNING, 'Provisioning complete');
@@ -196,5 +195,15 @@ export async function provision(instanceId: string): Promise<void> {
         details: { event: 'provisioning_failed', error: errorMsg, step },
       },
     }).catch(() => {});
+
+    // Create error event
+    await createEvent(
+      instanceId,
+      'ERROR',
+      'provisioning',
+      'Provisioning failed',
+      `Failed at step ${step}/${totalSteps}: ${errorMsg.slice(0, 500)}`,
+      { step, totalSteps }
+    ).catch(() => {});
   }
 }

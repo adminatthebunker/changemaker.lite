@@ -2,6 +2,7 @@ import { InstanceStatus, HealthStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import * as docker from './docker.service';
 import { logger } from '../utils/logger';
+import { createEvent } from './event.service';
 import type { ContainerInfo } from './docker.service';
 
 /**
@@ -94,6 +95,13 @@ export async function checkInstanceHealth(instanceId: string) {
   const responseTimeMs = Date.now() - startTime;
   const { status, serviceStatus, totalServices, healthyServices } = determineHealth(containers);
 
+  // Get the previous health check to detect transitions
+  const previousCheck = await prisma.healthCheck.findFirst({
+    where: { instanceId },
+    orderBy: { checkedAt: 'desc' },
+    select: { status: true },
+  });
+
   const healthCheck = await prisma.healthCheck.create({
     data: {
       instanceId,
@@ -109,6 +117,44 @@ export async function checkInstanceHealth(instanceId: string) {
     where: { id: instanceId },
     data: { lastHealthCheck: new Date() },
   });
+
+  // Create events on health transitions
+  const previousStatus = previousCheck?.status;
+  if (status !== previousStatus) {
+    if (status === HealthStatus.UNHEALTHY) {
+      createEvent(
+        instanceId,
+        'ERROR',
+        'health_check',
+        'Instance unhealthy',
+        `${instance.slug}: ${healthyServices}/${totalServices} services healthy`,
+        { serviceStatus, responseTimeMs }
+      ).catch((e) => logger.warn(`[health] Failed to create event: ${(e as Error).message}`));
+    } else if (status === HealthStatus.DEGRADED && previousStatus !== HealthStatus.UNHEALTHY) {
+      createEvent(
+        instanceId,
+        'WARNING',
+        'health_check',
+        'Instance degraded',
+        `${instance.slug}: ${healthyServices}/${totalServices} services healthy`,
+        { serviceStatus, responseTimeMs }
+      ).catch((e) => logger.warn(`[health] Failed to create event: ${(e as Error).message}`));
+    }
+  }
+
+  // Detect crashed containers (exited with non-zero exit code)
+  for (const c of containers) {
+    if (c.state === 'exited' && c.exitCode !== 0) {
+      createEvent(
+        instanceId,
+        'ERROR',
+        'container',
+        `Container crashed: ${c.service || c.name}`,
+        `${c.service || c.name} exited with code ${c.exitCode}`,
+        { service: c.service, container: c.name, exitCode: c.exitCode, status: c.status }
+      ).catch((e) => logger.warn(`[health] Failed to create container event: ${(e as Error).message}`));
+    }
+  }
 
   return healthCheck;
 }

@@ -15,6 +15,7 @@ import settingsRoutes from './modules/settings/settings.routes';
 import healthRoutes from './modules/health/health.routes';
 import auditRoutes from './modules/audit/audit.routes';
 import backupRoutes from './modules/backups/backup.routes';
+import eventsRoutes, { instanceEventsRouter } from './modules/events/events.routes';
 import { startHealthScheduler } from './services/health.service';
 import { autoDiscoverOnStartup } from './services/discovery.service';
 
@@ -57,6 +58,8 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/health', healthRoutes);
 app.use('/api/audit', auditRoutes);
 app.use('/api/backups', backupRoutes);
+app.use('/api/events', eventsRoutes);
+app.use('/api/instances/:id/events', instanceEventsRouter);
 
 // Error handler (must be last)
 app.use(errorHandler);

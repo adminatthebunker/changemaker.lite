@@ -43,6 +43,7 @@ export interface InstanceSecrets {
   redisPassword: string;
   jwtAccessSecret: string;
   jwtRefreshSecret: string;
+  jwtInviteSecret: string;
   encryptionKey: string;
   initialAdminPassword: string;
   nocodbAdminPassword: string;
@@ -66,6 +67,7 @@ export function generateSecrets(adminEmail: string): InstanceSecrets & { adminEm
     redisPassword: randomHex(16),
     jwtAccessSecret: randomHex(32),
     jwtRefreshSecret: randomHex(32),
+    jwtInviteSecret: randomHex(32),
     encryptionKey: randomHex(32),
     initialAdminPassword: randomPassword(16),
     nocodbAdminPassword: randomPassword(16),

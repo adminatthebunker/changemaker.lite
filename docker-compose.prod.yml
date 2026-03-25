@@ -86,7 +86,11 @@ services:
       - JITSI_APP_SECRET=${JITSI_APP_SECRET:-}
       - JITSI_URL=${JITSI_URL:-http://jitsi-web-changemaker:80}
       - JITSI_EMBED_PORT=${JITSI_EMBED_PORT:-8893}
-      # Monitoring embed ports (for iframe embedding without DNS/subdomain)
+      # Embed ports for iframe embedding without DNS/subdomain (configurable for multi-instance)
+      - NOCODB_EMBED_PORT=${NOCODB_EMBED_PORT:-8881}
+      - N8N_EMBED_PORT=${N8N_EMBED_PORT:-8882}
+      - GITEA_EMBED_PORT=${GITEA_EMBED_PORT:-8883}
+      - MAILHOG_EMBED_PORT=${MAILHOG_EMBED_PORT:-8884}
       - GRAFANA_EMBED_PORT=${GRAFANA_EMBED_PORT:-8894}
       - ALERTMANAGER_EMBED_PORT=${ALERTMANAGER_EMBED_PORT:-8895}
       # SMS Campaigns (Termux Android Bridge)
@@ -229,19 +233,20 @@ services:
     ports:
       - "${NGINX_HTTP_PORT:-80}:80"
       - "${NGINX_HTTPS_PORT:-443}:443"
-      - "127.0.0.1:8881:8881"   # NocoDB embed proxy (strips X-Frame-Options)
-      - "127.0.0.1:8882:8882"   # n8n embed proxy
-      - "127.0.0.1:8883:8883"   # Gitea embed proxy
-      - "127.0.0.1:8884:8884"   # MailHog embed proxy
-      - "127.0.0.1:8885:8885"   # Mini QR embed proxy
-      - "127.0.0.1:8886:8886"   # Excalidraw embed proxy
-      - "127.0.0.1:8887:8887"   # Homepage embed proxy
-      - "127.0.0.1:8890:8890"   # Vaultwarden embed proxy
-      - "127.0.0.1:8891:8891"   # Rocket.Chat embed proxy
-      - "127.0.0.1:8892:8892"   # Gancio embed proxy
-      - "127.0.0.1:8893:8893"   # Jitsi Meet embed proxy
-      - "127.0.0.1:8894:8894"   # Grafana embed proxy
-      - "127.0.0.1:8895:8895"   # Alertmanager embed proxy
+      # Embed proxy ports — configurable via .env to avoid conflicts in multi-instance deployments
+      - "127.0.0.1:${NOCODB_EMBED_PORT:-8881}:${NOCODB_EMBED_PORT:-8881}"
+      - "127.0.0.1:${N8N_EMBED_PORT:-8882}:${N8N_EMBED_PORT:-8882}"
+      - "127.0.0.1:${GITEA_EMBED_PORT:-8883}:${GITEA_EMBED_PORT:-8883}"
+      - "127.0.0.1:${MAILHOG_EMBED_PORT:-8884}:${MAILHOG_EMBED_PORT:-8884}"
+      - "127.0.0.1:${MINI_QR_EMBED_PORT:-8885}:${MINI_QR_EMBED_PORT:-8885}"
+      - "127.0.0.1:${EXCALIDRAW_EMBED_PORT:-8886}:${EXCALIDRAW_EMBED_PORT:-8886}"
+      - "127.0.0.1:${HOMEPAGE_EMBED_PORT:-8887}:${HOMEPAGE_EMBED_PORT:-8887}"
+      - "127.0.0.1:${VAULTWARDEN_EMBED_PORT:-8890}:${VAULTWARDEN_EMBED_PORT:-8890}"
+      - "127.0.0.1:${ROCKETCHAT_EMBED_PORT:-8891}:${ROCKETCHAT_EMBED_PORT:-8891}"
+      - "127.0.0.1:${GANCIO_EMBED_PORT:-8892}:${GANCIO_EMBED_PORT:-8892}"
+      - "127.0.0.1:${JITSI_EMBED_PORT:-8893}:${JITSI_EMBED_PORT:-8893}"
+      - "127.0.0.1:${GRAFANA_EMBED_PORT:-8894}:${GRAFANA_EMBED_PORT:-8894}"
+      - "127.0.0.1:${ALERTMANAGER_EMBED_PORT:-8895}:${ALERTMANAGER_EMBED_PORT:-8895}"
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/"]
       interval: 30s
@@ -250,6 +255,20 @@ services:
     environment:
       - DOMAIN=${DOMAIN:-cmlite.org}
       - PANGOLIN_SITE_ID=${PANGOLIN_SITE_ID:-}
+      # Embed proxy ports (passed to envsubst for nginx template processing)
+      - NOCODB_EMBED_PORT=${NOCODB_EMBED_PORT:-8881}
+      - N8N_EMBED_PORT=${N8N_EMBED_PORT:-8882}
+      - GITEA_EMBED_PORT=${GITEA_EMBED_PORT:-8883}
+      - MAILHOG_EMBED_PORT=${MAILHOG_EMBED_PORT:-8884}
+      - MINI_QR_EMBED_PORT=${MINI_QR_EMBED_PORT:-8885}
+      - EXCALIDRAW_EMBED_PORT=${EXCALIDRAW_EMBED_PORT:-8886}
+      - HOMEPAGE_EMBED_PORT=${HOMEPAGE_EMBED_PORT:-8887}
+      - VAULTWARDEN_EMBED_PORT=${VAULTWARDEN_EMBED_PORT:-8890}
+      - ROCKETCHAT_EMBED_PORT=${ROCKETCHAT_EMBED_PORT:-8891}
+      - GANCIO_EMBED_PORT=${GANCIO_EMBED_PORT:-8892}
+      - JITSI_EMBED_PORT=${JITSI_EMBED_PORT:-8893}
+      - GRAFANA_EMBED_PORT=${GRAFANA_EMBED_PORT:-8894}
+      - ALERTMANAGER_EMBED_PORT=${ALERTMANAGER_EMBED_PORT:-8895}
     volumes:
       # Note: conf.d is NOT mounted (configs are generated at startup from templates)
       - ./public-web:/usr/share/nginx/public-web:ro

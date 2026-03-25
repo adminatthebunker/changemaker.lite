@@ -49,6 +49,7 @@ export interface TemplateContext {
     redisPassword: string;
     jwtAccessSecret: string;
     jwtRefreshSecret: string;
+    jwtInviteSecret: string;
     encryptionKey: string;
     initialAdminPassword: string;
     adminEmail: string;
@@ -161,6 +162,7 @@ export function buildTemplateContext(
       redisPassword: secrets.redisPassword,
       jwtAccessSecret: secrets.jwtAccessSecret,
       jwtRefreshSecret: secrets.jwtRefreshSecret,
+      jwtInviteSecret: secrets.jwtInviteSecret || secrets.jwtAccessSecret,
       encryptionKey: secrets.encryptionKey,
       initialAdminPassword: secrets.initialAdminPassword,
       adminEmail: secrets.adminEmail,

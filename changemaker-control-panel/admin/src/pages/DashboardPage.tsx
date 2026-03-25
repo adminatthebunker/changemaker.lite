@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { Typography, Row, Col, Button, Statistic, Card, Empty, Spin, message } from 'antd';
+import { Typography, Row, Col, Button, Statistic, Card, Empty, Spin, message, Tag, List } from 'antd';
 import {
   PlusOutlined,
   CloudServerOutlined,
@@ -8,11 +8,14 @@ import {
   HeartOutlined,
   ExclamationCircleOutlined,
   SyncOutlined,
+  BellOutlined,
+  CloseCircleOutlined,
 } from '@ant-design/icons';
+import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
 import InstanceCard from '@/components/InstanceCard';
-import type { Instance } from '@/types/api';
+import type { Instance, EventSummary } from '@/types/api';
 
 interface HealthOverviewItem {
   id: string;
@@ -35,6 +38,17 @@ export default function DashboardPage() {
   const [secondsAgo, setSecondsAgo] = useState(0);
   const lastUpdatedRef = useRef<Date | null>(null);
 
+  const [eventSummary, setEventSummary] = useState<EventSummary | null>(null);
+
+  const fetchEventSummary = useCallback(async () => {
+    try {
+      const { data } = await api.get('/events/summary');
+      setEventSummary(data.data);
+    } catch {
+      // Silently fail — events are supplementary
+    }
+  }, []);
+
   const fetchInstances = useCallback(async () => {
     try {
       const { data } = await api.get('/instances');
@@ -56,12 +70,12 @@ export default function DashboardPage() {
   }, []);
 
   const refreshAll = useCallback(async () => {
-    await Promise.all([fetchInstances(), fetchHealthOverview()]);
+    await Promise.all([fetchInstances(), fetchHealthOverview(), fetchEventSummary()]);
     const now = new Date();
     setLastUpdated(now);
     lastUpdatedRef.current = now;
     setSecondsAgo(0);
-  }, [fetchInstances, fetchHealthOverview]);
+  }, [fetchInstances, fetchHealthOverview, fetchEventSummary]);
 
   // Initial fetch
   useEffect(() => {
@@ -198,7 +212,62 @@ export default function DashboardPage() {
             />
           </Card>
         </Col>
+        <Col xs={12} sm={6} lg={4}>
+          <Card>
+            <Statistic
+              title="Unread Events"
+              value={eventSummary?.total || 0}
+              valueStyle={(eventSummary?.errors || 0) > 0 ? { color: '#ff4d4f' } : (eventSummary?.warnings || 0) > 0 ? { color: '#faad14' } : undefined}
+              prefix={<BellOutlined />}
+            />
+          </Card>
+        </Col>
       </Row>
+
+      {/* Recent Errors */}
+      {eventSummary && eventSummary.recentErrors.length > 0 && (
+        <Card
+          title={
+            <span>
+              <CloseCircleOutlined style={{ color: '#ff4d4f', marginRight: 8 }} />
+              Recent Events ({eventSummary.errors} error{eventSummary.errors !== 1 ? 's' : ''}, {eventSummary.warnings} warning{eventSummary.warnings !== 1 ? 's' : ''})
+            </span>
+          }
+          size="small"
+          style={{ marginBottom: 24 }}
+        >
+          <List
+            size="small"
+            dataSource={eventSummary.recentErrors}
+            renderItem={(event) => (
+              <List.Item
+                style={{ cursor: 'pointer' }}
+                onClick={() => navigate(`/app/instances/${event.instanceId}`)}
+              >
+                <List.Item.Meta
+                  avatar={
+                    <Tag color={event.severity === 'ERROR' ? 'red' : 'orange'}>
+                      {event.severity}
+                    </Tag>
+                  }
+                  title={
+                    <span>
+                      <Typography.Text strong>{event.instance?.name || 'Unknown'}</Typography.Text>
+                      {' — '}
+                      {event.title}
+                    </span>
+                  }
+                  description={
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      {event.source} — {dayjs(event.createdAt).format('MM-DD HH:mm')}
+                    </Typography.Text>
+                  }
+                />
+              </List.Item>
+            )}
+          />
+        </Card>
+      )}
 
       {instances.length === 0 ? (
         <Empty

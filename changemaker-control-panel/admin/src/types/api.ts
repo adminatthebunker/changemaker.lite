@@ -130,6 +130,65 @@ export interface ImportResult {
   summary: { total: number; succeeded: number; failed: number };
 }
 
+// ─── Upgrade Types ───────────────────────────────────────────────
+
+export interface UpdateStatus {
+  branch: string;
+  currentCommit: string;
+  currentMessage?: string;
+  remoteCommit: string | null;
+  commitsBehind: number;
+  changelog: Array<{ hash: string; message: string; date: string; author: string }>;
+  checkedAt: string;
+  error: string | null;
+}
+
+export interface InstanceUpgrade {
+  id: string;
+  instanceId: string;
+  status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED' | 'ROLLED_BACK';
+  previousCommit?: string;
+  newCommit?: string;
+  commitCount: number;
+  branch: string;
+  currentPhase: number;
+  phaseName?: string;
+  percentage: number;
+  progressMessage?: string;
+  durationSeconds?: number;
+  errorMessage?: string;
+  warnings?: string[];
+  log?: string;
+  startedAt: string;
+  completedAt?: string;
+  triggeredBy?: { id: string; name: string; email: string };
+}
+
+// ─── Event Types ─────────────────────────────────────────────────
+
+export interface InstanceEvent {
+  id: string;
+  instanceId: string;
+  severity: 'ERROR' | 'WARNING' | 'INFO';
+  source: string;
+  title: string;
+  message: string;
+  metadata?: Record<string, unknown>;
+  acknowledged: boolean;
+  acknowledgedAt?: string;
+  acknowledgedBy?: { id: string; name: string; email: string };
+  createdAt: string;
+  instance?: { id: string; name: string; slug: string };
+}
+
+export interface EventSummary {
+  errors: number;
+  warnings: number;
+  infos: number;
+  total: number;
+  recentErrors: InstanceEvent[];
+}
+
 // ─── Audit Types ──────────────────────────────────────────────────
 
 export interface AuditLogEntry {
