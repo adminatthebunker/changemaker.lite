@@ -180,6 +180,8 @@ initialize_env() {
     exit 1
   fi
 
+  RECONFIGURE_MODE=false
+
   if [[ -f "$ENV_FILE" ]]; then
     warn "Existing .env file found at $ENV_FILE"
     if prompt_yes_no "Back up existing .env and create a fresh one?"; then
@@ -187,7 +189,8 @@ initialize_env() {
       cp "$ENV_EXAMPLE" "$ENV_FILE"
       success "Created fresh .env from .env.example"
     else
-      info "Keeping existing .env. Will update values in place."
+      info "Keeping existing .env. Existing secrets will be preserved."
+      RECONFIGURE_MODE=true
     fi
   else
     cp "$ENV_EXAMPLE" "$ENV_FILE"
@@ -283,11 +286,36 @@ configure_admin() {
   success "Admin credentials configured"
 }
 
+# Check if a key already has a real value in .env (non-empty, not a placeholder)
+env_var_is_set() {
+  local key=$1
+  local val
+  val=$(grep "^${key}=" "$ENV_FILE" 2>/dev/null | head -1 | cut -d= -f2-)
+  [[ -n "$val" && "$val" != "changeme" && "$val" != *"example"* && "$val" != *"CHANGEME"* ]]
+}
+
+# Update an env var only if not already set (for reconfigure mode)
+update_env_var_if_empty() {
+  local key=$1
+  local value=$2
+  if [[ "$RECONFIGURE_MODE" == "true" ]] && env_var_is_set "$key"; then
+    return 1  # signal: kept existing
+  fi
+  update_env_var "$key" "$value"
+  return 0
+}
+
 generate_all_secrets() {
   header "Generating Secrets"
 
-  info "Auto-generating 22 unique secrets and passwords..."
+  if [[ "$RECONFIGURE_MODE" == "true" ]]; then
+    info "Reconfigure mode: existing secrets will be preserved."
+  else
+    info "Auto-generating 22 unique secrets and passwords..."
+  fi
   echo ""
+
+  local generated=0 kept=0
 
   # JWT & Encryption (64-char hex)
   local jwt_access jwt_refresh jwt_invite enc_key
@@ -296,22 +324,41 @@ generate_all_secrets() {
   jwt_invite=$(generate_secret)
   enc_key=$(generate_secret)
 
-  update_env_var "JWT_ACCESS_SECRET" "$jwt_access"
-  update_env_var "JWT_REFRESH_SECRET" "$jwt_refresh"
-  update_env_var "JWT_INVITE_SECRET" "$jwt_invite"
-  update_env_var "ENCRYPTION_KEY" "$enc_key"
-  success "JWT secrets + encryption key"
+  local jwt_changed=false
+  update_env_var_if_empty "JWT_ACCESS_SECRET" "$jwt_access" && jwt_changed=true
+  update_env_var_if_empty "JWT_REFRESH_SECRET" "$jwt_refresh" && jwt_changed=true
+  update_env_var_if_empty "JWT_INVITE_SECRET" "$jwt_invite" && jwt_changed=true
+  update_env_var_if_empty "ENCRYPTION_KEY" "$enc_key" && jwt_changed=true
+  if [[ "$jwt_changed" == "true" ]]; then
+    success "JWT secrets + encryption key"
+    ((generated+=4))
+  else
+    info "JWT secrets + encryption key (kept existing)"
+    ((kept+=4))
+  fi
 
   # Database passwords (24-char alphanum)
   local pg_pass redis_pass
   pg_pass=$(generate_password 24)
   redis_pass=$(generate_password 24)
 
-  update_env_var "V2_POSTGRES_PASSWORD" "$pg_pass"
-  update_env_var "DATABASE_URL" "postgresql://changemaker:${pg_pass}@localhost:5433/changemaker_v2"
-  update_env_var "REDIS_PASSWORD" "$redis_pass"
-  update_env_var "REDIS_URL" "redis://:${redis_pass}@redis-changemaker:6379"
-  success "PostgreSQL + Redis passwords"
+  local db_changed=false
+  if update_env_var_if_empty "V2_POSTGRES_PASSWORD" "$pg_pass"; then
+    update_env_var "DATABASE_URL" "postgresql://changemaker:${pg_pass}@localhost:5433/changemaker_v2"
+    db_changed=true
+  fi
+  update_env_var_if_empty "REDIS_PASSWORD" "$redis_pass" && db_changed=true
+  if [[ "$db_changed" == "true" ]]; then
+    # Rebuild REDIS_URL if password changed
+    local current_redis_pass
+    current_redis_pass=$(grep "^REDIS_PASSWORD=" "$ENV_FILE" | cut -d= -f2-)
+    update_env_var "REDIS_URL" "redis://:${current_redis_pass}@redis-changemaker:6379"
+    success "PostgreSQL + Redis passwords"
+    ((generated+=2))
+  else
+    info "PostgreSQL + Redis passwords (kept existing)"
+    ((kept+=2))
+  fi
 
   # Listmonk
   local lm_db_pass lm_web_pass lm_api_token
@@ -319,72 +366,133 @@ generate_all_secrets() {
   lm_web_pass=$(generate_password 20)
   lm_api_token=$(openssl rand -hex 16)
 
-  update_env_var "LISTMONK_DB_PASSWORD" "$lm_db_pass"
-  update_env_var "LISTMONK_WEB_ADMIN_PASSWORD" "$lm_web_pass"
-  update_env_var "LISTMONK_API_TOKEN" "$lm_api_token"
-  update_env_var "LISTMONK_ADMIN_PASSWORD" "$lm_api_token"
-  success "Listmonk passwords + API token"
+  local lm_changed=false
+  update_env_var_if_empty "LISTMONK_DB_PASSWORD" "$lm_db_pass" && lm_changed=true
+  update_env_var_if_empty "LISTMONK_WEB_ADMIN_PASSWORD" "$lm_web_pass" && lm_changed=true
+  if update_env_var_if_empty "LISTMONK_API_TOKEN" "$lm_api_token"; then
+    update_env_var "LISTMONK_ADMIN_PASSWORD" "$lm_api_token"
+    lm_changed=true
+  fi
+  if [[ "$lm_changed" == "true" ]]; then
+    success "Listmonk passwords + API token"
+    ((generated+=3))
+  else
+    info "Listmonk passwords + API token (kept existing)"
+    ((kept+=3))
+  fi
 
   # NocoDB
   local nc_pass
   nc_pass=$(generate_password 20)
-  update_env_var "NC_ADMIN_PASSWORD" "$nc_pass"
-  success "NocoDB admin password"
+  if update_env_var_if_empty "NC_ADMIN_PASSWORD" "$nc_pass"; then
+    success "NocoDB admin password"
+    ((generated++))
+  else
+    info "NocoDB admin password (kept existing)"
+    ((kept++))
+  fi
 
   # Gitea
   local gitea_db gitea_root
   gitea_db=$(generate_password 20)
   gitea_root=$(generate_password 20)
-  update_env_var "GITEA_DB_PASSWD" "$gitea_db"
-  update_env_var "GITEA_DB_ROOT_PASSWORD" "$gitea_root"
-  success "Gitea database passwords"
+  local gitea_changed=false
+  update_env_var_if_empty "GITEA_DB_PASSWD" "$gitea_db" && gitea_changed=true
+  update_env_var_if_empty "GITEA_DB_ROOT_PASSWORD" "$gitea_root" && gitea_changed=true
+  if [[ "$gitea_changed" == "true" ]]; then
+    success "Gitea database passwords"
+    ((generated+=2))
+  else
+    info "Gitea database passwords (kept existing)"
+    ((kept+=2))
+  fi
 
   # n8n
   local n8n_enc n8n_pass
   n8n_enc=$(generate_password 32)
   n8n_pass=$(generate_password 20)
-  update_env_var "N8N_ENCRYPTION_KEY" "$n8n_enc"
-  update_env_var "N8N_USER_PASSWORD" "$n8n_pass"
-  success "n8n encryption key + admin password"
+  local n8n_changed=false
+  update_env_var_if_empty "N8N_ENCRYPTION_KEY" "$n8n_enc" && n8n_changed=true
+  update_env_var_if_empty "N8N_USER_PASSWORD" "$n8n_pass" && n8n_changed=true
+  if [[ "$n8n_changed" == "true" ]]; then
+    success "n8n encryption key + admin password"
+    ((generated+=2))
+  else
+    info "n8n encryption key + admin password (kept existing)"
+    ((kept+=2))
+  fi
 
   # Monitoring
   local grafana_pass gotify_pass
   grafana_pass=$(generate_password 20)
   gotify_pass=$(generate_password 20)
-  update_env_var "GRAFANA_ADMIN_PASSWORD" "$grafana_pass"
-  update_env_var "GOTIFY_ADMIN_PASSWORD" "$gotify_pass"
-  success "Grafana + Gotify admin passwords"
+  local mon_changed=false
+  update_env_var_if_empty "GRAFANA_ADMIN_PASSWORD" "$grafana_pass" && mon_changed=true
+  update_env_var_if_empty "GOTIFY_ADMIN_PASSWORD" "$gotify_pass" && mon_changed=true
+  if [[ "$mon_changed" == "true" ]]; then
+    success "Grafana + Gotify admin passwords"
+    ((generated+=2))
+  else
+    info "Grafana + Gotify admin passwords (kept existing)"
+    ((kept+=2))
+  fi
 
   # Vaultwarden
   local vw_admin_token
   vw_admin_token=$(generate_secret)
-  update_env_var "VAULTWARDEN_ADMIN_TOKEN" "$vw_admin_token"
-  success "Vaultwarden admin token"
+  if update_env_var_if_empty "VAULTWARDEN_ADMIN_TOKEN" "$vw_admin_token"; then
+    success "Vaultwarden admin token"
+    ((generated++))
+  else
+    info "Vaultwarden admin token (kept existing)"
+    ((kept++))
+  fi
 
   # Rocket.Chat
   local rc_pass
   rc_pass=$(generate_password 20)
-  update_env_var "ROCKETCHAT_ADMIN_PASSWORD" "$rc_pass"
-  success "Rocket.Chat admin password"
+  if update_env_var_if_empty "ROCKETCHAT_ADMIN_PASSWORD" "$rc_pass"; then
+    success "Rocket.Chat admin password"
+    ((generated++))
+  else
+    info "Rocket.Chat admin password (kept existing)"
+    ((kept++))
+  fi
 
   # Gancio
   local gancio_pass
   gancio_pass=$(generate_password 20)
-  update_env_var "GANCIO_ADMIN_PASSWORD" "$gancio_pass"
-  success "Gancio admin password"
+  if update_env_var_if_empty "GANCIO_ADMIN_PASSWORD" "$gancio_pass"; then
+    success "Gancio admin password"
+    ((generated++))
+  else
+    info "Gancio admin password (kept existing)"
+    ((kept++))
+  fi
 
   # Jitsi Meet
   local jitsi_secret jitsi_jicofo jitsi_jvb
   jitsi_secret=$(generate_secret)
   jitsi_jicofo=$(openssl rand -hex 16)
   jitsi_jvb=$(openssl rand -hex 16)
-  update_env_var "JITSI_APP_SECRET" "$jitsi_secret"
-  update_env_var "JITSI_JICOFO_AUTH_PASSWORD" "$jitsi_jicofo"
-  update_env_var "JITSI_JVB_AUTH_PASSWORD" "$jitsi_jvb"
-  success "Jitsi Meet secrets (JWT + XMPP)"
+  local jitsi_changed=false
+  update_env_var_if_empty "JITSI_APP_SECRET" "$jitsi_secret" && jitsi_changed=true
+  update_env_var_if_empty "JITSI_JICOFO_AUTH_PASSWORD" "$jitsi_jicofo" && jitsi_changed=true
+  update_env_var_if_empty "JITSI_JVB_AUTH_PASSWORD" "$jitsi_jvb" && jitsi_changed=true
+  if [[ "$jitsi_changed" == "true" ]]; then
+    success "Jitsi Meet secrets (JWT + XMPP)"
+    ((generated+=3))
+  else
+    info "Jitsi Meet secrets (kept existing)"
+    ((kept+=3))
+  fi
 
   echo ""
-  success "All 21 secrets generated. No placeholder passwords remain."
+  if [[ $kept -gt 0 ]]; then
+    success "Secrets: ${generated} generated, ${kept} preserved from existing .env"
+  else
+    success "All 22 secrets generated. No placeholder passwords remain."
+  fi
 }
 
 configure_smtp() {
@@ -517,6 +625,14 @@ configure_features() {
     info "then set GITEA_API_TOKEN, GITEA_OAUTH_CLIENT_ID/SECRET in .env."
   else
     DOCS_COMMENTS_ENABLED="no"
+  fi
+
+  if prompt_yes_no "Enable Monitoring stack (Prometheus, Grafana, Alertmanager, cAdvisor)?" "y"; then
+    update_env_var "COMPOSE_PROFILES" "monitoring"
+    success "Monitoring enabled (COMPOSE_PROFILES=monitoring)"
+    MONITORING_ENABLED="yes"
+  else
+    MONITORING_ENABLED="no"
   fi
 
   if prompt_yes_no "Enable Bunker Ops (fleet metrics push to central server)?"; then
@@ -994,16 +1110,21 @@ fix_container_permissions() {
   local -a dirs=(
     "configs/code-server/.config:Code Server config"
     "configs/code-server/.local:Code Server local data"
+    "mkdocs:MkDocs root"
+    "mkdocs/docs:MkDocs source docs"
+    "mkdocs/overrides:MkDocs template overrides"
     "mkdocs/.cache:MkDocs cache"
     "mkdocs/site:MkDocs built site"
     "assets/uploads:Listmonk uploads"
     "assets/images:Shared images"
     "assets/icons:Homepage icons"
     "media/local/inbox:Media upload inbox"
+    "media/local/photos:Media photos"
     "media/local/thumbnails:Video thumbnails"
     "media/public:Public media files"
     "local-files:n8n local files"
     "data:NAR import data"
+    "data/upgrade:Upgrade trigger directory"
   )
 
   local errors=0
@@ -1086,6 +1207,59 @@ install_upgrade_watcher() {
 }
 
 # =============================================================================
+# Automated Backups (systemd)
+# =============================================================================
+
+install_backup_timer() {
+  header "Automated Backups"
+
+  info "Daily automated backups protect against data loss."
+  info "Backs up PostgreSQL databases + uploads to ./backups/ with 30-day retention."
+  echo ""
+
+  local unit_src="$SCRIPT_DIR/scripts/systemd"
+  if [[ ! -f "$unit_src/changemaker-backup.timer" ]] || [[ ! -f "$unit_src/changemaker-backup.service" ]]; then
+    warn "Systemd backup unit templates not found in scripts/systemd/ — skipping"
+    BACKUP_TIMER="skipped"
+    return
+  fi
+
+  if ! command -v systemctl &>/dev/null; then
+    warn "systemctl not found — skipping (not a systemd host?)"
+    BACKUP_TIMER="skipped"
+    return
+  fi
+
+  if prompt_yes_no "Install daily automated backups (requires sudo)?" "y"; then
+    local tmp_timer tmp_service
+    tmp_timer=$(mktemp)
+    tmp_service=$(mktemp)
+
+    sed -e "s|__PROJECT_DIR__|$SCRIPT_DIR|g" "$unit_src/changemaker-backup.timer" > "$tmp_timer"
+    sed -e "s|__PROJECT_DIR__|$SCRIPT_DIR|g" -e "s|__USER__|$(whoami)|g" "$unit_src/changemaker-backup.service" > "$tmp_service"
+
+    if sudo cp "$tmp_timer" /etc/systemd/system/changemaker-backup.timer \
+       && sudo cp "$tmp_service" /etc/systemd/system/changemaker-backup.service \
+       && sudo systemctl daemon-reload \
+       && sudo systemctl enable --now changemaker-backup.timer; then
+      success "Daily backup timer installed and enabled (runs at 02:00)"
+      BACKUP_TIMER="yes"
+    else
+      warn "Failed to install systemd units (sudo may have failed)"
+      warn "Install manually later:"
+      echo -e "  ${CYAN}sudo cp scripts/systemd/changemaker-backup.* /etc/systemd/system/${NC}"
+      echo -e "  ${CYAN}sudo systemctl daemon-reload && sudo systemctl enable --now changemaker-backup.timer${NC}"
+      BACKUP_TIMER="manual"
+    fi
+
+    rm -f "$tmp_timer" "$tmp_service"
+  else
+    info "Skipped. Run backups manually: ./scripts/backup.sh"
+    BACKUP_TIMER="skipped"
+  fi
+}
+
+# =============================================================================
 # Summary & Next Steps
 # =============================================================================
 
@@ -1103,10 +1277,12 @@ print_summary() {
   echo -e "  ${BOLD}Gancio sync:${NC}     ${GANCIO_SYNC:-no}"
   echo -e "  ${BOLD}Jitsi Meet:${NC}      ${MEET_ENABLED:-no}"
   echo -e "  ${BOLD}SMS Campaigns:${NC}   ${SMS_ENABLED:-no}"
+  echo -e "  ${BOLD}Monitoring:${NC}      ${MONITORING_ENABLED:-no}"
   echo -e "  ${BOLD}Docs Comments:${NC}   ${DOCS_COMMENTS_ENABLED:-no}"
   echo -e "  ${BOLD}Bunker Ops:${NC}      ${BUNKER_OPS_ENABLED:-no}"
   echo -e "  ${BOLD}Pangolin:${NC}        ${PANGOLIN_CONFIGURED:-no}"
   echo -e "  ${BOLD}Upgrade watcher:${NC} ${UPGRADE_WATCHER:-skipped}"
+  echo -e "  ${BOLD}Backup timer:${NC}    ${BACKUP_TIMER:-skipped}"
   echo -e "  ${BOLD}Secrets:${NC}         22 auto-generated"
   echo ""
   echo -e "  ${DIM}Config file: $ENV_FILE${NC}"
@@ -1155,9 +1331,8 @@ print_next_steps() {
     echo -e "     ${CYAN}docker compose up -d rocketchat${NC}          # Team chat"
     echo -e "     ${CYAN}docker compose up -d jitsi-web jitsi-prosody jitsi-jicofo jitsi-jvb${NC}  # Video calls"
     echo -e "     ${CYAN}docker compose up -d homepage${NC}            # Service dashboard"
-    echo -e "     ${CYAN}docker compose --profile monitoring up -d${NC} # Monitoring"
     echo ""
-    echo -e "  ${BOLD}5.${NC} Or start everything at once:"
+    echo -e "  ${BOLD}5.${NC} Or start everything at once (monitoring included if enabled above):"
     echo -e "     ${CYAN}docker compose up -d${NC}"
     echo ""
   fi
@@ -1187,12 +1362,17 @@ main() {
   generate_services_yaml
   fix_container_permissions
   install_upgrade_watcher
+  install_backup_timer
 
   # Release mode: auto-set production defaults
   if [[ "$INSTALL_MODE" == "release" ]]; then
     header "Release Mode Settings"
     update_env_var "IMAGE_TAG" "latest"
     update_env_var "NODE_ENV" "production"
+    # Ensure monitoring is included if user opted in
+    if [[ "${MONITORING_ENABLED:-no}" == "yes" ]]; then
+      update_env_var "COMPOSE_PROFILES" "monitoring"
+    fi
     success "Set IMAGE_TAG=latest, NODE_ENV=production (pre-built images)"
   fi
 

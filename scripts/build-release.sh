@@ -144,8 +144,8 @@ info "Nginx templates (for reference)"
 if [[ -d "$PROJECT_DIR/mkdocs" ]]; then
   mkdir -p "$STAGE_DIR/mkdocs"
   cp "$PROJECT_DIR/mkdocs/mkdocs.yml" "$STAGE_DIR/mkdocs/" 2>/dev/null || true
-  cp -r "$PROJECT_DIR/mkdocs/docs" "$STAGE_DIR/mkdocs/" 2>/dev/null || true
-  cp -r "$PROJECT_DIR/mkdocs/overrides" "$STAGE_DIR/mkdocs/" 2>/dev/null || true
+  cp -r "$PROJECT_DIR/mkdocs/docs" "$STAGE_DIR/mkdocs/" 2>/dev/null || mkdir -p "$STAGE_DIR/mkdocs/docs"
+  cp -r "$PROJECT_DIR/mkdocs/overrides" "$STAGE_DIR/mkdocs/" 2>/dev/null || mkdir -p "$STAGE_DIR/mkdocs/overrides"
   mkdir -p "$STAGE_DIR/mkdocs/.cache"
   mkdir -p "$STAGE_DIR/mkdocs/site"
   info "MkDocs (starter documentation)"

@@ -144,7 +144,7 @@ declare -A MONITORING_IMAGES=(
   ["oliver006/redis_exporter:v1.81.0"]="redis_exporter:v1.81.0"
   ["gcr.io/cadvisor/cadvisor:v0.55.1"]="cadvisor:v0.55.1"
   ["prom/node-exporter:v1.10.2"]="node-exporter:v1.10.2"
-  ["gotify/server:v2.9.0"]="gotify:v2.9.0"
+  ["gotify/server:2.9.0"]="gotify:v2.9.0"
 )
 
 # =============================================================================

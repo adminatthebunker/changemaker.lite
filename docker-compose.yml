@@ -2,6 +2,12 @@
 # Changemaker Lite v2 — Docker Compose
 ###############################################################################
 
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   # =========================================================================
   # V2 CORE SERVICES
@@ -130,6 +136,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -183,6 +190,7 @@ services:
     depends_on:
       v2-postgres:
         condition: service_healthy
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -215,6 +223,7 @@ services:
       - /app/node_modules
     depends_on:
       - api
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -238,6 +247,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -292,8 +302,11 @@ services:
       - ./public-web:/usr/share/nginx/public-web:ro
       - ./configs/pangolin:/etc/pangolin:ro
     depends_on:
-      - api
-      - admin
+      api:
+        condition: service_healthy
+      admin:
+        condition: service_healthy
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -320,6 +333,7 @@ services:
     depends_on:
       v2-postgres:
         condition: service_healthy
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -345,6 +359,7 @@ services:
     volumes:
       - ./scripts/nocodb-init.sh:/init.sh:ro
     entrypoint: ["/bin/sh", "/init.sh"]
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -397,7 +412,8 @@ services:
       retries: 3
       start_period: 30s
     depends_on:
-      - listmonk-db
+      listmonk-db:
+        condition: service_healthy
     command: [sh, -c, "./listmonk --install --idempotent --yes --config '' && ./listmonk --upgrade --yes --config '' && ./listmonk --config ''"]
     environment:
       LISTMONK_app__address: 0.0.0.0:9000
@@ -412,6 +428,7 @@ services:
       LISTMONK_ADMIN_PASSWORD: ${LISTMONK_WEB_ADMIN_PASSWORD:-}
     volumes:
       - ./assets/uploads:/listmonk/uploads:rw
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -432,6 +449,7 @@ services:
       retries: 6
     volumes:
       - listmonk-data:/var/lib/postgresql/data
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -500,6 +518,7 @@ services:
         fi
 
         echo "[listmonk-init] Done"
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -532,6 +551,7 @@ services:
     ports:
       - "127.0.0.1:${CODE_SERVER_PORT:-8888}:8080"
     restart: unless-stopped
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -560,6 +580,7 @@ services:
       - GANCIO_PORT=${GANCIO_PORT:-8092}
     entrypoint: ["/bin/sh", "/scripts/mkdocs-entrypoint.sh"]
     restart: unless-stopped
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -577,6 +598,7 @@ services:
     ports:
       - "127.0.0.1:${MKDOCS_SITE_SERVER_PORT:-4004}:80"
     restart: unless-stopped
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -607,6 +629,7 @@ services:
     volumes:
       - n8n-data:/home/node/.n8n
       - ./local-files:/files
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -628,6 +651,7 @@ services:
       - HOMEPAGE_ALLOWED_HOSTS=*
       - HOMEPAGE_VAR_BASE_URL=${HOMEPAGE_VAR_BASE_URL:-http://localhost}
     restart: unless-stopped
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -669,6 +693,7 @@ services:
       - "127.0.0.1:${GITEA_SSH_PORT:-2222}:22"
     depends_on:
       - gitea-db
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -688,6 +713,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -698,6 +724,7 @@ services:
     ports:
       - "127.0.0.1:${MINI_QR_PORT:-8089}:8080"
     restart: unless-stopped
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -716,6 +743,7 @@ services:
       start_period: 20s
     environment:
       - VITE_APP_COLLAB_SERVER_URL=${EXCALIDRAW_WS_URL:-wss://draw.cmlite.org}
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -748,6 +776,7 @@ services:
       - SMTP_PASSWORD=${SMTP_PASS:-}
     volumes:
       - vaultwarden-data:/data
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -814,6 +843,7 @@ services:
 
         rm -f "$$SESSION_COOKIE"
         echo "[vaultwarden-init] Done"
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -854,6 +884,7 @@ services:
       - OVERWRITE_SETTING_VideoConf_Default_Provider=jitsi
     volumes:
       - rocketchat-uploads:/app/uploads
+    logging: *default-logging
     networks:
       - changemaker-lite
     healthcheck:
@@ -869,6 +900,7 @@ services:
     container_name: nats-rocketchat
     restart: unless-stopped
     command: --http_port 8222
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -880,6 +912,7 @@ services:
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     volumes:
       - mongodb-rocketchat-data:/data/db
+    logging: *default-logging
     networks:
       - changemaker-lite
     healthcheck:
@@ -917,6 +950,7 @@ services:
       - server__baseurl=${GANCIO_BASE_URL:-https://events.cmlite.org}
     volumes:
       - gancio-data:/home/node/data
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -958,6 +992,7 @@ services:
         ON CONFLICT (key) DO NOTHING;"
         echo "Gancio theme settings seeded."
     restart: "no"
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -996,6 +1031,7 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -1029,6 +1065,7 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -1052,6 +1089,7 @@ services:
       - TZ=UTC
     volumes:
       - jitsi-jicofo-config:/config
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -1077,6 +1115,7 @@ services:
       - TZ=UTC
     volumes:
       - jitsi-jvb-config:/config
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -1111,6 +1150,7 @@ services:
       - NEWT_SECRET=${PANGOLIN_NEWT_SECRET}
     depends_on:
       - nginx
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -1129,6 +1169,7 @@ services:
       - SWARM=0
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+    logging: *default-logging
     networks:
       - changemaker-lite
 
@@ -1149,6 +1190,7 @@ services:
       - ./configs/prometheus:/etc/prometheus
       - prometheus-data:/prometheus
     restart: always
+    logging: *default-logging
     networks:
       - changemaker-lite
     profiles:
@@ -1172,6 +1214,7 @@ services:
     restart: always
     depends_on:
       - prometheus
+    logging: *default-logging
     networks:
       - changemaker-lite
     profiles:
@@ -1193,6 +1236,7 @@ services:
     devices:
       - /dev/kmsg
     restart: always
+    logging: *default-logging
     networks:
       - changemaker-lite
     profiles:
@@ -1213,6 +1257,7 @@ services:
       - /sys:/host/sys:ro
       - /:/rootfs:ro
     restart: always
+    logging: *default-logging
     networks:
       - changemaker-lite
     profiles:
@@ -1229,6 +1274,7 @@ services:
     restart: always
     depends_on:
       - redis
+    logging: *default-logging
     networks:
       - changemaker-lite
     profiles:
@@ -1246,6 +1292,7 @@ services:
       - '--config.file=/etc/alertmanager/alertmanager.yml'
       - '--storage.path=/alertmanager'
     restart: always
+    logging: *default-logging
     networks:
       - changemaker-lite
     profiles:
@@ -1263,6 +1310,7 @@ services:
     volumes:
       - gotify-data:/app/data
     restart: always
+    logging: *default-logging
     networks:
       - changemaker-lite
     profiles:

@@ -1,0 +1,13 @@
+[Unit]
+Description=Changemaker Lite database and uploads backup
+Documentation=https://docs.cmlite.org/docs/admin/backups/
+
+[Service]
+Type=oneshot
+User=__USER__
+Group=__USER__
+WorkingDirectory=__PROJECT_DIR__
+ExecStart=__PROJECT_DIR__/scripts/backup.sh --retention 30
+TimeoutStartSec=600
+StandardOutput=journal
+StandardError=journal
