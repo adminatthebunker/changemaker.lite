@@ -35,6 +35,7 @@ import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { mediaApi } from '@/lib/media-api';
 import type { AppOutletContext } from '@/types/api';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Text, Paragraph } = Typography;
 const { RangePicker } = DatePicker;
@@ -231,8 +232,8 @@ export default function CommentModerationPage() {
       message.success('Word added to filter');
       setNewWord('');
       fetchWordFilters();
-    } catch (err: any) {
-      message.error(err.response?.data?.message || 'Failed to add word');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to add word'));
     }
   };
 

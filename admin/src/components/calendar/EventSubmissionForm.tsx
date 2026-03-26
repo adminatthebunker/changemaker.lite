@@ -16,6 +16,7 @@ import { PlusOutlined, CheckCircleOutlined, VideoCameraOutlined, CopyOutlined } 
 import axios from 'axios';
 import dayjs from 'dayjs';
 import { api } from '@/lib/api';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { TextArea } = Input;
 const { Text } = Typography;
@@ -79,9 +80,8 @@ export default function EventSubmissionForm({ initialDate, onSuccess, gancioUrl,
       setSuccess(true);
       form.resetFields();
       onSuccess?.();
-    } catch (err: any) {
-      const msg = err.response?.data?.error?.message || err.response?.data?.error || 'Failed to submit event';
-      message.error(msg);
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to submit event'));
     } finally {
       setSubmitting(false);
     }

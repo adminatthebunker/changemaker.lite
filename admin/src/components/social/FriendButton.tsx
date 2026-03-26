@@ -12,6 +12,7 @@ import type { MenuProps } from 'antd';
 import { useSocialStore } from '@/stores/social.store';
 import { api } from '@/lib/api';
 import type { FriendshipStatusResponse } from '@/types/social';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 interface FriendButtonProps {
   userId: string;
@@ -50,8 +51,8 @@ export default function FriendButton({ userId, status: statusProp, onStatusChang
       if (!statusProp) {
         api.get(`/social/friends/status/${userId}`).then(({ data }) => setFetchedStatus(data)).catch(() => {});
       }
-    } catch (err: any) {
-      message.error(err.response?.data?.error?.message || 'Action failed');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Action failed'));
     } finally {
       setLoading(false);
     }

@@ -57,8 +57,7 @@ export async function publicRoutes(fastify: FastifyInstance) {
       if (sort === 'oldest') {
         orderBy = { publishedAt: 'asc' };
       } else if (sort === 'popular') {
-        // TODO: Sort by view count when analytics are implemented
-        orderBy = { publishedAt: 'desc' };
+        orderBy = { viewCount: 'desc' };
       }
 
       const videos = await prisma.video.findMany({

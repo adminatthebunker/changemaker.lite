@@ -16,6 +16,7 @@ import { mediaPublicApi, getOrCreateSessionId } from '@/lib/media-public-api';
 import { useAuthStore } from '@/stores/auth.store';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
+import axios from 'axios';
 
 dayjs.extend(relativeTime);
 
@@ -105,8 +106,8 @@ export default function CommentSection({ videoId }: CommentSectionProps) {
       setComments((prev) => [response.data.comment, ...prev]);
       setCommentText('');
       message.success('Comment posted!');
-    } catch (error: any) {
-      if (error.response?.status === 401) {
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
         message.error('Please log in to comment');
       } else {
         message.error('Failed to post comment');

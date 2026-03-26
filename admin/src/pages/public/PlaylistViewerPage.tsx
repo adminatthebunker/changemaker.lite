@@ -27,6 +27,7 @@ import PublicNavBar from '@/components/PublicNavBar';
 import { mediaPublicApi } from '@/lib/media-public-api';
 import { mediaApi } from '@/lib/media-api';
 import type { PlaylistDetail } from '@/types/media';
+import axios from 'axios';
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -81,8 +82,8 @@ export default function PlaylistViewerPage() {
         } else if (data.videos?.length > 0) {
           setCurrentVideoId(data.videos[0]!.mediaId);
         }
-      } catch (error: any) {
-        if (error.response?.status === 404) {
+      } catch (error: unknown) {
+        if (axios.isAxiosError(error) && error.response?.status === 404) {
           message.error('Playlist not found');
           navigate('/gallery/curated');
         } else {

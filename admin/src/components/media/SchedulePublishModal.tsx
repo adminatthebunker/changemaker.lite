@@ -6,6 +6,7 @@ import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import { mediaApi } from '@/lib/media-api';
 import type { Video } from '@/types/media';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -100,8 +101,8 @@ export default function SchedulePublishModal({
 
       onSuccess?.();
       onClose();
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to schedule video');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to schedule video'));
     } finally {
       setLoading(false);
     }
@@ -116,8 +117,8 @@ export default function SchedulePublishModal({
       message.success(`${action} schedule cancelled`);
       onSuccess?.();
       onClose();
-    } catch (error: any) {
-      message.error(error.response?.data?.message || `Failed to cancel ${action} schedule`);
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, `Failed to cancel ${action} schedule`));
     } finally {
       setLoading(false);
     }

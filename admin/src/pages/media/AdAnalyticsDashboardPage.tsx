@@ -10,6 +10,7 @@ import { useOutletContext } from 'react-router-dom';
 import { api } from '@/lib/api';
 import type { AppOutletContext } from '@/types/api';
 import FeatureGate from '@/components/FeatureGate';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 interface DailyData {
   date: string;
@@ -85,8 +86,8 @@ export default function AdAnalyticsDashboardPage() {
         params: { days },
       });
       setData(result);
-    } catch (err: any) {
-      setError(err?.response?.data?.error || 'Failed to load analytics');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to load analytics'));
     } finally {
       setLoading(false);
     }

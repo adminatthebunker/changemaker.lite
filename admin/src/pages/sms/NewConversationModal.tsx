@@ -4,6 +4,7 @@ import { SendOutlined, PhoneOutlined, UserOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import { useDebounce } from '@/hooks/useDebounce';
 import type { SmsContactSearchResult, SmsConversation } from '@/types/sms';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Text } = Typography;
 const { TextArea } = Input;
@@ -83,9 +84,8 @@ export default function NewConversationModal({ open, onClose, onCreated }: Props
       message.success('Message queued');
       onCreated(data);
       handleReset();
-    } catch (err: any) {
-      const errMsg = err.response?.data?.error || 'Failed to send message';
-      message.error(errMsg);
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to send message'));
     } finally {
       setSending(false);
     }

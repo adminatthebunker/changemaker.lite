@@ -3,6 +3,7 @@ import { Input, Button, Typography, message, Space } from 'antd';
 import { MailOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import axios from 'axios';
 import { useSettingsStore } from '@/stores/settings.store';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Text } = Typography;
 
@@ -25,9 +26,8 @@ export default function NewsletterSignup() {
       await axios.post('/api/newsletter/subscribe', { email: email.trim() });
       setSuccess(true);
       setEmail('');
-    } catch (err: any) {
-      const msg = err?.response?.data?.error?.message || 'Failed to subscribe';
-      message.error(msg);
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to subscribe'));
     } finally {
       setLoading(false);
     }

@@ -34,6 +34,7 @@ services:
     environment:
       - NODE_ENV=${NODE_ENV:-development}
       - PORT=4000
+      - LOG_DIR=/app/logs
       - DATABASE_URL=postgresql://${V2_POSTGRES_USER:-changemaker}:${V2_POSTGRES_PASSWORD:?V2_POSTGRES_PASSWORD must be set in .env}@changemaker-v2-postgres:5432/${V2_POSTGRES_DB:-changemaker_v2}
       - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-changemaker:6379
       - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
@@ -122,6 +123,7 @@ services:
       - ./data:/data:ro
       - ./data/upgrade:/app/upgrade:rw
       - ./configs:/app/configs:ro
+      - ./logs/api:/app/logs
     deploy:
       resources:
         limits:

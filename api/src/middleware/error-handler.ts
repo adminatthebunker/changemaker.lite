@@ -16,7 +16,7 @@ export class AppError extends Error {
 
 export function errorHandler(
   err: Error,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction
 ) {
@@ -47,7 +47,13 @@ export function errorHandler(
     return;
   }
 
-  logger.error('Unhandled error:', err);
+  logger.error('Unhandled error', {
+    error: err.message,
+    stack: err.stack,
+    correlationId: req.correlationId,
+    path: req.path,
+    method: req.method,
+  });
 
   res.status(500).json({
     error: {

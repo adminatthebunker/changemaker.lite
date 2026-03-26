@@ -44,6 +44,8 @@ import FetchVideosDrawer from '@/components/media/FetchVideosDrawer';
 import AddToPlaylistModal from '@/components/media/AddToPlaylistModal';
 import BulkAddToPlaylistModal from '@/components/media/BulkAddToPlaylistModal';
 import BulkAccessLevelModal from '@/components/media/BulkAccessLevelModal';
+import { getErrorMessage } from '@/utils/getErrorMessage';
+import { PageTour } from '@/components/tour/PageTour';
 
 type MediaTab = 'Videos' | 'Photos' | 'Albums';
 
@@ -150,8 +152,8 @@ export default function LibraryPage() {
       const { data } = await mediaApi.get<VideosListResponse>('/videos', { params });
       setVideos(data.videos);
       setVideoPagination((prev) => ({ ...prev, total: data.total }));
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to load videos');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to load videos'));
     } finally {
       setLoading(false);
     }
@@ -172,8 +174,8 @@ export default function LibraryPage() {
       const { data } = await mediaApi.get<PhotosListResponse>('/photos', { params });
       setPhotos(data.photos);
       setPhotoPagination((prev) => ({ ...prev, total: data.total }));
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to load photos');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to load photos'));
     } finally {
       setLoading(false);
     }
@@ -191,8 +193,8 @@ export default function LibraryPage() {
       const { data } = await mediaApi.get('/albums', { params });
       setAlbums(data.albums || []);
       setAlbumPagination((prev) => ({ ...prev, total: data.total }));
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to load albums');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to load albums'));
     } finally {
       setLoading(false);
     }
@@ -205,8 +207,8 @@ export default function LibraryPage() {
       const { data } = await mediaApi.post<{ classified: number; declassified: number; totalShorts: number }>('/shorts/scan');
       message.success(`Classified ${data.classified} shorts, declassified ${data.declassified}. Total shorts: ${data.totalShorts}`);
       fetchVideos();
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to scan shorts');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to scan shorts'));
     } finally {
       setScanningShorts(false);
     }
@@ -231,8 +233,8 @@ export default function LibraryPage() {
       setDeleteModalOpen(false);
       setSelectedVideoIds([]);
       fetchVideos();
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to delete videos');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to delete videos'));
     } finally {
       setDeleting(false);
     }
@@ -249,8 +251,8 @@ export default function LibraryPage() {
           await mediaApi.delete(`/videos/${video.id}`);
           message.success('Video deleted');
           fetchVideos();
-        } catch (error: any) {
-          message.error(error.response?.data?.message || 'Failed to delete video');
+        } catch (error: unknown) {
+          message.error(getErrorMessage(error, 'Failed to delete video'));
         }
       },
     });
@@ -266,8 +268,8 @@ export default function LibraryPage() {
         message.success(`"${video.title || video.filename}" published`);
       }
       fetchVideos();
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to toggle publish');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to toggle publish'));
     }
   };
 
@@ -293,8 +295,8 @@ export default function LibraryPage() {
         message.success('Photo published');
       }
       fetchPhotos();
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to toggle publish');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to toggle publish'));
     }
   };
 
@@ -309,8 +311,8 @@ export default function LibraryPage() {
           await mediaApi.delete(`/photos/${photo.id}`);
           message.success('Photo deleted');
           fetchPhotos();
-        } catch (error: any) {
-          message.error(error.response?.data?.message || 'Failed to delete photo');
+        } catch (error: unknown) {
+          message.error(getErrorMessage(error, 'Failed to delete photo'));
         }
       },
     });
@@ -322,8 +324,8 @@ export default function LibraryPage() {
       message.success(`Published ${selectedPhotoIds.length} photos`);
       setSelectedPhotoIds([]);
       fetchPhotos();
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to publish photos');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to publish photos'));
     }
   };
 
@@ -333,8 +335,8 @@ export default function LibraryPage() {
       message.success(`Deleted ${selectedPhotoIds.length} photos`);
       setSelectedPhotoIds([]);
       fetchPhotos();
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to delete photos');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to delete photos'));
     }
   };
 
@@ -354,7 +356,7 @@ export default function LibraryPage() {
   return (
     <div>
       {/* Media Type Toggle */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }} data-tour-media-tabs>
         <Segmented
           value={mediaTab}
           onChange={handleTabChange}
@@ -367,7 +369,7 @@ export default function LibraryPage() {
       </div>
 
       {/* Toolbar */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }} data-tour-media-filters>
         <Input
           placeholder={`Search ${mediaTab.toLowerCase()}...`}
           prefix={<SearchOutlined />}
@@ -438,7 +440,7 @@ export default function LibraryPage() {
         {/* Upload button */}
         {mediaTab === 'Videos' && (
           <>
-            <Button type="primary" icon={<UploadOutlined />} onClick={() => setUploadVideoOpen(true)}>Upload</Button>
+            <Button type="primary" icon={<UploadOutlined />} onClick={() => setUploadVideoOpen(true)} data-tour-media-upload>Upload</Button>
             <Tooltip title="Fetch from URL">
               <Button icon={<CloudDownloadOutlined />} onClick={() => setFetchDrawerOpen(true)} />
             </Tooltip>
@@ -742,6 +744,7 @@ export default function LibraryPage() {
         onClose={() => setSelectedAlbumId(null)}
         onRefresh={fetchAlbums}
       />
+      <PageTour sectionId="media-library" />
     </div>
   );
 }

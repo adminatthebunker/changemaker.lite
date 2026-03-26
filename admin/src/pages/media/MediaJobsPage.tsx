@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { mediaApi } from '@/lib/media-api';
 import type { Job, JobsListResponse } from '@/types/media';
 import type { AppOutletContext } from '@/types/api';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 export default function MediaJobsPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
@@ -30,7 +31,7 @@ export default function MediaJobsPage() {
     try {
       const { data } = await mediaApi.get<JobsListResponse>('/jobs');
       setJobs(data.jobs);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Failed to load jobs:', error);
       // Don't show error message on polling failures to avoid spam
     }
@@ -41,8 +42,8 @@ export default function MediaJobsPage() {
       await mediaApi.post(`/jobs/${jobId}/cancel`);
       message.success('Job cancelled');
       fetchJobs();
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to cancel job');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to cancel job'));
     }
   };
 
@@ -54,8 +55,8 @@ export default function MediaJobsPage() {
         setSelectedJob(null);
       }
       fetchJobs();
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to delete job');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to delete job'));
     }
   };
 
@@ -65,8 +66,8 @@ export default function MediaJobsPage() {
       await mediaApi.delete('/jobs/completed');
       message.success('Completed jobs cleaned up');
       fetchJobs();
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to clean up jobs');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to clean up jobs'));
     } finally {
       setLoading(false);
     }

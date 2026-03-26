@@ -3,6 +3,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { Card, Typography, Form, Input, Button, Result } from 'antd';
 import { LockOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import axios from 'axios';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Title, Text } = Typography;
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
@@ -32,9 +33,8 @@ export default function ResetPasswordPage() {
         password: values.password,
       });
       setState('success');
-    } catch (err: any) {
-      const msg = err.response?.data?.error?.message || 'Failed to reset password';
-      setErrorMessage(msg);
+    } catch (err: unknown) {
+      setErrorMessage(getErrorMessage(err, 'Failed to reset password'));
       setState('error');
     } finally {
       setSubmitting(false);

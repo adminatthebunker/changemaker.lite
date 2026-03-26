@@ -11,6 +11,7 @@ import { useOutletContext } from 'react-router-dom';
 import { mediaApi } from '@/lib/media-api';
 import type { AnalyticsOverviewResponse, TopVideosResponse } from '@/types/media';
 import type { AppOutletContext } from '@/types/api';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 export default function AnalyticsDashboardPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
@@ -41,9 +42,9 @@ export default function AnalyticsDashboardPage() {
       setError(null);
       const response = await mediaApi.get('/videos/analytics/overview');
       setOverview(response.data);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Failed to fetch analytics overview:', error);
-      setError(error.response?.data?.message || 'Failed to load analytics. Please try again.');
+      setError(getErrorMessage(error, 'Failed to load analytics. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -55,7 +56,7 @@ export default function AnalyticsDashboardPage() {
         params: { metric: topMetric, limit: 10 },
       });
       setTopVideos(response.data);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Failed to fetch top videos:', error);
     }
   };

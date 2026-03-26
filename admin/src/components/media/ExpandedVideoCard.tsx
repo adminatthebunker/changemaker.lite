@@ -18,6 +18,7 @@ import ReactionButtons from './ReactionButtons';
 import AddToPlaylistModal from './AddToPlaylistModal';
 import { mediaPublicApi } from '@/lib/media-public-api';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import axios from 'axios';
 
 const { useBreakpoint } = Grid;
 
@@ -117,9 +118,9 @@ export default function ExpandedVideoCard({ video }: ExpandedVideoCardProps) {
       await mediaPublicApi.post(`/public/${video.id}/upvote`);
       setHasUpvoted(true);
       setUpvoteCount(prev => prev + 1);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Upvote failed:', error);
-      if (error.response?.status === 401) {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
         alert('Please log in to upvote videos');
       }
     } finally {

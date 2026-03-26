@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Button, message, Tooltip } from 'antd';
 import { ThunderboltOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 interface PokeButtonProps {
   userId: string;
@@ -44,8 +45,8 @@ export default function PokeButton({ userId, isFriend, size = 'small' }: PokeBut
       await api.post('/social/pokes', { userId });
       message.success('Poke sent!');
       setCooldownSeconds(24 * 60 * 60);
-    } catch (err: any) {
-      message.error(err.response?.data?.error?.message || 'Failed to send poke');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to send poke'));
     } finally {
       setLoading(false);
     }

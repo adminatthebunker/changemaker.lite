@@ -1121,30 +1121,35 @@ write_progress 7 "Verification" 90 "Running health checks..."
 
 VERIFY_FAILED=false
 
-# API health
-if docker compose exec -T api wget -q --spider http://localhost:4000/api/health 2>/dev/null; then
-  success "API (port 4000): healthy"
-else
-  warn "API (port 4000): not responding"
+# Polling health check helper (retries for up to MAX_WAIT seconds)
+verify_service_health() {
+  local name="$1" check_cmd="$2" max_wait="${3:-30}"
+  local waited=0
+  while [[ $waited -lt $max_wait ]]; do
+    if eval "$check_cmd" 2>/dev/null; then
+      success "$name: healthy (${waited}s)"
+      return 0
+    fi
+    sleep 3
+    waited=$((waited + 3))
+  done
+  warn "$name: not responding after ${max_wait}s"
   VERIFY_FAILED=true
-fi
+  return 1
+}
+
+# API health (with polling — may still be running migrations)
+verify_service_health "API (port 4000)" \
+  "docker compose exec -T api wget -q --spider http://localhost:4000/api/health" 45
 
 # Admin health
-if docker compose exec -T admin wget -q --spider http://localhost:3000/ 2>/dev/null; then
-  success "Admin (port 3000): healthy"
-else
-  warn "Admin (port 3000): not responding"
-  VERIFY_FAILED=true
-fi
+verify_service_health "Admin (port 3000)" \
+  "docker compose exec -T admin wget -q --spider http://localhost:3000/" 30
 
 # Media API health (optional — may not be enabled)
 if docker ps --format '{{.Names}}' | grep -q 'changemaker-media-api'; then
-  if docker compose exec -T media-api wget -q --spider http://127.0.0.1:4100/health 2>/dev/null; then
-    success "Media API (port 4100): healthy"
-  else
-    warn "Media API (port 4100): not responding"
-    VERIFY_FAILED=true
-  fi
+  verify_service_health "Media API (port 4100)" \
+    "docker compose exec -T media-api wget -q --spider http://127.0.0.1:4100/health" 30
 fi
 
 # Gancio health (optional)

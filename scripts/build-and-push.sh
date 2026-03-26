@@ -137,7 +137,11 @@ done
 
 echo ""
 if [[ ${#FAILED[@]} -eq 0 ]]; then
-  success "All services built${NO_PUSH:+ (not pushed)}."
+  if [[ "$NO_PUSH" == "true" ]]; then
+    success "All services built (not pushed)."
+  else
+    success "All services built and pushed."
+  fi
   echo ""
   if [[ "$NO_PUSH" == "false" ]]; then
     info "Images available in registry:"

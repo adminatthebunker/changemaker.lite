@@ -24,6 +24,7 @@ import FeatureGate from '@/components/FeatureGate';
 import PersonalCalendarView from '@/components/calendar/PersonalCalendarView';
 import CalendarTimeGrid from '@/components/calendar/CalendarTimeGrid';
 import type { PersonalCalendarItem } from '@/types/api';
+import axios from 'axios';
 
 const { Title, Text } = Typography;
 
@@ -50,8 +51,8 @@ export default function FriendCalendarPage() {
         { params: { startDate, endDate } },
       );
       setItems(data.items);
-    } catch (err: any) {
-      if (err.response?.status === 403) {
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err) && err.response?.status === 403) {
         message.error('This user has not shared their calendar');
       }
     } finally {

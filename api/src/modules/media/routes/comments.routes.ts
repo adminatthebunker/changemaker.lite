@@ -5,6 +5,7 @@ import { broadcastCommentToVideo } from './chat-stream.routes.js';
 import { optionalAuth } from '../middleware/auth';
 import { checkContent } from '../services/word-filter.service';
 import { notifyUser } from './chat-notifications.routes';
+import { logger } from '../../../utils/logger';
 
 // Rate limiting map: userId/sessionId -> array of timestamps
 const commentRateLimitMap = new Map<string, number[]>();
@@ -87,7 +88,7 @@ export async function commentsRoutes(fastify: FastifyInstance) {
           }),
         });
       } catch (error) {
-        console.error('Failed to fetch comments:', error);
+        logger.error('Failed to fetch comments:', error);
         return reply.code(500).send({ message: 'Failed to fetch comments' });
       }
     }
@@ -272,13 +273,13 @@ export async function commentsRoutes(fastify: FastifyInstance) {
             }
           } catch (notifyErr) {
             // Non-critical: don't fail the comment creation
-            console.error('Failed to send chat notifications:', notifyErr);
+            logger.error('Failed to send chat notifications:', notifyErr);
           }
         }
 
         return reply.code(201).send(broadcastData);
       } catch (error) {
-        console.error('Failed to create comment:', error);
+        logger.error('Failed to create comment:', error);
         return reply.code(500).send({ message: 'Failed to create comment' });
       }
     }

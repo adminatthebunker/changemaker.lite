@@ -12,6 +12,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { METRIC_MAP, STATUS_COLORS } from '@/components/social/ChallengeCard';
 import ChallengeLeaderboard from '@/components/social/ChallengeLeaderboard';
 import TeamJoinCard from '@/components/social/TeamJoinCard';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 interface ChallengeDetail {
   id: string;
@@ -77,8 +78,8 @@ export default function ChallengeDetailPage() {
       await api.post(`/social/challenges/${id}/teams/${myTeam.id}/leave`);
       message.success('Left team');
       load();
-    } catch (err: any) {
-      message.error(err.response?.data?.error?.message || 'Failed to leave team');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to leave team'));
     } finally {
       setLeaving(false);
     }

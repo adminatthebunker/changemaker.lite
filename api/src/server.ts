@@ -1,3 +1,5 @@
+import { existsSync, unlinkSync } from 'fs';
+import path from 'path';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -122,6 +124,7 @@ import { agendaRouter } from './modules/meetings/agenda.routes';
 import { actionItemsRouter } from './modules/meetings/action-items.routes';
 import { WebSocketServer } from 'ws';
 import { docsCollabService } from './modules/docs/docs-collab.service';
+import { correlationId } from './middleware/correlation-id';
 
 const app = express();
 
@@ -129,8 +132,26 @@ const app = express();
 app.set('trust proxy', 1);
 
 // --- Middleware Stack ---
+app.use(correlationId);
+
 app.use(helmet({
-  contentSecurityPolicy: env.NODE_ENV === 'production' ? undefined : false,
+  contentSecurityPolicy: env.CSP_ENABLED === 'true'
+    ? {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+          imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+          connectSrc: ["'self'", 'wss:', 'ws:'],
+          frameSrc: ["'self'", `*.${env.DOMAIN}`],
+          frameAncestors: ["'self'", `*.${env.DOMAIN}`],
+          objectSrc: ["'none'"],
+          baseUri: ["'self'"],
+          formAction: ["'self'"],
+        },
+      }
+    : false,
 }));
 
 app.use(cors({
@@ -174,9 +195,11 @@ app.use((req, res, next) => {
 });
 
 // --- Health Check ---
-app.get('/api/health', healthMetricsRateLimit, async (_req, res) => {
+app.get('/api/health', healthMetricsRateLimit, async (req, res) => {
   const checks: Record<string, string> = {};
+  const detailed = req.query.detailed === 'true';
 
+  // Core checks (always run — used by Docker healthcheck)
   try {
     await prisma.$queryRaw`SELECT 1`;
     checks.database = 'ok';
@@ -191,8 +214,34 @@ app.get('/api/health', healthMetricsRateLimit, async (_req, res) => {
     checks.redis = 'error';
   }
 
-  const healthy = Object.values(checks).every(v => v === 'ok');
-  res.status(healthy ? 200 : 503).json({ status: healthy ? 'healthy' : 'degraded', checks });
+  // Extended checks (opt-in, for monitoring/debugging)
+  if (detailed) {
+    // MkDocs dev server
+    try {
+      const mkdocsRes = await fetch(`http://${env.MKDOCS_CONTAINER_NAME}:8000`, { signal: AbortSignal.timeout(3000) });
+      checks.mkdocs = mkdocsRes.ok ? 'ok' : 'error';
+    } catch {
+      checks.mkdocs = 'error';
+    }
+
+    // Disk space (logs directory)
+    try {
+      const { statfs } = await import('fs/promises');
+      const stats = await statfs(env.LOG_DIR);
+      const freeGB = Number(stats.bavail) * Number(stats.bsize) / (1024 ** 3);
+      checks.disk = freeGB > 1 ? 'ok' : 'warning';
+      checks.diskFreeGB = freeGB.toFixed(1);
+    } catch {
+      checks.disk = 'unknown';
+    }
+  }
+
+  const coreHealthy = checks.database === 'ok' && checks.redis === 'ok';
+  res.status(coreHealthy ? 200 : 503).json({
+    status: coreHealthy ? 'healthy' : 'degraded',
+    version: process.env.npm_package_version || 'unknown',
+    checks,
+  });
 });
 
 // --- Metrics Endpoint (authenticated - SUPER_ADMIN only) ---
@@ -416,6 +465,18 @@ async function start() {
       .catch((err) => {
         logger.warn('Startup sync of MkDocs overrides failed:', err);
       });
+
+    // Check for docs reset flag (set by config.sh during setup)
+    const docsResetFlagPath = path.resolve(path.dirname(env.MKDOCS_CONFIG_PATH), '.reset-docs-on-startup');
+    if (existsSync(docsResetFlagPath)) {
+      const { docsResetService } = await import('./modules/docs/docs-reset.service');
+      docsResetService.resetToBaseline()
+        .then((result) => {
+          logger.info(`Docs reset completed: ${result.filesReset} files reset, ${result.filesPreserved} preserved`);
+          unlinkSync(docsResetFlagPath);
+        })
+        .catch((err) => logger.warn('Docs reset from config flag failed:', err));
+    }
 
     // Validate MkDocs exports on startup (recurring runs handled by scheduled-jobs queue)
     pagesService.validateExports()

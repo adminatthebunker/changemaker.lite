@@ -13,6 +13,7 @@ import {
 import { useExpandedVideo } from '@/contexts/ExpandedVideoContext';
 import { mediaPublicApi } from '@/lib/media-public-api';
 import type { PublicPhoto } from '@/types/media';
+import axios from 'axios';
 
 const { useBreakpoint } = Grid;
 
@@ -80,8 +81,8 @@ export default function ExpandedPhotoCard({ photo }: ExpandedPhotoCardProps) {
       await mediaPublicApi.post(`/photos/${photo.id}/upvote`);
       setHasUpvoted(true);
       setUpvoteCount(prev => prev + 1);
-    } catch (error: any) {
-      if (error.response?.status === 401) {
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
         message.info('Please log in to upvote');
       }
     } finally {

@@ -55,6 +55,7 @@ import QrCodeModal from '@/components/QrCodeModal';
 import { VideoPickerModal } from '@/components/media/VideoPickerModal';
 import type { Video } from '@/components/media/VideoPickerModal';
 import { useSettingsStore } from '@/stores/settings.store';
+import { PageTour } from '@/components/tour/PageTour';
 
 const { TextArea } = Input;
 
@@ -270,6 +271,7 @@ export default function CampaignsPage() {
       title: 'Status',
       dataIndex: 'status',
       key: 'status',
+      onHeaderCell: () => ({ 'data-tour-campaigns-status': true } as Record<string, unknown>),
       render: (status: CampaignStatus) => (
         <Tag color={statusColors[status]}>{status}</Tag>
       ),
@@ -310,6 +312,7 @@ export default function CampaignsPage() {
     {
       title: 'Actions',
       key: 'actions',
+      onHeaderCell: () => ({ 'data-tour-campaigns-actions': true } as Record<string, unknown>),
       render: (_: unknown, record: Campaign) => (
         <Space>
           {record.status === 'ACTIVE' && (
@@ -556,28 +559,30 @@ export default function CampaignsPage() {
             />
           </Col>
           <Col flex="auto" style={{ textAlign: 'right' }}>
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateModalOpen(true)}>
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateModalOpen(true)} data-tour-campaigns-create>
               Create Campaign
             </Button>
           </Col>
         </Row>
 
-        <Table<Campaign>
-          columns={columns}
-          dataSource={campaigns}
-          rowKey="id"
-          loading={loading}
-          pagination={{
-            current: pagination.page,
-            pageSize: pagination.limit,
-            total: pagination.total,
-            showSizeChanger: true,
-            showTotal: (total) => `${total} campaigns`,
-          }}
-          onChange={handleTableChange}
-          scroll={{ x: 'max-content' }}
-          locale={{ emptyText: 'No campaigns yet. Create your first campaign to get started.' }}
-        />
+        <div data-tour-campaigns-table>
+          <Table<Campaign>
+            columns={columns}
+            dataSource={campaigns}
+            rowKey="id"
+            loading={loading}
+            pagination={{
+              current: pagination.page,
+              pageSize: pagination.limit,
+              total: pagination.total,
+              showSizeChanger: true,
+              showTotal: (total) => `${total} campaigns`,
+            }}
+            onChange={handleTableChange}
+            scroll={{ x: 'max-content' }}
+            locale={{ emptyText: 'No campaigns yet. Create your first campaign to get started.' }}
+          />
+        </div>
       </div>
 
       {/* Create Drawer */}
@@ -683,6 +688,7 @@ export default function CampaignsPage() {
         }}
         title="Select Cover Video"
       />
+      <PageTour sectionId="campaigns" />
     </>
   );
 }

@@ -14,6 +14,7 @@ import { docsCollabService } from './docs-collab.service';
 import { mkdocsConfigService } from './mkdocs-config.service';
 import { headerBuilderService } from './header-builder.service';
 import { headerConfigSchema } from './header-builder.schemas';
+import { docsResetService } from './docs-reset.service';
 
 const router = Router();
 router.use(authenticate);
@@ -109,6 +110,21 @@ router.post(
       res.json(result);
     } catch (err) {
       logger.error('MkDocs build failed', err);
+      next(err);
+    }
+  },
+);
+
+// POST /api/docs/reset — reset docs content to baseline
+router.post(
+  '/reset',
+  requireRole('SUPER_ADMIN'),
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await docsResetService.resetToBaseline();
+      res.json(result);
+    } catch (err) {
+      logger.error('Docs reset failed', err);
       next(err);
     }
   },

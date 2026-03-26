@@ -55,6 +55,7 @@ import LatencyBandsChart from '@/components/dashboard/LatencyBandsChart';
 import ContainerPopover from '@/components/dashboard/ContainerPopover';
 import ContainerMemoryChart from '@/components/dashboard/ContainerMemoryChart';
 import ActivityFeedCard from '@/components/dashboard/ActivityFeedCard';
+import { PageTour } from '@/components/tour/PageTour';
 import TodayEventsCard from '@/components/dashboard/TodayEventsCard';
 import ChatNotifierCard from '@/components/dashboard/ChatNotifierCard';
 import TopVideosCard from '@/components/dashboard/TopVideosCard';
@@ -336,7 +337,7 @@ export default function DashboardPage() {
             )}
           </Flex>
           {activeView === 'dashboard' && (
-            <Flex gap={4} wrap="wrap" justify="flex-end">
+            <Flex gap={4} wrap="wrap" justify="flex-end" data-tour-dashboard-actions>
               {showInfluence && <Tooltip title="New Campaign"><Button type="text" icon={<PlusOutlined style={{ color: '#fff', fontSize: 18 }} />} onClick={() => navigate('/app/campaigns')} /></Tooltip>}
               {showMap && <Tooltip title="Locations"><Button type="text" icon={<EnvironmentOutlined style={{ color: '#fff', fontSize: 18 }} />} onClick={() => navigate('/app/map')} /></Tooltip>}
               {showMedia && <Tooltip title="Videos"><Button type="text" icon={<UploadOutlined style={{ color: '#fff', fontSize: 18 }} />} onClick={() => navigate('/app/media/library')} /></Tooltip>}
@@ -426,7 +427,7 @@ export default function DashboardPage() {
 
       {/* === Status Bar (weather + stats + pending actions + connectivity) === */}
       {summary && (
-        <Card size="small" style={{ marginBottom: 16 }} styles={{ body: { padding: '10px 16px' } }}>
+        <Card size="small" style={{ marginBottom: 16 }} styles={{ body: { padding: '10px 16px' } }} data-tour-dashboard-stats>
           <Flex justify="space-between" align="center" wrap="wrap" gap={8}>
             <Flex gap={0} wrap="wrap" align="center">
               {weather && (
@@ -666,7 +667,7 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        <div className="db-mi">
+        <div className="db-mi" data-tour-dashboard-activity>
           <ActivityFeedCard />
         </div>
         {showEvents && (
@@ -829,6 +830,7 @@ export default function DashboardPage() {
                 title={<><ContainerOutlined style={{ marginRight: 6 }} />Infrastructure</>}
                 size="small"
                 style={{ height: '100%' }}
+                data-tour-dashboard-services
                 extra={
                   <Flex gap={8} align="center">
                     {health && (
@@ -1000,6 +1002,7 @@ export default function DashboardPage() {
       )}
 
       </>}
+      <PageTour sectionId="dashboard" />
     </div>
   );
 }

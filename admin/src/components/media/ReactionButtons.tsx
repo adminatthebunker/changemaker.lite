@@ -3,6 +3,7 @@ import { Space, Button, message, theme } from 'antd';
 import { mediaPublicApi } from '@/lib/media-public-api';
 import { useAuthStore } from '@/stores/auth.store';
 import { hexToRgba } from '@/utils/color';
+import axios from 'axios';
 
 interface ReactionButtonsProps {
   videoId: number;
@@ -63,8 +64,8 @@ export default function ReactionButtons({ videoId, currentTime }: ReactionButton
       }, 2000);
 
       message.success(`${emoji} reaction added!`);
-    } catch (error: any) {
-      if (error.response?.status === 401) {
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
         message.error('Please log in to add reactions');
       } else {
         message.error('Failed to add reaction');

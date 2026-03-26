@@ -3,6 +3,7 @@ import { Drawer, Upload, Form, Input, Select, Button, message, Progress, List, T
 import { InboxOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import { mediaApi } from '@/lib/media-api';
 import type { PhotoAlbum } from '@/types/media';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Dragger } = Upload;
 
@@ -75,11 +76,11 @@ export default function UploadPhotoDrawer({ open, onClose, onSuccess, albumId }:
           headers: { 'Content-Type': 'multipart/form-data' },
         });
         uploadResults.push({ filename: file.name, success: true });
-      } catch (error: any) {
+      } catch (error: unknown) {
         uploadResults.push({
           filename: file.name,
           success: false,
-          error: error.response?.data?.message || 'Upload failed',
+          error: getErrorMessage(error, 'Upload failed'),
         });
       }
 

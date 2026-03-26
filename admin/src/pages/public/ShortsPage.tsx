@@ -27,6 +27,7 @@ import { useNavigate } from 'react-router-dom';
 import { mediaPublicApi, getOrCreateSessionId } from '@/lib/media-public-api';
 import { MediaAuthProvider } from '@/contexts/MediaAuthContext';
 import LiveChat from '@/components/media/LiveChat';
+import axios from 'axios';
 
 const { useBreakpoint } = Grid;
 
@@ -465,8 +466,8 @@ export default function ShortsPage() {
       }
 
       message.success(data.upvoted ? 'Upvoted!' : 'Upvote removed');
-    } catch (error: any) {
-      if (error.response?.status === 401) {
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
         message.info('Log in to upvote');
       } else {
         message.error('Failed to upvote');

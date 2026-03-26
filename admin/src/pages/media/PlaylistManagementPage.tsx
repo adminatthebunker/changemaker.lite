@@ -31,6 +31,7 @@ import { mediaApi } from '@/lib/media-api';
 import type { AppOutletContext } from '@/types/api';
 import CreatePlaylistModal from '@/components/media/CreatePlaylistModal';
 import EditPlaylistModal from '@/components/media/EditPlaylistModal';
+import axios from 'axios';
 
 const { Text } = Typography;
 
@@ -159,8 +160,8 @@ export default function PlaylistManagementPage() {
       message.success('Playlist featured');
       fetchAll();
       fetchFeatured();
-    } catch (error: any) {
-      if (error.response?.status === 409) {
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 409) {
         message.warning('Already featured');
       } else {
         message.error('Failed to feature playlist');

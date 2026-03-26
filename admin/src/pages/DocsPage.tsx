@@ -59,6 +59,7 @@ import {
   MobileOutlined,
   DesktopOutlined,
   CalendarOutlined,
+  ClearOutlined,
 } from '@ant-design/icons';
 import Editor from '@monaco-editor/react';
 import type { OnMount } from '@monaco-editor/react';
@@ -574,6 +575,40 @@ export default function DocsPage() {
   const isMobile = !screens.md;
   const { token } = theme.useToken();
   const { building, confirmAndBuild, isSuperAdmin } = useMkDocsBuild();
+  const [resetting, setResetting] = useState(false);
+
+  const confirmAndReset = useCallback(() => {
+    if (!isSuperAdmin) return;
+    Modal.confirm({
+      title: 'Reset Documentation Site',
+      content: (
+        <div>
+          <p>This will reset all documentation content to a baseline template.</p>
+          <p><strong>Preserved:</strong> header config, analytics tracking, hooks, assets, stylesheets, blog.</p>
+          <p><strong>Deleted:</strong> all custom content pages.</p>
+          <p>A backup will be created automatically.</p>
+        </div>
+      ),
+      okText: 'Reset Site',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        setResetting(true);
+        try {
+          const { data } = await api.post('/docs/reset');
+          message.success(`Site reset complete. ${data.filesReset} files reset, ${data.filesPreserved} preserved.`);
+          // Refresh file tree
+          const treeRes = await api.get('/docs/files');
+          setFileTree(treeRes.data.tree || []);
+          setSelectedFile(null);
+          setFileContent('');
+        } catch {
+          message.error('Failed to reset documentation site');
+        } finally {
+          setResetting(false);
+        }
+      },
+    });
+  }, [isSuperAdmin]);
 
   const [fileTree, setFileTree] = useState<FileNode[]>(() => getCachedTree() || []);
   const [config, setConfig] = useState<ServicesConfig | null>(null);
@@ -1531,10 +1566,13 @@ export default function DocsPage() {
           <Tooltip title="Build static site">
             <Button type="text" icon={<BuildOutlined />} onClick={confirmAndBuild} loading={building} size="middle" />
           </Tooltip>
+          <Tooltip title="Reset site to baseline">
+            <Button type="text" danger icon={<ClearOutlined />} onClick={confirmAndReset} loading={resetting} size="middle" />
+          </Tooltip>
         </>
       )}
     </Space>
-  ), [layout, dirty, saving, saveFile, refreshPreview, mkdocsDirectUrl, token.colorBorderSecondary, isSuperAdmin, building, confirmAndBuild]);
+  ), [layout, dirty, saving, saveFile, refreshPreview, mkdocsDirectUrl, token.colorBorderSecondary, isSuperAdmin, building, confirmAndBuild, resetting, confirmAndReset]);
 
   // Inject header
   useEffect(() => {

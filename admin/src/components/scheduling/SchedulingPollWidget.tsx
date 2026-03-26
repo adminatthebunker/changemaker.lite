@@ -5,6 +5,7 @@
  */
 import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
+import { getErrorMessage } from '../../utils/getErrorMessage';
 
 const apiBase = '/api';
 
@@ -210,8 +211,8 @@ export function SchedulingPollWidget({ pollSlug, showComments = true, title }: S
       setSubmitMsg({ type: 'success', text: hasVoted ? 'Votes updated!' : 'Votes submitted!' });
       setHasVoted(true);
       fetchPoll();
-    } catch (err: any) {
-      setSubmitMsg({ type: 'error', text: err.response?.data?.error?.message || 'Failed to submit votes' });
+    } catch (err: unknown) {
+      setSubmitMsg({ type: 'error', text: getErrorMessage(err, 'Failed to submit votes') });
     } finally {
       setSubmitting(false);
     }

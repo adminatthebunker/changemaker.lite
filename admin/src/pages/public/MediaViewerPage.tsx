@@ -30,6 +30,7 @@ import { mediaPublicApi, getOrCreateSessionId } from '@/lib/media-public-api';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import { Link } from 'react-router-dom';
+import axios from 'axios';
 
 const { Title, Text } = Typography;
 
@@ -98,11 +99,11 @@ export default function MediaViewerPage() {
             });
           }
         }
-      } catch (error: any) {
-        if (error.response?.status === 404) {
+      } catch (error: unknown) {
+        if (axios.isAxiosError(error) && error.response?.status === 404) {
           message.error('Video not found');
           navigate('/gallery');
-        } else if (error.response?.status === 401) {
+        } else if (axios.isAxiosError(error) && error.response?.status === 401) {
           Modal.confirm({
             title: 'Login Required',
             content: 'This video is locked. Please log in to watch.',
@@ -193,8 +194,8 @@ export default function MediaViewerPage() {
       }
 
       message.success(response.data.upvoted ? 'Upvoted!' : 'Upvote removed');
-    } catch (error: any) {
-      if (error.response?.status === 401) {
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
         message.warning('Please log in to upvote');
       } else {
         message.error('Failed to upvote');

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Drawer, Form, Input, Select, Descriptions, message, Button } from 'antd';
 import { mediaApi } from '@/lib/media-api';
 import type { Photo } from '@/types/media';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 interface EditPhotoModalProps {
   photo: Photo | null;
@@ -34,8 +35,8 @@ export default function EditPhotoModal({ photo, open, onClose, onSuccess }: Edit
       await mediaApi.patch(`/photos/${photo.id}`, values);
       message.success('Photo updated');
       onSuccess();
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to update photo');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to update photo'));
     }
   };
 

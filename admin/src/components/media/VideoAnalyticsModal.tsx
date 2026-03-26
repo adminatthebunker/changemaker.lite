@@ -12,6 +12,7 @@ import { mediaApi } from '@/lib/media-api';
 import type { VideoAnalytics } from '@/types/media';
 import AnalyticsChart from './AnalyticsChart';
 import ViewersTable from './ViewersTable';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 interface VideoAnalyticsModalProps {
   videoId: number | null;
@@ -46,9 +47,9 @@ export default function VideoAnalyticsModal({
       setError(null);
       const response = await mediaApi.get(`/videos/${videoId}/analytics`);
       setAnalytics(response.data);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Failed to fetch analytics:', error);
-      setError(error.response?.data?.message || 'Failed to load analytics. Please try again.');
+      setError(getErrorMessage(error, 'Failed to load analytics. Please try again.'));
     } finally {
       setLoading(false);
     }

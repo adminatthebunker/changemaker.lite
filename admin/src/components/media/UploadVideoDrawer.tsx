@@ -16,6 +16,7 @@ import {
 import { InboxOutlined, CheckCircleOutlined, CloseCircleOutlined } from '@ant-design/icons';
 import type { UploadFile } from 'antd/es/upload/interface';
 import { mediaApi } from '@/lib/media-api';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Dragger } = Upload;
 const { Text } = Typography;
@@ -117,11 +118,11 @@ export default function UploadVideoDrawer({ open, onClose, onSuccess }: UploadVi
           filename: file.name,
           success: true,
         });
-      } catch (error: any) {
+      } catch (error: unknown) {
         uploadResults.push({
           filename: file.name,
           success: false,
-          error: error.response?.data?.message || 'Upload failed',
+          error: getErrorMessage(error, 'Upload failed'),
         });
       }
 

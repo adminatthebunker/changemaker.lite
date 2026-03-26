@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Card, Input, Button, List, Space, Typography, Tag, App } from 'antd';
 import { PlusOutlined, TeamOutlined, CrownOutlined, LoginOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 interface TeamInfo {
   id: string;
@@ -39,8 +40,8 @@ export default function TeamJoinCard({
       message.success('Team created');
       setTeamName('');
       onTeamCreated();
-    } catch (err: any) {
-      message.error(err.response?.data?.error?.message || 'Failed to create team');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to create team'));
     } finally {
       setCreating(false);
     }
@@ -52,8 +53,8 @@ export default function TeamJoinCard({
       await api.post(`/social/challenges/${challengeId}/teams/${teamId}/join`);
       message.success('Joined team');
       onTeamJoined();
-    } catch (err: any) {
-      message.error(err.response?.data?.error?.message || 'Failed to join team');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to join team'));
     } finally {
       setJoiningId(null);
     }

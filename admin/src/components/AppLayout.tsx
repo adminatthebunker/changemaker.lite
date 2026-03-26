@@ -54,6 +54,7 @@ import {
   TrophyOutlined,
   FlagOutlined,
   UserAddOutlined,
+  QuestionCircleOutlined,
 } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import { api } from '@/lib/api';
@@ -83,6 +84,10 @@ import {
 } from '@/lib/nav-defaults';
 import { useCommandPaletteStore } from '@/stores/command-palette.store';
 import { useFavoritesStore } from '@/stores/favorites.store';
+import { useTourStore } from '@/stores/tour.store';
+import { AdminTour } from './tour/AdminTour';
+import { TourHub } from './tour/TourHub';
+import { TourTriggerButton } from './tour/TourTriggerButton';
 import { resolveValidFavorites, collectLeafKeys } from '@/utils/menu-items';
 import RocketChatWidget from './chat/RocketChatWidget';
 
@@ -432,6 +437,14 @@ export default function AppLayout() {
 
   const userMenuItems: MenuProps['items'] = [
     {
+      key: 'tour',
+      icon: <QuestionCircleOutlined />,
+      label: 'Learning Tours',
+      onClick: () => {
+        useTourStore.getState().openHub();
+      },
+    },
+    {
       key: 'logout',
       icon: <LogoutOutlined />,
       label: 'Logout',
@@ -578,6 +591,7 @@ export default function AppLayout() {
           trigger={null}
           collapsible
           collapsed={collapsed}
+          data-tour="sidebar"
           style={{ overflow: 'auto', height: '100vh', position: 'sticky', top: 0, left: 0 }}
         >
           {sidebarMenu}
@@ -615,6 +629,7 @@ export default function AppLayout() {
             <Button
               type="text"
               icon={<SearchOutlined />}
+              data-tour="search-button"
               onClick={() => useCommandPaletteStore.getState().open()}
             />
           </Tooltip>
@@ -685,7 +700,7 @@ export default function AppLayout() {
             </Button>
           </Tooltip>
           <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
-            <Button type="text" icon={<UserOutlined />}>
+            <Button type="text" icon={<UserOutlined />} data-tour="user-menu">
               {!isMobile && !collapsed && (
                 <Text style={{ marginLeft: 8 }}>
                   {user?.name || user?.email || 'User'}
@@ -708,6 +723,9 @@ export default function AppLayout() {
         </Content>
       </Layout>
     </Layout>
+    <AdminTour />
+    <TourHub />
+    <TourTriggerButton />
     <RocketChatWidget />
     </>
   );

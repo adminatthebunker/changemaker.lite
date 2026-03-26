@@ -7,6 +7,7 @@ import {
   SaveOutlined,
 } from '@ant-design/icons';
 import { mediaApi } from '@/lib/media-api';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Title, Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -160,9 +161,8 @@ export default function MySettingsPage() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || 'Failed to change password';
-      message.error(msg);
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to change password'));
     } finally {
       setChangingPassword(false);
     }

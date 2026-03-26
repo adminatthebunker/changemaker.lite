@@ -790,6 +790,18 @@ export const commandRegistry: CommandItem[] = [
     requiredRoles: ['SUPER_ADMIN'],
   },
 
+  // ── Help & Tours ────────────────────────────────────────
+  {
+    id: 'action-learning-tours',
+    title: 'Learning Tours',
+    description: 'Browse interactive tutorials for each section of the admin',
+    group: 'Actions',
+    path: '',
+    icon: 'QuestionCircleOutlined',
+    keywords: ['tour', 'help', 'learn', 'tutorial', 'guide', 'onboarding', 'walkthrough'],
+    category: 'action',
+  },
+
   // ── Quick actions ─────────────────────────────────────
   {
     id: 'action-create-campaign',

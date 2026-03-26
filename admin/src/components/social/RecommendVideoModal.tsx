@@ -4,6 +4,7 @@ import { VideoCameraOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import { mediaApi } from '@/lib/media-api';
 import type { FriendListItem } from '@/types/social';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 interface RecommendVideoModalProps {
   open: boolean;
@@ -91,8 +92,8 @@ export default function RecommendVideoModal({
       });
       message.success('Recommendation sent!');
       onClose();
-    } catch (err: any) {
-      message.error(err.response?.data?.error?.message || 'Failed to send recommendation');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to send recommendation'));
     } finally {
       setSending(false);
     }

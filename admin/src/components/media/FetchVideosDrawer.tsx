@@ -26,6 +26,7 @@ import {
   ExpandOutlined,
 } from '@ant-design/icons';
 import { mediaApi } from '@/lib/media-api';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { TextArea } = Input;
 const { Text } = Typography;
@@ -260,8 +261,8 @@ export default function FetchVideosDrawer({ open, onClose, onSuccess }: FetchVid
       // Immediately expand the new job
       setExpandedJobId(data.jobId);
       fetchJobs();
-    } catch (err: any) {
-      message.error(err.response?.data?.message || 'Failed to submit fetch job');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to submit fetch job'));
     } finally {
       setSubmitting(false);
     }
@@ -272,8 +273,8 @@ export default function FetchVideosDrawer({ open, onClose, onSuccess }: FetchVid
       await mediaApi.delete(`/videos/fetch/jobs/${jobId}`);
       message.success('Job cancelled');
       fetchJobs();
-    } catch (err: any) {
-      message.error(err.response?.data?.message || 'Failed to cancel job');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to cancel job'));
     }
   };
 

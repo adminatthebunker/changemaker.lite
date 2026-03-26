@@ -68,6 +68,7 @@ import type {
   ServicesConfig,
 } from '@/types/api';
 import { SUPPORT_LEVEL_LABELS, SUPPORT_LEVEL_COLORS, CONTACT_SOURCE_LABELS, CONTACT_SOURCE_COLORS } from '@/types/api';
+import { PageTour } from '@/components/tour/PageTour';
 
 
 const roleColors: Record<UserRole, string> = {
@@ -449,6 +450,7 @@ export default function UsersPage() {
       title: 'Status',
       dataIndex: 'status',
       key: 'status',
+      onHeaderCell: () => ({ 'data-tour-users-status': true } as Record<string, unknown>),
       render: (status: UserStatus) => (
         <Tag color={statusColors[status]}>{status.replace(/_/g, ' ')}</Tag>
       ),
@@ -535,6 +537,7 @@ export default function UsersPage() {
               type="primary"
               icon={<PlusOutlined />}
               onClick={() => setCreateDrawerOpen(true)}
+              data-tour-users-create
             >
               Create User
             </Button>
@@ -726,22 +729,24 @@ export default function UsersPage() {
           }]}
         />
 
-        <Table<User>
-          columns={columns}
-          dataSource={users}
-          rowKey="id"
-          loading={loading}
-          pagination={{
-            current: pagination.page,
-            pageSize: pagination.limit,
-            total: pagination.total,
-            showSizeChanger: true,
-            showTotal: (total) => `${total} users`,
-          }}
-          onChange={handleTableChange}
-          scroll={{ x: 'max-content' }}
-          locale={{ emptyText: 'No users found' }}
-        />
+        <div data-tour-users-table>
+          <Table<User>
+            columns={columns}
+            dataSource={users}
+            rowKey="id"
+            loading={loading}
+            pagination={{
+              current: pagination.page,
+              pageSize: pagination.limit,
+              total: pagination.total,
+              showSizeChanger: true,
+              showTotal: (total) => `${total} users`,
+            }}
+            onChange={handleTableChange}
+            scroll={{ x: 'max-content' }}
+            locale={{ emptyText: 'No users found' }}
+          />
+        </div>
       </div>
 
       {/* Create Drawer */}
@@ -1141,6 +1146,7 @@ export default function UsersPage() {
           rows={3}
         />
       </Modal>
+      <PageTour sectionId="user-management" />
     </>
   );
 }

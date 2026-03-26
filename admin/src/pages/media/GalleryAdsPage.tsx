@@ -48,6 +48,8 @@ import GalleryAdCard from '@/components/media/GalleryAdCard';
 import PhotoPickerModal from '@/components/media/PhotoPickerModal';
 import type { Photo } from '@/components/media/PhotoPickerModal';
 import dayjs from 'dayjs';
+import axios from 'axios';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Text } = Typography;
 const { TextArea } = Input;
@@ -200,10 +202,10 @@ export default function GalleryAdsPage() {
 
       setDrawerOpen(false);
       fetchAds();
-    } catch (err: any) {
-      if (err?.response?.data?.error) {
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err) && err.response?.data?.error) {
         message.error(err.response.data.error);
-      } else if (!err?.errorFields) {
+      } else if (!(err instanceof Object && 'errorFields' in err)) {
         message.error('Failed to save ad');
       }
     } finally {
@@ -216,8 +218,8 @@ export default function GalleryAdsPage() {
       await api.delete(`/gallery-ads/admin/${id}`);
       message.success('Ad deleted');
       fetchAds();
-    } catch (err: any) {
-      message.error(err?.response?.data?.error || 'Failed to delete ad');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to delete ad'));
     }
   };
 

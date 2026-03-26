@@ -58,6 +58,7 @@ import {
 } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
 import { api } from '@/lib/api';
+import { PageTour } from '@/components/tour/PageTour';
 import type { AppOutletContext } from '@/components/AppLayout';
 import type { SmtpTestResult, SmtpSendTestResult, UpgradeStatusResponse, UpgradeStatus, UpgradeProgress, UpgradeResult, UpgradeHistoryResponse } from '@/types/api';
 
@@ -172,7 +173,7 @@ export default function SettingsPage() {
       label: 'Organization',
       icon: <SettingOutlined />,
       children: (
-        <div style={{ maxWidth: 600 }}>
+        <div style={{ maxWidth: 600 }} data-tour-settings-org>
           <Form.Item label="Organization Name" name="organizationName">
             <Input placeholder="Changemaker Lite" />
           </Form.Item>
@@ -198,7 +199,7 @@ export default function SettingsPage() {
       key: 'theme',
       label: 'Theme Colors',
       children: (
-        <div style={{ maxWidth: 600 }}>
+        <div style={{ maxWidth: 600 }} data-tour-settings-theme>
           <Text strong style={{ fontSize: 15 }}>Admin Theme</Text>
           <Divider style={{ margin: '12px 0' }} />
           <Form.Item label="Primary Color" name="adminColorPrimary">
@@ -249,7 +250,7 @@ export default function SettingsPage() {
         const isMailhog = (settings?.smtpActiveProvider || 'mailhog') === 'mailhog';
 
         return (
-          <div style={{ maxWidth: 600 }}>
+          <div style={{ maxWidth: 600 }} data-tour-settings-email>
             {/* Current Configuration Summary */}
             {eff && (
               <Card size="small" style={{ marginBottom: 24 }}>
@@ -450,7 +451,7 @@ export default function SettingsPage() {
       key: 'features',
       label: 'Feature Toggles',
       children: (
-        <div>
+        <div data-tour-settings-features>
           <Alert
             type="info"
             message="Disabling a module hides it from navigation but does not delete data."
@@ -672,7 +673,7 @@ export default function SettingsPage() {
       key: 'system',
       label: 'System',
       icon: <CloudSyncOutlined />,
-      children: <SystemUpgradeTab />,
+      children: <div data-tour-settings-domains><SystemUpgradeTab /></div>,
     },
   ];
 
@@ -684,6 +685,7 @@ export default function SettingsPage() {
           Save Settings
         </Button>
       </div>
+      <PageTour sectionId="settings" />
     </Form>
   );
 }

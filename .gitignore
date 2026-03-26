@@ -69,3 +69,4 @@ core.*
 # Control Panel runtime data (managed deployments + backups)
 /changemaker-control-panel/instances/
 /changemaker-control-panel/backups/
+logs/

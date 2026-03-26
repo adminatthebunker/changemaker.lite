@@ -3,6 +3,7 @@ import { Modal, Select, Button, Input, Space, Typography, Spin, Divider, message
 import { PlusOutlined } from '@ant-design/icons';
 import { mediaApi } from '@/lib/media-api';
 import type { PlaylistSummary } from '@/types/media';
+import axios from 'axios';
 
 const { Text } = Typography;
 
@@ -62,8 +63,8 @@ export default function BulkAddToPlaylistModal({
         try {
           await mediaApi.post(`/playlists/${selectedPlaylistId}/videos`, { mediaId });
           added++;
-        } catch (error: any) {
-          if (error.response?.status === 409) {
+        } catch (error: unknown) {
+          if (axios.isAxiosError(error) && error.response?.status === 409) {
             skipped++;
           } else {
             throw error;
@@ -98,8 +99,8 @@ export default function BulkAddToPlaylistModal({
       setNewName('');
       setShowCreate(false);
       message.success(`Created "${data.name}"`);
-    } catch (error: any) {
-      if (error.response?.status === 409) {
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 409) {
         message.error('You already have a playlist with this name');
       } else {
         message.error('Failed to create playlist');

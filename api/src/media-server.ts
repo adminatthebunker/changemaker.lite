@@ -30,6 +30,7 @@ import { photoUploadRoutes } from './modules/media/routes/photo-upload.routes';
 import { photoAlbumsRoutes } from './modules/media/routes/photo-albums.routes';
 import { photosPublicRoutes } from './modules/media/routes/photos-public.routes';
 import { photoEngagementRoutes } from './modules/media/routes/photo-engagement.routes';
+import { mediaErrorHandler } from './modules/media/middleware/error-handler';
 
 // Add BigInt serialization support for Prisma BigInt fields
 // This converts BigInt values to strings when JSON.stringify() is called
@@ -44,6 +45,8 @@ const fastify = Fastify({
   maxParamLength: 500,
   trustProxy: true,
 });
+
+fastify.setErrorHandler(mediaErrorHandler);
 
 // Graceful shutdown handler
 process.on('SIGTERM', async () => {

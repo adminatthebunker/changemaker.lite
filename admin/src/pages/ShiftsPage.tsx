@@ -62,6 +62,7 @@ import type {
 } from '@/types/api';
 import { SHIFT_STATUS_COLORS, SHIFT_STATUS_LABELS, SIGNUP_SOURCE_COLORS } from '@/types/api';
 import EditModeModal from '@/components/shifts/EditModeModal';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 import ShiftsCalendar from '@/components/shifts/ShiftsCalendar';
 
 const { Text } = Typography;
@@ -1100,8 +1101,8 @@ export default function ShiftsPage() {
                     message.success('Video briefing created');
                     fetchShifts();
                     setEditingShift({ ...editingShift, meeting: data, meetingId: data.id });
-                  } catch (err: any) {
-                    message.error(err.response?.data?.error?.message || 'Failed to create video briefing');
+                  } catch (err: unknown) {
+                    message.error(getErrorMessage(err, 'Failed to create video briefing'));
                   }
                 }}
               >

@@ -4,6 +4,7 @@ import { PlusOutlined, UnorderedListOutlined } from '@ant-design/icons';
 import { mediaApi } from '@/lib/media-api';
 import { mediaPublicApi } from '@/lib/media-public-api';
 import type { PlaylistSummary } from '@/types/media';
+import axios from 'axios';
 
 const { Text } = Typography;
 
@@ -139,8 +140,8 @@ export default function AddToPlaylistModal({
         { ...data, hasVideo: true, isOwner: true, creator: { id: '', name: '', email: '' }, videoCount: 1, totalDurationSeconds: 0, viewCount: 0, thumbnailUrl: null, isFeatured: false, featuredPosition: null },
       ]);
       setSelections((prev) => ({ ...prev, [data.id]: true }));
-    } catch (error: any) {
-      if (error.response?.status === 409) {
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 409) {
         message.error('You already have a playlist with this name');
       } else {
         message.error('Failed to create playlist');

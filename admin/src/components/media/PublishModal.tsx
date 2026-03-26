@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Modal, Select, message } from 'antd';
 import { mediaApi } from '@/lib/media-api';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 interface PublishModalProps {
   open: boolean;
@@ -28,8 +29,8 @@ export default function PublishModal({ open, videoIds, onSuccess, onCancel }: Pu
       message.success(`Successfully published ${videoIds.length} video(s) to ${category}`);
       onSuccess();
       setCategory('videos');
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to publish videos');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to publish videos'));
     } finally {
       setLoading(false);
     }

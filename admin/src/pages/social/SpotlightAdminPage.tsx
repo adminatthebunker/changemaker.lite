@@ -10,6 +10,7 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { api } from '@/lib/api';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Text } = Typography;
 const { TextArea } = Input;
@@ -99,8 +100,8 @@ export default function SpotlightAdminPage() {
       setNominateOpen(false);
       nominateForm.resetFields();
       fetchSpotlights(1);
-    } catch (err: any) {
-      message.error(err?.response?.data?.error?.message || 'Failed to nominate');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to nominate'));
     }
   };
 
@@ -109,8 +110,8 @@ export default function SpotlightAdminPage() {
       await api.post(`/social/spotlight/admin/${id}/approve`);
       message.success('Spotlight approved');
       fetchSpotlights(pagination.page);
-    } catch (err: any) {
-      message.error(err?.response?.data?.error?.message || 'Failed to approve');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to approve'));
     }
   };
 
@@ -123,8 +124,8 @@ export default function SpotlightAdminPage() {
       setFeatureOpen(false);
       setFeatureMonth(null);
       fetchSpotlights(pagination.page);
-    } catch (err: any) {
-      message.error(err?.response?.data?.error?.message || 'Failed to feature');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to feature'));
     }
   };
 
@@ -133,8 +134,8 @@ export default function SpotlightAdminPage() {
       await api.post(`/social/spotlight/admin/${id}/archive`);
       message.success('Spotlight archived');
       fetchSpotlights(pagination.page);
-    } catch (err: any) {
-      message.error(err?.response?.data?.error?.message || 'Failed to archive');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to archive'));
     }
   };
 
@@ -145,8 +146,8 @@ export default function SpotlightAdminPage() {
       message.success('Spotlight updated');
       setEditOpen(false);
       fetchSpotlights(pagination.page);
-    } catch (err: any) {
-      message.error(err?.response?.data?.error?.message || 'Failed to update');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to update'));
     }
   };
 
@@ -155,8 +156,8 @@ export default function SpotlightAdminPage() {
       await api.delete(`/social/spotlight/admin/${id}`);
       message.success('Spotlight deleted');
       fetchSpotlights(pagination.page);
-    } catch (err: any) {
-      message.error(err?.response?.data?.error?.message || 'Failed to delete');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to delete'));
     }
   };
 

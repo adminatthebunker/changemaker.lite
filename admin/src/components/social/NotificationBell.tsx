@@ -131,6 +131,7 @@ export default function NotificationBell() {
           type="text"
           size="small"
           icon={<BellOutlined style={{ color: '#fff', fontSize: 16 }} />}
+          style={{ minWidth: 32, minHeight: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
         />
       </Badge>
     </Dropdown>

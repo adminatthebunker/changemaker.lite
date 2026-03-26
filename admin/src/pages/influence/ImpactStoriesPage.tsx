@@ -23,6 +23,7 @@ import {
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { api } from '@/lib/api';
+import axios from 'axios';
 
 const { TextArea } = Input;
 
@@ -147,8 +148,8 @@ export default function ImpactStoriesPage() {
       }
       setModalOpen(false);
       fetchStories(pagination.current, pagination.pageSize);
-    } catch (err: any) {
-      if (err?.response?.data?.error?.message) {
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err) && err.response?.data?.error?.message) {
         message.error(err.response.data.error.message);
       }
     }

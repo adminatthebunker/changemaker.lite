@@ -29,6 +29,7 @@ import dayjs from 'dayjs';
 import { api } from '@/lib/api';
 import { useCanvassStore } from '@/stores/canvass.store';
 import FriendsAttendingBadge from '@/components/social/FriendsAttendingBadge';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -132,9 +133,8 @@ export default function VolunteerShiftsPage() {
           await api.post(`/map/shifts/volunteer/${shift.id}/signup`);
           message.success('Signed up successfully!');
           fetchUpcoming();
-        } catch (err: any) {
-          const msg = err.response?.data?.error?.message || 'Failed to sign up';
-          message.error(msg);
+        } catch (err: unknown) {
+          message.error(getErrorMessage(err, 'Failed to sign up'));
         } finally {
           setActionLoading(null);
         }
@@ -155,9 +155,8 @@ export default function VolunteerShiftsPage() {
           message.success('Signup cancelled');
           if (tab === 'upcoming') fetchUpcoming();
           else fetchSignups();
-        } catch (err: any) {
-          const msg = err.response?.data?.error?.message || 'Failed to cancel signup';
-          message.error(msg);
+        } catch (err: unknown) {
+          message.error(getErrorMessage(err, 'Failed to cancel signup'));
         } finally {
           setActionLoading(null);
         }

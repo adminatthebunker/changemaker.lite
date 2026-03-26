@@ -11,6 +11,12 @@ const envSchema = z.object({
   ADMIN_URL: z.string().default('http://localhost:3000'),
   DOMAIN: z.string().default('cmlite.org'),
 
+  // Logging
+  LOG_DIR: z.string().default('/app/logs'),
+
+  // Security
+  CSP_ENABLED: z.string().default('false'),
+
   // Bunker Ops (Fleet Management)
   INSTANCE_LABEL: z.string().default(''),
   BUNKER_OPS_ENABLED: z.string().default('false'),

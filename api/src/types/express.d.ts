@@ -9,6 +9,7 @@ declare global {
         role: UserRole;
         roles: UserRole[];
       };
+      correlationId?: string;
     }
   }
 }

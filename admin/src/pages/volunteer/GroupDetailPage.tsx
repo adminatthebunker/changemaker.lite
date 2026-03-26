@@ -9,6 +9,7 @@ import type { SocialGroupDetail } from '@/types/social';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import dayjs from 'dayjs';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Title, Text } = Typography;
 
@@ -37,8 +38,8 @@ export default function GroupDetailPage() {
     try {
       const { data } = await api.get<SocialGroupDetail>(`/social/groups/${id}`);
       setGroup(data);
-    } catch (err: any) {
-      setError(err.response?.data?.error?.message || 'Failed to load group');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to load group'));
     } finally {
       setLoading(false);
     }
@@ -56,8 +57,8 @@ export default function GroupDetailPage() {
       const { data } = await api.post<{ token: string; room: string; slug: string }>(`/social/groups/${id}/call/token`);
       window.open(`/meet/${data.slug}`, '_blank');
       fetchGroup();
-    } catch (err: any) {
-      message.error(err.response?.data?.error?.message || 'Failed to start call');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to start call'));
     } finally {
       setCallLoading(false);
     }
@@ -68,8 +69,8 @@ export default function GroupDetailPage() {
     try {
       const { data } = await api.post<{ token: string; room: string; slug: string }>(`/social/groups/${id}/call/token`);
       window.open(`/meet/${data.slug}`, '_blank');
-    } catch (err: any) {
-      message.error(err.response?.data?.error?.message || 'Failed to join call');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to join call'));
     } finally {
       setCallLoading(false);
     }
@@ -86,8 +87,8 @@ export default function GroupDetailPage() {
           await api.post(`/social/groups/${id}/call/end`);
           message.success('Call ended');
           fetchGroup();
-        } catch (err: any) {
-          message.error(err.response?.data?.error?.message || 'Failed to end call');
+        } catch (err: unknown) {
+          message.error(getErrorMessage(err, 'Failed to end call'));
         }
       },
     });

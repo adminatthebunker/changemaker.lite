@@ -44,6 +44,7 @@ import {
 } from '@/types/api';
 import dayjs from 'dayjs';
 import { useSettingsStore } from '@/stores/settings.store';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -184,9 +185,8 @@ export default function ResponseWallPage() {
       form.resetFields();
       fetchResponses();
       fetchStats();
-    } catch (err: any) {
-      const msg = err.response?.data?.error?.message || 'Failed to submit response';
-      message.error(msg);
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to submit response'));
     } finally {
       setSubmitting(false);
     }

@@ -79,7 +79,9 @@ import {
   SUPPORT_LEVEL_COLORS,
 } from '@/types/api';
 import AdminMapView from '@/components/map/AdminMapView';
+import { PageTour } from '@/components/tour/PageTour';
 import AreaImportWizard from '@/components/map/AreaImportWizard';
+import axios from 'axios';
 
 const { Text } = Typography;
 const { TextArea } = Input;
@@ -284,8 +286,8 @@ export default function LocationsPage() {
       }
 
       setAllLocations(data);
-    } catch (err: any) {
-      if (err.name !== 'CanceledError' && err.name !== 'AbortError') {
+    } catch (err: unknown) {
+      if (!axios.isCancel(err) && !(err instanceof DOMException && err.name === 'AbortError')) {
         message.error('Failed to load map locations');
       }
     } finally {
@@ -1145,7 +1147,7 @@ export default function LocationsPage() {
           <Button icon={<UploadOutlined />} onClick={() => setImportDrawerOpen(true)}>Import CSV</Button>
           <Button icon={<AimOutlined />} onClick={handleGeocodeMissing} loading={geocodingMissing}>Geocode Missing</Button>
           <Button icon={<TableOutlined />} onClick={() => setBulkGeocodeDrawerOpen(true)}>Bulk Re-Geocode</Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateDrawerOpen(true)}>Add Location</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateDrawerOpen(true)} data-tour-map-add>Add Location</Button>
         </Space>
       </Row>
 
@@ -1159,7 +1161,7 @@ export default function LocationsPage() {
             children: (
               <>
                 {/* Filters */}
-                <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+                <Row gutter={[12, 12]} style={{ marginBottom: 16 }} data-tour-map-filters>
                   <Col xs={24} sm={14} md={12}>
                     <Input
                       placeholder="Search address, postal code"
@@ -1198,36 +1200,38 @@ export default function LocationsPage() {
                   )}
                 </Row>
 
-                <Table<Location>
-                  columns={columns}
-                  dataSource={locations}
-                  rowKey="id"
-                  loading={loading}
-                  scroll={{ x: 'max-content' }}
-                  rowSelection={{
-                    selectedRowKeys,
-                    onChange: (keys) => setSelectedRowKeys(keys as string[]),
-                  }}
-                  expandable={{
-                    expandedRowRender,
-                    rowExpandable: (record) => (record.totalUnits ?? 0) > 1 || (record.addresses && record.addresses.length > 0) || false,
-                  }}
-                  pagination={{
-                    current: pagination.page,
-                    pageSize: pagination.limit,
-                    total: pagination.total,
-                    showSizeChanger: true,
-                    showTotal: (total) => `${total} locations`,
-                  }}
-                  onChange={handleTableChange}
-                  locale={{ emptyText: (debouncedSearch || confidenceFilter)
-                    ? 'No locations match your filters.'
-                    : <div style={{ padding: 16 }}>
-                        <div style={{ marginBottom: 8, color: 'rgba(255,255,255,0.45)' }}>No locations yet.</div>
-                        <Button type="primary" icon={<UploadOutlined />} onClick={() => setImportDrawerOpen(true)}>Import CSV</Button>
-                      </div>
-                  }}
-                />
+                <div data-tour-map-table>
+                  <Table<Location>
+                    columns={columns}
+                    dataSource={locations}
+                    rowKey="id"
+                    loading={loading}
+                    scroll={{ x: 'max-content' }}
+                    rowSelection={{
+                      selectedRowKeys,
+                      onChange: (keys) => setSelectedRowKeys(keys as string[]),
+                    }}
+                    expandable={{
+                      expandedRowRender,
+                      rowExpandable: (record) => (record.totalUnits ?? 0) > 1 || (record.addresses && record.addresses.length > 0) || false,
+                    }}
+                    pagination={{
+                      current: pagination.page,
+                      pageSize: pagination.limit,
+                      total: pagination.total,
+                      showSizeChanger: true,
+                      showTotal: (total) => `${total} locations`,
+                    }}
+                    onChange={handleTableChange}
+                    locale={{ emptyText: (debouncedSearch || confidenceFilter)
+                      ? 'No locations match your filters.'
+                      : <div style={{ padding: 16 }}>
+                          <div style={{ marginBottom: 8, color: 'rgba(255,255,255,0.45)' }}>No locations yet.</div>
+                          <Button type="primary" icon={<UploadOutlined />} onClick={() => setImportDrawerOpen(true)}>Import CSV</Button>
+                        </div>
+                    }}
+                  />
+                </div>
               </>
             ),
           },
@@ -2045,6 +2049,7 @@ export default function LocationsPage() {
           </>
         ) : null}
       </Drawer>
+      <PageTour sectionId="map-locations" />
     </>
   );
 }

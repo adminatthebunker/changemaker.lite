@@ -4,6 +4,7 @@ import { MessageOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import { useSettingsStore } from '@/stores/settings.store';
 import { useChatWidgetStore } from '@/stores/chat-widget.store';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 interface Props {
   friendId: string;
@@ -34,9 +35,8 @@ export default function MessageButton({ friendId, isFriend, size = 'middle' }: P
       // Open chat panel for the DM room
       openChannel(data.roomId);
       message.success('Opening direct message...');
-    } catch (err: any) {
-      const msg = err.response?.data?.error?.message || 'Failed to open direct message';
-      message.error(msg);
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to open direct message'));
     } finally {
       setLoading(false);
     }

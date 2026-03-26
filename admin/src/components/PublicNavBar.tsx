@@ -344,6 +344,7 @@ export default function PublicNavBar({ activePath, showAuth = true, onSignInClic
           justifyContent: 'space-between',
           padding: '0 24px',
           height: 56,
+          overflow: 'hidden',
           flexShrink: 0,
         }}
       >
@@ -374,7 +375,7 @@ export default function PublicNavBar({ activePath, showAuth = true, onSignInClic
             />
           </Space>
         ) : (
-          <Space size={navCollapsed ? 8 : 16}>
+          <Space size={navCollapsed ? 8 : 16} style={{ flexWrap: 'nowrap', overflow: 'hidden' }}>
             {visibleNavItems.map(renderDesktopLink)}
             {overflowMenuItems.length > 0 && (
               <Dropdown

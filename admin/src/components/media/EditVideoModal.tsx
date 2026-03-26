@@ -3,6 +3,7 @@ import { EditOutlined } from '@ant-design/icons';
 import { useState, useEffect } from 'react';
 import { mediaApi } from '@/lib/media-api';
 import type { Video } from '@/types/media';
+import axios from 'axios';
 
 interface EditVideoDrawerProps {
   video: Video | null;
@@ -87,8 +88,8 @@ export default function EditVideoModal({ video, open, onClose, onSuccess }: Edit
       message.success('Video updated successfully');
       onSuccess?.();
       onClose();
-    } catch (error: any) {
-      if (error.response?.data?.message) {
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.data?.message) {
         message.error(error.response.data.message);
       }
       // form validation errors are shown inline

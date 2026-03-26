@@ -5,6 +5,7 @@ import { UserAddOutlined, CloseOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import { useSocialStore } from '@/stores/social.store';
 import UserAvatar from './UserAvatar';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 interface Suggestion {
   userId: string;
@@ -45,8 +46,8 @@ export default function FriendSuggestions({ limit = 5 }: FriendSuggestionsProps)
       await sendFriendRequest(userId);
       message.success('Friend request sent');
       setSuggestions((prev) => prev.filter((s) => s.userId !== userId));
-    } catch (err: any) {
-      message.error(err.response?.data?.error?.message || 'Failed to send request');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to send request'));
     } finally {
       setActionLoading(null);
     }

@@ -4,6 +4,7 @@ import { CalendarOutlined, ClockCircleOutlined, DeleteOutlined, ReloadOutlined }
 import { useState, useEffect } from 'react';
 import dayjs, { Dayjs } from 'dayjs';
 import { mediaApi } from '@/lib/media-api';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 interface ScheduleEvent {
   jobId: string;
@@ -55,9 +56,9 @@ export default function ScheduleCalendarDrawer({
         params: { limit: 100 },
       });
       setSchedules(response.data.schedules || []);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Failed to fetch schedules:', error);
-      setError(error.response?.data?.message || 'Failed to load schedules. Please try again.');
+      setError(getErrorMessage(error, 'Failed to load schedules. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -69,8 +70,8 @@ export default function ScheduleCalendarDrawer({
       message.success(`${action} schedule cancelled`);
       fetchSchedules();
       onRefresh?.();
-    } catch (error: any) {
-      message.error(error.response?.data?.message || `Failed to cancel ${action} schedule`);
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, `Failed to cancel ${action} schedule`));
     }
   };
 

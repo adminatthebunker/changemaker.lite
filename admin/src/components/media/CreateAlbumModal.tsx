@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Modal, Form, Input, message } from 'antd';
 import { mediaApi } from '@/lib/media-api';
+import axios from 'axios';
 
 interface CreateAlbumModalProps {
   open: boolean;
@@ -30,8 +31,8 @@ export default function CreateAlbumModal({
       message.success('Album created');
       form.resetFields();
       onSuccess();
-    } catch (error: any) {
-      if (error.response?.data?.message) {
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.data?.message) {
         message.error(error.response.data.message);
       }
     } finally {

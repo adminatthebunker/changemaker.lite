@@ -39,6 +39,7 @@ import type {
   AreaImportProgress,
   AreaImportSourceStatus,
 } from '@/types/api';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Text, Title } = Typography;
 
@@ -232,8 +233,8 @@ export default function AreaImportWizard({ cuts, onComplete }: AreaImportWizardP
     try {
       const { data } = await api.post('/map/area-import/preview', buildRequestBody());
       setPreview(data);
-    } catch (err: any) {
-      setPreviewError(err?.response?.data?.error?.message || err.message || 'Preview failed');
+    } catch (err: unknown) {
+      setPreviewError(getErrorMessage(err, 'Preview failed'));
     } finally {
       setPreviewLoading(false);
     }
@@ -259,8 +260,8 @@ export default function AreaImportWizard({ cuts, onComplete }: AreaImportWizardP
           // Ignore polling errors
         }
       }, 2000);
-    } catch (err: any) {
-      setPreviewError(err?.response?.data?.error?.message || 'Failed to start import');
+    } catch (err: unknown) {
+      setPreviewError(getErrorMessage(err, 'Failed to start import'));
       setImporting(false);
     }
   };

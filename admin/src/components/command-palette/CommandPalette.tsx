@@ -240,7 +240,12 @@ export default function CommandPalette() {
       if (flatItem.type === 'command') {
         const cmd = flatItem.item;
         addRecent(cmd.id);
-        navigate(cmd.path, { state: cmd.navigationState });
+        // Special handling for non-navigation actions
+        if (cmd.id === 'action-learning-tours') {
+          import('@/stores/tour.store').then(({ useTourStore }) => useTourStore.getState().openHub());
+        } else {
+          navigate(cmd.path, { state: cmd.navigationState });
+        }
       } else {
         navigate(flatItem.item.path, { state: flatItem.item.navigationState });
       }

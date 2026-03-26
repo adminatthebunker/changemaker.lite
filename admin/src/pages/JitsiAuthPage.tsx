@@ -3,6 +3,8 @@ import { useParams, Navigate } from 'react-router-dom';
 import { Spin, Result } from 'antd';
 import { useAuthStore } from '@/stores/auth.store';
 import { api } from '@/lib/api';
+import axios from 'axios';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 /**
  * Jitsi TOKEN_AUTH_URL bridge page.
@@ -35,11 +37,11 @@ export default function JitsiAuthPage() {
         const protocol = window.location.protocol;
 
         window.location.replace(`${protocol}//${meetHost}/${room}?jwt=${data.token}`);
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (cancelled) return;
-        const status = err?.response?.status || 500;
-        const message = err?.response?.data?.error || 'Failed to generate meeting token';
-        setError({ status, message });
+        const status = axios.isAxiosError(err) ? err.response?.status || 500 : 500;
+        const msg = getErrorMessage(err, 'Failed to generate meeting token');
+        setError({ status, message: msg });
       }
     }
 

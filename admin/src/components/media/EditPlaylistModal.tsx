@@ -4,6 +4,7 @@ import { DeleteOutlined, ArrowUpOutlined, ArrowDownOutlined } from '@ant-design/
 import { mediaApi } from '@/lib/media-api';
 import { mediaPublicApi } from '@/lib/media-public-api';
 import type { PlaylistVideoItem } from '@/types/media';
+import axios from 'axios';
 
 const { Text } = Typography;
 
@@ -71,10 +72,10 @@ export default function EditPlaylistModal({
 
       message.success('Playlist updated');
       onUpdated?.();
-    } catch (error: any) {
-      if (error.response?.status === 409) {
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 409) {
         message.error('You already have a playlist with this name');
-      } else if (!error.errorFields) {
+      } else if (!(error instanceof Object && 'errorFields' in error)) {
         message.error('Failed to update playlist');
       }
     } finally {

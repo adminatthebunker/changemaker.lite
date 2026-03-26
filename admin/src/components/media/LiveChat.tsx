@@ -20,6 +20,7 @@ import {
 import { useMediaAuth } from '@/contexts/MediaAuthContext';
 import { mediaPublicApi } from '@/lib/media-public-api';
 import { mediaApi } from '@/lib/media-api';
+import axios from 'axios';
 
 const { Text } = Typography;
 const { TextArea } = Input;
@@ -302,12 +303,12 @@ export default function LiveChat({
       setCommentInput('');
 
       // Note: New comment will appear via SSE broadcast
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to submit comment:', err);
 
-      if (err.response?.status === 429) {
+      if (axios.isAxiosError(err) && err.response?.status === 429) {
         alert('Rate limit exceeded. Please wait a minute before commenting again.');
-      } else if (err.response?.status === 401) {
+      } else if (axios.isAxiosError(err) && err.response?.status === 401) {
         alert('Please log in to comment.');
         if (onRequestLogin) {
           onRequestLogin();

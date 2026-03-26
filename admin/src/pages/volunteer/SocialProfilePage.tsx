@@ -10,6 +10,7 @@ import PokeButton from '@/components/social/PokeButton';
 import MessageButton from '@/components/social/MessageButton';
 import type { SocialProfile, SocialProfileMe, AchievementWithProgress } from '@/types/social';
 import dayjs from 'dayjs';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 export default function SocialProfilePage() {
   const { userId } = useParams<{ userId: string }>();
@@ -41,8 +42,8 @@ export default function SocialProfilePage() {
         setProfileOther(profileRes.data);
         setAchievements(achRes.data.achievements || []);
       }
-    } catch (err: any) {
-      setError(err.response?.data?.error?.message || 'Failed to load profile');
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, 'Failed to load profile'));
     } finally {
       setLoading(false);
     }

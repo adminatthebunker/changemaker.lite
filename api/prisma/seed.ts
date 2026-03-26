@@ -58,6 +58,10 @@ async function main() {
     });
     if (admin) {
       console.log(`ℹ️  Found existing admin user: ${admin.email}`);
+    } else {
+      console.error('❌ FATAL: No SUPER_ADMIN user exists and none could be created.');
+      console.error('   Fix INITIAL_ADMIN_PASSWORD in .env (12+ chars, uppercase, lowercase, digit)');
+      process.exit(2);
     }
   }
 

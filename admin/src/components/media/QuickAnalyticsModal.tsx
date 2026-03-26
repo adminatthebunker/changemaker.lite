@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from 'react';
 import { mediaApi } from '@/lib/media-api';
 import type { VideoAnalytics } from '@/types/media';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 interface QuickAnalyticsModalProps {
   videoId: number;
@@ -41,9 +42,9 @@ export default function QuickAnalyticsModal({
       setError(null);
       const response = await mediaApi.get(`/videos/${videoId}/analytics`);
       setAnalytics(response.data);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Failed to fetch analytics:', error);
-      setError(error.response?.data?.message || 'Failed to load analytics. Please try again.');
+      setError(getErrorMessage(error, 'Failed to load analytics. Please try again.'));
     } finally {
       setLoading(false);
     }

@@ -1114,6 +1114,22 @@ YAML
 }
 
 # =============================================================================
+# Documentation Site Reset
+# =============================================================================
+
+configure_docs_reset() {
+  header "Documentation Site"
+
+  if prompt_yes_no "Reset documentation site to baseline? (keeps header & tracking)"; then
+    touch "$SCRIPT_DIR/mkdocs/.reset-docs-on-startup"
+    success "Docs reset scheduled for first startup"
+    info "Custom code (header, analytics, hooks, assets) will be preserved"
+  else
+    info "Keeping existing documentation content"
+  fi
+}
+
+# =============================================================================
 # Directory Permissions
 # =============================================================================
 
@@ -1373,6 +1389,7 @@ main() {
   configure_cors
   generate_nginx_configs
   generate_services_yaml
+  configure_docs_reset
   fix_container_permissions
   install_upgrade_watcher
   install_backup_timer

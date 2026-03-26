@@ -2,6 +2,7 @@ import { FastifyInstance, FastifyRequest } from 'fastify';
 import { prisma } from '../../../config/database';
 import { requireAdminRole } from '../middleware/auth';
 import { invalidateWordListCache } from '../services/word-filter.service';
+import { logger } from '../../../utils/logger';
 
 interface ListCommentsQuery {
   page?: string;
@@ -56,7 +57,7 @@ export async function commentAdminRoutes(fastify: FastifyInstance) {
 
         return reply.send({ total, pending, flagged, hidden, safe });
       } catch (error) {
-        console.error('Failed to fetch comment stats:', error);
+        logger.error('Failed to fetch comment stats:', error);
         return reply.code(500).send({ message: 'Failed to fetch comment stats' });
       }
     }
@@ -163,7 +164,7 @@ export async function commentAdminRoutes(fastify: FastifyInstance) {
           totalPages: Math.ceil(total / limit),
         });
       } catch (error) {
-        console.error('Failed to fetch admin comments:', error);
+        logger.error('Failed to fetch admin comments:', error);
         return reply.code(500).send({ message: 'Failed to fetch comments' });
       }
     }
@@ -217,7 +218,7 @@ export async function commentAdminRoutes(fastify: FastifyInstance) {
 
         return reply.send({ message: 'Comment approved' });
       } catch (error) {
-        console.error('Failed to approve comment:', error);
+        logger.error('Failed to approve comment:', error);
         return reply.code(500).send({ message: 'Failed to approve comment' });
       }
     }
@@ -275,7 +276,7 @@ export async function commentAdminRoutes(fastify: FastifyInstance) {
 
         return reply.send({ message: 'Comment hidden' });
       } catch (error) {
-        console.error('Failed to hide comment:', error);
+        logger.error('Failed to hide comment:', error);
         return reply.code(500).send({ message: 'Failed to hide comment' });
       }
     }
@@ -325,7 +326,7 @@ export async function commentAdminRoutes(fastify: FastifyInstance) {
 
         return reply.send({ message: 'Comment unhidden' });
       } catch (error) {
-        console.error('Failed to unhide comment:', error);
+        logger.error('Failed to unhide comment:', error);
         return reply.code(500).send({ message: 'Failed to unhide comment' });
       }
     }
@@ -359,7 +360,7 @@ export async function commentAdminRoutes(fastify: FastifyInstance) {
 
         return reply.send({ message: 'Notes updated' });
       } catch (error) {
-        console.error('Failed to update notes:', error);
+        logger.error('Failed to update notes:', error);
         return reply.code(500).send({ message: 'Failed to update notes' });
       }
     }
@@ -394,7 +395,7 @@ export async function commentAdminRoutes(fastify: FastifyInstance) {
 
         return reply.send({ message: 'Comment deleted' });
       } catch (error) {
-        console.error('Failed to delete comment:', error);
+        logger.error('Failed to delete comment:', error);
         return reply.code(500).send({ message: 'Failed to delete comment' });
       }
     }
@@ -421,7 +422,7 @@ export async function commentAdminRoutes(fastify: FastifyInstance) {
 
         return reply.send({ words });
       } catch (error) {
-        console.error('Failed to fetch word filters:', error);
+        logger.error('Failed to fetch word filters:', error);
         return reply.code(500).send({ message: 'Failed to fetch word filters' });
       }
     }
@@ -469,7 +470,7 @@ export async function commentAdminRoutes(fastify: FastifyInstance) {
 
         return reply.code(201).send(entry);
       } catch (error) {
-        console.error('Failed to add word filter:', error);
+        logger.error('Failed to add word filter:', error);
         return reply.code(500).send({ message: 'Failed to add word filter' });
       }
     }
@@ -497,7 +498,7 @@ export async function commentAdminRoutes(fastify: FastifyInstance) {
 
         return reply.send({ message: 'Word filter removed' });
       } catch (error) {
-        console.error('Failed to delete word filter:', error);
+        logger.error('Failed to delete word filter:', error);
         return reply.code(500).send({ message: 'Failed to delete word filter' });
       }
     }

@@ -1,6 +1,7 @@
 import { Modal, Select, message } from 'antd';
 import { useState } from 'react';
 import { mediaApi } from '@/lib/media-api';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 interface BulkAccessLevelModalProps {
   open: boolean;
@@ -28,8 +29,8 @@ export default function BulkAccessLevelModal({ open, videoIds, onClose, onSucces
       });
       message.success(`Updated access level to "${accessLevel}" for ${data.updatedCount} video(s)`);
       onSuccess();
-    } catch (error: any) {
-      message.error(error.response?.data?.message || 'Failed to update access levels');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Failed to update access levels'));
     } finally {
       setLoading(false);
     }

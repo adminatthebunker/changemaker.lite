@@ -42,6 +42,7 @@ import {
   VOTE_VALUE_LABELS,
 } from '@/types/api';
 import { useAuthStore } from '@/stores/auth.store';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -153,8 +154,8 @@ export default function SchedulingPollPage() {
       setHasVoted(true);
       setVoteSuccess(true);
       fetchPoll();
-    } catch (err: any) {
-      message.error(err.response?.data?.error?.message || 'Failed to submit votes');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to submit votes'));
     } finally {
       setSubmitting(false);
     }

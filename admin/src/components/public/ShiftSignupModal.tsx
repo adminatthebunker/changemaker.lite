@@ -19,6 +19,7 @@ import {
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import dayjs from 'dayjs';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Text } = Typography;
 
@@ -59,9 +60,8 @@ export default function ShiftSignupModal({ shift, open, onClose, onSuccess }: Sh
       onClose();
       form.resetFields();
       onSuccess?.();
-    } catch (err: any) {
-      const msg = err.response?.data?.error?.message || 'Failed to sign up';
-      message.error(msg);
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to sign up'));
     } finally {
       setSubmitting(false);
     }

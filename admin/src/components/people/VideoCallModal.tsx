@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Modal, Button, Typography, Spin, Result, message, Space } from 'antd';
 import { VideoCameraOutlined, CopyOutlined, LoginOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { Text, Paragraph } = Typography;
 
@@ -57,8 +58,8 @@ export default function VideoCallModal({ open, onClose, personName }: VideoCallM
         `/jitsi/meetings/${meeting.slug}/token`,
       );
       window.open(`https://${data.domain}/${data.jitsiRoom}?jwt=${data.token}`, '_blank');
-    } catch (err: any) {
-      message.error(err.response?.data?.error || 'Failed to get moderator token');
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, 'Failed to get moderator token'));
     } finally {
       setJoining(false);
     }

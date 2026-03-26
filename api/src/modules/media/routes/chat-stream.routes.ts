@@ -1,6 +1,7 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import Redis from 'ioredis';
 import { env } from '../../../config/env.js';
+import { logger } from '../../../utils/logger';
 
 /**
  * SSE Chat Stream Routes
@@ -94,7 +95,7 @@ export function broadcastCommentToVideo(
     });
     redis.publish(channel, message);
   } catch (error) {
-    console.error('Failed to broadcast comment:', error);
+    logger.error('Failed to broadcast comment:', error);
   }
 }
 
@@ -114,7 +115,7 @@ export function broadcastReactionToVideo(
     });
     redis.publish(channel, message);
   } catch (error) {
-    console.error('Failed to broadcast reaction:', error);
+    logger.error('Failed to broadcast reaction:', error);
   }
 }
 

@@ -28,6 +28,8 @@ import dayjs from 'dayjs';
 import { api } from '@/lib/api';
 import { METRIC_MAP, STATUS_COLORS } from '@/components/social/ChallengeCard';
 import type { PaginationMeta } from '@/types/api';
+import axios from 'axios';
+import { getErrorMessage } from '@/utils/getErrorMessage';
 
 const { TextArea } = Input;
 const { RangePicker } = DatePicker;
@@ -128,8 +130,8 @@ export default function ChallengesAdminPage() {
       }
       setModalOpen(false);
       load();
-    } catch (err: any) {
-      if (err.response?.data?.error?.message) {
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err) && err.response?.data?.error?.message) {
         message.error(err.response.data.error.message);
       }
     } finally {
@@ -147,8 +149,8 @@ export default function ChallengesAdminPage() {
         message.success(`Challenge ${action}d`);
       }
       load();
-    } catch (err: any) {
-      message.error(err.response?.data?.error?.message || `Failed to ${action}`);
+    } catch (err: unknown) {
+      message.error(getErrorMessage(err, `Failed to ${action}`));
     }
   };
 

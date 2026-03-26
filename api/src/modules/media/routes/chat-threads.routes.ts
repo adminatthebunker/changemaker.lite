@@ -1,6 +1,7 @@
 import { FastifyInstance, FastifyRequest } from 'fastify';
 import { prisma } from '../../../config/database';
 import { authenticate } from '../middleware/auth';
+import { logger } from '../../../utils/logger';
 
 interface ThreadsQuery {
   limit?: string;
@@ -111,7 +112,7 @@ export async function chatThreadsRoutes(fastify: FastifyInstance) {
 
         return reply.send({ threads: paginated, total: threads.length });
       } catch (error) {
-        console.error('Failed to fetch chat threads:', error);
+        logger.error('Failed to fetch chat threads:', error);
         return reply.code(500).send({ message: 'Failed to fetch chat threads' });
       }
     }
@@ -153,7 +154,7 @@ export async function chatThreadsRoutes(fastify: FastifyInstance) {
 
         return reply.send({ message: 'Thread marked as read' });
       } catch (error) {
-        console.error('Failed to mark thread as read:', error);
+        logger.error('Failed to mark thread as read:', error);
         return reply.code(500).send({ message: 'Failed to mark thread as read' });
       }
     }
