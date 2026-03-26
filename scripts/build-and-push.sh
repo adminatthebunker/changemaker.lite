@@ -10,7 +10,6 @@
 # Options:
 #   --services a,b,c      Comma-separated list of services to build
 #                         (default: api admin media-api nginx)
-#   --include-code-server Also build and push code-server (~9GB, slow)
 #   --no-push             Build only, skip push (verify builds work)
 #   --tag TAG             Override commit SHA tag (default: git rev-parse --short HEAD)
 #   --registry URL        Override registry (default: gitea.bnkops.com/admin)
@@ -30,7 +29,6 @@ REGISTRY="${GITEA_REGISTRY:-gitea.bnkops.com/admin}"
 COMMIT_SHA="$(git -C "$PROJECT_DIR" rev-parse --short HEAD 2>/dev/null || echo "local")"
 TAG="${COMMIT_SHA}"
 SERVICES="api admin media-api nginx"
-INCLUDE_CODE_SERVER=false
 NO_PUSH=false
 DRY_RUN=false
 
@@ -52,7 +50,6 @@ run()     { if [[ "$DRY_RUN" == "true" ]]; then echo -e "${CYAN}[DRY-RUN]${NC} $
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --services)          SERVICES="${2//,/ }"; shift 2 ;;
-    --include-code-server) INCLUDE_CODE_SERVER=true; shift ;;
     --no-push)           NO_PUSH=true; shift ;;
     --tag)               TAG="$2"; shift 2 ;;
     --registry)          REGISTRY="$2"; shift 2 ;;
@@ -63,11 +60,6 @@ while [[ $# -gt 0 ]]; do
     *) error "Unknown option: $1"; exit 1 ;;
   esac
 done
-
-# Add code-server if requested
-if [[ "$INCLUDE_CODE_SERVER" == "true" ]]; then
-  SERVICES="$SERVICES code-server"
-fi
 
 echo -e "${BOLD}Changemaker Lite — Build & Push${NC}"
 echo "  Registry:  $REGISTRY"
@@ -118,15 +110,6 @@ build_service() {
         --tag "${image_latest}" \
         --load \
         "${PROJECT_DIR}/nginx"
-      ;;
-    code-server)
-      warn "Building code-server (~9GB) — this will take a while..."
-      run docker buildx build \
-        --file "${PROJECT_DIR}/Dockerfile.code-server" \
-        --tag "${image}" \
-        --tag "${image_latest}" \
-        --load \
-        "${PROJECT_DIR}"
       ;;
     *)
       error "Unknown service: $svc"

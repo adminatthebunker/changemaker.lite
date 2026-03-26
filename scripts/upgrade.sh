@@ -21,7 +21,7 @@ MIN_DISK_MB=2048
 # Source-built containers (always rebuilt)
 SOURCE_CONTAINERS="api admin media-api"
 # Conditionally rebuilt if Dockerfile changed
-CONDITIONAL_CONTAINERS="nginx code-server"
+CONDITIONAL_CONTAINERS="nginx"
 # App containers stopped during upgrade
 APP_CONTAINERS="api admin media-api nginx"
 # Infrastructure containers (must stay up)
@@ -884,24 +884,6 @@ if [[ "$USE_REGISTRY" == "true" ]]; then
     fi
   fi
 
-  # code-server: pull from registry if available; never build during upgrade
-  # (code-server is 9GB+ and takes 30+ min to build — run build-and-push.sh separately)
-  CS_IMAGE="${REGISTRY}/changemaker-code-server"
-  if docker image inspect "${CS_IMAGE}:${REGISTRY_TAG}" &>/dev/null 2>&1; then
-    info "code-server:${REGISTRY_TAG} already present, skipping"
-  elif docker compose pull code-server 2>/dev/null; then
-    success "code-server pulled from registry"
-  else
-    # Try :latest, then retag any existing local image so compose up doesn't build
-    for fallback_tag in latest local; do
-      if docker image inspect "${CS_IMAGE}:${fallback_tag}" &>/dev/null 2>&1; then
-        docker tag "${CS_IMAGE}:${fallback_tag}" "${CS_IMAGE}:${REGISTRY_TAG}" 2>/dev/null || true
-        info "Tagged code-server:${fallback_tag} → :${REGISTRY_TAG}"
-        break
-      fi
-    done
-  fi
-
 else
   # --- Source build path (original behaviour) ---
   info "Rebuilding source containers: $SOURCE_CONTAINERS"
@@ -918,15 +900,6 @@ else
           success "nginx rebuilt"
         else
           info "nginx unchanged, skipping rebuild"
-        fi
-        ;;
-      code-server)
-        if echo "$CHANGED_FILES" | grep -q "^Dockerfile.code-server"; then
-          info "Rebuilding code-server (Dockerfile changed)..."
-          docker compose build code-server
-          success "code-server rebuilt"
-        else
-          info "code-server unchanged, skipping rebuild"
         fi
         ;;
     esac

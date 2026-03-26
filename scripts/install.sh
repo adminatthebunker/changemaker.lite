@@ -256,7 +256,9 @@ if [[ "$START_SERVICES" =~ ^[Yy]$ ]]; then
   echo ""
   cd "$INSTALL_DIR"
 
-  if ! docker compose pull 2>&1; then
+  # --ignore-pull-failures: optional services may not have images in the
+  # registry yet — don't abort the whole install for those.
+  if ! docker compose pull --ignore-pull-failures 2>&1; then
     echo ""
     error "Failed to pull images from the registry."
     echo ""

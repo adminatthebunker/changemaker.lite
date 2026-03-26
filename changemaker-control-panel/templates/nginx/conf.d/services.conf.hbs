@@ -120,7 +120,7 @@ server {
 server {
     listen 8888;
     location / {
-        set $upstream_code http://{{containerPrefix}}-code-server:8080;
+        set $upstream_code http://{{containerPrefix}}-code-server:8443;
         proxy_pass $upstream_code;
         proxy_hide_header X-Frame-Options;
         proxy_hide_header Content-Security-Policy;

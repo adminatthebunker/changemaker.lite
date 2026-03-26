@@ -526,30 +526,27 @@ services:
   # PLATFORM SERVICES (kept from v1)
   # =========================================================================
 
-  # Code Server — Browser IDE
+  # Code Server — Browser IDE (LinuxServer upstream, no custom build)
   code-server:
-    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/changemaker-code-server:${IMAGE_TAG:-local}
-    build:
-      context: .
-      dockerfile: Dockerfile.code-server
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/code-server:latest
     container_name: code-server-changemaker
-    command: /home/coder/project
     environment:
-      - DOCKER_USER=${USER_NAME:-coder}
-    user: "${USER_ID:-1000}:${GROUP_ID:-1000}"
+      - PUID=${USER_ID:-1000}
+      - PGID=${GROUP_ID:-1000}
+      - TZ=${TZ:-UTC}
+      - DEFAULT_WORKSPACE=/config/workspace
     volumes:
-      - ./configs/code-server/.config:/home/coder/.config
-      - ./configs/code-server/.local:/home/coder/.local
-      - ./api:/home/coder/project/api
-      - ./admin:/home/coder/project/admin
-      - ./nginx:/home/coder/project/nginx
-      - ./configs:/home/coder/project/configs
-      - ./scripts:/home/coder/project/scripts
-      - ./mkdocs:/home/coder/project/mkdocs
-      - ./docker-compose.yml:/home/coder/project/docker-compose.yml
+      - ./configs/code-server:/config
+      - ./api:/config/workspace/api
+      - ./admin:/config/workspace/admin
+      - ./nginx:/config/workspace/nginx
+      - ./configs:/config/workspace/configs
+      - ./scripts:/config/workspace/scripts
+      - ./mkdocs:/config/workspace/mkdocs
+      - ./docker-compose.yml:/config/workspace/docker-compose.yml
       # NOTE: .env intentionally excluded — secrets must not be accessible via Code Server
     ports:
-      - "127.0.0.1:${CODE_SERVER_PORT:-8888}:8080"
+      - "127.0.0.1:${CODE_SERVER_PORT:-8888}:8443"
     restart: unless-stopped
     logging: *default-logging
     networks:

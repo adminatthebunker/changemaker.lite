@@ -315,8 +315,7 @@ Self-hosted Git repository. Optional service.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `CODE_SERVER_PORT` | `8888` | Code Server web UI port. |
-| `CODE_SERVER_URL` | `http://code-server:8080` | Internal container URL. |
-| `USER_NAME` | `coder` | User account inside the Code Server container. |
+| `CODE_SERVER_URL` | `http://code-server-changemaker:8443` | Internal container URL. |
 
 ---
 

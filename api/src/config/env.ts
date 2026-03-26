@@ -195,7 +195,7 @@ const envSchema = z.object({
   SMS_DEVICE_MONITOR_INTERVAL_MS: z.coerce.number().default(30000),
 
   // Docs / Code Server
-  CODE_SERVER_URL: z.string().default('http://code-server-changemaker:8080'),
+  CODE_SERVER_URL: z.string().default('http://code-server-changemaker:8443'),
   CODE_SERVER_PORT: z.coerce.number().default(8888),
   MKDOCS_PREVIEW_URL: z.string().default('http://mkdocs-changemaker:8000'),
   MKDOCS_PORT: z.coerce.number().default(4003),
