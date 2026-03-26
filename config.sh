@@ -33,6 +33,19 @@ else
 fi
 
 # =============================================================================
+# Ensure stdin is connected to the terminal (handles curl | bash case)
+# =============================================================================
+if [[ ! -t 0 ]]; then
+  if [[ -e /dev/tty ]]; then
+    exec 0</dev/tty
+  else
+    echo "[ERR] This script requires an interactive terminal." >&2
+    echo "      Download and run manually:  bash config.sh" >&2
+    exit 1
+  fi
+fi
+
+# =============================================================================
 # Utility Functions
 # =============================================================================
 
