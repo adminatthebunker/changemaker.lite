@@ -938,20 +938,27 @@ export default function DocsPage() {
 
   // Auto-refresh preview when remote changes arrive in collab mode
   useEffect(() => {
-    if (!collab.active || !collab.yText) return;
+    if (!collab.active || !collab.yText || !selectedFile) return;
     let refreshTimer: ReturnType<typeof setTimeout>;
     const observer = () => {
       clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => {
-        previewIframeRef.current?.contentWindow?.location.reload();
-      }, 2000);
+        // Re-set src to force reload (avoids cross-origin issues with contentWindow.reload)
+        if (previewIframeRef.current && selectedFile) {
+          const url = filePathToMkDocsUrl(selectedFile);
+          // Append cache-buster to force fresh load
+          const buster = `_t=${Date.now()}`;
+          const sep = url.includes('?') ? '&' : '?';
+          previewIframeRef.current.src = url + sep + buster;
+        }
+      }, 2500);
     };
     collab.yText.observe(observer);
     return () => {
       collab.yText?.unobserve(observer);
       clearTimeout(refreshTimer);
     };
-  }, [collab.active, collab.yText]);
+  }, [collab.active, collab.yText, selectedFile]);
 
   const handleToolbarSnippet = useCallback((snippetId: string) => {
     if (snippetId === 'video-card') {
