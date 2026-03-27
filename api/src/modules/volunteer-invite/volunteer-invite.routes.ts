@@ -34,11 +34,11 @@ router.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = await volunteerInviteService.redeemInvite(req.body);
-      // Set refresh token as httpOnly cookie
+      // Set refresh token as httpOnly cookie (Secure flag based on actual protocol)
       res.cookie('cml_refresh', result.tokens.refreshToken, {
         httpOnly: true,
-        secure: env.NODE_ENV === 'production',
-        sameSite: 'strict',
+        secure: req.secure,
+        sameSite: req.secure ? 'strict' : 'lax',
         maxAge: 7 * 24 * 60 * 60 * 1000,
         path: '/api/auth',
       });

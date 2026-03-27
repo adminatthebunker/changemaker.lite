@@ -619,7 +619,7 @@ Comprehensive security audit completed 2025-02-11, addressing 13 findings. See `
 - Redis authentication required
 - XSS/injection prevention (HTML escaping)
 - Path traversal protection
-- Encryption key for DB secrets (`ENCRYPTION_KEY` required in production)
+- Encryption key for DB secrets (`ENCRYPTION_KEY` required in all environments)
 - Nginx security headers (HSTS, Permissions-Policy, CSP)
 
 ### Required Environment Variables
