@@ -276,6 +276,7 @@ server {
         proxy_pass $upstream_nocodb;
         proxy_hide_header X-Frame-Options;
         proxy_hide_header Content-Security-Policy;
+        add_header Content-Security-Policy "frame-ancestors 'self' localhost 127.0.0.1" always;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -308,6 +309,7 @@ server {
         proxy_pass $upstream_gitea;
         proxy_hide_header X-Frame-Options;
         proxy_hide_header Content-Security-Policy;
+        add_header Content-Security-Policy "frame-ancestors 'self' localhost 127.0.0.1" always;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -338,6 +340,7 @@ server {
         proxy_pass $upstream_miniqr;
         proxy_hide_header X-Frame-Options;
         proxy_hide_header Content-Security-Policy;
+        add_header Content-Security-Policy "frame-ancestors 'self' localhost 127.0.0.1" always;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -551,6 +554,7 @@ server {
         proxy_pass $upstream_homepage;
         proxy_hide_header X-Frame-Options;
         proxy_hide_header Content-Security-Policy;
+        add_header Content-Security-Policy "frame-ancestors 'self' localhost 127.0.0.1" always;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -603,6 +607,7 @@ server {
         proxy_pass $upstream_gancio;
         proxy_hide_header X-Frame-Options;
         proxy_hide_header Content-Security-Policy;
+        add_header Content-Security-Policy "frame-ancestors 'self' localhost 127.0.0.1" always;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -653,6 +658,7 @@ server {
         proxy_pass $upstream_alertmanager;
         proxy_hide_header X-Frame-Options;
         proxy_hide_header Content-Security-Policy;
+        add_header Content-Security-Policy "frame-ancestors 'self' localhost 127.0.0.1" always;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
