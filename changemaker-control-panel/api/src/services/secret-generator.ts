@@ -58,6 +58,7 @@ export interface InstanceSecrets {
   jitsiJicofoAuthPassword: string;
   jitsiJvbAuthPassword: string;
   rocketchatAdminPassword: string;
+  mongoRootPassword: string;
 }
 
 export function generateSecrets(adminEmail: string): InstanceSecrets & { adminEmail: string } {
@@ -82,5 +83,6 @@ export function generateSecrets(adminEmail: string): InstanceSecrets & { adminEm
     jitsiJicofoAuthPassword: randomHex(16),
     jitsiJvbAuthPassword: randomHex(16),
     rocketchatAdminPassword: randomPassword(16),
+    mongoRootPassword: randomHex(16),
   };
 }

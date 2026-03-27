@@ -472,6 +472,17 @@ generate_all_secrets() {
     ((kept++))
   fi
 
+  # MongoDB (required for Rocket.Chat — runs with --auth)
+  local mongo_pass
+  mongo_pass=$(generate_password 24)
+  if update_env_var_if_empty "MONGO_ROOT_PASSWORD" "$mongo_pass"; then
+    success "MongoDB root password"
+    ((generated++))
+  else
+    info "MongoDB root password (kept existing)"
+    ((kept++))
+  fi
+
   # Gancio
   local gancio_pass
   gancio_pass=$(generate_password 20)

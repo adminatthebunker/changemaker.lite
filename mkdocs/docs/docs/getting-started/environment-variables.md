@@ -83,7 +83,7 @@ The primary database for both the Express API and the Fastify Media API (shared)
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `ENCRYPTION_KEY` | &mdash; | :material-alert-circle:{ .text-red } AES key for encrypting secrets stored in the database (SMTP passwords, API keys, etc.). Generate with `openssl rand -hex 32`. **Must not** reuse a JWT secret. Required in production (`NODE_ENV=production`). |
+| `ENCRYPTION_KEY` | &mdash; | :material-alert-circle:{ .text-red } AES key for encrypting secrets stored in the database (SMTP passwords, API keys, etc.). Generate with `openssl rand -hex 32`. **Must not** reuse a JWT secret. **Required in all environments** (no longer falls back to JWT secret in development). |
 
 ---
 
@@ -381,6 +381,8 @@ Self-hosted team chat for volunteer coordination. Requires MongoDB (auto-configu
 | `ROCKETCHAT_ADMIN_PASSWORD` | &mdash; | :material-alert-circle:{ .text-red } Rocket.Chat admin password. |
 | `ROCKETCHAT_URL` | `http://rocketchat-changemaker:3000` | Internal container URL. |
 | `ROCKETCHAT_EMBED_PORT` | `8891` | Port for iframe embedding in admin. |
+| `MONGO_ROOT_USER` | `rocketchat` | MongoDB admin username. |
+| `MONGO_ROOT_PASSWORD` | &mdash; | :material-alert-circle:{ .text-red } MongoDB admin password. MongoDB runs with `--auth` enabled. |
 
 ---
 
@@ -585,8 +587,9 @@ echo "INITIAL_ADMIN_PASSWORD=$(openssl rand -base64 18)"
 # Vaultwarden
 echo "VAULTWARDEN_ADMIN_TOKEN=$(openssl rand -hex 32)"
 
-# Rocket.Chat
+# Rocket.Chat + MongoDB
 echo "ROCKETCHAT_ADMIN_PASSWORD=$(openssl rand -hex 16)"
+echo "MONGO_ROOT_PASSWORD=$(openssl rand -hex 24)"
 
 # Gancio
 echo "GANCIO_ADMIN_PASSWORD=$(openssl rand -hex 16)"
@@ -644,6 +647,7 @@ echo "JITSI_JVB_AUTH_PASSWORD=$(openssl rand -hex 16)"
     N8N_USER_PASSWORD=...
     VAULTWARDEN_ADMIN_TOKEN=...
     ROCKETCHAT_ADMIN_PASSWORD=...
+    MONGO_ROOT_PASSWORD=...
     GANCIO_ADMIN_PASSWORD=...
     JITSI_APP_SECRET=...
     JITSI_JICOFO_AUTH_PASSWORD=...
