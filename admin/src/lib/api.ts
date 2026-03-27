@@ -3,32 +3,32 @@ import type { AuthResponse } from '@/types/api';
 
 export const api = axios.create({
   baseURL: '/api',
+  withCredentials: true, // Send httpOnly cookies with all requests
 });
 
 // Token accessor — set by auth store on init to break circular dependency
-let getTokens: () => { accessToken: string | null; refreshToken: string | null } =
-  () => ({ accessToken: null, refreshToken: null });
-let onTokenRefresh: (accessToken: string, refreshToken: string) => void = () => {};
+let getAccessToken: () => string | null = () => null;
+let onTokenRefresh: (accessToken: string) => void = () => {};
 let onAuthFailure: () => void = () => {};
 
 export function registerAuthCallbacks(callbacks: {
-  getTokens: typeof getTokens;
+  getAccessToken: typeof getAccessToken;
   onTokenRefresh: typeof onTokenRefresh;
   onAuthFailure: typeof onAuthFailure;
 }) {
-  getTokens = callbacks.getTokens;
+  getAccessToken = callbacks.getAccessToken;
   onTokenRefresh = callbacks.onTokenRefresh;
   onAuthFailure = callbacks.onAuthFailure;
 }
 
 // Helper to get current callbacks (for use in other API clients)
 export function getAuthCallbacks() {
-  return { getTokens, onTokenRefresh, onAuthFailure };
+  return { getAccessToken, onTokenRefresh, onAuthFailure };
 }
 
 // Request interceptor: attach access token
 api.interceptors.request.use((config) => {
-  const { accessToken } = getTokens();
+  const accessToken = getAccessToken();
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }
@@ -51,16 +51,11 @@ api.interceptors.response.use(
     ) {
       originalRequest._retry = true;
 
-      const { refreshToken } = getTokens();
-      if (!refreshToken) {
-        onAuthFailure();
-        return Promise.reject(error);
-      }
-
       try {
         if (!refreshPromise) {
+          // Refresh token sent automatically as httpOnly cookie
           refreshPromise = api
-            .post<AuthResponse>('/auth/refresh', { refreshToken })
+            .post<AuthResponse>('/auth/refresh')
             .then((res) => res.data)
             .finally(() => {
               refreshPromise = null;
@@ -68,7 +63,7 @@ api.interceptors.response.use(
         }
 
         const data = await refreshPromise;
-        onTokenRefresh(data.accessToken!, data.refreshToken!);
+        onTokenRefresh(data.accessToken!);
 
         originalRequest.headers.Authorization = `Bearer ${data.accessToken}`;
         return api(originalRequest);

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Result, Button } from 'antd';
+import { Result, Button, Skeleton } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { SettingOutlined } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
@@ -36,8 +36,8 @@ export default function FeatureGate({ feature, children }: FeatureGateProps) {
   const isSuperAdmin = hasAnyRole(user, ['SUPER_ADMIN']);
   const featureName = FEATURE_LABELS[feature] || feature;
 
-  // While loading or if settings haven't arrived yet, render children (optimistic)
-  if (loading || !settings) return <>{children}</>;
+  // Show skeleton while settings are loading to prevent briefly showing disabled features
+  if (loading || !settings) return <Skeleton active style={{ padding: 24 }} />;
 
   if (settings[feature] === false) {
     return (

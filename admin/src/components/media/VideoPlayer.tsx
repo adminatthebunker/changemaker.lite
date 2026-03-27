@@ -124,8 +124,8 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(({
 
   const appendToken = (url: string): string => {
     if (!isAdmin) return url;
-    const { getTokens } = getAuthCallbacks();
-    const { accessToken } = getTokens();
+    const { getAccessToken } = getAuthCallbacks();
+    const accessToken = getAccessToken();
     if (!accessToken) return url;
     const sep = url.includes('?') ? '&' : '?';
     return `${url}${sep}token=${accessToken}`;
@@ -139,8 +139,8 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(({
       // Use relative URL to go through nginx proxy
       const headers: Record<string, string> = {};
       if (isAdmin) {
-        const { getTokens } = getAuthCallbacks();
-        const { accessToken } = getTokens();
+        const { getAccessToken } = getAuthCallbacks();
+        const accessToken = getAccessToken();
         if (accessToken) {
           headers['Authorization'] = `Bearer ${accessToken}`;
         }

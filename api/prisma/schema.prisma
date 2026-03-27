@@ -4830,6 +4830,7 @@ model TicketTier {
   minDonationCAD  Int?            @map("min_donation_cad")        // In cents
   maxQuantity     Int?            @map("max_quantity")
   soldCount       Int             @default(0) @map("sold_count")
+  reservedCount   Int             @default(0) @map("reserved_count")  // Pending checkout sessions
   maxPerOrder     Int             @default(10) @map("max_per_order")
   salesStartAt    DateTime?       @map("sales_start_at")
   salesEndAt      DateTime?       @map("sales_end_at")

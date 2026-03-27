@@ -119,14 +119,6 @@ router.post('/:slug/checkout', optionalAuth, validate(checkoutSchema), async (re
       throw new AppError(400, 'Use /register for free tickets', 'USE_REGISTER');
     }
 
-    // Check availability
-    if (tier.maxQuantity && tier.soldCount + quantity > tier.maxQuantity) {
-      throw new AppError(400, 'Not enough tickets available', 'SOLD_OUT');
-    }
-    if (event.maxAttendees && event.currentAttendees + quantity > event.maxAttendees) {
-      throw new AppError(400, 'Event is at full capacity', 'SOLD_OUT');
-    }
-
     // Check sales window
     const now = new Date();
     if (tier.salesStartAt && tier.salesStartAt > now) {
@@ -136,9 +128,33 @@ router.post('/:slug/checkout', optionalAuth, validate(checkoutSchema), async (re
       throw new AppError(400, 'Ticket sales have ended', 'SALES_ENDED');
     }
 
-    const unitAmount = tier.tierType === 'DONATION'
-      ? Math.max(tier.priceCAD, tier.minDonationCAD || 0)
-      : tier.priceCAD;
+    // Atomically reserve capacity (soldCount + reservedCount checked together)
+    // This prevents overselling from concurrent Stripe checkout sessions
+    const reserved = await prisma.$transaction(async (tx) => {
+      const currentTier = await tx.ticketTier.findUnique({ where: { id: tierId } });
+      if (!currentTier) throw new AppError(400, 'Tier not found', 'NOT_FOUND');
+
+      const effectiveSold = currentTier.soldCount + currentTier.reservedCount;
+      if (currentTier.maxQuantity && effectiveSold + quantity > currentTier.maxQuantity) {
+        throw new AppError(400, 'Not enough tickets available', 'SOLD_OUT');
+      }
+
+      const currentEvent = await tx.ticketedEvent.findUnique({ where: { id: event.id } });
+      if (currentEvent?.maxAttendees && currentEvent.currentAttendees + currentTier.reservedCount + quantity > currentEvent.maxAttendees) {
+        throw new AppError(400, 'Event is at full capacity', 'SOLD_OUT');
+      }
+
+      await tx.ticketTier.update({
+        where: { id: tierId },
+        data: { reservedCount: { increment: quantity } },
+      });
+
+      return currentTier;
+    });
+
+    const unitAmount = reserved.tierType === 'DONATION'
+      ? Math.max(reserved.priceCAD, reserved.minDonationCAD || 0)
+      : reserved.priceCAD;
 
     const stripe = await getStripe();
     const session = await stripe.checkout.sessions.create({

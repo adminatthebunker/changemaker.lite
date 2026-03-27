@@ -41,7 +41,7 @@ mediaPublicApi.interceptors.request.use(
 
     // Optionally attach Bearer token if user is logged in
     const callbacks = getAuthCallbacks();
-    const { accessToken } = callbacks.getTokens();
+    const accessToken = callbacks.getAccessToken();
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
     }

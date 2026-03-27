@@ -6,7 +6,6 @@ import type { User, AuthResponse } from '@/types/api';
 interface AuthState {
   user: User | null;
   accessToken: string | null;
-  refreshToken: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
@@ -21,7 +20,7 @@ interface AuthActions {
   refresh: () => Promise<void>;
   fetchMe: () => Promise<void>;
   hydrate: () => Promise<void>;
-  setTokens: (accessToken: string, refreshToken: string) => void;
+  setAccessToken: (accessToken: string) => void;
   clearAuth: () => void;
   clearError: () => void;
 }
@@ -31,7 +30,6 @@ export const useAuthStore = create<AuthState & AuthActions>()(
     (set, get) => ({
       user: null,
       accessToken: null,
-      refreshToken: null,
       isAuthenticated: false,
       isLoading: true,
       error: null,
@@ -41,6 +39,7 @@ export const useAuthStore = create<AuthState & AuthActions>()(
       login: async (email: string, password: string) => {
         set({ error: null, errorCode: null, isLoading: true, registrationMessage: null });
         try {
+          // Refresh token is set as httpOnly cookie by the server (not in response body)
           const { data } = await api.post<AuthResponse>('/auth/login', {
             email,
             password,
@@ -48,7 +47,6 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           set({
             user: data.user,
             accessToken: data.accessToken || null,
-            refreshToken: data.refreshToken || null,
             isAuthenticated: true,
             isLoading: false,
           });
@@ -83,7 +81,6 @@ export const useAuthStore = create<AuthState & AuthActions>()(
           set({
             user: data.user,
             accessToken: data.accessToken || null,
-            refreshToken: data.refreshToken || null,
             isAuthenticated: true,
             isLoading: false,
           });
@@ -98,11 +95,9 @@ export const useAuthStore = create<AuthState & AuthActions>()(
       },
 
       logout: async () => {
-        const { refreshToken } = get();
         try {
-          if (refreshToken) {
-            await api.post('/auth/logout', { refreshToken });
-          }
+          // Refresh token sent automatically as httpOnly cookie
+          await api.post('/auth/logout');
         } catch {
           // Ignore logout errors
         }
@@ -110,19 +105,12 @@ export const useAuthStore = create<AuthState & AuthActions>()(
       },
 
       refresh: async () => {
-        const { refreshToken } = get();
-        if (!refreshToken) {
-          get().clearAuth();
-          return;
-        }
         try {
-          const { data } = await api.post<AuthResponse>('/auth/refresh', {
-            refreshToken,
-          });
+          // Refresh token sent automatically as httpOnly cookie
+          const { data } = await api.post<AuthResponse>('/auth/refresh');
           set({
             user: data.user,
             accessToken: data.accessToken || null,
-            refreshToken: data.refreshToken || null,
             isAuthenticated: true,
           });
         } catch {
@@ -157,15 +145,14 @@ export const useAuthStore = create<AuthState & AuthActions>()(
         }
       },
 
-      setTokens: (accessToken: string, refreshToken: string) => {
-        set({ accessToken, refreshToken });
+      setAccessToken: (accessToken: string) => {
+        set({ accessToken });
       },
 
       clearAuth: () => {
         set({
           user: null,
           accessToken: null,
-          refreshToken: null,
           isAuthenticated: false,
           isLoading: false,
           error: null,
@@ -182,7 +169,6 @@ export const useAuthStore = create<AuthState & AuthActions>()(
       name: 'cml-auth',
       partialize: (state) => ({
         accessToken: state.accessToken,
-        refreshToken: state.refreshToken,
       }),
     }
   )
@@ -190,15 +176,9 @@ export const useAuthStore = create<AuthState & AuthActions>()(
 
 // Register callbacks for the API interceptor (breaks circular dependency)
 registerAuthCallbacks({
-  getTokens: () => {
-    const state = useAuthStore.getState();
-    return {
-      accessToken: state.accessToken,
-      refreshToken: state.refreshToken,
-    };
-  },
-  onTokenRefresh: (accessToken, refreshToken) => {
-    useAuthStore.getState().setTokens(accessToken, refreshToken);
+  getAccessToken: () => useAuthStore.getState().accessToken,
+  onTokenRefresh: (accessToken) => {
+    useAuthStore.getState().setAccessToken(accessToken);
   },
   onAuthFailure: () => {
     useAuthStore.getState().clearAuth();

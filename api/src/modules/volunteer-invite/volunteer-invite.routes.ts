@@ -5,6 +5,7 @@ import { validate } from '../../middleware/validate';
 import { quickJoinRateLimit } from '../../middleware/rate-limit';
 import { volunteerInviteService } from './volunteer-invite.service';
 import { generateInviteSchema, redeemInviteSchema } from './volunteer-invite.schemas';
+import { env } from '../../config/env';
 
 const router = Router();
 
@@ -33,9 +34,16 @@ router.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = await volunteerInviteService.redeemInvite(req.body);
+      // Set refresh token as httpOnly cookie
+      res.cookie('cml_refresh', result.tokens.refreshToken, {
+        httpOnly: true,
+        secure: env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+        path: '/api/auth',
+      });
       res.json({
         accessToken: result.tokens.accessToken,
-        refreshToken: result.tokens.refreshToken,
         cutId: result.cutId,
         shiftId: result.shiftId,
       });

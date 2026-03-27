@@ -125,6 +125,7 @@ import { actionItemsRouter } from './modules/meetings/action-items.routes';
 import { WebSocketServer } from 'ws';
 import { docsCollabService } from './modules/docs/docs-collab.service';
 import { correlationId } from './middleware/correlation-id';
+import cookieParser from 'cookie-parser';
 
 const app = express();
 
@@ -133,6 +134,7 @@ app.set('trust proxy', 1);
 
 // --- Middleware Stack ---
 app.use(correlationId);
+app.use(cookieParser());
 
 app.use(helmet({
   contentSecurityPolicy: env.CSP_ENABLED === 'true'

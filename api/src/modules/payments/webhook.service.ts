@@ -424,14 +424,21 @@ export const webhookService = {
       const { ticketsService } = await import('../ticketed-events/tickets.service');
       const { ticketEmailService } = await import('../ticketed-events/ticket-email.service');
 
+      const qty = parseInt(quantity, 10);
       const tickets = await ticketsService.createTickets({
         eventId,
         tierId,
-        quantity: parseInt(quantity, 10),
+        quantity: qty,
         holderEmail: buyerEmail || order.buyerEmail,
         holderName: buyerName || order.buyerName || undefined,
         userId: userId || order.userId || undefined,
         orderId: order.id,
+      });
+
+      // Release reservation (soldCount was incremented by createTickets)
+      await prisma.ticketTier.update({
+        where: { id: tierId },
+        data: { reservedCount: { decrement: qty } },
       });
 
       // Fetch event + tier for email
@@ -534,6 +541,21 @@ export const webhookService = {
         where: { id: order.id },
         data: { status: 'FAILED' },
       });
+
+      // Release ticket reservations if this was an event ticket checkout
+      const { tierId, quantity } = session.metadata || {};
+      if (tierId && quantity) {
+        const qty = parseInt(quantity, 10);
+        if (qty > 0) {
+          await prisma.ticketTier.update({
+            where: { id: tierId },
+            data: { reservedCount: { decrement: qty } },
+          }).catch((err) => {
+            logger.warn(`Failed to release reservation for tier ${tierId}:`, err);
+          });
+        }
+      }
+
       logger.info(`Checkout expired, order marked failed: ${order.id}`);
     }
   },

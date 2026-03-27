@@ -19,6 +19,30 @@ import { profileService } from '../people/profile.service';
 
 const router = Router();
 
+const REFRESH_COOKIE_NAME = 'cml_refresh';
+const REFRESH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days in ms
+
+/** Set the refresh token as an httpOnly cookie */
+function setRefreshCookie(res: Response, token: string) {
+  res.cookie(REFRESH_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    maxAge: REFRESH_COOKIE_MAX_AGE,
+    path: '/api/auth',
+  });
+}
+
+/** Clear the refresh token cookie */
+function clearRefreshCookie(res: Response) {
+  res.clearCookie(REFRESH_COOKIE_NAME, {
+    httpOnly: true,
+    secure: env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    path: '/api/auth',
+  });
+}
+
 // POST /api/auth/login
 router.post(
   '/login',
@@ -27,7 +51,10 @@ router.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = await authService.login(req.body.email, req.body.password);
-      res.json(result);
+      // Set refresh token as httpOnly cookie (not in response body)
+      setRefreshCookie(res, result.refreshToken);
+      const { refreshToken: _, ...responseWithoutRefresh } = result;
+      res.json(responseWithoutRefresh);
     } catch (err) {
       next(err);
     }
@@ -42,7 +69,14 @@ router.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const result = await authService.register(req.body);
-      res.status(201).json(result);
+      // Set refresh token as httpOnly cookie if tokens were issued (non-verification path)
+      if ('refreshToken' in result && result.refreshToken) {
+        setRefreshCookie(res, result.refreshToken);
+        const { refreshToken: _, ...responseWithoutRefresh } = result;
+        res.status(201).json(responseWithoutRefresh);
+      } else {
+        res.status(201).json(result);
+      }
     } catch (err) {
       next(err);
     }
@@ -231,30 +265,44 @@ router.post(
 );
 
 // POST /api/auth/refresh
+// Accepts refresh token from httpOnly cookie (preferred) or request body (legacy/backward compat)
 router.post(
   '/refresh',
   authRateLimit,
-  validate(refreshSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await authService.refreshTokens(req.body.refreshToken);
-      res.json(result);
+      const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
+      if (!refreshToken) {
+        res.status(401).json({ error: { message: 'No refresh token', code: 'INVALID_REFRESH_TOKEN' } });
+        return;
+      }
+      const result = await authService.refreshTokens(refreshToken);
+      // Set new refresh token as httpOnly cookie
+      setRefreshCookie(res, result.refreshToken);
+      const { refreshToken: _, ...responseWithoutRefresh } = result;
+      res.json(responseWithoutRefresh);
     } catch (err) {
+      clearRefreshCookie(res);
       next(err);
     }
   }
 );
 
 // POST /api/auth/logout
+// Accepts refresh token from httpOnly cookie (preferred) or request body (legacy/backward compat)
 router.post(
   '/logout',
   authRateLimit,
-  validate(refreshSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      await authService.logout(req.body.refreshToken);
+      const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
+      if (refreshToken) {
+        await authService.logout(refreshToken);
+      }
+      clearRefreshCookie(res);
       res.json({ message: 'Logged out' });
     } catch (err) {
+      clearRefreshCookie(res);
       next(err);
     }
   }

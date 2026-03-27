@@ -13,8 +13,8 @@ import type { Photo } from '@/types/media';
 
 /** Append JWT access token as query param for <img> src URLs */
 function getAuthenticatedUrl(url: string): string {
-  const { getTokens } = getAuthCallbacks();
-  const { accessToken } = getTokens();
+  const { getAccessToken } = getAuthCallbacks();
+  const accessToken = getAccessToken();
   if (!accessToken) return url;
   const separator = url.includes('?') ? '&' : '?';
   return `${url}${separator}token=${accessToken}`;

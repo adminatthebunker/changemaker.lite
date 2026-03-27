@@ -13,7 +13,7 @@ const { Title, Text } = Typography;
 export default function QuickJoinPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { setTokens, fetchMe } = useAuthStore();
+  const { setAccessToken, fetchMe } = useAuthStore();
   const { settings } = useSettingsStore();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
@@ -35,8 +35,8 @@ export default function QuickJoinPage() {
         phone: values.phone || undefined,
       });
 
-      // Store tokens and fetch user profile
-      setTokens(data.accessToken, data.refreshToken);
+      // Store access token and fetch user profile (refresh token set as httpOnly cookie by server)
+      setAccessToken(data.accessToken);
       await fetchMe();
 
       // Redirect to volunteer map with cut/shift context

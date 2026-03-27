@@ -696,7 +696,7 @@ export const ticketedEventsService = {
 
     const now = new Date();
     const tiers = event.ticketTiers.map(t => {
-      const available = t.maxQuantity ? t.maxQuantity - t.soldCount : null;
+      const available = t.maxQuantity ? t.maxQuantity - t.soldCount - (t.reservedCount || 0) : null;
       const onSale = (!t.salesStartAt || t.salesStartAt <= now) &&
                      (!t.salesEndAt || t.salesEndAt >= now);
       return {

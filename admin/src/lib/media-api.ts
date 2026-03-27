@@ -8,13 +8,14 @@ export const mediaApi = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  withCredentials: true, // Send httpOnly cookies with requests
 });
 
 // Request interceptor: attach Bearer token from auth store
 mediaApi.interceptors.request.use(
   (config) => {
     const callbacks = getAuthCallbacks();
-    const { accessToken } = callbacks.getTokens();
+    const accessToken = callbacks.getAccessToken();
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
     }
@@ -41,22 +42,15 @@ mediaApi.interceptors.response.use(
       originalRequest._retry = true;
 
       const callbacks = getAuthCallbacks();
-      const { refreshToken } = callbacks.getTokens();
-
-      // No refresh token available - fail immediately
-      if (!refreshToken) {
-        callbacks.onAuthFailure();
-        return Promise.reject(error);
-      }
 
       try {
         // Use shared refresh promise to prevent concurrent refreshes
         if (!mediaRefreshPromise) {
-          // Import main API client dynamically to avoid circular dependency
+          // Refresh token sent automatically as httpOnly cookie
           const { api } = await import('./api');
 
           mediaRefreshPromise = api
-            .post<AuthResponse>('/auth/refresh', { refreshToken })
+            .post<AuthResponse>('/auth/refresh')
             .then((res) => res.data)
             .finally(() => {
               mediaRefreshPromise = null;
@@ -65,8 +59,8 @@ mediaApi.interceptors.response.use(
 
         const data = await mediaRefreshPromise;
 
-        // Update tokens in auth store via callback
-        callbacks.onTokenRefresh(data.accessToken!, data.refreshToken!);
+        // Update access token in auth store via callback
+        callbacks.onTokenRefresh(data.accessToken!);
 
         // Retry original request with new token
         originalRequest.headers.Authorization = `Bearer ${data.accessToken}`;

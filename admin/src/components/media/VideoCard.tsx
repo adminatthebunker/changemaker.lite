@@ -8,8 +8,8 @@ import ScheduleBadge from './ScheduleBadge';
 
 /** Append JWT access token as query param for <img>/<video> src URLs */
 function getAuthenticatedUrl(url: string): string {
-  const { getTokens } = getAuthCallbacks();
-  const { accessToken } = getTokens();
+  const { getAccessToken } = getAuthCallbacks();
+  const accessToken = getAccessToken();
   if (!accessToken) return url;
   const separator = url.includes('?') ? '&' : '?';
   return `${url}${separator}token=${accessToken}`;
