@@ -42,12 +42,12 @@ export function BlogFrontmatterPanel({
 
   if (!frontmatter) return null;
 
-  const authorOptions = Object.entries(authors).map(([key, entry]) => ({
+  const authorOptions = Object.entries(authors || {}).map(([key, entry]) => ({
     label: entry.name,
     value: key,
   }));
 
-  const categoryOptions = categories.map((cat) => ({
+  const categoryOptions = (categories || []).map((cat) => ({
     label: cat,
     value: cat,
   }));

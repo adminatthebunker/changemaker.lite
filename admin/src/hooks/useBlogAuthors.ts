@@ -29,8 +29,8 @@ export function useBlogAuthors(): UseBlogAuthorsReturn {
   const refetch = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api.get<AuthorsMap>('/docs/blog/authors');
-      setAuthors(res.data);
+      const res = await api.get<{ authors: AuthorsMap }>('/docs/blog/authors');
+      setAuthors(res.data.authors ?? {});
     } catch {
       // If no authors file exists yet, keep empty
       setAuthors({});

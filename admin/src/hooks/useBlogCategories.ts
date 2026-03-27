@@ -14,8 +14,8 @@ export function useBlogCategories(): UseBlogCategoriesReturn {
   const refetch = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api.get<string[]>('/docs/blog/categories');
-      setCategories(res.data);
+      const res = await api.get<{ categories: string[] }>('/docs/blog/categories');
+      setCategories(res.data.categories ?? []);
     } catch {
       setCategories([]);
     } finally {

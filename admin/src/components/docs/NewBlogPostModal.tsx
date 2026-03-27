@@ -42,12 +42,12 @@ export function NewBlogPostModal({
   const dateStr = dateValue ? dateValue.format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD');
   const previewFilename = slug ? `blog/posts/${dateStr}-${slug}.md` : '';
 
-  const authorOptions = Object.entries(authors).map(([key, entry]) => ({
+  const authorOptions = Object.entries(authors || {}).map(([key, entry]) => ({
     label: entry.name,
     value: key,
   }));
 
-  const categoryOptions = categories.map((cat) => ({
+  const categoryOptions = (categories || []).map((cat) => ({
     label: cat,
     value: cat,
   }));
