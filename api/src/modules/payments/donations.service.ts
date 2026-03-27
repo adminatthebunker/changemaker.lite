@@ -5,6 +5,16 @@ import { paymentSettingsService } from './payment-settings.service';
 import { stringify } from 'csv-stringify/sync';
 import { logger } from '../../utils/logger';
 
+/** Sanitize a string to prevent CSV formula injection */
+function sanitizeCsvValue(value: string): string {
+  if (!value) return value;
+  const dangerous = ['=', '+', '-', '@', '\t', '\r'];
+  if (dangerous.some(c => value.startsWith(c))) {
+    return `'${value}`;
+  }
+  return value;
+}
+
 export const donationsService = {
   /** Create a Stripe Checkout session for a donation */
   async createDonationCheckout(
@@ -170,12 +180,12 @@ export const donationsService = {
 
     return stringify(orders.map((o) => ({
       'Date': o.createdAt.toISOString(),
-      'Donor Name': o.isAnonymous ? 'Anonymous' : (o.buyerName || ''),
-      'Donor Email': o.isAnonymous ? '' : (o.buyerEmail || ''),
+      'Donor Name': sanitizeCsvValue(o.isAnonymous ? 'Anonymous' : (o.buyerName || '')),
+      'Donor Email': sanitizeCsvValue(o.isAnonymous ? '' : (o.buyerEmail || '')),
       'Amount (CAD)': (o.amountCAD / 100).toFixed(2),
       'Status': o.status,
-      'Donation Page': o.donationPage?.title || 'General',
-      'Message': o.donorMessage || '',
+      'Donation Page': sanitizeCsvValue(o.donationPage?.title || 'General'),
+      'Message': sanitizeCsvValue(o.donorMessage || ''),
       'Anonymous': o.isAnonymous ? 'Yes' : 'No',
       'Stripe Payment Intent': o.stripePaymentIntentId || '',
       'Stripe Checkout Session': o.stripeCheckoutSessionId || '',

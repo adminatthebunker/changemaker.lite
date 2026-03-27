@@ -1,14 +1,41 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { authenticate } from '../../middleware/auth.middleware';
+import { requireRole } from '../../middleware/rbac.middleware';
+import { requireNonTemp } from '../../middleware/rbac.middleware';
 import { validate } from '../../middleware/validate';
 import { ticketsService } from './tickets.service';
 import { validateTokenSchema, confirmCheckinSchema, manualCheckinSchema } from './ticketed-events.schemas';
 import { prisma } from '../../config/database';
+import { AppError } from '../../middleware/error-handler';
+import { EVENTS_ROLES } from '../../utils/roles';
+import { UserRole } from '@prisma/client';
 
 const router = Router();
 
-// All check-in routes require authentication
-router.use(authenticate);
+/** Require EVENTS_ROLES or canCreateTicketedEvents permission for check-in */
+async function requireCheckinPermission(req: Request, _res: Response, next: NextFunction) {
+  if (!req.user) return next(new AppError(401, 'Authentication required', 'AUTH_REQUIRED'));
+
+  const userRoles = req.user.roles || [req.user.role];
+  if (userRoles.some(r => EVENTS_ROLES.includes(r as UserRole))) {
+    return next();
+  }
+
+  // Check user permissions
+  const user = await prisma.user.findUnique({
+    where: { id: req.user.id },
+    select: { permissions: true },
+  });
+  const perms = (user?.permissions as Record<string, unknown>) || {};
+  if (perms.canCreateTicketedEvents) {
+    return next();
+  }
+
+  return next(new AppError(403, 'Insufficient permissions for check-in operations', 'FORBIDDEN'));
+}
+
+// All check-in routes require authentication + non-temp + events permission
+router.use(authenticate, requireNonTemp, requireCheckinPermission);
 
 // POST /validate — validate QR token (preview without marking checked in)
 router.post('/validate', validate(validateTokenSchema), async (req: Request, res: Response, next: NextFunction) => {

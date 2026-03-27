@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
+import bcrypt from 'bcryptjs';
 import { UserRole, UserStatus } from '@prisma/client';
 import { usersService } from './users.service';
 import { createUserSchema, updateUserSchema, listUsersSchema } from './users.schemas';
@@ -111,6 +112,28 @@ router.put(
         delete req.body.roles;
         delete req.body.status;
         delete req.body.permissions;
+      }
+
+      // Self-service password change requires current password verification
+      if (isSelf && !isAdminUser && req.body.password) {
+        if (!req.body.currentPassword) {
+          res.status(400).json({ error: { message: 'Current password is required to change your password', code: 'CURRENT_PASSWORD_REQUIRED' } });
+          return;
+        }
+        const currentUser = await prisma.user.findUnique({
+          where: { id },
+          select: { password: true },
+        });
+        if (!currentUser) {
+          res.status(404).json({ error: { message: 'User not found', code: 'NOT_FOUND' } });
+          return;
+        }
+        const valid = await bcrypt.compare(req.body.currentPassword, currentUser.password);
+        if (!valid) {
+          res.status(401).json({ error: { message: 'Current password is incorrect', code: 'INVALID_CREDENTIALS' } });
+          return;
+        }
+        delete req.body.currentPassword;
       }
 
       const parsed = updateUserSchema.parse(req.body);

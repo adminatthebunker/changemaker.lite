@@ -68,10 +68,18 @@ export default function VolunteerChatPage() {
 
     const sendToken = () => {
       if (!iframeRef.current?.contentWindow) return;
-      iframeRef.current.contentWindow.postMessage(
-        { event: 'login-with-token', loginToken: authToken },
-        '*',
-      );
+      // Derive target origin from the Rocket.Chat service URL for security
+      try {
+        if (!rcConfig?.subdomain || !rcConfig?.domain || !rcConfig?.embedPort) return;
+        const rcUrl = buildServiceUrl(rcConfig.subdomain, rcConfig.domain, rcConfig.embedPort);
+        const targetOrigin = rcUrl ? new URL(rcUrl).origin : '*';
+        iframeRef.current.contentWindow.postMessage(
+          { event: 'login-with-token', loginToken: authToken },
+          targetOrigin,
+        );
+      } catch {
+        // Fallback: don't send if we can't determine origin
+      }
     };
 
     sendToken();

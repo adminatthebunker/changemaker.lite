@@ -403,7 +403,12 @@ export const effectivenessService = {
     const from = dateFilter?.gte || defaultFrom;
     const to = dateFilter?.lte || new Date();
 
-    const truncFnSql = Prisma.raw(`'${truncFn}'`);
+    // Use a lookup map instead of Prisma.raw() to prevent SQL injection if enum changes
+    const truncFnMap: Record<string, ReturnType<typeof Prisma.sql>> = {
+      day: Prisma.sql`'day'`,
+      week: Prisma.sql`'week'`,
+    };
+    const truncFnSql = truncFnMap[truncFn] || truncFnMap.day;
     const campaignFilter = query.campaignId
       ? Prisma.sql`AND "campaignId" = ${query.campaignId}`
       : Prisma.sql``;

@@ -8,6 +8,7 @@ import { generateModeratorToken } from '../jitsi/jitsi.utils';
 import { generateSlug as generateMeetingSlug } from '../../utils/slug';
 import { env } from '../../config/env';
 import crypto from 'crypto';
+import { EVENTS_ROLES } from '../../utils/roles';
 
 function generateSlug(title: string): string {
   return title
@@ -31,7 +32,10 @@ function generateInviteCode(): string {
   return crypto.randomBytes(6).toString('hex').toUpperCase();
 }
 
-const ADMIN_ROLES = ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'];
+// Use EVENTS_ROLES for ownership bypass checks (imported from utils/roles)
+// Previously hardcoded as ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN'] which
+// missed EVENTS_ADMIN, causing a privilege inversion
+const ADMIN_ROLES = EVENTS_ROLES.map(r => r.toString());
 
 /** Validate that enableMeet is on when format requires Jitsi */
 async function validateMeetFormat(format: EventFormat | string) {
@@ -521,9 +525,14 @@ export const ticketedEventsService = {
     });
   },
 
-  async updateTier(tierId: string, data: Record<string, unknown>) {
+  async updateTier(tierId: string, data: Record<string, unknown>, eventId?: string) {
     const tier = await prisma.ticketTier.findUnique({ where: { id: tierId } });
     if (!tier) throw new AppError(404, 'Tier not found', 'NOT_FOUND');
+
+    // Verify tier belongs to the specified event (prevents IDOR)
+    if (eventId && tier.eventId !== eventId) {
+      throw new AppError(403, 'Tier does not belong to this event', 'FORBIDDEN');
+    }
 
     // Convert date strings
     if (typeof data.salesStartAt === 'string') data.salesStartAt = new Date(data.salesStartAt as string);
@@ -535,12 +544,18 @@ export const ticketedEventsService = {
     });
   },
 
-  async deleteTier(tierId: string) {
+  async deleteTier(tierId: string, eventId?: string) {
     const tier = await prisma.ticketTier.findUnique({
       where: { id: tierId },
       include: { _count: { select: { tickets: true } } },
     });
     if (!tier) throw new AppError(404, 'Tier not found', 'NOT_FOUND');
+
+    // Verify tier belongs to the specified event (prevents IDOR)
+    if (eventId && tier.eventId !== eventId) {
+      throw new AppError(403, 'Tier does not belong to this event', 'FORBIDDEN');
+    }
+
     if (tier._count.tickets > 0) {
       throw new AppError(400, 'Cannot delete a tier that has sold tickets', 'HAS_TICKETS');
     }

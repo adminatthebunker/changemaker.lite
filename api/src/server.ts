@@ -250,6 +250,21 @@ app.get('/api/metrics', authenticate, requireRole('SUPER_ADMIN'), healthMetricsR
   res.end(await register.metrics());
 });
 
+// --- Internal Metrics Endpoint (for Prometheus scraping within Docker network) ---
+// Only accessible from Docker-internal network (nginx doesn't proxy this path externally)
+app.get('/api/metrics/internal', async (req, res) => {
+  // Basic network-level protection: only allow from Docker bridge / localhost
+  const remoteIp = req.ip || req.socket.remoteAddress || '';
+  const isInternal = remoteIp === '127.0.0.1' || remoteIp === '::1' ||
+    remoteIp.startsWith('172.') || remoteIp.startsWith('10.') || remoteIp.startsWith('192.168.');
+  if (!isInternal) {
+    res.status(403).json({ error: 'Internal endpoint only' });
+    return;
+  }
+  res.set('Content-Type', register.contentType);
+  res.end(await register.metrics());
+});
+
 // --- API Routes ---
 app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
@@ -358,14 +373,7 @@ async function start() {
     logger.info('Database connected');
 
     // Initialize encryption for DB-stored secrets (SMTP password, etc.)
-    // In production, require separate encryption key (not JWT secret reuse)
-    if (env.NODE_ENV === 'production' && !env.ENCRYPTION_KEY) {
-      throw new Error('ENCRYPTION_KEY must be set in production (do not reuse JWT_ACCESS_SECRET)');
-    }
-    if (!env.ENCRYPTION_KEY) {
-      logger.warn('ENCRYPTION_KEY not set — falling back to JWT_ACCESS_SECRET for encryption. Set ENCRYPTION_KEY in production.');
-    }
-    initEncryption(env.ENCRYPTION_KEY || env.JWT_ACCESS_SECRET);
+    initEncryption(env.ENCRYPTION_KEY);
 
     // Warn if Listmonk sync is enabled but webhook secret is not configured
     if (env.LISTMONK_SYNC_ENABLED === 'true' && !env.LISTMONK_WEBHOOK_SECRET) {

@@ -131,7 +131,9 @@ class ListmonkClient {
   async findSubscriberByEmail(email: string): Promise<ListmonkSubscriber | null> {
     this.assertEnabled();
     try {
-      const safeEmail = email.replace(/'/g, "''");
+      // Validate email format and sanitize for Listmonk query language
+      // Strip all characters except valid email chars to prevent query injection
+      const safeEmail = email.replace(/[^a-zA-Z0-9@._+\-]/g, '').replace(/'/g, "''");
       const query = encodeURIComponent(`subscribers.email='${safeEmail}'`);
       const res = await this.request<{ data: { results: ListmonkSubscriber[] } }>(
         'GET',

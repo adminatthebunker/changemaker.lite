@@ -353,6 +353,17 @@ router.post(
 
 // =================== CSV Export ===================
 
+/** Sanitize a CSV field to prevent formula injection (=, +, -, @, \t, \r) */
+function sanitizeCsvField(value: string): string {
+  if (!value) return '';
+  const dangerous = ['=', '+', '-', '@', '\t', '\r'];
+  let sanitized = value.replace(/"/g, '""');
+  if (dangerous.some(c => sanitized.startsWith(c))) {
+    sanitized = `'${sanitized}`;
+  }
+  return `"${sanitized}"`;
+}
+
 // GET /api/payments/admin/export
 router.get('/export', async (_req: Request, res: Response, next: NextFunction) => {
   try {
@@ -369,9 +380,9 @@ router.get('/export', async (_req: Request, res: Response, next: NextFunction) =
         o.createdAt.toISOString(),
         o.type,
         (o.amountCAD / 100).toFixed(2),
-        `"${o.buyerEmail}"`,
-        `"${o.buyerName || ''}"`,
-        `"${o.product?.title || ''}"`,
+        sanitizeCsvField(o.buyerEmail || ''),
+        sanitizeCsvField(o.buyerName || ''),
+        sanitizeCsvField(o.product?.title || ''),
         o.status,
       ].join(','));
     }

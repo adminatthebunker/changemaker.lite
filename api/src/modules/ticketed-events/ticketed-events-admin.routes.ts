@@ -169,7 +169,11 @@ router.post('/:id/tiers', validate(createTierSchema), async (req: Request, res: 
 // PUT /:id/tiers/:tierId
 router.put('/:id/tiers/:tierId', validate(updateTierSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const tier = await ticketedEventsService.updateTier(req.params.tierId as string, req.body);
+    const tier = await ticketedEventsService.updateTier(
+      req.params.tierId as string,
+      req.body,
+      req.params.id as string,
+    );
     res.json(tier);
   } catch (err) { next(err); }
 });
@@ -177,7 +181,7 @@ router.put('/:id/tiers/:tierId', validate(updateTierSchema), async (req: Request
 // DELETE /:id/tiers/:tierId
 router.delete('/:id/tiers/:tierId', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    await ticketedEventsService.deleteTier(req.params.tierId as string);
+    await ticketedEventsService.deleteTier(req.params.tierId as string, req.params.id as string);
     res.json({ success: true });
   } catch (err) { next(err); }
 });
@@ -232,7 +236,7 @@ router.post('/:id/resend-ticket/:ticketId', async (req: Request, res: Response, 
     const crypto = await import('crypto');
     const { env: envConfig } = await import('../../config/env');
     const nonce = crypto.randomBytes(16);
-    const hmac = crypto.createHmac('sha256', envConfig.ENCRYPTION_KEY || envConfig.JWT_ACCESS_SECRET);
+    const hmac = crypto.createHmac('sha256', envConfig.ENCRYPTION_KEY);
     hmac.update(ticket.id);
     hmac.update(nonce);
     const token = Buffer.concat([

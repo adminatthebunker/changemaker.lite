@@ -5,7 +5,7 @@ import { AppError } from '../../middleware/error-handler';
 import { logger } from '../../utils/logger';
 
 function getEncryptionKey(): string {
-  return env.ENCRYPTION_KEY || env.JWT_ACCESS_SECRET;
+  return env.ENCRYPTION_KEY;
 }
 
 /** Generate a human-readable ticket code like "ABCD-1234" */

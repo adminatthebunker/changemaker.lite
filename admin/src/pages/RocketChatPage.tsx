@@ -78,10 +78,11 @@ export default function RocketChatPage() {
     if (!authToken || !iframeRef.current?.contentWindow) return;
 
     const sendToken = () => {
-      if (!iframeRef.current?.contentWindow) return;
+      if (!iframeRef.current?.contentWindow || !serviceUrl) return;
+      const targetOrigin = new URL(serviceUrl).origin;
       iframeRef.current.contentWindow.postMessage(
         { event: 'login-with-token', loginToken: authToken },
-        '*',
+        targetOrigin,
       );
     };
 

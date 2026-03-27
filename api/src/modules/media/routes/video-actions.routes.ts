@@ -6,7 +6,7 @@ import { logger } from '../../../utils/logger';
 import { sign } from 'jsonwebtoken';
 import { env } from '../../../config/env';
 import { copyFile } from 'fs/promises';
-import { join, dirname, basename, extname, normalize } from 'path';
+import { join, dirname, basename, extname, normalize, resolve } from 'path';
 import { z } from 'zod';
 
 const UpdateVideoSchema = z.object({
@@ -176,13 +176,14 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
       }
       const { newPath, newFilename, durationSeconds, width, height, fileSize } = parseResult.data;
 
-      // Path traversal protection
+      // Path traversal protection: resolve against allowed base and verify containment
+      const MEDIA_BASE = '/media/local';
       if (newPath.includes('\0') || newFilename.includes('\0')) {
         return reply.code(400).send({ message: 'Invalid file path' });
       }
-      const normalizedPath = normalize(newPath);
-      if (normalizedPath.includes('..') || normalizedPath.startsWith('/') || normalizedPath.startsWith('\\')) {
-        return reply.code(400).send({ message: 'Invalid file path: must be relative with no traversal' });
+      const resolvedPath = resolve(MEDIA_BASE, newPath);
+      if (!resolvedPath.startsWith(resolve(MEDIA_BASE))) {
+        return reply.code(400).send({ message: 'Invalid file path: must be within media directory' });
       }
       const sanitizedFilename = basename(newFilename);
 
@@ -199,7 +200,7 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
         const updatedVideo = await prisma.video.update({
           where: { id: videoId },
           data: {
-            path: normalizedPath,
+            path: resolvedPath,
             filename: sanitizedFilename,
             originalPath: existingVideo.path, // Save old path for reference
             originalFilename: existingVideo.filename,
@@ -245,11 +246,18 @@ export async function videoActionsRoutes(fastify: FastifyInstance) {
       const videoId = parseInt(request.params.id);
       const { startDate, endDate } = request.query;
 
+      // Validate date parameters
+      const parsedStart = startDate ? new Date(startDate) : undefined;
+      const parsedEnd = endDate ? new Date(endDate) : undefined;
+      if ((parsedStart && isNaN(parsedStart.getTime())) || (parsedEnd && isNaN(parsedEnd.getTime()))) {
+        return reply.code(400).send({ message: 'Invalid date format for startDate or endDate' });
+      }
+
       try {
         const analytics = await videoAnalyticsService.getVideoAnalytics(
           videoId,
-          startDate ? new Date(startDate) : undefined,
-          endDate ? new Date(endDate) : undefined
+          parsedStart,
+          parsedEnd,
         );
 
         return analytics;

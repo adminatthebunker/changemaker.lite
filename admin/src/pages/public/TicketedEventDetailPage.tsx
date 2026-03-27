@@ -9,6 +9,7 @@ import {
 } from '@ant-design/icons';
 import axios from 'axios';
 import dayjs from 'dayjs';
+import DOMPurify from 'dompurify';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '@/stores/auth.store';
 
@@ -262,7 +263,7 @@ export default function TicketedEventDetailPage() {
       {/* Description */}
       {event.richDescription ? (
         <Card style={{ marginBottom: 24 }}>
-          <div dangerouslySetInnerHTML={{ __html: event.richDescription }} />
+          <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(event.richDescription) }} />
         </Card>
       ) : event.description ? (
         <Card style={{ marginBottom: 24 }}>

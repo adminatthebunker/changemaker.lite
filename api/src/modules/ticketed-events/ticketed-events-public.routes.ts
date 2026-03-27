@@ -246,13 +246,41 @@ router.post('/:slug/register', optionalAuth, validate(registerFreeSchema), async
 });
 
 // GET /:slug/ticket/:ticketCode — ticket confirmation page data
-router.get('/:slug/ticket/:ticketCode', async (req: Request, res: Response, next: NextFunction) => {
+// Requires authentication or matching holder email to prevent PII enumeration
+router.get('/:slug/ticket/:ticketCode', optionalAuth, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const ticket = await ticketsService.findByCode(req.params.ticketCode as string);
     if (ticket.event.slug !== req.params.slug) {
       throw new AppError(404, 'Ticket not found', 'NOT_FOUND');
     }
-    // Generate QR URL from ticket code (check-in scanner handles code-based lookup)
+
+    // Only return full details if user is authenticated and is the ticket holder or an admin
+    const isHolder = req.user && (
+      req.user.id === ticket.userId ||
+      req.user.email === ticket.holderEmail
+    );
+    const userRoles = req.user?.roles || (req.user?.role ? [req.user.role] : []);
+    const isAdmin = userRoles.some((r: string) => ['SUPER_ADMIN', 'EVENTS_ADMIN'].includes(r));
+
+    if (!isHolder && !isAdmin) {
+      // Return minimal non-PII data for unauthenticated/unrelated users
+      res.json({
+        ticketCode: ticket.ticketCode,
+        status: ticket.status,
+        event: {
+          slug: ticket.event.slug,
+          title: ticket.event.title,
+          date: ticket.event.date,
+          startTime: ticket.event.startTime,
+          endTime: ticket.event.endTime,
+          venueName: ticket.event.venueName,
+        },
+        tier: ticket.tier,
+      });
+      return;
+    }
+
+    // Full details for authenticated ticket holder or admin
     const qrUrl = `${env.API_URL}/api/qr?text=${encodeURIComponent(ticket.ticketCode)}&size=300`;
     res.json({ ...ticket, qrUrl });
   } catch (err) { next(err); }

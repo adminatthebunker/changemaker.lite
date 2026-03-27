@@ -26,14 +26,9 @@ import type {
   PublicSignupInput,
 } from './shifts.schemas';
 
-const adjectives = ['Blue', 'Red', 'Green', 'Swift', 'Bright', 'Bold', 'Calm', 'Fair'];
-const nouns = ['Eagle', 'River', 'Mountain', 'Star', 'Forest', 'Lake', 'Wolf', 'Hawk'];
-
 function generateReadablePassword(): string {
-  const adj = adjectives[Math.floor(Math.random() * adjectives.length)];
-  const noun = nouns[Math.floor(Math.random() * nouns.length)];
-  const num = Math.floor(Math.random() * 90) + 10;
-  return `${adj}${noun}${num}`;
+  // Generate a cryptographically strong random password (128 bits of entropy)
+  return crypto.randomBytes(16).toString('base64url');
 }
 
 const meetingSelect = {
@@ -427,6 +422,7 @@ export const shiftsService = {
       throw new AppError(400, 'This shift has already passed', 'SHIFT_PAST');
     }
 
+    // Pre-check capacity (definitive check is inside transaction below)
     if (shift.currentVolunteers >= shift.maxVolunteers) {
       throw new AppError(400, 'Shift is full', 'SHIFT_FULL');
     }
@@ -468,50 +464,50 @@ export const shiftsService = {
       isNewUser = true;
     }
 
-    // Create signup (or re-activate cancelled one)
-    let signup;
-    if (existingSignup && existingSignup.status === SignupStatus.CANCELLED) {
-      [signup] = await prisma.$transaction([
-        prisma.shiftSignup.update({
+    // Atomic signup + capacity check inside transaction to prevent TOCTOU race
+    const signup = await prisma.$transaction(async (tx) => {
+      // Re-check capacity atomically inside the transaction
+      const currentShift = await tx.shift.findUnique({ where: { id: shiftId } });
+      if (!currentShift || currentShift.currentVolunteers >= currentShift.maxVolunteers) {
+        throw new AppError(400, 'Shift is full', 'SHIFT_FULL');
+      }
+
+      let created;
+      if (existingSignup && existingSignup.status === SignupStatus.CANCELLED) {
+        created = await tx.shiftSignup.update({
           where: { id: existingSignup.id },
           data: {
             status: SignupStatus.CONFIRMED,
             signupSource: user ? SignupSource.AUTHENTICATED : SignupSource.PUBLIC,
             userName: data.name,
             userPhone: data.phone,
-            userId: user.id,
+            userId: user!.id,
           },
-        }),
-        prisma.shift.update({
-          where: { id: shiftId },
-          data: {
-            currentVolunteers: { increment: 1 },
-            status: shift.currentVolunteers + 1 >= shift.maxVolunteers ? ShiftStatus.FULL : undefined,
-          },
-        }),
-      ]);
-    } else {
-      [signup] = await prisma.$transaction([
-        prisma.shiftSignup.create({
+        });
+      } else {
+        created = await tx.shiftSignup.create({
           data: {
             shiftId,
-            shiftTitle: shift.title,
-            userId: user.id,
+            shiftTitle: currentShift.title,
+            userId: user!.id,
             userEmail: data.email,
             userName: data.name,
             userPhone: data.phone,
             signupSource: isNewUser ? SignupSource.PUBLIC : SignupSource.AUTHENTICATED,
           },
-        }),
-        prisma.shift.update({
-          where: { id: shiftId },
-          data: {
-            currentVolunteers: { increment: 1 },
-            status: shift.currentVolunteers + 1 >= shift.maxVolunteers ? ShiftStatus.FULL : undefined,
-          },
-        }),
-      ]);
-    }
+        });
+      }
+
+      await tx.shift.update({
+        where: { id: shiftId },
+        data: {
+          currentVolunteers: { increment: 1 },
+          status: currentShift.currentVolunteers + 1 >= currentShift.maxVolunteers ? ShiftStatus.FULL : undefined,
+        },
+      });
+
+      return created;
+    });
 
     // Send confirmation email
     try {

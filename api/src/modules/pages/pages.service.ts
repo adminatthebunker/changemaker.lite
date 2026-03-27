@@ -103,10 +103,13 @@ function validateStubPath(stubPath: string): void {
 
 function wrapInMaterialOverride(html: string, css: string | null): string {
   const styleBlock = css ? `<style>\n${css}\n</style>` : '';
+  // Wrap dynamic content in {% raw %} to prevent Jinja2 SSTI via admin-authored HTML/CSS
   return `{% extends "main.html" %}
 {% block content %}
+{% raw %}
 ${styleBlock}
 ${html}
+{% endraw %}
 {% endblock %}
 `;
 }

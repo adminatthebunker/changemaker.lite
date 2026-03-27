@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { createReadStream, stat } from 'fs';
 import { access } from 'fs/promises';
-import { join } from 'path';
+import { join, resolve } from 'path';
 import { lookup } from 'mime-types';
 import { prisma } from '../../../config/database';
 import { optionalAuth } from '../middleware/auth';
@@ -204,13 +204,12 @@ export async function publicRoutes(fastify: FastifyInstance) {
         return reply.code(404).send({ message: 'Thumbnail not found' });
       }
 
-      // Validate path doesn't contain traversal attempts
-      if (video.thumbnailPath.includes('..')) {
-        logger.warn(`Path traversal attempt detected: ${video.thumbnailPath}`);
+      // Validate path is within allowed media directory
+      const thumbnailPath = resolve(video.thumbnailPath);
+      if (!thumbnailPath.startsWith(resolve('/media/local'))) {
+        logger.warn(`Path traversal attempt detected: ${thumbnailPath}`);
         return reply.code(403).send({ message: 'Access denied' });
       }
-
-      const thumbnailPath = video.thumbnailPath;
 
       // Check file exists
       try {
@@ -304,16 +303,15 @@ export async function publicRoutes(fastify: FastifyInstance) {
         }
       }
 
-      // Validate path doesn't contain traversal attempts
-      if (video.path.includes('..') || video.filename.includes('..')) {
-        logger.warn(`Path traversal attempt detected: ${video.path}/${video.filename}`);
-        return reply.code(403).send({ message: 'Access denied' });
-      }
-
-      // Construct full file path
-      const filePath = video.path.endsWith(video.filename)
+      // Validate path is within allowed media directory
+      const candidatePath = video.path.endsWith(video.filename)
         ? video.path
         : join(video.path, video.filename);
+      const filePath = resolve(candidatePath);
+      if (!filePath.startsWith(resolve('/media/local'))) {
+        logger.warn(`Path traversal attempt detected: ${filePath}`);
+        return reply.code(403).send({ message: 'Access denied' });
+      }
 
       // Check file exists
       try {

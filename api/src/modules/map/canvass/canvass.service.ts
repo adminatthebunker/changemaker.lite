@@ -96,6 +96,15 @@ async function annotateAddressesWithVisits(
 const ADMIN_ADDRESS_FIELDS = ['firstName', 'lastName', 'unitNumber', 'email', 'phone'] as const;
 const VOLUNTEER_ADDRESS_FIELDS = ['supportLevel', 'sign', 'signSize', 'notes'] as const;
 
+/** Strip PII fields from address data for non-admin volunteer access */
+function stripAddressPii(addresses: any[]): any[] {
+  return addresses.map(({ firstName, lastName, email, phone, ...safe }) => ({
+    ...safe,
+    // Volunteers see support data but not personal contact info
+    hasContactInfo: !!(firstName || lastName || email || phone),
+  }));
+}
+
 export const canvassService = {
   // ─── Volunteer Methods ─────────────────────────────────────────────
 
@@ -432,7 +441,8 @@ export const canvassService = {
     const durationSeconds = (Date.now() - startTime) / 1000;
     recordLocationQuery('canvass_cut', !!bounds, result.length, durationSeconds);
 
-    return result;
+    // Strip PII for volunteer access (firstName, lastName, email, phone)
+    return stripAddressPii(result);
   },
 
   async getAllLocationsForCanvass(
@@ -521,7 +531,8 @@ export const canvassService = {
     const durationSeconds = (Date.now() - startTime) / 1000;
     recordLocationQuery('canvass_all', !!bounds, result.length, durationSeconds);
 
-    return result;
+    // Strip PII for volunteer access (firstName, lastName, email, phone)
+    return stripAddressPii(result);
   },
 
   async updateAddressAsVolunteer(

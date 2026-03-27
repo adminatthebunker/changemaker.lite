@@ -24,9 +24,9 @@ import { challengeRouter } from './challenge.routes';
 const router = Router();
 
 // EventSource (SSE) doesn't support custom headers — accept token via query param
-// This runs before authenticate so the SSE connection can be established
+// Scoped to /sse path only to limit token-in-URL exposure to where it's truly needed
 router.use((req, _res, next) => {
-  if (req.query.token && !req.headers.authorization) {
+  if (req.query.token && !req.headers.authorization && req.path.startsWith('/sse')) {
     req.headers.authorization = `Bearer ${req.query.token}`;
   }
   next();

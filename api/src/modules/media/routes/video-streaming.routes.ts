@@ -1,7 +1,7 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { createReadStream, stat } from 'fs';
 import { access, readFile } from 'fs/promises';
-import { join } from 'path';
+import { join, resolve } from 'path';
 import { lookup } from 'mime-types';
 import jwt from 'jsonwebtoken';
 import { UserRole, UserStatus } from '@prisma/client';
@@ -110,17 +110,16 @@ export async function videoStreamingRoutes(fastify: FastifyInstance) {
           return reply.code(404).send({ message: 'Video not found or not published' });
         }
 
-        // Security: Validate path doesn't contain traversal attempts
-        if (video.path.includes('..') || video.filename.includes('..')) {
-          logger.warn(`Path traversal attempt detected: ${video.path}/${video.filename}`);
-          return reply.code(403).send({ message: 'Access denied' });
-        }
-
-        // Construct full file path
-        // Handle both new format (full path) and legacy format (directory only)
-        const filePath = video.path.endsWith(video.filename)
+        // Security: Validate path is within allowed media directory
+        const MEDIA_BASE = '/media/local';
+        const candidatePath = video.path.endsWith(video.filename)
           ? video.path
           : join(video.path, video.filename);
+        const filePath = resolve(candidatePath);
+        if (!filePath.startsWith(resolve(MEDIA_BASE))) {
+          logger.warn(`Path traversal attempt detected: ${filePath}`);
+          return reply.code(403).send({ message: 'Access denied' });
+        }
 
         // Check file exists
         try {
@@ -216,22 +215,23 @@ export async function videoStreamingRoutes(fastify: FastifyInstance) {
           return reply.code(404).send({ message: 'Thumbnail not found' });
         }
 
-        // Security: Validate path
-        if (video.thumbnailPath.includes('..')) {
-          logger.warn(`Path traversal attempt detected: ${video.thumbnailPath}`);
+        // Security: Validate path is within allowed media directory
+        const resolvedThumb = resolve(video.thumbnailPath);
+        if (!resolvedThumb.startsWith(resolve('/media/local'))) {
+          logger.warn(`Path traversal attempt detected: ${resolvedThumb}`);
           return reply.code(403).send({ message: 'Access denied' });
         }
 
         // Check file exists
         try {
-          await access(video.thumbnailPath);
+          await access(resolvedThumb);
         } catch {
-          logger.error(`Thumbnail file not found on disk: ${video.thumbnailPath}`);
+          logger.error(`Thumbnail file not found on disk: ${resolvedThumb}`);
           return reply.code(404).send({ message: 'Thumbnail file not found' });
         }
 
         // Determine MIME type
-        const mimeType = lookup(video.thumbnailPath) || 'image/jpeg';
+        const mimeType = lookup(resolvedThumb) || 'image/jpeg';
 
         // Read and send thumbnail
         const thumbnailBuffer = await readFile(video.thumbnailPath);

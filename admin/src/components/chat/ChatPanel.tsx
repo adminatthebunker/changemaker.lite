@@ -48,10 +48,11 @@ export default function ChatPanel({ panel, leftOffset }: Props) {
     if (!rcAuthToken || !iframeRef.current?.contentWindow) return;
 
     const sendToken = () => {
-      if (!iframeRef.current?.contentWindow) return;
+      if (!iframeRef.current?.contentWindow || !rcServiceUrl) return;
+      const targetOrigin = new URL(rcServiceUrl).origin;
       iframeRef.current.contentWindow.postMessage(
         { event: 'login-with-token', loginToken: rcAuthToken },
-        '*',
+        targetOrigin,
       );
     };
 

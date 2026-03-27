@@ -5,6 +5,16 @@ import { logger } from '../../utils/logger';
 import type { SubscriptionStatus, Prisma } from '@prisma/client';
 import { stringify } from 'csv-stringify/sync';
 
+/** Sanitize a string to prevent CSV formula injection */
+function sanitizeCsvValue(value: string): string {
+  if (!value) return value;
+  const dangerous = ['=', '+', '-', '@', '\t', '\r'];
+  if (dangerous.some(c => value.startsWith(c))) {
+    return `'${value}`;
+  }
+  return value;
+}
+
 export const subscriptionsService = {
   /** Create a Stripe Checkout session for a subscription */
   async createCheckoutSession(userId: string, planId: number, frequency: 'monthly' | 'yearly') {
@@ -240,9 +250,9 @@ export const subscriptionsService = {
     });
 
     return stringify(subscriptions.map((s) => ({
-      'User Name': s.user?.name || '',
-      'User Email': s.user?.email || '',
-      'Plan': s.plan?.name || '',
+      'User Name': sanitizeCsvValue(s.user?.name || ''),
+      'User Email': sanitizeCsvValue(s.user?.email || ''),
+      'Plan': sanitizeCsvValue(s.plan?.name || ''),
       'Price (CAD/mo)': s.plan ? (s.plan.priceCAD / 100).toFixed(2) : '',
       'Status': s.status,
       'Started': s.startDate.toISOString(),

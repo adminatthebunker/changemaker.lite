@@ -30,7 +30,9 @@ export default function LoginPage() {
   const [forgotSent, setForgotSent] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
 
-  const redirectTo = searchParams.get('redirect');
+  const rawRedirect = searchParams.get('redirect');
+  // Validate redirect is a safe relative path (prevents open redirect attacks)
+  const redirectTo = rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : null;
   const refCode = searchParams.get('ref') || '';
   const showRegister = settings?.enablePublicRegistration !== false;
 

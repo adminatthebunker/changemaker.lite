@@ -186,32 +186,45 @@ router.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { token, password } = req.body;
-      const result = await passwordResetTokenService.validateToken(token);
 
-      if (!result.valid || !result.userId) {
-        res.status(400).json({
-          error: { message: result.error || 'Invalid token', code: 'INVALID_TOKEN' },
-        });
-        return;
-      }
-
+      // Hash password BEFORE token validation to minimize race window
       const hashedPassword = await bcrypt.hash(password, 12);
 
-      // Update password, mark token used, invalidate all refresh tokens — all in one transaction
+      // Atomic: validate + consume token + reset password in one transaction
       await prisma.$transaction(async (tx) => {
-        await tx.user.update({
-          where: { id: result.userId },
-          data: { password: hashedPassword },
-        });
-        await tx.refreshToken.deleteMany({ where: { userId: result.userId } });
-        await tx.passwordResetToken.update({
-          where: { token },
+        // Atomically mark token as used (only if valid and not already used)
+        const updated = await tx.passwordResetToken.updateMany({
+          where: {
+            token,
+            usedAt: null,
+            expiresAt: { gt: new Date() },
+          },
           data: { usedAt: new Date() },
         });
+
+        if (updated.count === 0) {
+          throw new Error('INVALID_TOKEN');
+        }
+
+        // Get the userId from the consumed token
+        const record = await tx.passwordResetToken.findUnique({ where: { token } });
+        if (!record) throw new Error('INVALID_TOKEN');
+
+        await tx.user.update({
+          where: { id: record.userId },
+          data: { password: hashedPassword },
+        });
+        await tx.refreshToken.deleteMany({ where: { userId: record.userId } });
       });
 
       res.json({ message: 'Password has been reset. You can now log in with your new password.' });
     } catch (err) {
+      if (err instanceof Error && err.message === 'INVALID_TOKEN') {
+        res.status(400).json({
+          error: { message: 'Invalid or expired reset token', code: 'INVALID_TOKEN' },
+        });
+        return;
+      }
       next(err);
     }
   }

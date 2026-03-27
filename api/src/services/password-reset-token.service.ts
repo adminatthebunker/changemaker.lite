@@ -21,17 +21,20 @@ export const passwordResetTokenService = {
   async validateToken(token: string): Promise<{ valid: boolean; userId?: string; error?: string }> {
     const record = await prisma.passwordResetToken.findUnique({ where: { token } });
 
+    // Use a generic error message for all failure cases to prevent token state enumeration
+    const genericError = 'Invalid or expired reset token';
+
     if (!record) {
-      return { valid: false, error: 'Invalid or expired reset token' };
+      return { valid: false, error: genericError };
     }
 
     if (record.expiresAt < new Date()) {
       await prisma.passwordResetToken.delete({ where: { id: record.id } });
-      return { valid: false, error: 'Reset token has expired' };
+      return { valid: false, error: genericError };
     }
 
     if (record.usedAt) {
-      return { valid: false, error: 'Reset token has already been used' };
+      return { valid: false, error: genericError };
     }
 
     return { valid: true, userId: record.userId };

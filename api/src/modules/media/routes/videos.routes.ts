@@ -210,7 +210,7 @@ export async function videosRoutes(fastify: FastifyInstance) {
         return { success: true, video };
       } catch (error: any) {
         logger.error(`Error publishing video ${videoId}:`, error);
-        return reply.code(500).send({ message: 'Failed to publish video', error: error.message });
+        return reply.code(500).send({ message: 'Failed to publish video' });
       }
     }
   );
@@ -236,7 +236,7 @@ export async function videosRoutes(fastify: FastifyInstance) {
         return { success: true, video };
       } catch (error: any) {
         logger.error(`Error unpublishing video ${videoId}:`, error);
-        return reply.code(500).send({ message: 'Failed to unpublish video', error: error.message });
+        return reply.code(500).send({ message: 'Failed to unpublish video' });
       }
     }
   );
@@ -268,7 +268,7 @@ export async function videosRoutes(fastify: FastifyInstance) {
         return { success: true, count: result.count };
       } catch (error: any) {
         logger.error(`Error bulk publishing videos:`, error);
-        return reply.code(500).send({ message: 'Failed to publish videos', error: error.message });
+        return reply.code(500).send({ message: 'Failed to publish videos' });
       }
     }
   );
@@ -299,7 +299,7 @@ export async function videosRoutes(fastify: FastifyInstance) {
         return { success: true, count: result.count };
       } catch (error: any) {
         logger.error(`Error bulk unpublishing videos:`, error);
-        return reply.code(500).send({ message: 'Failed to unpublish videos', error: error.message });
+        return reply.code(500).send({ message: 'Failed to unpublish videos' });
       }
     }
   );
@@ -326,7 +326,7 @@ export async function videosRoutes(fastify: FastifyInstance) {
         return { success: true, video };
       } catch (error: any) {
         logger.error(`Error locking video ${videoId}:`, error);
-        return reply.code(500).send({ message: 'Failed to lock video', error: error.message });
+        return reply.code(500).send({ message: 'Failed to lock video' });
       }
     }
   );
@@ -352,7 +352,7 @@ export async function videosRoutes(fastify: FastifyInstance) {
         return { success: true, video };
       } catch (error: any) {
         logger.error(`Error unlocking video ${videoId}:`, error);
-        return reply.code(500).send({ message: 'Failed to unlock video', error: error.message });
+        return reply.code(500).send({ message: 'Failed to unlock video' });
       }
     }
   );
@@ -402,7 +402,7 @@ export async function videosRoutes(fastify: FastifyInstance) {
         return { success: true, video: updatedVideo };
       } catch (error: any) {
         logger.error(`Error generating thumbnail for video ${videoId}:`, error);
-        return reply.code(500).send({ message: 'Failed to generate thumbnail', error: error.message });
+        return reply.code(500).send({ message: 'Failed to generate thumbnail' });
       }
     }
   );
@@ -473,7 +473,7 @@ export async function videosRoutes(fastify: FastifyInstance) {
         };
       } catch (error: any) {
         logger.error('Error bulk generating thumbnails:', error);
-        return reply.code(500).send({ message: 'Failed to bulk generate thumbnails', error: error.message });
+        return reply.code(500).send({ message: 'Failed to bulk generate thumbnails' });
       }
     }
   );
