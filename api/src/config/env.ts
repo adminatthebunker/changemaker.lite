@@ -191,6 +191,14 @@ const envSchema = z.object({
   GITEA_OAUTH_CLIENT_ID: z.string().default(''),
   GITEA_OAUTH_CLIENT_SECRET: z.string().default(''),
 
+  // Gitea Docs Version History
+  GITEA_DOCS_REPO: z.string().default('admin/changemaker.lite'),
+  GITEA_DOCS_PREFIX: z.string().default('mkdocs/docs'),
+  GITEA_DOCS_BRANCH: z.string().default('v2'),
+
+  // Gitea Auto-Setup (password used once to create API token, then cleared)
+  GITEA_ADMIN_PASSWORD: z.string().default(''),
+
   // SMS Campaigns (Termux Android bridge)
   ENABLE_SMS: z.string().default('false'),
   TERMUX_API_URL: z.string().default('http://10.0.0.193:5001'),

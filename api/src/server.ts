@@ -38,6 +38,9 @@ import { pagesPublicRouter } from './modules/pages/pages-public.routes';
 import { pagesAdminRouter } from './modules/pages/pages-admin.routes';
 import { blocksRouter } from './modules/pages/blocks.routes';
 import { docsRouter } from './modules/docs/docs.routes';
+import { docsAccessRouter } from './modules/docs/docs-access.routes';
+import { giteaSetupRouter } from './modules/gitea-setup/gitea-setup.routes';
+import { giteaSetupService } from './modules/gitea-setup/gitea-setup.service';
 import { servicesRouter } from './modules/services/services.routes';
 import { siteSettingsRouter } from './modules/settings/settings.routes';
 import { canvassVolunteerRouter, canvassAdminRouter } from './modules/map/canvass/canvass.routes';
@@ -308,6 +311,8 @@ app.use('/api/pages', pagesPublicRouter);                // Public landing pages
 app.use('/api/pages', pagesAdminRouter);                 // Admin landing page CRUD (auth required)
 app.use('/api/page-blocks', blocksRouter);               // Admin page block library (auth required)
 app.use('/api/docs', docsRouter);                        // Docs status + config (auth required)
+app.use('/api/docs-access', docsAccessRouter);           // Docs access policies + share links
+app.use('/api/gitea/setup', giteaSetupRouter);           // Gitea auto-setup (SUPER_ADMIN)
 app.use('/api/services', servicesRouter);                // Platform services status (SUPER_ADMIN)
 app.use('/api/map/canvass', canvassVolunteerRouter);       // Volunteer canvass routes (auth required)
 app.use('/api/map/canvass', canvassAdminRouter);          // Admin canvass routes (MAP_ADMIN+)
@@ -420,6 +425,9 @@ async function start() {
     docsAnalyticsService.cleanupOldData(90).catch(() => {});
     reengagementService.scan().catch(() => {});
     socialDigestService.scan().catch(() => {});
+
+    // Gitea auto-setup (if admin password is provided, auto-configure token + repos)
+    giteaSetupService.autoSetupIfNeeded().catch(() => {});
 
     // SSE + Presence: mark all users offline on startup, start heartbeat + stale cleanup
     presenceService.markAllOffline().catch(() => {});

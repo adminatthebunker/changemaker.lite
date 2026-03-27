@@ -32,6 +32,7 @@ import CodeEditorPage from '@/pages/CodeEditorPage';
 import NocoDBPage from '@/pages/NocoDBPage';
 import N8nPage from '@/pages/N8nPage';
 import GiteaPage from '@/pages/GiteaPage';
+import GiteaSetupPage from '@/pages/GiteaSetupPage';
 import MailHogPage from '@/pages/MailHogPage';
 import MiniQRPage from '@/pages/MiniQRPage';
 import ExcalidrawPage from '@/pages/ExcalidrawPage';
@@ -45,6 +46,7 @@ import PangolinPage from '@/pages/PangolinPage';
 import ObservabilityPage from '@/pages/ObservabilityPage';
 import DocsAnalyticsPage from '@/pages/DocsAnalyticsPage';
 import DocsCommentsPage from '@/pages/DocsCommentsPage';
+import DocsMetadataPage from '@/pages/DocsMetadataPage';
 import PaymentsDashboardPage from '@/pages/payments/PaymentsDashboardPage';
 import SubscribersPage from '@/pages/payments/SubscribersPage';
 import PaymentProductsPage from '@/pages/payments/ProductsPage';
@@ -153,6 +155,7 @@ import MyCalendarPage from '@/pages/volunteer/MyCalendarPage';
 import SharedCalendarsPage from '@/pages/volunteer/SharedCalendarsPage';
 import SharedCalendarViewPage from '@/pages/volunteer/SharedCalendarViewPage';
 import FriendCalendarPage from '@/pages/volunteer/FriendCalendarPage';
+import SharedDocEditorPage from '@/pages/public/SharedDocEditorPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import CommandPalette from '@/components/command-palette/CommandPalette';
 
@@ -312,6 +315,9 @@ export default function App() {
             <Route path="/profile/:token" element={<PublicLayout />}>
               <Route index element={<ContactProfilePage />} />
             </Route>
+
+            {/* Shared doc editor (no auth, token-based access) */}
+            <Route path="/docs/share/:shareToken" element={<SharedDocEditorPage />} />
 
             {/* Public Media Gallery (purple theme) — feature-gated */}
             <Route path="/gallery" element={<FeatureGate feature="enableMediaFeatures"><MediaPublicLayout /></FeatureGate>}>
@@ -605,6 +611,14 @@ export default function App() {
                 }
               />
               <Route
+                path="docs/metadata"
+                element={
+                  <ProtectedRoute requiredRoles={CONTENT_ROLES}>
+                    <DocsMetadataPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="navigation"
                 element={
                   <ProtectedRoute requiredRoles={CONTENT_ROLES}>
@@ -641,6 +655,14 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={SYSTEM_ROLES}>
                     <GiteaPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="services/gitea/setup"
+                element={
+                  <ProtectedRoute requiredRoles={SYSTEM_ROLES}>
+                    <GiteaSetupPage />
                   </ProtectedRoute>
                 }
               />

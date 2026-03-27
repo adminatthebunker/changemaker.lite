@@ -2,10 +2,11 @@ import { Router, Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 import { rm } from 'fs/promises';
 import { extname, basename } from 'path';
+import { UserRole } from '@prisma/client';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireNonTemp, requireRole } from '../../middleware/rbac.middleware';
 import { env } from '../../config/env';
-import { CONTENT_ROLES } from '../../utils/roles';
+import { CONTENT_ROLES, getUserRoles } from '../../utils/roles';
 import { logger } from '../../utils/logger';
 import { isServiceOnline } from '../../utils/health-check';
 import { cm_docs_operations } from '../../utils/metrics';
@@ -15,6 +16,12 @@ import { mkdocsConfigService } from './mkdocs-config.service';
 import { headerBuilderService } from './header-builder.service';
 import { headerConfigSchema } from './header-builder.schemas';
 import { docsResetService } from './docs-reset.service';
+import { blogService } from './blog.service';
+import { newBlogPostSchema, authorsFileSchema } from './blog.schemas';
+import { docsAccessService } from './docs-access.service';
+import { docsHistoryService } from './docs-history.service';
+import { docsTemplatesService } from './docs-templates.service';
+import { docsMetadataService } from './docs-metadata.service';
 
 const router = Router();
 router.use(authenticate);
@@ -265,6 +272,27 @@ router.get(
   },
 );
 
+// GET /api/docs/files/search-content — search within file contents
+router.get(
+  '/files/search-content',
+  requireRole(...CONTENT_ROLES),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const query = String(req.query['q'] ?? '').trim();
+      if (!query || query.length < 2) {
+        res.json({ results: [] });
+        return;
+      }
+      const limit = Math.min(Math.max(Number(req.query['limit']) || 10, 1), 30);
+      const results = await docsFilesService.searchContent(query, limit);
+      res.json({ results });
+    } catch (err) {
+      logger.error('Failed to search docs content', err);
+      next(err);
+    }
+  },
+);
+
 // POST /api/docs/files/rename — rename/move file
 router.post(
   '/files/rename',
@@ -277,7 +305,18 @@ router.post(
         res.status(400).json({ error: { message: 'Both "from" and "to" paths are required', code: 'VALIDATION_ERROR' } });
         return;
       }
+
+      // Check access on both source and destination
+      const userRoles = getUserRoles(req.user!);
+      const canEditFrom = await docsAccessService.canUserEdit(req.user!.id, userRoles, from);
+      if (!canEditFrom) {
+        res.status(403).json({ error: { message: 'You do not have edit access to this document', code: 'DOC_ACCESS_DENIED' } });
+        return;
+      }
+
       await docsFilesService.renameFile(from, to);
+      // Cascade rename for access policies and share links
+      docsAccessService.cascadeRename(from, to).catch(() => {});
       // Invalidate old path's collaboration state
       docsCollabService.invalidateDocument(from).catch(() => {});
       res.json({ success: true });
@@ -319,6 +358,15 @@ router.put(
         res.status(400).json({ error: { message: 'File path required', code: 'VALIDATION_ERROR' } });
         return;
       }
+
+      // Per-file access check
+      const userRoles = getUserRoles(req.user!);
+      const canEdit = await docsAccessService.canUserEdit(req.user!.id, userRoles, filePath);
+      if (!canEdit) {
+        res.status(403).json({ error: { message: 'You do not have edit access to this document', code: 'DOC_ACCESS_DENIED' } });
+        return;
+      }
+
       const { content } = req.body as { content?: string };
       if (typeof content !== 'string') {
         res.status(400).json({ error: { message: 'Content string required', code: 'VALIDATION_ERROR' } });
@@ -327,6 +375,9 @@ router.put(
       await docsFilesService.writeFileContent(filePath, content);
       // Invalidate collaboration state so next session starts fresh from disk
       docsCollabService.invalidateDocument(filePath).catch(() => {});
+      // Fire-and-forget: commit to Gitea for version history
+      const userName = req.user!.email;
+      docsHistoryService.commitFile(filePath, content, userName, req.user!.email).catch(() => {});
       res.json({ success: true, path: filePath });
     } catch (err) {
       handleFileError(err, res, next);
@@ -367,7 +418,18 @@ router.delete(
         res.status(400).json({ error: { message: 'File path required', code: 'VALIDATION_ERROR' } });
         return;
       }
+
+      // Per-file access check
+      const userRoles = getUserRoles(req.user!);
+      const canEdit = await docsAccessService.canUserEdit(req.user!.id, userRoles, filePath);
+      if (!canEdit) {
+        res.status(403).json({ error: { message: 'You do not have edit access to this document', code: 'DOC_ACCESS_DENIED' } });
+        return;
+      }
+
       await docsFilesService.deleteFile(filePath);
+      // Cascade delete for access policies and share links
+      docsAccessService.cascadeDelete(filePath).catch(() => {});
       // Invalidate collaboration state for deleted file
       docsCollabService.invalidateDocument(filePath).catch(() => {});
       res.json({ success: true });
@@ -409,5 +471,201 @@ function handleFileError(err: unknown, res: Response, next: NextFunction): void 
   logger.error('Docs file operation failed', err);
   next(err);
 }
+
+// --- Blog Endpoints ---
+
+// GET /api/docs/blog/authors — read .authors.yml
+router.get(
+  '/blog/authors',
+  requireRole(...CONTENT_ROLES),
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const authors = await blogService.readAuthorsFile();
+      res.json({ authors });
+    } catch (err) {
+      logger.error('Failed to read blog authors', err);
+      next(err);
+    }
+  },
+);
+
+// PUT /api/docs/blog/authors — update .authors.yml
+router.put(
+  '/blog/authors',
+  requireRole(...CONTENT_ROLES),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { authors } = req.body as { authors?: Record<string, unknown> };
+      if (!authors || typeof authors !== 'object') {
+        res.status(400).json({ error: { message: 'Authors object required', code: 'VALIDATION_ERROR' } });
+        return;
+      }
+      const parsed = authorsFileSchema.safeParse({ authors });
+      if (!parsed.success) {
+        res.status(400).json({ error: { message: 'Invalid authors data', code: 'VALIDATION_ERROR', details: parsed.error.flatten().fieldErrors } });
+        return;
+      }
+      await blogService.writeAuthorsFile(parsed.data.authors);
+      res.json({ success: true });
+    } catch (err) {
+      logger.error('Failed to update blog authors', err);
+      next(err);
+    }
+  },
+);
+
+// GET /api/docs/blog/categories — deduplicated categories from posts
+router.get(
+  '/blog/categories',
+  requireRole(...CONTENT_ROLES),
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const categories = await blogService.extractCategories();
+      res.json({ categories });
+    } catch (err) {
+      logger.error('Failed to extract blog categories', err);
+      next(err);
+    }
+  },
+);
+
+// POST /api/docs/blog/posts — create new blog post from wizard
+router.post(
+  '/blog/posts',
+  requireRole(...CONTENT_ROLES),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const parsed = newBlogPostSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: { message: 'Invalid blog post data', code: 'VALIDATION_ERROR', details: parsed.error.flatten().fieldErrors } });
+        return;
+      }
+      const { content, suggestedPath } = blogService.scaffoldBlogPost(parsed.data);
+      await docsFilesService.createFile(suggestedPath, content);
+      // Fire-and-forget: commit to Gitea
+      const userName = req.user!.email;
+      docsHistoryService.commitFile(suggestedPath, content, userName, req.user!.email).catch(() => {});
+      res.status(201).json({ success: true, path: suggestedPath });
+    } catch (err) {
+      handleFileError(err, res, next);
+    }
+  },
+);
+
+// --- Version History Endpoints ---
+
+// GET /api/docs/history/* — get commit history for a file
+router.get(
+  '/history/*',
+  requireRole(...CONTENT_ROLES),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const filePath = extractWildcardPath(req);
+      if (!filePath) {
+        res.status(400).json({ error: { message: 'File path required', code: 'VALIDATION_ERROR' } });
+        return;
+      }
+      const limit = Math.min(Math.max(Number(req.query['limit']) || 20, 1), 50);
+      const commits = await docsHistoryService.getFileHistory(filePath, limit);
+      res.json({ commits });
+    } catch (err) {
+      logger.error('Failed to get docs history', err);
+      next(err);
+    }
+  },
+);
+
+// GET /api/docs/revision/:sha/* — get file content at specific commit
+router.get(
+  '/revision/:sha/*',
+  requireRole(...CONTENT_ROLES),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const sha = req.params.sha as string;
+      // Extract path after /revision/:sha/
+      const params = req.params as Record<string, string | string[]>;
+      const wildcardParam = params[0] || params['0'];
+      const filePath = Array.isArray(wildcardParam) ? wildcardParam.join('/') : (wildcardParam || '');
+
+      if (!filePath || !sha) {
+        res.status(400).json({ error: { message: 'SHA and file path required', code: 'VALIDATION_ERROR' } });
+        return;
+      }
+      const content = await docsHistoryService.getFileAtCommit(filePath, sha);
+      if (content === null) {
+        res.status(404).json({ error: { message: 'Revision not found', code: 'NOT_FOUND' } });
+        return;
+      }
+      res.json({ sha, path: filePath, content });
+    } catch (err) {
+      logger.error('Failed to get docs revision', err);
+      next(err);
+    }
+  },
+);
+
+// POST /api/docs/restore/:sha/* — restore file to a previous version
+router.post(
+  '/restore/:sha/*',
+  requireRole(...CONTENT_ROLES),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const sha = req.params.sha as string;
+      const params = req.params as Record<string, string | string[]>;
+      const wildcardParam = params[0] || params['0'];
+      const filePath = Array.isArray(wildcardParam) ? wildcardParam.join('/') : (wildcardParam || '');
+
+      if (!filePath || !sha) {
+        res.status(400).json({ error: { message: 'SHA and file path required', code: 'VALIDATION_ERROR' } });
+        return;
+      }
+
+      const userName = req.user!.email;
+      const content = await docsHistoryService.restoreRevision(filePath, sha, userName, req.user!.email);
+      if (content === null) {
+        res.status(404).json({ error: { message: 'Could not restore revision', code: 'RESTORE_FAILED' } });
+        return;
+      }
+
+      // Also update the disk file
+      await docsFilesService.writeFileContent(filePath, content);
+      docsCollabService.invalidateDocument(filePath).catch(() => {});
+
+      res.json({ success: true, path: filePath });
+    } catch (err) {
+      logger.error('Failed to restore docs revision', err);
+      next(err);
+    }
+  },
+);
+
+// --- Templates ---
+
+// GET /api/docs/templates — list available templates
+router.get(
+  '/templates',
+  requireRole(...CONTENT_ROLES),
+  async (_req: Request, res: Response) => {
+    const templates = docsTemplatesService.getTemplates();
+    res.json({ templates });
+  },
+);
+
+// --- Metadata Dashboard ---
+
+// GET /api/docs/metadata — full metadata for all docs pages
+router.get(
+  '/metadata',
+  requireRole(...CONTENT_ROLES),
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      const metadata = await docsMetadataService.getMetadata();
+      res.json(metadata);
+    } catch (err) {
+      logger.error('Failed to get docs metadata', err);
+      next(err);
+    }
+  },
+);
 
 export const docsRouter = router;

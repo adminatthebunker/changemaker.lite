@@ -231,6 +231,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, use
     webChildren.push({ key: '/app/docs', icon: <BookOutlined />, label: 'Documentation' });
     webChildren.push({ key: '/app/docs/analytics', icon: <BarChartOutlined />, label: 'Analytics' });
     webChildren.push({ key: '/app/docs/comments', icon: <MessageOutlined />, label: badges?.pendingComments ? <Badge count={badges.pendingComments} size="small" offset={[8, 0]}>Comments</Badge> : 'Comments' });
+    webChildren.push({ key: '/app/docs/metadata', icon: <DatabaseOutlined />, label: 'Metadata' });
     webChildren.push({ key: '/app/docs/settings', icon: <SettingOutlined />, label: 'Docs Settings' });
     webChildren.push({ key: '/app/code', icon: <CodeOutlined />, label: 'Code Editor' });
     items.push({
@@ -338,6 +339,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, use
         { type: 'group', label: 'Tools', children: [
           { key: '/app/services/n8n', icon: <ApiOutlined />, label: 'Workflows' },
           { key: '/app/services/gitea', icon: <BranchesOutlined />, label: 'Git' },
+          { key: '/app/services/gitea/setup', icon: <SettingOutlined />, label: 'Gitea Setup' },
           { key: '/app/services/excalidraw', icon: <EditOutlined />, label: 'Whiteboard' },
           { key: '/app/services/miniqr', icon: <QrcodeOutlined />, label: 'QR Codes' },
         ]},

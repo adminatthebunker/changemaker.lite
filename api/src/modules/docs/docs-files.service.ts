@@ -317,6 +317,54 @@ async function searchFiles(
   return matches.slice(0, limit).map(({ name, path }) => ({ name, path }));
 }
 
+/**
+ * Search within file contents for a query string.
+ * Returns matching files with line numbers and context.
+ */
+async function searchContent(
+  query: string,
+  limit = 10,
+): Promise<{ path: string; name: string; matches: { line: number; text: string; context: string }[] }[]> {
+  if (!query || query.length < 2) return [];
+
+  const tree = await listTree();
+  const q = query.toLowerCase();
+  const results: { path: string; name: string; matches: { line: number; text: string; context: string }[] }[] = [];
+
+  async function walk(nodes: FileNode[]) {
+    for (const node of nodes) {
+      if (results.length >= limit) return;
+      if (node.isDirectory) {
+        if (node.children) await walk(node.children);
+      } else if (node.name.endsWith('.md') || node.name.endsWith('.txt') || node.name.endsWith('.yml') || node.name.endsWith('.yaml')) {
+        try {
+          const content = await readFileContent(node.path);
+          const lines = content.split('\n');
+          const matches: { line: number; text: string; context: string }[] = [];
+
+          for (let i = 0; i < lines.length && matches.length < 5; i++) {
+            if (lines[i].toLowerCase().includes(q)) {
+              const contextStart = Math.max(0, i - 1);
+              const contextEnd = Math.min(lines.length - 1, i + 1);
+              const context = lines.slice(contextStart, contextEnd + 1).join('\n');
+              matches.push({ line: i + 1, text: lines[i].trim(), context });
+            }
+          }
+
+          if (matches.length > 0) {
+            results.push({ path: node.path, name: node.name, matches });
+          }
+        } catch {
+          // Skip files that can't be read
+        }
+      }
+    }
+  }
+
+  await walk(tree);
+  return results;
+}
+
 export const docsFilesService = {
   listTree,
   readFileContent,
@@ -329,4 +377,5 @@ export const docsFilesService = {
   isEditableFile,
   invalidateTreeCache,
   searchFiles,
+  searchContent,
 };

@@ -77,6 +77,7 @@ export const updateSiteSettingsSchema = z.object({
   giteaCommentsRepoName: z.string().max(100).optional(),
   giteaOauthClientId: z.string().max(500).optional(),
   giteaOauthClientSecret: z.string().max(500).optional(),
+  giteaSetupComplete: z.boolean().optional(),
 
   // User Provisioning
   enableUserProvisioning: z.boolean().optional(),

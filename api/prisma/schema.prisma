@@ -210,6 +210,11 @@ model User {
   sharedViewReactions      SharedViewReaction[]     @relation("SharedViewReactionUser")
   calendarExportTokens     CalendarExportToken[]    @relation("CalendarExportTokenOwner")
 
+  // Docs access & sharing
+  docAccessPoliciesCreated DocAccessPolicy[]         @relation("DocAccessPolicyCreator")
+  docShareLinksCreated     DocShareLink[]             @relation("DocShareLinkCreator")
+  docWatches               DocWatch[]                 @relation("DocWatcher")
+
   @@map("users")
 }
 
@@ -975,6 +980,7 @@ model SiteSettings {
   giteaCommentsRepoName  String   @default("docs-comments")
   giteaOauthClientId     String   @default("")
   giteaOauthClientSecret String   @default("")   // Encrypted at rest
+  giteaSetupComplete     Boolean  @default(false) @map("gitea_setup_complete")
 
   // Notification settings
   notifyAdminShiftSignup        Boolean  @default(true)
@@ -5167,6 +5173,60 @@ model DocCollabState {
   createdAt  DateTime @default(now()) @map("created_at")
 
   @@map("doc_collab_state")
+}
+
+// --- Document Access Policies ---
+
+enum DocShareLinkStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+model DocAccessPolicy {
+  id             String   @id @default(cuid())
+  documentPath   String   @unique @map("document_path")        // e.g. "admin/index.md" or "guides/" (trailing slash = directory)
+  isDirectory    Boolean  @default(false) @map("is_directory")
+  allowedEditors Json     @default("[]") @map("allowed_editors") // ["role:CONTENT_ADMIN", "user:clxyz", "all_content_editors"]
+  createdById    String   @map("created_by_id")
+  createdBy      User     @relation("DocAccessPolicyCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@index([createdById])
+  @@map("doc_access_policies")
+}
+
+model DocShareLink {
+  id            String             @id @default(cuid())
+  documentPath  String             @map("document_path")
+  shareToken    String             @unique @map("share_token")
+  status        DocShareLinkStatus @default(ACTIVE)
+  canEdit       Boolean            @default(true) @map("can_edit")
+  expiresAt     DateTime?          @map("expires_at")
+  maxUses       Int?               @map("max_uses")
+  useCount      Int                @default(0) @map("use_count")
+  guestName     String?            @map("guest_name")
+  createdById   String             @map("created_by_id")
+  createdBy     User               @relation("DocShareLinkCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt     DateTime           @default(now()) @map("created_at")
+  updatedAt     DateTime           @updatedAt @map("updated_at")
+
+  @@index([documentPath])
+  @@index([createdById])
+  @@map("doc_share_links")
+}
+
+model DocWatch {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  filePath  String   @map("file_path")
+  user      User     @relation("DocWatcher", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, filePath])
+  @@index([filePath])
+  @@map("doc_watches")
 }
 
 // ============================================================================

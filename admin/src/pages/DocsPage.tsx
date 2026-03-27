@@ -60,6 +60,10 @@ import {
   DesktopOutlined,
   CalendarOutlined,
   ClearOutlined,
+  FormOutlined,
+  ShareAltOutlined,
+  LockOutlined,
+  HistoryOutlined,
 } from '@ant-design/icons';
 import Editor from '@monaco-editor/react';
 import type { OnMount } from '@monaco-editor/react';
@@ -92,6 +96,18 @@ import { MonacoBinding } from 'y-monaco';
 import type { SiteSettings } from '@/types/api';
 import { registerWikiLinkCompletion } from '@/utils/wikiLinkCompletion';
 import { WikiLinkPickerModal } from '@/components/docs/WikiLinkPickerModal';
+// Blog authoring
+import { useBlogFrontmatter } from '@/hooks/useBlogFrontmatter';
+import { useBlogAuthors } from '@/hooks/useBlogAuthors';
+import { useBlogCategories } from '@/hooks/useBlogCategories';
+import { BlogFrontmatterPanel } from '@/components/docs/BlogFrontmatterPanel';
+import { NewBlogPostModal } from '@/components/docs/NewBlogPostModal';
+import { AuthorsManagementModal } from '@/components/docs/AuthorsManagementModal';
+// Access policies & sharing
+import { DocAccessPolicyPanel } from '@/components/docs/DocAccessPolicyPanel';
+import { DocSharePanel } from '@/components/docs/DocSharePanel';
+// Version history
+import { DocHistoryDrawer } from '@/components/docs/DocHistoryDrawer';
 
 type LayoutMode = 'split' | 'editor' | 'preview';
 type PreviewMode = 'desktop' | 'mobile';
@@ -651,6 +667,15 @@ export default function DocsPage() {
   const [adPickerOpen, setAdPickerOpen] = useState(false);
   const [pollInsertOpen, setPollInsertOpen] = useState(false);
   const [wikiLinkPickerOpen, setWikiLinkPickerOpen] = useState(false);
+  // New feature panels
+  const [newBlogPostOpen, setNewBlogPostOpen] = useState(false);
+  const [authorsModalOpen, setAuthorsModalOpen] = useState(false);
+  const [accessPolicyOpen, setAccessPolicyOpen] = useState(false);
+  const [sharePanelOpen, setSharePanelOpen] = useState(false);
+  const [historyDrawerOpen, setHistoryDrawerOpen] = useState(false);
+  const [blogPanelCollapsed, setBlogPanelCollapsed] = useState(
+    () => localStorage.getItem('docs-blog-panel-collapsed') === 'true',
+  );
   const [dragOver, setDragOver] = useState(false);
   const dragCounter = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -677,6 +702,11 @@ export default function DocsPage() {
     selectedFile?.endsWith('.md') ? selectedFile : null,
     collabEnabled,
   );
+
+  // Blog hooks
+  const blogFrontmatter = useBlogFrontmatter(selectedFile, fileContent);
+  const blogAuthors = useBlogAuthors();
+  const blogCategories = useBlogCategories();
 
   const [messageApi, contextHolder] = message.useMessage();
 
@@ -1900,6 +1930,9 @@ export default function DocsPage() {
                 <Tooltip title="New Folder" mouseEnterDelay={0.4}>
                   <Button type="text" size="small" icon={<FolderAddOutlined />} onClick={handleNewFolderRoot} aria-label="Create new folder" style={{ width: 26, height: 26, minWidth: 26, color: token.colorTextSecondary }} />
                 </Tooltip>
+                <Tooltip title="New Blog Post" mouseEnterDelay={0.4}>
+                  <Button type="text" size="small" icon={<FormOutlined />} onClick={() => setNewBlogPostOpen(true)} aria-label="New blog post" style={{ width: 26, height: 26, minWidth: 26, color: token.colorTextSecondary }} />
+                </Tooltip>
                 <Tooltip title="Upload File" mouseEnterDelay={0.4}>
                   <Button type="text" size="small" icon={<UploadOutlined />} onClick={handleUploadButtonClick} aria-label="Upload file" style={{ width: 26, height: 26, minWidth: 26, color: token.colorTextSecondary }} />
                 </Tooltip>
@@ -2076,6 +2109,16 @@ export default function DocsPage() {
                   )}
                   {dirty && !collab.active && <span style={{ color: token.colorWarning, fontWeight: 600 }}>Modified</span>}
                   {collab.active && <span style={{ color: token.colorSuccess, fontSize: 11 }}>Auto-saving</span>}
+                  <span style={{ flex: 1 }} />
+                  <Tooltip title="Version History" mouseEnterDelay={0.4}>
+                    <Button type="text" size="small" icon={<HistoryOutlined />} onClick={() => setHistoryDrawerOpen(true)} style={{ width: 24, height: 22, color: token.colorTextSecondary }} />
+                  </Tooltip>
+                  <Tooltip title="Share" mouseEnterDelay={0.4}>
+                    <Button type="text" size="small" icon={<ShareAltOutlined />} onClick={() => setSharePanelOpen(true)} style={{ width: 24, height: 22, color: token.colorTextSecondary }} />
+                  </Tooltip>
+                  <Tooltip title="Access Policy" mouseEnterDelay={0.4}>
+                    <Button type="text" size="small" icon={<LockOutlined />} onClick={() => setAccessPolicyOpen(true)} style={{ width: 24, height: 22, color: token.colorTextSecondary }} />
+                  </Tooltip>
                 </>
               ) : (
                 <span>Select a file from the tree</span>
@@ -2156,8 +2199,31 @@ export default function DocsPage() {
               </div>
             )}
 
-            {/* Editor / Image Viewer */}
-            <div style={{ flex: 1, minHeight: 0 }}>
+            {/* Editor / Image Viewer + Blog Panel */}
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'row' }}>
+              {/* Blog Frontmatter Panel (right side when blog post selected) */}
+              {blogFrontmatter.isBlogPost && !isMobile && (
+                <BlogFrontmatterPanel
+                  frontmatter={blogFrontmatter.frontmatter}
+                  onUpdate={(field, value) => {
+                    const newContent = blogFrontmatter.updateFrontmatter(field, value);
+                    if (newContent !== null) {
+                      setFileContent(newContent);
+                      setDirty(true);
+                    }
+                  }}
+                  authors={blogAuthors.authors}
+                  categories={blogCategories.categories}
+                  loading={blogAuthors.loading || blogCategories.loading}
+                  collapsed={blogPanelCollapsed}
+                  onCollapsedChange={(c) => {
+                    setBlogPanelCollapsed(c);
+                    localStorage.setItem('docs-blog-panel-collapsed', String(c));
+                  }}
+                  onManageAuthors={() => setAuthorsModalOpen(true)}
+                />
+              )}
+              <div style={{ flex: 1, minHeight: 0 }}>
               {fileLoading ? (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
                   <Spin />
@@ -2223,6 +2289,7 @@ export default function DocsPage() {
                   </div>
                 </div>
               )}
+            </div>
             </div>
           </div>
         )}
@@ -2403,6 +2470,52 @@ export default function DocsPage() {
           />
         </div>
       )}
+
+      {/* Blog Authoring Modals */}
+      <NewBlogPostModal
+        open={newBlogPostOpen}
+        onClose={() => setNewBlogPostOpen(false)}
+        onCreated={(path) => {
+          setNewBlogPostOpen(false);
+          fetchTree(false, true);
+          loadFile(path);
+        }}
+        authors={blogAuthors.authors}
+        categories={blogCategories.categories}
+      />
+      <AuthorsManagementModal
+        open={authorsModalOpen}
+        onClose={() => setAuthorsModalOpen(false)}
+        authors={blogAuthors.authors}
+        onSaved={() => blogAuthors.refetch()}
+      />
+
+      {/* Access Policy & Sharing Drawers */}
+      <DocAccessPolicyPanel
+        open={accessPolicyOpen}
+        onClose={() => setAccessPolicyOpen(false)}
+        documentPath={selectedFile}
+      />
+      <DocSharePanel
+        open={sharePanelOpen}
+        onClose={() => setSharePanelOpen(false)}
+        documentPath={selectedFile}
+      />
+
+      {/* Version History Drawer */}
+      <DocHistoryDrawer
+        open={historyDrawerOpen}
+        onClose={() => setHistoryDrawerOpen(false)}
+        documentPath={selectedFile}
+        currentContent={fileContent}
+        onRestore={(content) => {
+          setFileContent(content);
+          setOriginalContent(content);
+          setDirty(false);
+          setHistoryDrawerOpen(false);
+          message.success('File restored to previous version');
+        }}
+      />
     </>
   );
 }

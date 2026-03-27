@@ -10,8 +10,9 @@ import { env } from '../../config/env';
 import { prisma } from '../../config/database';
 import { redis } from '../../config/redis';
 import { logger } from '../../utils/logger';
-import { CONTENT_ROLES } from '../../utils/roles';
+import { CONTENT_ROLES, getUserRoles } from '../../utils/roles';
 import { docsFilesService } from './docs-files.service';
+import { docsAccessService } from './docs-access.service';
 
 // --- Metrics ---
 import { Gauge } from 'prom-client';
@@ -37,6 +38,15 @@ interface TokenPayload {
   email: string;
   role: UserRole;
   roles?: UserRole[];
+}
+
+// Share-link collab JWT payload (signed with JWT_INVITE_SECRET)
+interface ShareTokenPayload {
+  type: 'doc_share';
+  shareToken: string;
+  documentPath: string;
+  canEdit: boolean;
+  guestName: string;
 }
 
 // --- Deterministic color from user ID ---
@@ -71,26 +81,6 @@ const docsExtension: Extension = {
       throw new Error('Authentication required');
     }
 
-    // Verify JWT
-    let payload: TokenPayload;
-    try {
-      payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
-    } catch {
-      throw new Error('Invalid or expired token');
-    }
-
-    const roles = payload.roles || [payload.role];
-
-    // Check CONTENT_ROLES for write access
-    const hasWriteAccess = roles.some(r => (CONTENT_ROLES as string[]).includes(r));
-    if (!hasWriteAccess) {
-      // Allow read-only for any authenticated non-TEMP user
-      if (roles.includes(UserRole.TEMP)) {
-        throw new Error('TEMP users cannot access collaboration');
-      }
-      data.connectionConfig.readOnly = true;
-    }
-
     // Validate document path (prevent path traversal)
     try {
       docsFilesService.safeResolve(documentName);
@@ -98,45 +88,129 @@ const docsExtension: Extension = {
       throw new Error('Invalid document path');
     }
 
-    // Rate limit: max connections per user
-    const currentCount = connectionsPerUser.get(payload.id) || 0;
-    if (currentCount >= MAX_CONNECTIONS_PER_USER) {
+    // Try standard JWT (access token) first
+    let payload: TokenPayload | null = null;
+    try {
+      payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
+    } catch {
+      // Standard JWT failed — try share-link JWT below
+    }
+
+    if (payload) {
+      // --- Standard authenticated user flow ---
+      const roles = payload.roles || [payload.role];
+
+      // Check CONTENT_ROLES for write access
+      const hasWriteAccess = roles.some(r => (CONTENT_ROLES as string[]).includes(r));
+      if (!hasWriteAccess) {
+        if (roles.includes(UserRole.TEMP)) {
+          throw new Error('TEMP users cannot access collaboration');
+        }
+        data.connectionConfig.readOnly = true;
+      }
+
+      // Per-file access policy check
+      if (hasWriteAccess) {
+        try {
+          const canEdit = await docsAccessService.canUserEdit(payload.id, roles as UserRole[], documentName);
+          if (!canEdit) {
+            data.connectionConfig.readOnly = true;
+          }
+        } catch {
+          // If policy check fails, default to read-only
+          data.connectionConfig.readOnly = true;
+        }
+      }
+
+      // Rate limit: max connections per user
+      const currentCount = connectionsPerUser.get(payload.id) || 0;
+      if (currentCount >= MAX_CONNECTIONS_PER_USER) {
+        throw new Error('Too many concurrent connections');
+      }
+
+      // Rate limit: max concurrent documents
+      if (hocuspocus.getDocumentsCount() >= MAX_CONCURRENT_DOCUMENTS) {
+        if (!hocuspocus.documents.has(documentName)) {
+          throw new Error('Too many concurrent documents');
+        }
+      }
+
+      // Track connection
+      connectionsPerUser.set(payload.id, currentCount + 1);
+
+      // Look up user name from DB
+      let userName = payload.email.split('@')[0];
+      try {
+        const user = await prisma.user.findUnique({
+          where: { id: payload.id },
+          select: { name: true },
+        });
+        if (user?.name) userName = user.name;
+      } catch {
+        // Fall back to email prefix
+      }
+
+      data.context.user = {
+        id: payload.id,
+        email: payload.email,
+        name: userName,
+        color: getUserColor(payload.id),
+        roles,
+      };
+
+      logger.info(`Docs collab: ${userName} connected to ${documentName}`);
+      return;
+    }
+
+    // --- Share-link guest flow ---
+    let sharePayload: ShareTokenPayload;
+    try {
+      sharePayload = jwt.verify(token, env.JWT_INVITE_SECRET, { algorithms: ['HS256'] }) as ShareTokenPayload;
+    } catch {
+      throw new Error('Invalid or expired token');
+    }
+
+    // Verify it's a doc_share token
+    if (sharePayload.type !== 'doc_share') {
+      throw new Error('Invalid token type');
+    }
+
+    // Verify the document matches
+    if (sharePayload.documentPath !== documentName) {
+      throw new Error('Token does not match this document');
+    }
+
+    // Re-validate share token against DB (could have been revoked since page load)
+    try {
+      await docsAccessService.validateShareToken(sharePayload.shareToken);
+    } catch {
+      throw new Error('Share link has been revoked or expired');
+    }
+
+    // Set read-only if share link doesn't grant edit
+    if (!sharePayload.canEdit) {
+      data.connectionConfig.readOnly = true;
+    }
+
+    // Rate limit for share guests (keyed on share token prefix)
+    const guestKey = `share:${sharePayload.shareToken.substring(0, 8)}`;
+    const guestCount = connectionsPerUser.get(guestKey) || 0;
+    if (guestCount >= MAX_CONNECTIONS_PER_USER) {
       throw new Error('Too many concurrent connections');
     }
+    connectionsPerUser.set(guestKey, guestCount + 1);
 
-    // Rate limit: max concurrent documents
-    if (hocuspocus.getDocumentsCount() >= MAX_CONCURRENT_DOCUMENTS) {
-      // Only block if this is a NEW document (not joining existing)
-      if (!hocuspocus.documents.has(documentName)) {
-        throw new Error('Too many concurrent documents');
-      }
-    }
-
-    // Track connection
-    connectionsPerUser.set(payload.id, currentCount + 1);
-
-    // Look up user name from DB
-    let userName = payload.email.split('@')[0];
-    try {
-      const user = await prisma.user.findUnique({
-        where: { id: payload.id },
-        select: { name: true },
-      });
-      if (user?.name) userName = user.name;
-    } catch {
-      // Fall back to email prefix
-    }
-
-    // Set context for use in other hooks
+    // Set guest context
     data.context.user = {
-      id: payload.id,
-      email: payload.email,
-      name: userName,
-      color: getUserColor(payload.id),
-      roles,
+      id: guestKey,
+      email: '',
+      name: sharePayload.guestName || 'Guest',
+      color: getUserColor(sharePayload.shareToken),
+      roles: [],
+      isShareGuest: true,
     };
 
-    logger.info(`Docs collab: ${userName} connected to ${documentName}`);
+    logger.info(`Docs collab: guest "${sharePayload.guestName || 'Guest'}" connected to ${documentName} via share link`);
   },
 
   async onLoadDocument(data) {

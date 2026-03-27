@@ -641,12 +641,25 @@ configure_features() {
     SMS_ENABLED="no"
   fi
 
-  if prompt_yes_no "Enable Docs Comments (Gitea-backed page comments)?"; then
+  if prompt_yes_no "Enable Docs Comments & Version History (Gitea-backed)?"; then
     update_env_var "GITEA_COMMENTS_ENABLED" "true"
-    success "Docs Comments enabled"
+    success "Docs Comments & Version History enabled"
     DOCS_COMMENTS_ENABLED="yes"
-    info "After Gitea is running, create a Personal Access Token and OAuth2 app,"
-    info "then set GITEA_API_TOKEN, GITEA_OAUTH_CLIENT_ID/SECRET in .env."
+
+    echo ""
+    info "Gitea auto-setup will create the API token, repos, and OAuth app automatically."
+    info "You need to provide the Gitea admin password (set during Gitea's first-run install)."
+    echo ""
+
+    read -srp "  Gitea admin password [leave blank to set up later via admin GUI]: " gitea_admin_pw
+    echo ""
+    if [[ -n "$gitea_admin_pw" ]]; then
+      update_env_var "GITEA_ADMIN_PASSWORD" "$gitea_admin_pw"
+      update_env_var "GITEA_COMMENTS_REPO_OWNER" "admin"
+      success "Gitea admin password saved — auto-setup will run on next start"
+    else
+      info "No password provided. Run Gitea Setup from the admin GUI after first start."
+    fi
   else
     DOCS_COMMENTS_ENABLED="no"
   fi

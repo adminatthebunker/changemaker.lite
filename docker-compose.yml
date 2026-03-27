@@ -116,6 +116,13 @@ services:
       - GITEA_REGISTRY=${GITEA_REGISTRY:-gitea.bnkops.com/admin}
       - GITEA_REGISTRY_USER=${GITEA_REGISTRY_USER:-}
       - GITEA_REGISTRY_PASS=${GITEA_REGISTRY_PASS:-}
+      # Gitea (docs comments, version history, auto-setup)
+      - GITEA_URL=${GITEA_URL:-http://gitea-changemaker:3000}
+      - GITEA_API_TOKEN=${GITEA_API_TOKEN:-}
+      - GITEA_ADMIN_PASSWORD=${GITEA_ADMIN_PASSWORD:-}
+      - GITEA_DOCS_REPO=${GITEA_DOCS_REPO:-admin/changemaker.lite}
+      - GITEA_DOCS_PREFIX=${GITEA_DOCS_PREFIX:-mkdocs/docs}
+      - GITEA_DOCS_BRANCH=${GITEA_DOCS_BRANCH:-v2}
     volumes:
       - ./api:/app
       - /app/node_modules
