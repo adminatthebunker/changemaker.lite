@@ -31,6 +31,18 @@ router.get('/campaigns/:campaignId/friends', async (req: Request, res: Response)
   }
 });
 
+/** GET /api/social/integration/straw-polls/:pollId/friends */
+router.get('/straw-polls/:pollId/friends', async (req: Request, res: Response) => {
+  try {
+    const userId = req.user!.id;
+    const pollId = req.params.pollId as string;
+    const result = await integrationService.getFriendsInStrawPoll(userId, pollId);
+    res.json(result);
+  } catch (err: any) {
+    res.status(err.statusCode || 500).json({ error: { message: err.message } });
+  }
+});
+
 /** GET /api/social/integration/map/friends */
 router.get('/map/friends', async (req: Request, res: Response) => {
   try {

@@ -5,7 +5,7 @@ import { friendshipService } from './friendship.service';
 /** A unified feed item representing any activity type */
 export interface FeedItem {
   id: string;
-  type: 'shift_signup' | 'campaign_email' | 'canvass_session' | 'response_submitted' | 'impact_story' | 'volunteer_featured' | 'referral_completed' | 'challenge_completed';
+  type: 'shift_signup' | 'campaign_email' | 'canvass_session' | 'response_submitted' | 'impact_story' | 'volunteer_featured' | 'referral_completed' | 'challenge_completed' | 'poll_voted';
   userId: string;
   userName: string | null;
   userEmail: string;
@@ -56,7 +56,7 @@ export const feedService = {
     since.setDate(since.getDate() - FEED_MAX_AGE_DAYS);
 
     // Query all activity types in parallel
-    const [shiftSignups, campaignEmails, canvassSessions, responses, impactStories, spotlights, referrals, challenges] = await Promise.all([
+    const [shiftSignups, campaignEmails, canvassSessions, responses, impactStories, spotlights, referrals, challenges, pollVotes] = await Promise.all([
       this.getShiftSignupActivities(visibleFriendIds, since),
       this.getCampaignEmailActivities(visibleFriendIds, since),
       this.getCanvassSessionActivities(visibleFriendIds, since),
@@ -65,6 +65,7 @@ export const feedService = {
       this.getSpotlightActivities(since),
       this.getReferralActivities(visibleFriendIds, since),
       this.getChallengeActivities(since),
+      this.getStrawPollVoteActivities(visibleFriendIds, since),
     ]);
 
     // Merge and sort by timestamp descending
@@ -77,6 +78,7 @@ export const feedService = {
       ...spotlights,
       ...referrals,
       ...challenges,
+      ...pollVotes,
     ].sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
 
     // Cap total items
@@ -361,5 +363,35 @@ export const feedService = {
           timestamp: c.updatedAt,
         };
       });
+  },
+
+  async getStrawPollVoteActivities(userIds: string[], since: Date): Promise<FeedItem[]> {
+    const votes = await prisma.strawPollVote.findMany({
+      where: {
+        userId: { in: userIds },
+        createdAt: { gte: since },
+      },
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        poll: { select: { id: true, slug: true, title: true } },
+        option: { select: { label: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+
+    return votes
+      .filter((v) => v.user)
+      .map((v) => ({
+        id: `poll_vote:${v.id}`,
+        type: 'poll_voted' as const,
+        userId: v.user!.id,
+        userName: v.user!.name,
+        userEmail: v.user!.email,
+        title: `Voted on "${v.poll.title}"`,
+        description: `Chose: ${v.option.label}`,
+        metadata: { pollId: v.poll.id, pollSlug: v.poll.slug },
+        timestamp: v.createdAt,
+      }));
   },
 };

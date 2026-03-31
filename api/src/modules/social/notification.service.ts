@@ -25,6 +25,10 @@ const TYPE_TO_PREF: Record<string, string> = {
   shift_cancelled: 'enableSystemUpdates',
   canvass_session_summary: 'enableSystemUpdates',
   reengagement: 'enableSystemUpdates',
+  // Straw poll notification types
+  poll_closed: 'enableSystemUpdates',
+  poll_results_available: 'enableSystemUpdates',
+  poll_challenge: 'enableFriendRequests',
 };
 
 export const notificationService = {

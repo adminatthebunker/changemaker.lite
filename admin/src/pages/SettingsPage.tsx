@@ -468,6 +468,9 @@ export default function SettingsPage() {
                 <Form.Item label="Advocacy Campaigns" name="enableInfluence" valuePropName="checked" style={{ marginBottom: 12 }}>
                   <Switch />
                 </Form.Item>
+                <Form.Item label="Straw Polls" name="enablePolls" valuePropName="checked" extra="Quick opinion polls with public landers and MkDocs widgets" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
                 <Form.Item label="Map & Canvassing" name="enableMap" valuePropName="checked" style={{ marginBottom: 12 }}>
                   <Switch />
                 </Form.Item>

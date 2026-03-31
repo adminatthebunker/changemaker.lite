@@ -99,6 +99,38 @@ export const integrationService = {
     };
   },
 
+  /** Get friends who voted on a straw poll */
+  async getFriendsInStrawPoll(userId: string, pollId: string) {
+    const friendIds = await friendshipService.getFriendIds(userId);
+    if (friendIds.length === 0) return { friends: [], count: 0 };
+
+    const hiddenIds = await this.getHiddenActivityUserIds(friendIds);
+    const visibleIds = friendIds.filter((id) => !hiddenIds.has(id));
+    if (visibleIds.length === 0) return { friends: [], count: 0 };
+
+    const votes = await prisma.strawPollVote.findMany({
+      where: {
+        pollId,
+        userId: { in: visibleIds },
+      },
+      distinct: ['userId'],
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+      },
+    });
+
+    return {
+      friends: votes
+        .filter((v) => v.user)
+        .map((v) => ({
+          id: v.user!.id,
+          name: v.user!.name,
+          email: v.user!.email,
+        })),
+      count: votes.filter((v) => v.user).length,
+    };
+  },
+
   /** Helper: get user IDs that have showInFriendActivity disabled */
   async getHiddenActivityUserIds(userIds: string[]): Promise<Set<string>> {
     const hidden = await prisma.privacySettings.findMany({

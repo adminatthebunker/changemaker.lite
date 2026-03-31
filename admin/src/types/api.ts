@@ -13,7 +13,7 @@ export interface AppOutletContext {
   setPageHeader: (config: PageHeaderConfig | null) => void;
 }
 
-export type UserRole = 'SUPER_ADMIN' | 'INFLUENCE_ADMIN' | 'MAP_ADMIN' | 'BROADCAST_ADMIN' | 'CONTENT_ADMIN' | 'MEDIA_ADMIN' | 'PAYMENTS_ADMIN' | 'EVENTS_ADMIN' | 'SOCIAL_ADMIN' | 'USER' | 'TEMP';
+export type UserRole = 'SUPER_ADMIN' | 'INFLUENCE_ADMIN' | 'MAP_ADMIN' | 'BROADCAST_ADMIN' | 'CONTENT_ADMIN' | 'MEDIA_ADMIN' | 'PAYMENTS_ADMIN' | 'EVENTS_ADMIN' | 'SOCIAL_ADMIN' | 'POLLS_ADMIN' | 'USER' | 'TEMP';
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'EXPIRED' | 'PENDING_VERIFICATION' | 'PENDING_APPROVAL';
 
@@ -101,7 +101,7 @@ export interface UsersListParams {
   status?: UserStatus;
 }
 
-export const ADMIN_ROLES: UserRole[] = ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN', 'BROADCAST_ADMIN', 'CONTENT_ADMIN', 'MEDIA_ADMIN', 'PAYMENTS_ADMIN', 'EVENTS_ADMIN', 'SOCIAL_ADMIN'];
+export const ADMIN_ROLES: UserRole[] = ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN', 'BROADCAST_ADMIN', 'CONTENT_ADMIN', 'MEDIA_ADMIN', 'PAYMENTS_ADMIN', 'EVENTS_ADMIN', 'SOCIAL_ADMIN', 'POLLS_ADMIN'];
 
 // Module-specific role groups
 export const INFLUENCE_ROLES: UserRole[] = ['SUPER_ADMIN', 'INFLUENCE_ADMIN'];
@@ -114,6 +114,7 @@ export const EVENTS_ROLES: UserRole[] = ['SUPER_ADMIN', 'EVENTS_ADMIN'];
 export const SOCIAL_ROLES: UserRole[] = ['SUPER_ADMIN', 'SOCIAL_ADMIN'];
 export const SYSTEM_ROLES: UserRole[] = ['SUPER_ADMIN'];
 export const SCHEDULING_ROLES: UserRole[] = ['SUPER_ADMIN', 'MAP_ADMIN', 'EVENTS_ADMIN'];
+export const POLLS_ROLES: UserRole[] = ['SUPER_ADMIN', 'POLLS_ADMIN', 'INFLUENCE_ADMIN'];
 
 // --- User Provisioning ---
 
@@ -1169,6 +1170,7 @@ export interface SiteSettings {
   enableMeetingPlanner: boolean;
   enableTicketedEvents: boolean;
   enableSocialCalendar: boolean;
+  enablePolls: boolean;
   enableDocsCollaboration: boolean;
   requireEventApproval: boolean;
   autoSyncPeopleToMap: boolean;
@@ -3354,5 +3356,100 @@ export interface CalendarExportToken {
   includePersonal: boolean;
   includeLayers: string[] | null;
   createdAt: string;
+}
+
+// ===== Straw Polls =====
+
+export type StrawPollType = 'SINGLE_CHOICE' | 'YES_NO_ABSTAIN';
+export type StrawPollStatus = 'DRAFT' | 'ACTIVE' | 'CLOSED' | 'ARCHIVED';
+export type StrawPollIdentityMode = 'ANONYMOUS' | 'TOKEN_GATED' | 'AUTHENTICATED' | 'MIXED';
+export type StrawPollResultVisibility = 'LIVE' | 'AFTER_VOTE' | 'AFTER_CLOSE' | 'CREATOR_ONLY' | 'PUBLIC_ALWAYS';
+
+export const STRAW_POLL_STATUS_COLORS: Record<StrawPollStatus, string> = {
+  DRAFT: 'default',
+  ACTIVE: 'green',
+  CLOSED: 'orange',
+  ARCHIVED: 'red',
+};
+
+export const STRAW_POLL_STATUS_LABELS: Record<StrawPollStatus, string> = {
+  DRAFT: 'Draft',
+  ACTIVE: 'Active',
+  CLOSED: 'Closed',
+  ARCHIVED: 'Archived',
+};
+
+export const STRAW_POLL_TYPE_LABELS: Record<StrawPollType, string> = {
+  SINGLE_CHOICE: 'Single Choice',
+  YES_NO_ABSTAIN: 'Yes / No / Abstain',
+};
+
+export const STRAW_POLL_IDENTITY_LABELS: Record<StrawPollIdentityMode, string> = {
+  ANONYMOUS: 'Anonymous',
+  TOKEN_GATED: 'Token-Gated',
+  AUTHENTICATED: 'Login Required',
+  MIXED: 'Mixed',
+};
+
+export const STRAW_POLL_VISIBILITY_LABELS: Record<StrawPollResultVisibility, string> = {
+  LIVE: 'Live Results',
+  AFTER_VOTE: 'After Voting',
+  AFTER_CLOSE: 'After Close',
+  CREATOR_ONLY: 'Creator Only',
+  PUBLIC_ALWAYS: 'Public Always',
+};
+
+export interface StrawPollOption {
+  id: string;
+  label: string;
+  sortOrder: number;
+  voteCount?: number;
+  _count?: { votes: number };
+}
+
+export interface StrawPollVote {
+  id: string;
+  optionId: string;
+  userId: string | null;
+  voterName: string | null;
+  createdAt: string;
+  user?: { id: string; name: string | null; email: string };
+}
+
+export interface StrawPollComment {
+  id: string;
+  authorName: string;
+  content: string;
+  userId: string | null;
+  createdAt: string;
+}
+
+export interface StrawPoll {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  type: StrawPollType;
+  status: StrawPollStatus;
+  identityMode: StrawPollIdentityMode;
+  resultVisibility: StrawPollResultVisibility;
+  allowComments: boolean;
+  closesAt: string | null;
+  closeThreshold: number | null;
+  autoCloseJobId: string | null;
+  isPrivate: boolean;
+  createdByUserId: string;
+  createdBy?: { id: string; name: string | null; email: string };
+  createdAt: string;
+  updatedAt: string;
+  options?: StrawPollOption[];
+  votes?: StrawPollVote[];
+  comments?: StrawPollComment[];
+  _count?: { votes: number; comments: number; options: number };
+  // Public view extras
+  totalVotes?: number;
+  showResults?: boolean;
+  hasVoted?: boolean;
+  requiresAuth?: boolean;
 }
 

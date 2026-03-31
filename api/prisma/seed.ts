@@ -466,6 +466,32 @@ async function main() {
         title: 'Vote on a Meeting Time',
       },
     },
+    {
+      id: 'default-straw-poll-inline',
+      type: 'straw-poll-inline',
+      label: 'Straw Poll (Inline)',
+      category: 'Influence',
+      sortOrder: 18,
+      schema: {
+        pollSlug: { type: 'string', label: 'Poll Slug', required: true },
+      },
+      defaults: {
+        pollSlug: '',
+      },
+    },
+    {
+      id: 'default-straw-poll-card',
+      type: 'straw-poll-card',
+      label: 'Straw Poll (Card)',
+      category: 'Influence',
+      sortOrder: 19,
+      schema: {
+        pollSlug: { type: 'string', label: 'Poll Slug', required: true },
+      },
+      defaults: {
+        pollSlug: '',
+      },
+    },
   ];
 
   for (const block of defaultBlocks) {

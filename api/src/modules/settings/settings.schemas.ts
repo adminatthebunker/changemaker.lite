@@ -58,6 +58,7 @@ export const updateSiteSettingsSchema = z.object({
   enableMeet: z.boolean().optional(),
   enableMeetingPlanner: z.boolean().optional(),
   enableTicketedEvents: z.boolean().optional(),
+  enablePolls: z.boolean().optional(),
   enableSocialCalendar: z.boolean().optional(),
   enableDocsCollaboration: z.boolean().optional(),
   requireEventApproval: z.boolean().optional(),

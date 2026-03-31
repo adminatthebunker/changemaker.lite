@@ -16,6 +16,7 @@ const roleColors: Record<UserRole, string> = {
   PAYMENTS_ADMIN: 'green',
   EVENTS_ADMIN: 'cyan',
   SOCIAL_ADMIN: 'magenta',
+  POLLS_ADMIN: 'geekblue',
   USER: 'blue',
   TEMP: 'default',
 };

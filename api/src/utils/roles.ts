@@ -10,6 +10,7 @@ const ROLE_PRIORITY: Record<string, number> = {
   PAYMENTS_ADMIN: 4,
   EVENTS_ADMIN: 4,
   SOCIAL_ADMIN: 4,
+  POLLS_ADMIN: 4,
   USER: 2,
   TEMP: 1,
 };
@@ -25,6 +26,7 @@ export const ADMIN_ROLES: UserRole[] = [
   UserRole.PAYMENTS_ADMIN,
   UserRole.EVENTS_ADMIN,
   UserRole.SOCIAL_ADMIN,
+  UserRole.POLLS_ADMIN,
 ];
 
 // Module-specific role groups
@@ -38,6 +40,7 @@ export const EVENTS_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.EVENTS_A
 export const SOCIAL_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.SOCIAL_ADMIN];
 export const SYSTEM_ROLES: UserRole[] = [UserRole.SUPER_ADMIN];
 export const SCHEDULING_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.MAP_ADMIN, UserRole.EVENTS_ADMIN];
+export const POLLS_ROLES: UserRole[] = [UserRole.SUPER_ADMIN, UserRole.POLLS_ADMIN, UserRole.INFLUENCE_ADMIN];
 
 /** Check if the user has any of the specified roles */
 export function hasAnyRole(user: { roles?: unknown; role?: UserRole }, roles: UserRole[]): boolean {

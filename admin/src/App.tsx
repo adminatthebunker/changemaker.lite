@@ -112,6 +112,7 @@ import {
   EVENTS_ROLES,
   SOCIAL_ROLES,
   SYSTEM_ROLES,
+  POLLS_ROLES,
 } from '@/types/api';
 import { isAdmin } from '@/utils/roles';
 import QuickJoinPage from '@/pages/public/QuickJoinPage';
@@ -132,6 +133,7 @@ import ReferralAdminPage from '@/pages/social/ReferralAdminPage';
 import SpotlightAdminPage from '@/pages/social/SpotlightAdminPage';
 import ChallengesAdminPage from '@/pages/social/ChallengesAdminPage';
 import ImpactStoriesPage from '@/pages/influence/ImpactStoriesPage';
+import StrawPollsPage from '@/pages/influence/StrawPollsPage';
 import ReferralsPage from '@/pages/volunteer/ReferralsPage';
 import ChallengesPage from '@/pages/volunteer/ChallengesPage';
 import ChallengeDetailPage from '@/pages/volunteer/ChallengeDetailPage';
@@ -142,6 +144,8 @@ import MeetingAgendaPage from '@/pages/MeetingAgendaPage';
 import ActionItemsPage from '@/pages/ActionItemsPage';
 import SchedulingPollPage from '@/pages/public/SchedulingPollPage';
 import PollsListPage from '@/pages/public/PollsListPage';
+import StrawPollPage from '@/pages/public/StrawPollPage';
+import StrawPollsListPage from '@/pages/public/StrawPollsListPage';
 import JitsiAuthPage from '@/pages/JitsiAuthPage';
 import SchedulingCalendarPage from '@/pages/SchedulingCalendarPage';
 import AdminCalendarViewPage from '@/pages/AdminCalendarViewPage';
@@ -274,6 +278,14 @@ export default function App() {
             </Route>
             <Route path="/poll/:slug" element={<FeatureGate feature="enableMeetingPlanner"><PublicLayout /></FeatureGate>}>
               <Route index element={<SchedulingPollPage />} />
+            </Route>
+
+            {/* Straw polls — feature-gated */}
+            <Route path="/straw-polls" element={<FeatureGate feature="enablePolls"><PublicLayout /></FeatureGate>}>
+              <Route index element={<StrawPollsListPage />} />
+            </Route>
+            <Route path="/straw-poll/:slug" element={<FeatureGate feature="enablePolls"><PublicLayout /></FeatureGate>}>
+              <Route index element={<StrawPollPage />} />
             </Route>
 
             {/* Public ticketed event pages — feature-gated */}
@@ -559,6 +571,14 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={INFLUENCE_ROLES}>
                     <ImpactStoriesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="influence/straw-polls"
+                element={
+                  <ProtectedRoute requiredRoles={POLLS_ROLES}>
+                    <StrawPollsPage />
                   </ProtectedRoute>
                 }
               />

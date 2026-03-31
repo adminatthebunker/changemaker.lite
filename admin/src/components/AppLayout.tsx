@@ -71,6 +71,7 @@ import {
   MEDIA_ROLES,
   PAYMENTS_ROLES,
   SOCIAL_ROLES,
+  POLLS_ROLES,
 } from '@/types/api';
 import { buildHomeUrl, resolveNavUrl } from '@/lib/service-url';
 import type { NavItem } from '@/types/api';
@@ -187,6 +188,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, use
         { key: '/app/responses', icon: <MessageOutlined />, label: badges?.pendingResponses ? <Badge count={badges.pendingResponses} size="small" offset={[8, 0]}>Responses</Badge> : 'Responses' },
         { key: '/app/influence/effectiveness', icon: <LineChartOutlined />, label: 'Effectiveness' },
         { key: '/app/influence/stories', icon: <TrophyOutlined />, label: 'Impact Stories' },
+        ...(settings?.enablePolls !== false && can(POLLS_ROLES) ? [{ key: '/app/influence/straw-polls', icon: <BarChartOutlined />, label: 'Straw Polls' }] : []),
       ],
     });
   }
@@ -712,6 +714,7 @@ export default function AppLayout() {
           </Dropdown>
         </Header>
         <Content
+          id="app-content-area"
           style={{
             margin: fullBleed ? 0 : (isMobile ? 12 : 24),
             padding: fullBleed ? 0 : (isMobile ? 16 : 24),
@@ -719,6 +722,7 @@ export default function AppLayout() {
             borderRadius: fullBleed ? 0 : token.borderRadiusLG,
             minHeight: 280,
             overflow: fullBleed ? 'hidden' : undefined,
+            position: 'relative',
           }}
         >
           <Outlet context={{ setPageHeader } satisfies AppOutletContext} />
