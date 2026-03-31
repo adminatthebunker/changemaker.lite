@@ -21,6 +21,7 @@ enum UserRole {
   PAYMENTS_ADMIN
   EVENTS_ADMIN
   SOCIAL_ADMIN
+  POLLS_ADMIN
   USER
   TEMP
 }
@@ -166,6 +167,13 @@ model User {
   schedulingPollsCreated   SchedulingPoll[]        @relation("PollCreator")
   schedulingPollVotes      SchedulingPollVote[]    @relation("PollVoter")
   schedulingPollComments   SchedulingPollComment[] @relation("PollCommenter")
+
+  // Straw polls
+  strawPollsCreated          StrawPoll[]            @relation("StrawPollCreator")
+  strawPollVotes             StrawPollVote[]        @relation("StrawPollVoter")
+  strawPollComments          StrawPollComment[]     @relation("StrawPollCommenter")
+  strawPollChallengesSent    StrawPollChallenge[]   @relation("StrawPollChallenger")
+  strawPollChallengesReceived StrawPollChallenge[]  @relation("StrawPollChallenged")
 
   // Participant needs
   participantNeeds         ParticipantNeeds?       @relation("UserParticipantNeeds")
@@ -962,6 +970,7 @@ model SiteSettings {
   enableMeetingPlanner   Boolean  @default(false) @map("enable_meeting_planner")
   enableTicketedEvents   Boolean  @default(false) @map("enable_ticketed_events")
   enableSocialCalendar   Boolean  @default(false) @map("enable_social_calendar")
+  enablePolls             Boolean  @default(false) @map("enable_polls")
   enableDocsCollaboration Boolean @default(false) @map("enable_docs_collaboration")
   requireEventApproval   Boolean  @default(true)  @map("require_event_approval")
   autoSyncPeopleToMap    Boolean  @default(false) @map("auto_sync_people_to_map")
@@ -1528,6 +1537,7 @@ enum OrderStatus {
   COMPLETED
   FAILED
   REFUNDED
+  DISPUTED
 }
 
 enum NotificationType {
@@ -1552,6 +1562,10 @@ enum NotificationType {
   shift_cancelled
   canvass_session_summary
   reengagement
+  // Straw poll notification types
+  poll_closed
+  poll_results_available
+  poll_challenge
 }
 
 // ============================================================================
@@ -3427,7 +3441,8 @@ model Payment {
 
 model PaymentAuditLog {
   id         Int      @id @default(autoincrement())
-  paymentId  Int      @map("payment_id")
+  paymentId  Int?     @map("payment_id")
+  orderId    String?  @map("order_id")
   action     String
   oldStatus  String?  @map("old_status")
   newStatus  String?  @map("new_status")
@@ -3436,10 +3451,12 @@ model PaymentAuditLog {
   createdAt  DateTime @default(now()) @map("created_at")
 
   // Relations
-  payment    Payment  @relation(fields: [paymentId], references: [id])
+  payment    Payment? @relation(fields: [paymentId], references: [id])
+  order      Order?   @relation(fields: [orderId], references: [id])
   user       User?    @relation("PaymentAuditUser", fields: [userId], references: [id])
 
   @@index([paymentId], map: "idx_payment_audit_log_payment")
+  @@index([orderId], map: "idx_payment_audit_log_order")
   @@index([action], map: "idx_payment_audit_log_action")
   @@index([createdAt], map: "idx_payment_audit_log_created")
   @@map("payment_audit_log")
@@ -3505,6 +3522,7 @@ model Order {
   influenceCampaignId       String?         @map("influence_campaign_id")
   influenceCampaign         Campaign?       @relation("CampaignDonations", fields: [influenceCampaignId], references: [id], onDelete: SetNull)
   tickets                   Ticket[]        @relation("TicketOrder")
+  auditLogs                 PaymentAuditLog[]
 
   @@index([userId], map: "idx_orders_user")
   @@index([productId], map: "idx_orders_product")
@@ -4274,6 +4292,7 @@ model Contact {
   activities         ContactActivity[]
   smsConversations   SmsConversation[]   @relation("ContactSmsConversations")
   pollVotes          SchedulingPollVote[] @relation("PollVoteContact")
+  strawPollVotes     StrawPollVote[]      @relation("StrawPollVoteContact")
   participantNeeds   ParticipantNeeds?    @relation("ContactParticipantNeeds")
 
   @@index([email])
@@ -5343,4 +5362,133 @@ model ActionItem {
   @@index([assigneeUserId, status])
   @@index([dueDate])
   @@map("action_items")
+}
+
+// ============================================================================
+// STRAW POLLS
+// ============================================================================
+
+enum StrawPollType {
+  SINGLE_CHOICE
+  YES_NO_ABSTAIN
+}
+
+enum StrawPollStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+  ARCHIVED
+}
+
+enum StrawPollIdentityMode {
+  ANONYMOUS
+  TOKEN_GATED
+  AUTHENTICATED
+  MIXED
+}
+
+enum StrawPollResultVisibility {
+  LIVE
+  AFTER_VOTE
+  AFTER_CLOSE
+  CREATOR_ONLY
+  PUBLIC_ALWAYS
+}
+
+model StrawPoll {
+  id                String                    @id @default(cuid())
+  slug              String                    @unique
+  title             String                    @db.VarChar(200)
+  description       String?                   @db.Text
+  type              StrawPollType
+  status            StrawPollStatus           @default(DRAFT)
+  identityMode      StrawPollIdentityMode     @default(ANONYMOUS) @map("identity_mode")
+  resultVisibility  StrawPollResultVisibility  @default(LIVE) @map("result_visibility")
+  allowComments     Boolean                   @default(true) @map("allow_comments")
+  closesAt          DateTime?                 @map("closes_at")
+  closeThreshold    Int?                      @map("close_threshold")
+  autoCloseJobId    String?                   @map("auto_close_job_id")
+  isPrivate         Boolean                   @default(false) @map("is_private")
+
+  createdByUserId   String                    @map("created_by_user_id")
+  createdBy         User                      @relation("StrawPollCreator", fields: [createdByUserId], references: [id])
+  createdAt         DateTime                  @default(now()) @map("created_at")
+  updatedAt         DateTime                  @updatedAt @map("updated_at")
+
+  options           StrawPollOption[]
+  votes             StrawPollVote[]
+  comments          StrawPollComment[]
+  challenges        StrawPollChallenge[]
+
+  @@index([createdByUserId])
+  @@index([status])
+  @@map("straw_polls")
+}
+
+model StrawPollOption {
+  id        String   @id @default(cuid())
+  pollId    String   @map("poll_id")
+  poll      StrawPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  label     String   @db.VarChar(500)
+  sortOrder Int      @default(0) @map("sort_order")
+
+  votes     StrawPollVote[]
+
+  @@index([pollId])
+  @@map("straw_poll_options")
+}
+
+model StrawPollVote {
+  id         String   @id @default(cuid())
+  pollId     String   @map("poll_id")
+  poll       StrawPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  optionId   String   @map("option_id")
+  option     StrawPollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  userId     String?  @map("user_id")
+  user       User?    @relation("StrawPollVoter", fields: [userId], references: [id], onDelete: SetNull)
+  voterName  String?  @db.VarChar(100) @map("voter_name")
+  voterToken String?  @map("voter_token")
+  voterIp    String?  @map("voter_ip")
+  contactId  String?  @map("contact_id")
+  contact    Contact? @relation("StrawPollVoteContact", fields: [contactId], references: [id], onDelete: SetNull)
+
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@unique([pollId, userId])
+  @@unique([pollId, voterToken])
+  @@unique([pollId, voterIp])
+  @@index([pollId])
+  @@index([optionId])
+  @@map("straw_poll_votes")
+}
+
+model StrawPollComment {
+  id         String   @id @default(cuid())
+  pollId     String   @map("poll_id")
+  poll       StrawPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  userId     String?  @map("user_id")
+  user       User?    @relation("StrawPollCommenter", fields: [userId], references: [id], onDelete: SetNull)
+  authorName String   @db.VarChar(100) @map("author_name")
+  content    String   @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([pollId])
+  @@map("straw_poll_comments")
+}
+
+model StrawPollChallenge {
+  id               String    @id @default(cuid())
+  pollId           String    @map("poll_id")
+  poll             StrawPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  challengerUserId String    @map("challenger_user_id")
+  challenger       User      @relation("StrawPollChallenger", fields: [challengerUserId], references: [id])
+  challengedUserId String    @map("challenged_user_id")
+  challenged       User      @relation("StrawPollChallenged", fields: [challengedUserId], references: [id])
+  completedAt      DateTime? @map("completed_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  @@unique([pollId, challengerUserId, challengedUserId])
+  @@map("straw_poll_challenges")
 }

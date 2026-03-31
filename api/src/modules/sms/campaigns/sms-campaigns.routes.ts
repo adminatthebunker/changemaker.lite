@@ -5,6 +5,7 @@ import { validate } from '../../../middleware/validate';
 import { smsCampaignsService } from './sms-campaigns.service';
 import { createSmsCampaignSchema, updateSmsCampaignSchema } from './sms-campaigns.schemas';
 import { smsQueueService } from '../../../services/sms-queue.service';
+import { eventBus } from '../../../services/event-bus.service';
 import { BROADCAST_ROLES } from '../../../utils/roles';
 
 const router = Router();
@@ -66,7 +67,17 @@ router.delete('/:id', async (req, res, next) => {
 // POST /api/sms/campaigns/:id/start — start sending
 router.post('/:id/start', async (req, res, next) => {
   try {
+    const campaign = await smsCampaignsService.findById(req.params.id as string);
     const result = await smsCampaignsService.start(req.params.id as string);
+
+    if (campaign) {
+      eventBus.publish('sms.campaign.started', {
+        campaignId: campaign.id,
+        title: campaign.name,
+        recipientCount: campaign.totalRecipients,
+      });
+    }
+
     res.json(result);
   } catch (err) { next(err); }
 });

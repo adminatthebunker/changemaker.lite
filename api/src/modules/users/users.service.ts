@@ -4,6 +4,7 @@ import { prisma } from '../../config/database';
 import { AppError } from '../../middleware/error-handler';
 import { getPrimaryRole } from '../../utils/roles';
 import { userProvisioningService } from '../../services/user-provisioning/provisioning.service';
+import { eventBus } from '../../services/event-bus.service';
 import { logger } from '../../utils/logger';
 import type { CMUser } from '../../services/user-provisioning/provisioner.interface';
 import type { CreateUserInput, UpdateUserInput, ListUsersInput } from './users.schemas';
@@ -122,6 +123,13 @@ export const usersService = {
       logger.warn('User provisioning hook (create) failed:', err);
     });
 
+    eventBus.publish('user.created', {
+      userId: user.id,
+      email: user.email,
+      name: user.name || '',
+      role: user.role,
+    });
+
     return user;
   },
 
@@ -182,6 +190,16 @@ export const usersService = {
       logger.warn('User provisioning hook (update) failed:', err);
     });
 
+    // Compute list of changed fields for the event payload
+    const changes = Object.keys(data).filter(k => k !== 'currentPassword');
+    eventBus.publish('user.updated', {
+      userId: user.id,
+      email: user.email,
+      name: user.name || '',
+      role: user.role,
+      changes,
+    });
+
     return user;
   },
 
@@ -198,6 +216,12 @@ export const usersService = {
     });
 
     await prisma.user.delete({ where: { id } });
+
+    eventBus.publish('user.deleted', {
+      userId: existing.id,
+      email: existing.email,
+      name: existing.name || '',
+    });
   },
 };
 

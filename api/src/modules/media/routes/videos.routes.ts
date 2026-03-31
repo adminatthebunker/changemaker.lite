@@ -7,6 +7,7 @@ import { join } from 'path';
 import { extractVideoMetadata } from '../services/ffprobe.service';
 import { ThumbnailService } from '../services/thumbnail.service';
 import { logger } from '../../../utils/logger';
+import { eventBus } from '../../../services/event-bus.service';
 
 // List videos endpoint (admin only for now)
 interface ListVideosQuery {
@@ -206,7 +207,15 @@ export async function videosRoutes(fastify: FastifyInstance) {
           },
         });
 
+        const userId = (request as any).user?.id || 'unknown';
         logger.info(`Video ${videoId} published to ${category}`);
+
+        eventBus.publish('media.video.published', {
+          videoId: String(videoId),
+          title: video.title || video.filename || `Video #${videoId}`,
+          publishedByUserId: userId,
+        });
+
         return { success: true, video };
       } catch (error: any) {
         logger.error(`Error publishing video ${videoId}:`, error);
@@ -233,6 +242,12 @@ export async function videosRoutes(fastify: FastifyInstance) {
         });
 
         logger.info(`Video ${videoId} unpublished`);
+
+        eventBus.publish('media.video.unpublished', {
+          videoId: String(videoId),
+          title: video.title || video.filename || `Video #${videoId}`,
+        });
+
         return { success: true, video };
       } catch (error: any) {
         logger.error(`Error unpublishing video ${videoId}:`, error);

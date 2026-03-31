@@ -4,6 +4,7 @@ import { env } from '../config/env';
 import { prisma } from '../config/database';
 import { logger } from '../utils/logger';
 import { termuxClient } from './termux.client';
+import { eventBus } from './event-bus.service';
 
 export interface SmsJobData {
   recipientId: string;  // empty string for notification jobs
@@ -129,12 +130,36 @@ class SmsQueueService {
               where: { id: campaignId },
               data: { totalSent: { increment: 1 } },
             });
+
+            eventBus.publish('sms.message.sent', {
+              messageId: smsMessage.id,
+              campaignId,
+              phone,
+              body: message,
+            });
           } else {
             await prisma.smsCampaign.update({
               where: { id: campaignId },
               data: { totalFailed: { increment: 1 } },
             });
             throw new Error(`Failed to send SMS to ${phone}: ${result.error}`);
+          }
+
+          // Check if campaign is complete (no more PENDING recipients)
+          const pendingCount = await prisma.smsCampaignRecipient.count({
+            where: { campaignId, status: 'PENDING' },
+          });
+          if (pendingCount === 0) {
+            const updatedCampaign = await prisma.smsCampaign.update({
+              where: { id: campaignId },
+              data: { status: 'COMPLETED', completedAt: new Date() },
+            });
+            eventBus.publish('sms.campaign.completed', {
+              campaignId,
+              title: updatedCampaign.name,
+              sentCount: updatedCampaign.totalSent,
+              failedCount: updatedCampaign.totalFailed,
+            });
           }
         } else {
           // Notification job: just throw on failure for BullMQ retry

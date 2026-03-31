@@ -141,10 +141,18 @@ export const donationsService = {
       },
     });
 
-    const updated = await prisma.order.update({
-      where: { id: orderId },
-      data: { status: 'REFUNDED' },
-    });
+    // Stripe refund succeeded — update DB. If this fails, the charge.refunded
+    // webhook will reconcile the status as a fallback.
+    let updated;
+    try {
+      updated = await prisma.order.update({
+        where: { id: orderId },
+        data: { status: 'REFUNDED' },
+      });
+    } catch (dbErr) {
+      logger.error(`Stripe refund succeeded but DB update failed for order ${orderId}. Webhook will reconcile.`, dbErr);
+      throw new Error('Refund processed by Stripe but local status update failed. It will be reconciled shortly.');
+    }
 
     logger.info(`Donation refunded: ${orderId}, $${(order.amountCAD / 100).toFixed(2)}`, {
       orderId,
@@ -187,8 +195,6 @@ export const donationsService = {
       'Donation Page': sanitizeCsvValue(o.donationPage?.title || 'General'),
       'Message': sanitizeCsvValue(o.donorMessage || ''),
       'Anonymous': o.isAnonymous ? 'Yes' : 'No',
-      'Stripe Payment Intent': o.stripePaymentIntentId || '',
-      'Stripe Checkout Session': o.stripeCheckoutSessionId || '',
       'Completed At': o.completedAt ? o.completedAt.toISOString() : '',
       'Order ID': o.id,
     })), { header: true });

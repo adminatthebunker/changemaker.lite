@@ -19,7 +19,7 @@ export async function getStripe(): Promise<Stripe> {
     throw new Error('Stripe secret key not configured — set it in admin payment settings');
   }
 
-  _stripe = new Stripe(secretKey);
+  _stripe = new Stripe(secretKey, { apiVersion: '2026-01-28.clover' });
 
   logger.info('Stripe client initialized');
   return _stripe;

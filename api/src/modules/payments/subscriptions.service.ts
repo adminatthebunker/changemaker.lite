@@ -259,8 +259,6 @@ export const subscriptionsService = {
       'Current Period End': s.currentPeriodEnd ? s.currentPeriodEnd.toISOString() : '',
       'Cancel at Period End': s.cancelAtPeriodEnd ? 'Yes' : 'No',
       'Cancelled At': s.cancelledAt ? s.cancelledAt.toISOString() : '',
-      'Stripe Subscription ID': s.stripeSubscriptionId || '',
-      'Stripe Customer ID': s.stripeCustomerId || '',
       'Subscription ID': s.id.toString(),
       'User ID': s.userId,
     })), { header: true });

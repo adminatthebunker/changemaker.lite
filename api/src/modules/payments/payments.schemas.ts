@@ -84,7 +84,7 @@ export const createProductCheckoutSchema = z.object({
 // --- Donation ---
 
 export const createDonationCheckoutSchema = z.object({
-  amountCents: z.number().int().min(100),
+  amountCents: z.number().int().min(100).max(10000000), // max $100,000
   email: z.string().email(),
   name: z.string().max(200).optional(),
   message: z.string().max(2000).optional(),
@@ -111,7 +111,7 @@ export const subscriptionFiltersSchema = z.object({
 export const orderFiltersSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
-  status: z.enum(['PENDING', 'COMPLETED', 'FAILED', 'REFUNDED']).optional(),
+  status: z.enum(['PENDING', 'COMPLETED', 'FAILED', 'REFUNDED', 'DISPUTED']).optional(),
   type: z.enum(['product', 'donation']).optional(),
   search: z.string().optional(),
 });

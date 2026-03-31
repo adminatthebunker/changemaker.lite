@@ -2,6 +2,7 @@ import { prisma } from '../../config/database';
 import { redis } from '../../config/redis';
 import { logger } from '../../utils/logger';
 import { AppError } from '../../middleware/error-handler';
+import { eventBus } from '../../services/event-bus.service';
 import type { Prisma } from '@prisma/client';
 import type {
   ListPeopleInput,
@@ -1053,13 +1054,12 @@ export const peopleService = {
       });
 
       if (input.email) {
-        import('../../services/listmonk-event-sync.service').then(({ listmonkEventSyncService }) => {
-          listmonkEventSyncService.onContactTagsChanged({
-            email: input.email!,
-            name: contact.displayName || '',
-            addedTags: initialTags,
-            removedTags: [],
-          }).catch(err => logger.debug('Listmonk tag sync failed on create:', err));
+        eventBus.publish('contact.tags.changed', {
+          email: input.email!,
+          name: contact.displayName || '',
+          contactId: contact.id,
+          addedTags: initialTags,
+          removedTags: [],
         });
       }
     }
@@ -1133,13 +1133,12 @@ export const peopleService = {
 
         const email = (data.email !== undefined ? (data.email === '' ? null : data.email) : existing.email);
         if (email) {
-          import('../../services/listmonk-event-sync.service').then(({ listmonkEventSyncService }) => {
-            listmonkEventSyncService.onContactTagsChanged({
-              email,
-              name: contact.displayName || '',
-              addedTags,
-              removedTags,
-            }).catch(err => logger.debug('Listmonk tag sync failed:', err));
+          eventBus.publish('contact.tags.changed', {
+            email,
+            name: contact.displayName || '',
+            contactId: existing.id,
+            addedTags,
+            removedTags,
           });
         }
       }
@@ -1358,13 +1357,12 @@ export const peopleService = {
 
       const mergedEmail = target.email || sourceContact?.email;
       if (mergedEmail) {
-        import('../../services/listmonk-event-sync.service').then(({ listmonkEventSyncService }) => {
-          listmonkEventSyncService.onContactTagsChanged({
-            email: mergedEmail,
-            name: target.displayName,
-            addedTags: addedToTarget,
-            removedTags: [],
-          }).catch(err => logger.debug('Listmonk tag sync failed on merge:', err));
+        eventBus.publish('contact.tags.changed', {
+          email: mergedEmail,
+          name: target.displayName,
+          contactId: targetId,
+          addedTags: addedToTarget,
+          removedTags: [],
         });
       }
     }

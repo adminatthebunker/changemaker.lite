@@ -54,7 +54,9 @@ services:
       - LISTMONK_ADMIN_USER=${LISTMONK_ADMIN_USER:-admin}
       - LISTMONK_ADMIN_PASSWORD=${LISTMONK_ADMIN_PASSWORD:-}
       - LISTMONK_SYNC_ENABLED=${LISTMONK_SYNC_ENABLED:-false}
+      - LISTMONK_WEBHOOK_SECRET=${LISTMONK_WEBHOOK_SECRET:-}
       - LISTMONK_PROXY_PORT=${LISTMONK_PROXY_PORT:-9002}
+      - N8N_WEBHOOK_URLS=${N8N_WEBHOOK_URLS:-}
       - REPRESENT_API_URL=${REPRESENT_API_URL:-https://represent.opennorth.ca}
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost}
       - ADMIN_URL=${ADMIN_URL:-http://localhost:3000}
@@ -689,6 +691,12 @@ services:
       - GITEA__server__LFS_MAX_FILE_SIZE=1024
       - GITEA__repository__upload__FILE_MAX_SIZE=1024
       - GITEA__repository__upload__MAX_FILES=1000
+      # Reverse proxy auth — nginx injects X-WEBAUTH-USER for SSO
+      - GITEA__service__ENABLE_REVERSE_PROXY_AUTHENTICATION=true
+      - GITEA__service__ENABLE_REVERSE_PROXY_AUTO_REGISTRATION=false
+      - GITEA__service__ENABLE_REVERSE_PROXY_EMAIL=false
+      - GITEA__service__REVERSE_PROXY_AUTHENTICATION_HEADER=X-WEBAUTH-USER
+      - GITEA__service__REQUIRE_SIGNIN_VIEW=true
     restart: unless-stopped
     volumes:
       - gitea-data:/data

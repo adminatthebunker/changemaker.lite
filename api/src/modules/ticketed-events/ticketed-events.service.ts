@@ -9,6 +9,7 @@ import { generateSlug as generateMeetingSlug } from '../../utils/slug';
 import { env } from '../../config/env';
 import crypto from 'crypto';
 import { EVENTS_ROLES } from '../../utils/roles';
+import { eventBus } from '../../services/event-bus.service';
 
 function generateSlug(title: string): string {
   return title
@@ -388,6 +389,16 @@ export const ticketedEventsService = {
     this.syncToGancio(updated).catch(() => {});
     unifiedCalendarService.bustCache().catch(() => {});
 
+    eventBus.publish('ticketed-event.published', {
+      eventId: updated.id,
+      title: updated.title,
+      date: updated.date.toISOString().split('T')[0],
+      startTime: updated.startTime,
+      endTime: updated.endTime,
+      location: updated.venueAddress || updated.venueName || undefined,
+      gancioEventId: updated.gancioEventId ?? undefined,
+    });
+
     return updated;
   },
 
@@ -450,6 +461,11 @@ export const ticketedEventsService = {
       this.deleteFromGancio(event.gancioEventId).catch(() => {});
     }
     unifiedCalendarService.bustCache().catch(() => {});
+
+    eventBus.publish('ticketed-event.cancelled', {
+      eventId: updated.id,
+      title: event.title,
+    });
 
     return updated;
   },

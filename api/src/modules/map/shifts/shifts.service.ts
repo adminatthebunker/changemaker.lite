@@ -8,9 +8,7 @@ import { getAdminEmailsByRole, isNotificationEnabled } from '../../../services/n
 import { env } from '../../../config/env';
 import { logger } from '../../../utils/logger';
 import { recordShiftSignup } from '../../../utils/metrics';
-import { rocketchatWebhookService } from '../../../services/rocketchat-webhook.service';
-import { listmonkEventSyncService } from '../../../services/listmonk-event-sync.service';
-import { gancioClient } from '../../../services/gancio.client';
+import { eventBus } from '../../../services/event-bus.service';
 import { unifiedCalendarService } from '../../events/unified-calendar.service';
 import { groupService } from '../../social/group.service';
 import { achievementsService } from '../../social/achievements.service';
@@ -138,26 +136,17 @@ export const shiftsService = {
       },
     });
 
-    // Gancio event sync (fire-and-forget)
-    if (gancioClient.enabled) {
-      gancioClient.createEvent({
-        title: shift.title,
-        description: shift.description,
-        location: shift.location,
-        date: shift.date,
-        startTime: shift.startTime,
-        endTime: shift.endTime,
-      }).then(async (eventId) => {
-        if (eventId) {
-          await prisma.shift.update({
-            where: { id: shift.id },
-            data: { gancioEventId: eventId },
-          });
-        }
-      }).catch((err) => {
-        logger.warn('Gancio sync on shift create failed:', err);
-      });
-    }
+    // Publish shift.created event (listeners: Gancio, Calendar, n8n)
+    eventBus.publish('shift.created', {
+      shiftId: shift.id,
+      title: shift.title,
+      date: new Date(shift.date).toISOString().split('T')[0],
+      startTime: shift.startTime,
+      endTime: shift.endTime,
+      cutId: shift.cutId,
+      cutName: null,
+      createdByUserId: userId,
+    });
 
     // Bust unified calendar cache
     unifiedCalendarService.bustCache().catch(() => {});
@@ -191,19 +180,17 @@ export const shiftsService = {
       data: updateData,
     });
 
-    // Gancio event sync (fire-and-forget)
-    if (gancioClient.enabled && shift.gancioEventId) {
-      gancioClient.updateEvent(shift.gancioEventId, {
-        title: shift.title,
-        description: shift.description,
-        location: shift.location,
-        date: shift.date,
-        startTime: shift.startTime,
-        endTime: shift.endTime,
-      }).catch((err) => {
-        logger.warn('Gancio sync on shift update failed:', err);
-      });
-    }
+    // Publish shift.updated event (listeners: Gancio, Calendar, n8n)
+    eventBus.publish('shift.updated', {
+      shiftId: shift.id,
+      title: shift.title,
+      date: new Date(shift.date).toISOString().split('T')[0],
+      startTime: shift.startTime,
+      endTime: shift.endTime,
+      cutId: shift.cutId,
+      cutName: null,
+      changes: Object.keys(data),
+    });
 
     // Bust unified calendar cache
     unifiedCalendarService.bustCache().catch(() => {});
@@ -217,12 +204,12 @@ export const shiftsService = {
       throw new AppError(404, 'Shift not found', 'SHIFT_NOT_FOUND');
     }
 
-    // Delete Gancio event before deleting shift (fire-and-forget)
-    if (gancioClient.enabled && existing.gancioEventId) {
-      gancioClient.deleteEvent(existing.gancioEventId).catch((err) => {
-        logger.warn('Gancio sync on shift delete failed:', err);
-      });
-    }
+    // Publish shift.deleted event (listeners: Gancio, Calendar, n8n)
+    eventBus.publish('shift.deleted', {
+      shiftId: id,
+      title: existing.title,
+      date: new Date(existing.date).toISOString().split('T')[0],
+    });
 
     // Delete associated meeting if exists
     if (existing.meetingId) {
@@ -359,13 +346,17 @@ export const shiftsService = {
       }),
     ]);
 
-    // Listmonk event sync
-    listmonkEventSyncService.onShiftSignup({
-      email: data.userEmail,
-      name: data.userName || data.userEmail,
+    // Publish shift.signup.created event (listeners: Listmonk, RC, CRM, n8n)
+    eventBus.publish('shift.signup.created', {
+      shiftId,
       shiftTitle: shift.title,
       shiftDate: new Date(shift.date).toISOString().split('T')[0],
-    }).catch(() => {});
+      userName: data.userName || data.userEmail,
+      userEmail: data.userEmail,
+      userId: user?.id ?? null,
+      cutName: null,
+      signupType: 'admin',
+    });
 
     // Social group sync (fire-and-forget)
     groupService.syncShiftTeam(shiftId).catch(() => {});
@@ -551,14 +542,6 @@ export const shiftsService = {
       }).catch(err => logger.error('SMS signup confirmation failed:', err));
     }
 
-    // Notify Rocket.Chat
-    const shiftDateStr = new Date(shift.date).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
-    rocketchatWebhookService.onShiftSignup({
-      userName: data.name || data.email,
-      shiftTitle: shift.title,
-      shiftDate: shiftDateStr,
-    }).catch(() => {});
-
     // Notification: admin shift signup alert
     try {
       if (await isNotificationEnabled('notifyAdminShiftSignup')) {
@@ -651,13 +634,17 @@ export const shiftsService = {
 
     recordShiftSignup();
 
-    // Listmonk event sync
-    listmonkEventSyncService.onShiftSignup({
-      email: data.email,
-      name: data.name,
+    // Publish shift.signup.created event (listeners: Listmonk, RC, CRM, n8n)
+    eventBus.publish('shift.signup.created', {
+      shiftId,
       shiftTitle: shift.title,
       shiftDate: new Date(shift.date).toISOString().split('T')[0],
-    }).catch(() => {});
+      userName: data.name || data.email,
+      userEmail: data.email,
+      userId: user?.id ?? null,
+      cutName: null,
+      signupType: 'public',
+    });
 
     // Social group sync (fire-and-forget)
     groupService.syncShiftTeam(shiftId).catch(() => {});
@@ -733,14 +720,16 @@ export const shiftsService = {
       logger.error('Failed to enqueue cancellation notification:', err);
     }
 
-    // Notify Rocket.Chat of cancellation
+    // Publish shift.signup.cancelled event (listeners: RC, n8n)
     if (shift) {
-      const shiftDateStr = new Date(shift.date).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
-      rocketchatWebhookService.onShiftCancellation({
-        userName: signup.userName || userEmail,
+      eventBus.publish('shift.signup.cancelled', {
+        shiftId,
         shiftTitle: shift.title,
-        shiftDate: shiftDateStr,
-      }).catch(() => {});
+        shiftDate: new Date(shift.date).toISOString().split('T')[0],
+        userName: signup.userName || userEmail,
+        userEmail,
+        signupType: 'public',
+      });
     }
 
     // Notification: admin shift cancellation alert
@@ -896,14 +885,6 @@ export const shiftsService = {
       logger.error('Failed to send volunteer shift signup confirmation email:', err);
     }
 
-    // Notify Rocket.Chat
-    const shiftDateStr = new Date(shift.date).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
-    rocketchatWebhookService.onShiftSignup({
-      userName: user.name || user.email,
-      shiftTitle: shift.title,
-      shiftDate: shiftDateStr,
-    }).catch(() => {});
-
     // Notification: admin shift signup alert
     try {
       if (await isNotificationEnabled('notifyAdminShiftSignup')) {
@@ -980,13 +961,17 @@ export const shiftsService = {
       logger.error('Failed to schedule shift thank-you:', err);
     }
 
-    // Listmonk event sync
-    listmonkEventSyncService.onShiftSignup({
-      email: user.email,
-      name: user.name || user.email,
+    // Publish shift.signup.created event (listeners: Listmonk, RC, CRM, n8n)
+    eventBus.publish('shift.signup.created', {
+      shiftId,
       shiftTitle: shift.title,
       shiftDate: new Date(shift.date).toISOString().split('T')[0],
-    }).catch(() => {});
+      userName: user.name || user.email,
+      userEmail: user.email,
+      userId,
+      cutName: null,
+      signupType: 'volunteer',
+    });
 
     // Social group sync (fire-and-forget)
     groupService.syncShiftTeam(shiftId).catch(() => {});
@@ -1060,14 +1045,16 @@ export const shiftsService = {
       logger.error('Failed to enqueue cancellation notification:', err);
     }
 
-    // Notify Rocket.Chat of cancellation
+    // Publish shift.signup.cancelled event (listeners: RC, n8n)
     if (shift) {
-      const shiftDateStr = new Date(shift.date).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
-      rocketchatWebhookService.onShiftCancellation({
-        userName: user.name || user.email,
+      eventBus.publish('shift.signup.cancelled', {
+        shiftId,
         shiftTitle: shift.title,
-        shiftDate: shiftDateStr,
-      }).catch(() => {});
+        shiftDate: new Date(shift.date).toISOString().split('T')[0],
+        userName: user.name || user.email,
+        userEmail: user.email,
+        signupType: 'volunteer',
+      });
     }
 
     // Notification: admin shift cancellation alert

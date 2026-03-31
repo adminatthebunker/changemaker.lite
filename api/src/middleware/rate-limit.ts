@@ -156,6 +156,23 @@ export const adTrackingRateLimit = rateLimit({
   },
 });
 
+export const smsSendRateLimit = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:sms-send:',
+  }),
+  message: {
+    error: {
+      message: 'Too many SMS send requests, please try again later',
+      code: 'SMS_SEND_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
 export const quickJoinRateLimit = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   max: 10,
@@ -169,6 +186,23 @@ export const quickJoinRateLimit = rateLimit({
     error: {
       message: 'Too many join attempts, please try again later',
       code: 'QUICK_JOIN_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
+export const paymentCheckoutRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 10, // 10 checkout sessions per hour per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:payment-checkout:',
+  }),
+  message: {
+    error: {
+      message: 'Too many payment requests, please try again later',
+      code: 'PAYMENT_CHECKOUT_RATE_LIMIT_EXCEEDED',
     },
   },
 });

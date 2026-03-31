@@ -2,6 +2,7 @@ import { env } from '../config/env';
 import { prisma } from '../config/database';
 import { logger } from '../utils/logger';
 import { termuxClient } from './termux.client';
+import { eventBus } from './event-bus.service';
 import type { SmsResponseType } from '@prisma/client';
 
 // Opt-out keywords (case-insensitive)
@@ -114,6 +115,14 @@ class SmsResponseSyncService {
           conversationId: conversation?.id || undefined,
           sentAt: msg.date ? new Date(msg.date) : new Date(),
         },
+      });
+
+      eventBus.publish('sms.message.received', {
+        messageId: smsMessage.id,
+        conversationId: conversation?.id || '',
+        phone: msg.number,
+        body: msg.body,
+        responseType,
       });
 
       // Update conversation stats if we have one

@@ -4,7 +4,7 @@ import { getStripe, getWebhookSecret } from '../../services/stripe.client';
 import { logger } from '../../utils/logger';
 import { recordCrmActivity } from '../../utils/crm-activity';
 import { paymentEmailService } from './payment-email.service';
-import { listmonkEventSyncService } from '../../services/listmonk-event-sync.service';
+import { eventBus } from '../../services/event-bus.service';
 
 // Helper to extract subscription ID from invoice (may be string, object, or missing in newer types)
 function getSubscriptionId(invoice: Stripe.Invoice): string | null {
@@ -47,6 +47,12 @@ export const webhookService = {
         break;
       case 'charge.refunded':
         await this.handleChargeRefunded(event.data.object as Stripe.Charge);
+        break;
+      case 'charge.dispute.created':
+        await this.handleDisputeCreated(event.data.object as Stripe.Dispute);
+        break;
+      case 'charge.dispute.closed':
+        await this.handleDisputeClosed(event.data.object as Stripe.Dispute);
         break;
       case 'checkout.session.expired':
         await this.handleCheckoutExpired(event.data.object as Stripe.Checkout.Session);
@@ -142,12 +148,12 @@ export const webhookService = {
     const subUser = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, name: true } });
     const plan = await prisma.subscriptionPlan.findUnique({ where: { id: parseInt(planId, 10) }, select: { name: true } });
     if (subUser) {
-      listmonkEventSyncService.onSubscriptionActivated({
+      eventBus.publish('payment.subscription.activated', {
         email: subUser.email,
         name: subUser.name || '',
         planName: plan?.name || `Plan ${planId}`,
         subscriptionId,
-      }).catch(() => {});
+      });
     }
   },
 
@@ -207,13 +213,13 @@ export const webhookService = {
 
       // Sync to Listmonk Donors list (fire-and-forget)
       if (updatedOrder.buyerEmail) {
-        listmonkEventSyncService.onProductPurchased({
+        eventBus.publish('payment.product.purchased', {
           email: updatedOrder.buyerEmail,
           name: updatedOrder.buyerName || '',
           productTitle: updatedOrder.product?.title || 'Product',
           amountCents: updatedOrder.amountCAD,
           orderId: updatedOrder.id,
-        }).catch(() => {});
+        });
       }
 
       // CRM activity (fire-and-forget)
@@ -282,12 +288,12 @@ export const webhookService = {
 
     // Sync to Listmonk Donors list (fire-and-forget)
     if (order.buyerEmail) {
-      listmonkEventSyncService.onDonationCompleted({
+      eventBus.publish('payment.donation.completed', {
         email: order.buyerEmail,
         name: order.buyerName || '',
         amountCents: order.amountCAD,
         orderId: order.id,
-      }).catch(() => {});
+      });
     }
 
     // CRM activity (fire-and-forget)
@@ -518,17 +524,103 @@ export const webhookService = {
         }
       }
     }
+  },
 
-    // Check payments
-    const payment = await prisma.payment.findFirst({
+  async handleDisputeCreated(dispute: Stripe.Dispute) {
+    const paymentIntentId = typeof dispute.payment_intent === 'string'
+      ? dispute.payment_intent
+      : (dispute.payment_intent as { id: string } | null)?.id;
+    if (!paymentIntentId) return;
+
+    const order = await prisma.order.findFirst({
       where: { stripePaymentIntentId: paymentIntentId },
     });
-    if (payment && payment.status !== 'refunded') {
-      await prisma.payment.update({
-        where: { id: payment.id },
-        data: { status: 'refunded' },
+    if (!order || order.status === 'DISPUTED') return;
+
+    const previousStatus = order.status;
+    await prisma.order.update({
+      where: { id: order.id },
+      data: { status: 'DISPUTED' },
+    });
+
+    // Invalidate event tickets if applicable
+    if (order.type === 'event_ticket') {
+      const tickets = await prisma.ticket.findMany({
+        where: { orderId: order.id, status: 'VALID' },
       });
+      for (const ticket of tickets) {
+        await prisma.ticket.update({
+          where: { id: ticket.id },
+          data: { status: 'CANCELLED' },
+        });
+      }
+      if (tickets.length > 0) {
+        logger.info(`Invalidated ${tickets.length} tickets for disputed order ${order.id}`);
+      }
     }
+
+    await this.createAuditLog('dispute_created', {
+      orderId: order.id,
+      previousStatus,
+      disputeId: dispute.id,
+      reason: dispute.reason,
+      amount: dispute.amount,
+    });
+    logger.warn(`Dispute created for order ${order.id}: ${dispute.reason} ($${(dispute.amount / 100).toFixed(2)})`);
+  },
+
+  async handleDisputeClosed(dispute: Stripe.Dispute) {
+    const paymentIntentId = typeof dispute.payment_intent === 'string'
+      ? dispute.payment_intent
+      : (dispute.payment_intent as { id: string } | null)?.id;
+    if (!paymentIntentId) return;
+
+    const order = await prisma.order.findFirst({
+      where: { stripePaymentIntentId: paymentIntentId },
+    });
+    if (!order) return;
+
+    // Stripe types don't include closed dispute statuses (won/lost/charge_refunded)
+    const disputeStatus = dispute.status as string;
+
+    // If dispute was won (resolved in our favor), restore the order + tickets
+    if (disputeStatus === 'won') {
+      await prisma.order.update({
+        where: { id: order.id },
+        data: { status: 'COMPLETED' },
+      });
+
+      // Restore tickets that were cancelled when the dispute was opened
+      if (order.type === 'event_ticket') {
+        await prisma.ticket.updateMany({
+          where: { orderId: order.id, status: 'CANCELLED' },
+          data: { status: 'VALID' },
+        });
+        logger.info(`Restored tickets for dispute-won order ${order.id}`);
+      }
+
+      logger.info(`Dispute won for order ${order.id}, restored to COMPLETED`);
+    } else if (disputeStatus === 'lost') {
+      // Dispute lost — funds returned to customer
+      await prisma.order.update({
+        where: { id: order.id },
+        data: { status: 'REFUNDED' },
+      });
+      logger.warn(`Dispute lost for order ${order.id}, marked REFUNDED`);
+    } else if (disputeStatus === 'charge_refunded') {
+      // Merchant refunded while dispute was in flight — dispute auto-closed
+      await prisma.order.update({
+        where: { id: order.id },
+        data: { status: 'REFUNDED' },
+      });
+      logger.info(`Dispute closed via refund for order ${order.id}`);
+    }
+
+    await this.createAuditLog('dispute_closed', {
+      orderId: order.id,
+      disputeId: dispute.id,
+      outcome: dispute.status,
+    });
   },
 
   async handleCheckoutExpired(session: Stripe.Checkout.Session) {
@@ -562,8 +654,19 @@ export const webhookService = {
 
   async createAuditLog(action: string, metadata: Record<string, unknown>) {
     try {
+      const orderId = typeof metadata.orderId === 'string' ? metadata.orderId : undefined;
+      const userId = typeof metadata.userId === 'string' ? metadata.userId : undefined;
+      await prisma.paymentAuditLog.create({
+        data: {
+          action,
+          orderId: orderId || null,
+          userId: userId || null,
+          metadata: metadata as import('@prisma/client').Prisma.InputJsonValue,
+        },
+      });
       logger.info(`Payment audit: ${action}`, metadata);
     } catch (err) {
+      // Audit log failure must not break payment processing
       logger.error('Failed to create audit log', err);
     }
   },

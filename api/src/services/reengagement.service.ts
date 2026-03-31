@@ -4,7 +4,7 @@ import { env } from '../config/env';
 import { logger } from '../utils/logger';
 import { siteSettingsService } from '../modules/settings/settings.service';
 import { notificationQueueService } from './notification-queue.service';
-import { listmonkEventSyncService } from './listmonk-event-sync.service';
+import { eventBus } from './event-bus.service';
 
 /**
  * Volunteer Re-Engagement Scanner
@@ -76,11 +76,11 @@ class ReengagementService {
         const cooldownSeconds = cooldownDays * 24 * 60 * 60;
         await redis.set(cooldownKey, '', 'EX', cooldownSeconds);
 
-        // Listmonk event sync: tag as re-engaged
-        listmonkEventSyncService.onReengagementSent({
+        // Publish re-engagement event
+        eventBus.publish('reengagement.sent', {
           email: volunteer.email,
           name: volunteer.name || volunteer.email,
-        }).catch(() => {});
+        });
 
         sent++;
       } catch (err) {

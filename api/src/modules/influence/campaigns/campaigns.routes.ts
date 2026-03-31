@@ -5,6 +5,7 @@ import { validate } from '../../../middleware/validate';
 import { authenticate } from '../../../middleware/auth.middleware';
 import { requireRole } from '../../../middleware/rbac.middleware';
 import { INFLUENCE_ROLES } from '../../../utils/roles';
+import { eventBus } from '../../../services/event-bus.service';
 
 const router = Router();
 
@@ -47,6 +48,12 @@ router.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const campaign = await campaignsService.create(req.body, req.user!);
+      eventBus.publish('campaign.created', {
+        campaignId: campaign.id,
+        title: campaign.title,
+        slug: campaign.slug,
+        createdByUserId: campaign.createdByUserId!,
+      });
       res.status(201).json(campaign);
     } catch (err) {
       next(err);
@@ -62,6 +69,12 @@ router.put(
     try {
       const id = req.params.id as string;
       const campaign = await campaignsService.update(id, req.body);
+      eventBus.publish('campaign.updated', {
+        campaignId: campaign.id,
+        title: campaign.title,
+        slug: campaign.slug,
+        changes: Object.keys(req.body),
+      });
       res.json(campaign);
     } catch (err) {
       next(err);
@@ -75,7 +88,13 @@ router.delete(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id as string;
+      const campaign = await campaignsService.findById(id);
       await campaignsService.delete(id);
+      eventBus.publish('campaign.deleted', {
+        campaignId: campaign.id,
+        title: campaign.title,
+        slug: campaign.slug,
+      });
       res.status(204).send();
     } catch (err) {
       next(err);

@@ -11,8 +11,7 @@ import { recordCanvassVisit, setActiveCanvassSessions } from '../../../utils/met
 import { notificationQueueService } from '../../../services/notification-queue.service';
 import { getAdminEmailsByRole, isNotificationEnabled } from '../../../services/notification.helper';
 import { env } from '../../../config/env';
-import { rocketchatWebhookService } from '../../../services/rocketchat-webhook.service';
-import { listmonkEventSyncService } from '../../../services/listmonk-event-sync.service';
+import { eventBus } from '../../../services/event-bus.service';
 import { achievementsService } from '../../social/achievements.service';
 import type {
   RecordVisitInput,
@@ -254,20 +253,6 @@ export const canvassService = {
     // Recalculate cut completion percentage
     await this.recalculateCutCompletion(session.cutId);
 
-    // Notify Rocket.Chat
-    try {
-      const [rcUser, rcCut, rcVisitCount] = await Promise.all([
-        prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } }),
-        prisma.cut.findUnique({ where: { id: session.cutId }, select: { name: true } }),
-        prisma.canvassVisit.count({ where: { sessionId } }),
-      ]);
-      rocketchatWebhookService.onCanvassSessionCompleted({
-        userName: rcUser?.name || rcUser?.email || 'Unknown',
-        visitCount: rcVisitCount,
-        cutName: rcCut?.name || undefined,
-      }).catch(() => {});
-    } catch { /* non-critical */ }
-
     // Notification: volunteer session summary
     try {
       if (await isNotificationEnabled('notifyVolunteerSessionSummary')) {
@@ -315,7 +300,7 @@ export const canvassService = {
       logger.error('Failed to enqueue session summary notification:', err);
     }
 
-    // Listmonk event sync — add canvasser to subscribers
+    // Publish canvass session completed event (consumed by RC, Listmonk, etc.)
     try {
       const [syncUser, syncCut, syncVisitCount, syncOutcomes] = await Promise.all([
         prisma.user.findUnique({ where: { id: userId }, select: { email: true, name: true } }),
@@ -328,13 +313,15 @@ export const canvassService = {
         for (const row of syncOutcomes) {
           outcomes[row.outcome] = row._count;
         }
-        listmonkEventSyncService.onCanvassSessionCompleted({
-          email: syncUser.email,
-          name: syncUser.name || syncUser.email,
+        eventBus.publish('canvass.session.completed', {
+          sessionId,
+          userId,
+          userName: syncUser.name || syncUser.email,
+          userEmail: syncUser.email,
           cutName: syncCut?.name || 'Unknown',
           visitCount: syncVisitCount,
           outcomes,
-        }).catch(() => {});
+        });
       }
     } catch { /* non-critical */ }
 
@@ -650,16 +637,16 @@ export const canvassService = {
         include: { location: { select: { address: true } } },
       });
 
-      // Sync support level change to Listmonk (fire-and-forget)
+      // Publish address updated event (consumed by Listmonk, etc.)
       if (updatedAddress.email) {
         const name = [updatedAddress.firstName, updatedAddress.lastName].filter(Boolean).join(' ');
-        listmonkEventSyncService.onAddressUpdated({
+        eventBus.publish('contact.address.updated', {
           email: updatedAddress.email,
           name,
           supportLevel: updatedAddress.supportLevel,
           sign: updatedAddress.sign,
           address: updatedAddress.location.address,
-        }).catch(() => {});
+        });
       }
     }
 

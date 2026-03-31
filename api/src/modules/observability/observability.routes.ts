@@ -221,4 +221,13 @@ router.get(
   },
 );
 
+// GET /api/observability/event-bus — EventBus stats
+router.get(
+  '/event-bus',
+  async (_req: Request, res: Response) => {
+    const { eventBus } = await import('../../services/event-bus.service');
+    res.json(eventBus.getStats());
+  },
+);
+
 export const observabilityRouter = router;

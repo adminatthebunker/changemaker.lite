@@ -10,6 +10,7 @@ import { requireRole } from '../../middleware/rbac.middleware';
 import { hasAnyRole, ADMIN_ROLES, getUserRoles } from '../../utils/roles';
 import { prisma } from '../../config/database';
 import { emailService } from '../../services/email.service';
+import { eventBus } from '../../services/event-bus.service';
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
 import { userProvisioningService } from '../../services/user-provisioning/provisioning.service';
@@ -115,7 +116,7 @@ router.put(
       }
 
       // Self-service password change requires current password verification
-      if (isSelf && !isAdminUser && req.body.password) {
+      if (isSelf && req.body.password) {
         if (!req.body.currentPassword) {
           res.status(400).json({ error: { message: 'Current password is required to change your password', code: 'CURRENT_PASSWORD_REQUIRED' } });
           return;
@@ -182,6 +183,14 @@ router.post(
         id: user.id, email: user.email, name: user.name, role: user.role,
         roles: user.roles, status: 'ACTIVE', permissions: user.permissions as Record<string, unknown> | null,
       }).catch(err => logger.warn('User provisioning hook (approve) failed:', err));
+
+      eventBus.publish('user.approved', {
+        userId: user.id,
+        email: user.email,
+        name: user.name || '',
+        role: user.role,
+        approvedByUserId: req.user!.id,
+      });
 
       res.json({ message: 'User approved', userId: id });
     } catch (err) {

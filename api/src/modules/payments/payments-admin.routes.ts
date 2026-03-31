@@ -37,6 +37,7 @@ router.get('/settings', async (_req: Request, res: Response, next: NextFunction)
       stripeSecretKey: settings.stripeSecretKey ? '••••' + settings.stripeSecretKey.slice(-4) : '',
       stripeWebhookSecret: settings.stripeWebhookSecret ? '••••' + settings.stripeWebhookSecret.slice(-4) : '',
     };
+    res.setHeader('Cache-Control', 'no-store');
     res.json(masked);
   } catch (err) {
     next(err);
@@ -50,7 +51,14 @@ router.put(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const settings = await paymentSettingsService.update(req.body);
-      res.json(settings);
+      // Mask secrets in response (same as GET) to prevent leaking decrypted keys
+      const masked = {
+        ...settings,
+        stripeSecretKey: settings.stripeSecretKey ? '••••' + settings.stripeSecretKey.slice(-4) : '',
+        stripeWebhookSecret: settings.stripeWebhookSecret ? '••••' + settings.stripeWebhookSecret.slice(-4) : '',
+      };
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(masked);
     } catch (err) {
       next(err);
     }

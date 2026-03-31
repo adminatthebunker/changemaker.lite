@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { prisma } from '../../config/database';
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
+import { eventBus } from '../../services/event-bus.service';
 
 const router = Router();
 
@@ -32,6 +33,13 @@ router.post(
           return;
         }
 
+        // Publish unsubscribe event to EventBus
+        eventBus.publish('listmonk.unsubscribed', {
+          subscriberEmail: email,
+          listId: event?.data?.list?.id ?? 0,
+          listName: event?.data?.list?.name ?? '',
+        });
+
         // Store opt-out flag in user's permissions JSON field
         const user = await prisma.user.findUnique({
           where: { email },
@@ -55,6 +63,56 @@ router.post(
 
         logger.debug(`Listmonk webhook: no user found for ${email}`);
         res.json({ ok: true, action: 'skipped', reason: 'user not found' });
+        return;
+      }
+
+      // Email open event
+      if (eventType === 'campaign.view') {
+        const email = event?.data?.subscriber?.email;
+        const campaignId = event?.data?.campaign?.id;
+        const campaignName = event?.data?.campaign?.name;
+        if (email && campaignId) {
+          eventBus.publish('listmonk.email.opened', {
+            subscriberEmail: email,
+            campaignId,
+            campaignName: campaignName ?? '',
+          });
+        }
+        res.json({ ok: true, action: 'published', eventType });
+        return;
+      }
+
+      // Link click event
+      if (eventType === 'campaign.link_click') {
+        const email = event?.data?.subscriber?.email;
+        const campaignId = event?.data?.campaign?.id;
+        const campaignName = event?.data?.campaign?.name;
+        const url = event?.data?.url;
+        if (email && campaignId) {
+          eventBus.publish('listmonk.email.clicked', {
+            subscriberEmail: email,
+            campaignId,
+            campaignName: campaignName ?? '',
+            url: url ?? '',
+          });
+        }
+        res.json({ ok: true, action: 'published', eventType });
+        return;
+      }
+
+      // Bounce event
+      if (eventType === 'subscriber.bounced') {
+        const email = event?.data?.subscriber?.email;
+        const campaignId = event?.data?.campaign?.id;
+        const bounceType = event?.data?.bounce_type ?? 'unknown';
+        if (email) {
+          eventBus.publish('listmonk.email.bounced', {
+            subscriberEmail: email,
+            campaignId: campaignId ?? 0,
+            bounceType,
+          });
+        }
+        res.json({ ok: true, action: 'published', eventType });
         return;
       }
 

@@ -9,6 +9,8 @@ import { getStripe } from '../../services/stripe.client';
 import { prisma } from '../../config/database';
 import { env } from '../../config/env';
 import { AppError } from '../../middleware/error-handler';
+import { paymentCheckoutRateLimit } from '../../middleware/rate-limit';
+import { requirePaymentsEnabled } from '../payments/payment-settings.service';
 
 const router = Router();
 
@@ -101,7 +103,7 @@ router.get('/:slug/availability', async (req: Request, res: Response, next: Next
 });
 
 // POST /:slug/checkout — create Stripe checkout for paid ticket
-router.post('/:slug/checkout', optionalAuth, validate(checkoutSchema), async (req: Request, res: Response, next: NextFunction) => {
+router.post('/:slug/checkout', requirePaymentsEnabled, paymentCheckoutRateLimit, optionalAuth, validate(checkoutSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const slug = req.params.slug as string;
     const { tierId, quantity, buyerEmail, buyerName } = req.body;

@@ -14,6 +14,7 @@ import { authenticate } from './middleware/auth.middleware';
 import { requireRole } from './middleware/rbac.middleware';
 import { globalRateLimit, healthMetricsRateLimit } from './middleware/rate-limit';
 import { authRouter } from './modules/auth/auth.routes';
+import { giteaSsoRouter } from './modules/auth/gitea-sso.routes';
 import { usersRouter } from './modules/users/users.routes';
 import { provisioningRouter } from './modules/users/provisioning.routes';
 import { campaignsRouter } from './modules/influence/campaigns/campaigns.routes';
@@ -34,6 +35,9 @@ import { qrRouter } from './modules/qr/qr.routes';
 import { listmonkRouter } from './modules/listmonk/listmonk.routes';
 import { listmonkWebhookRouter } from './modules/listmonk/listmonk-webhook.routes';
 import { meetingPlannerAdminRouter, meetingPlannerPublicRouter } from './modules/meeting-planner/meeting-planner.routes';
+import { strawPollAdminRouter } from './modules/polls/polls.routes';
+import { strawPollPublicRouter } from './modules/polls/polls-public.routes';
+import { strawPollWidgetRouter } from './modules/polls/polls-widget.routes';
 import { pagesPublicRouter } from './modules/pages/pages-public.routes';
 import { pagesAdminRouter } from './modules/pages/pages-admin.routes';
 import { blocksRouter } from './modules/pages/blocks.routes';
@@ -123,12 +127,16 @@ import { autoUpgradeService } from './services/auto-upgrade.service';
 import { calendarFeedQueueService } from './services/calendar-feed-queue.service';
 import { scheduledJobsQueueService } from './services/scheduled-jobs-queue.service';
 import { pollAutoFinalizeQueueService } from './services/poll-auto-finalize-queue.service';
+import { pollAutoCloseQueueService } from './services/poll-auto-close-queue.service';
+import { pollSseService } from './modules/polls/polls-sse.service';
 import { agendaRouter } from './modules/meetings/agenda.routes';
 import { actionItemsRouter } from './modules/meetings/action-items.routes';
 import { WebSocketServer } from 'ws';
 import { docsCollabService } from './modules/docs/docs-collab.service';
 import { correlationId } from './middleware/correlation-id';
 import cookieParser from 'cookie-parser';
+import { registerAllEventListeners } from './services/event-listeners';
+import { eventBus } from './services/event-bus.service';
 
 const app = express();
 
@@ -272,6 +280,7 @@ app.get('/api/metrics/internal', async (req, res) => {
 
 // --- API Routes ---
 app.use('/api/auth', authRouter);
+app.use('/api/auth', giteaSsoRouter);                          // Gitea SSO validation (nginx auth_request)
 app.use('/api/users', usersRouter);
 app.use('/api/users', provisioningRouter);                   // User provisioning management (ADMIN roles)
 app.use('/api/campaigns', campaignPublicRouter);          // Public campaign details (no auth)
@@ -301,6 +310,9 @@ app.use('/api/map/settings', mapSettingsRouter);         // Map settings (public
 app.use('/api/map/events', eventsPublicRouter);          // Public map events from Gancio (no auth)
 app.use('/api/meeting-planner', meetingPlannerPublicRouter); // Public poll viewing + voting (no auth)
 app.use('/api/meeting-planner', meetingPlannerAdminRouter);  // Admin poll CRUD (auth required)
+app.use('/api/straw-polls', strawPollPublicRouter);          // Public straw poll voting + viewing (no auth)
+app.use('/api/straw-polls', strawPollWidgetRouter);          // Straw poll widget endpoint (no auth, cached)
+app.use('/api/straw-polls', strawPollAdminRouter);           // Admin straw poll CRUD (auth required)
 app.use('/api/meetings/agendas', agendaRouter);              // Meeting agendas + minutes (EVENTS roles)
 app.use('/api/meetings/action-items', actionItemsRouter);    // Action items CRUD (EVENTS roles / auth)
 app.use('/api/qr', qrRouter);                           // QR code generation (public)
@@ -390,6 +402,9 @@ async function start() {
     // Register user provisioning framework
     registerProvisioners();
 
+    // Register EventBus listeners (Listmonk, RC, CRM, Calendar, n8n, Gancio)
+    registerAllEventListeners();
+
     // Rebuild SMTP transporter from DB settings (env fallback for empty fields)
     await emailService.rebuildTransporter();
 
@@ -399,6 +414,7 @@ async function start() {
     calendarFeedQueueService.startWorker();
     scheduledJobsQueueService.startWorker();
     pollAutoFinalizeQueueService.startWorker();
+    pollAutoCloseQueueService.startWorker();
     startProxy();
 
     // Load SMS config from DB (env fallback for empty fields)
@@ -432,6 +448,7 @@ async function start() {
     // SSE + Presence: mark all users offline on startup, start heartbeat + stale cleanup
     presenceService.markAllOffline().catch(() => {});
     sseService.startHeartbeat();
+    pollSseService.startHeartbeat();
     setInterval(() => presenceService.cleanupStale().catch(() => {}), 60 * 1000); // every 1 min
 
     // Challenge lifecycle: activate/complete/score every 5 minutes
@@ -543,6 +560,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, async () => {
     logger.info(`${signal} received, shutting down...`);
     sseService.closeAll();
+    pollSseService.closeAll();
     await docsCollabService.shutdown();
     await stopProxy();
     await emailQueueService.close();

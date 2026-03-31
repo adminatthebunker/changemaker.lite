@@ -3,6 +3,7 @@ import { optionalAuth } from '../middleware/auth';
 import { videoAnalyticsService } from '../services/video-analytics.service';
 import { logger } from '../../../utils/logger';
 import { z } from 'zod';
+import { eventBus } from '../../../services/event-bus.service';
 
 // Validation schemas
 const recordViewSchema = z.object({
@@ -60,6 +61,13 @@ export async function videoTrackingRoutes(fastify: FastifyInstance) {
           ipAddress,
           userAgent,
           referer,
+        });
+
+        eventBus.publish('media.video.viewed', {
+          videoId: String(videoId),
+          videoTitle: '', // Title not available in tracking context
+          userId: userId ?? null,
+          sessionId: String(viewId),
         });
 
         return {

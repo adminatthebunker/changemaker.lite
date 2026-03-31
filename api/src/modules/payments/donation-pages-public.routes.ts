@@ -1,5 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { validate } from '../../middleware/validate';
+import { paymentCheckoutRateLimit } from '../../middleware/rate-limit';
+import { requirePaymentsEnabled } from './payment-settings.service';
 import { donationPagesService } from './donation-pages.service';
 import { donationsService } from './donations.service';
 import { donationPageCheckoutSchema } from './donation-pages.schemas';
@@ -29,6 +31,8 @@ router.get('/:slug', async (req: Request, res: Response, next: NextFunction) => 
 // POST /api/donation-pages/:slug/donate — create Stripe checkout for this page
 router.post(
   '/:slug/donate',
+  requirePaymentsEnabled,
+  paymentCheckoutRateLimit,
   validate(donationPageCheckoutSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {

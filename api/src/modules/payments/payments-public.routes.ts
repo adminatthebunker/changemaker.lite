@@ -1,12 +1,13 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { getPublishableKey } from '../../services/stripe.client';
-import { paymentSettingsService } from './payment-settings.service';
+import { paymentSettingsService, requirePaymentsEnabled } from './payment-settings.service';
 import { subscriptionsService } from './subscriptions.service';
 import { plansService } from './plans.service';
 import { productsService } from './products.service';
 import { donationsService } from './donations.service';
 import { authenticate } from '../../middleware/auth.middleware';
 import { validate } from '../../middleware/validate';
+import { paymentCheckoutRateLimit } from '../../middleware/rate-limit';
 import {
   createSubscriptionCheckoutSchema,
   createProductCheckoutSchema,
@@ -85,6 +86,8 @@ router.get('/products/:slug', async (req: Request, res: Response, next: NextFunc
 // POST /api/payments/subscribe — create subscription checkout (requires login)
 router.post(
   '/subscribe',
+  requirePaymentsEnabled,
+  paymentCheckoutRateLimit,
   authenticate,
   validate(createSubscriptionCheckoutSchema),
   async (req: Request, res: Response, next: NextFunction) => {
@@ -105,6 +108,8 @@ router.post(
 // POST /api/payments/purchase — create product checkout (guest or logged-in)
 router.post(
   '/purchase',
+  requirePaymentsEnabled,
+  paymentCheckoutRateLimit,
   validate(createProductCheckoutSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -122,6 +127,8 @@ router.post(
 // POST /api/payments/donate — create donation checkout (no auth required)
 router.post(
   '/donate',
+  requirePaymentsEnabled,
+  paymentCheckoutRateLimit,
   validate(createDonationCheckoutSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {

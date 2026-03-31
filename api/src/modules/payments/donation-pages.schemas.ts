@@ -31,7 +31,7 @@ export const listDonationPagesSchema = z.object({
 export type ListDonationPagesInput = z.infer<typeof listDonationPagesSchema>;
 
 export const donationPageCheckoutSchema = z.object({
-  amountCents: z.number().int().min(100),
+  amountCents: z.number().int().min(100).max(10000000), // max $100,000
   email: z.string().email(),
   name: z.string().max(200).optional(),
   message: z.string().max(2000).optional(),

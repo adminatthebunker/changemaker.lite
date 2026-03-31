@@ -1,3 +1,4 @@
+import { Request, Response, NextFunction } from 'express';
 import { prisma } from '../../config/database';
 import type { PaymentSettings } from '@prisma/client';
 import type { UpdatePaymentSettingsInput } from './payments.schemas';
@@ -40,10 +41,16 @@ export const paymentSettingsService = {
   async update(data: UpdatePaymentSettingsInput): Promise<PaymentSettings> {
     const toWrite = { ...data } as Record<string, unknown>;
 
-    // Encrypt sensitive fields
+    // Encrypt sensitive fields, skipping masked sentinel values from the admin UI
     for (const field of ENCRYPTED_FIELDS) {
-      if (field in toWrite && typeof toWrite[field] === 'string' && toWrite[field]) {
-        toWrite[field] = encrypt(toWrite[field] as string);
+      if (field in toWrite && typeof toWrite[field] === 'string') {
+        const val = toWrite[field] as string;
+        if (!val || val.startsWith('••••')) {
+          // Empty or mask string submitted — preserve existing encrypted value
+          delete toWrite[field];
+          continue;
+        }
+        toWrite[field] = encrypt(val);
       }
     }
 
@@ -69,3 +76,17 @@ export const paymentSettingsService = {
     return decryptSettings(settings);
   },
 };
+
+/** Middleware: reject requests when payments are disabled in site settings */
+export async function requirePaymentsEnabled(_req: Request, res: Response, next: NextFunction) {
+  try {
+    const settings = await prisma.siteSettings.findFirst({ select: { enablePayments: true } });
+    if (!settings?.enablePayments) {
+      res.status(403).json({ error: { message: 'Payments are not enabled', code: 'PAYMENTS_DISABLED' } });
+      return;
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
+}

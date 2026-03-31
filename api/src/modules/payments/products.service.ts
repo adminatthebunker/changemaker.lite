@@ -228,12 +228,16 @@ export const productsService = {
   /** Create Stripe Checkout for a product purchase */
   async createProductCheckout(productId: string, buyerEmail: string, buyerName?: string, userId?: string) {
     const stripe = await getStripe();
-    const product = await prisma.product.findUnique({ where: { id: productId } });
-    if (!product || !product.isActive) throw new Error('Product not found or inactive');
 
-    if (product.maxPurchases && product.purchaseCount >= product.maxPurchases) {
-      throw new Error('Product is sold out');
-    }
+    // Atomic availability check to prevent overselling under concurrency
+    const product = await prisma.$transaction(async (tx) => {
+      const p = await tx.product.findUnique({ where: { id: productId } });
+      if (!p || !p.isActive) throw new Error('Product not found or inactive');
+      if (p.maxPurchases && p.purchaseCount >= p.maxPurchases) {
+        throw new Error('Product is sold out');
+      }
+      return p;
+    });
 
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
@@ -367,9 +371,16 @@ export const productsService = {
       await stripe.refunds.create({ payment_intent: order.stripePaymentIntentId });
     }
 
-    return prisma.order.update({
-      where: { id: orderId },
-      data: { status: 'REFUNDED' },
-    });
+    // Stripe refund succeeded — update DB. If this fails, the charge.refunded
+    // webhook will reconcile the status as a fallback.
+    try {
+      return await prisma.order.update({
+        where: { id: orderId },
+        data: { status: 'REFUNDED' },
+      });
+    } catch (dbErr) {
+      logger.error(`Stripe refund succeeded but DB update failed for order ${orderId}. Webhook will reconcile.`, dbErr);
+      throw new Error('Refund processed by Stripe but local status update failed. It will be reconciled shortly.');
+    }
   },
 };

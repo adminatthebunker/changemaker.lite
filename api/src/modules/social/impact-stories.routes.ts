@@ -3,6 +3,7 @@ import { requireRole } from '../../middleware/rbac.middleware';
 import { INFLUENCE_ROLES } from '../../utils/roles';
 import { impactStoriesService } from './impact-stories.service';
 import { createStorySchema, updateStorySchema, listStoriesSchema } from './impact-stories.schemas';
+import { eventBus } from '../../services/event-bus.service';
 
 const router = Router();
 
@@ -42,6 +43,14 @@ router.post('/:id/publish', requireRole(...INFLUENCE_ROLES), async (req, res, ne
     const story = await impactStoriesService.publish(req.params.id as string);
     // Fire-and-forget: notify participants
     impactStoriesService.notifyParticipants(story.id).catch(() => {});
+
+    eventBus.publish('social.impact-story.published', {
+      storyId: story.id,
+      title: story.title,
+      authorUserId: story.createdByUserId || req.user!.id,
+      campaignId: story.campaignId ?? null,
+    });
+
     res.json(story);
   } catch (err) {
     next(err);

@@ -8,7 +8,7 @@ import { getAdminEmailsByRole, isNotificationEnabled } from '../../../services/n
 import { env } from '../../../config/env';
 import { logger } from '../../../utils/logger';
 import { recordResponseSubmission } from '../../../utils/metrics';
-import { rocketchatWebhookService } from '../../../services/rocketchat-webhook.service';
+import { eventBus } from '../../../services/event-bus.service';
 import type {
   SubmitResponseInput,
   ListPublicResponsesInput,
@@ -102,11 +102,14 @@ export const responsesService = {
       logger.error('Failed to enqueue response submitted notification:', err);
     }
 
-    // Notify Rocket.Chat
-    rocketchatWebhookService.onCampaignResponseSubmitted({
+    // Publish response submitted event
+    eventBus.publish('response.submitted', {
+      responseId: response.id,
+      campaignId: campaign.id,
       campaignTitle: campaign.title,
       representativeName: data.representativeName,
-    }).catch(() => {});
+      userEmail: data.submittedByEmail,
+    });
 
     return {
       id: response.id,

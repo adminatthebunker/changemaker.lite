@@ -5,7 +5,7 @@ import { prisma } from '../config/database';
 import { logger } from '../utils/logger';
 import { emailService } from './email.service';
 import { recordEmailSent, recordEmailFailed, setEmailQueueSize, emailSendDuration } from '../utils/metrics';
-import { listmonkEventSyncService } from './listmonk-event-sync.service';
+import { eventBus } from './event-bus.service';
 
 interface CampaignEmailJobData {
   campaignEmailId: string;
@@ -66,13 +66,13 @@ class EmailQueueService {
 
         if (result.success) {
           recordEmailSent(campaignId);
-          // Listmonk event sync
-          listmonkEventSyncService.onCampaignEmailSent({
+          // Publish campaign email sent event
+          eventBus.publish('campaign.email.sent', {
             email: emailData.userEmail,
             name: emailData.userName,
             campaignSlug: emailData.campaignTitle,
             postalCode: emailData.postalCode,
-          }).catch(() => {});
+          });
         } else {
           recordEmailFailed(campaignId, 'send_failure');
           throw new Error(`Failed to send email to ${emailData.recipientEmail}`);
