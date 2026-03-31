@@ -32,7 +32,7 @@ services:
       retries: 3
       start_period: 30s
     environment:
-      - NODE_ENV=${NODE_ENV:-development}
+      - NODE_ENV=${NODE_ENV:-production}
       - PORT=4000
       - LOG_DIR=/app/logs
       - DATABASE_URL=postgresql://${V2_POSTGRES_USER:-changemaker}:${V2_POSTGRES_PASSWORD:?V2_POSTGRES_PASSWORD must be set in .env}@changemaker-v2-postgres:5432/${V2_POSTGRES_DB:-changemaker_v2}
@@ -155,7 +155,7 @@ services:
       retries: 3
       start_period: 30s
     environment:
-      - NODE_ENV=${NODE_ENV:-development}
+      - NODE_ENV=${NODE_ENV:-production}
       - MEDIA_API_PORT=${MEDIA_API_PORT:-4100}
       - DATABASE_URL=postgresql://${V2_POSTGRES_USER:-changemaker}:${V2_POSTGRES_PASSWORD:?V2_POSTGRES_PASSWORD must be set in .env}@changemaker-v2-postgres:5432/${V2_POSTGRES_DB:-changemaker_v2}
       - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-changemaker:6379
@@ -204,7 +204,7 @@ services:
       start_period: 20s
     environment:
       - DOMAIN=${DOMAIN:-cmlite.org}
-      - NODE_ENV=${NODE_ENV:-development}
+      - NODE_ENV=${NODE_ENV:-production}
       - VITE_API_URL=http://changemaker-v2-api:4000
       - VITE_MEDIA_API_URL=${VITE_MEDIA_API_URL:-http://changemaker-media-api:4100}
       - VITE_MKDOCS_URL=http://mkdocs-changemaker:8000
@@ -665,6 +665,12 @@ services:
       - GITEA__server__LFS_MAX_FILE_SIZE=1024
       - GITEA__repository__upload__FILE_MAX_SIZE=1024
       - GITEA__repository__upload__MAX_FILES=1000
+      # Reverse proxy auth — nginx injects X-WEBAUTH-USER for SSO
+      - GITEA__service__ENABLE_REVERSE_PROXY_AUTHENTICATION=true
+      - GITEA__service__ENABLE_REVERSE_PROXY_AUTO_REGISTRATION=false
+      - GITEA__service__ENABLE_REVERSE_PROXY_EMAIL=false
+      - GITEA__service__REVERSE_PROXY_AUTHENTICATION_HEADER=X-WEBAUTH-USER
+      - GITEA__service__REQUIRE_SIGNIN_VIEW=true
     restart: unless-stopped
     volumes:
       - gitea-data:/data
@@ -1191,7 +1197,7 @@ services:
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_SERVER_ROOT_URL=${GRAFANA_ROOT_URL:-http://localhost:3001}
       - GF_SECURITY_ALLOW_EMBEDDING=true
-      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ENABLED=false
       - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
     volumes:
       - grafana-data:/var/lib/grafana

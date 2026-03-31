@@ -912,6 +912,49 @@ export default function MkDocsSettingsPage() {
                   ))}
                 </Card>
 
+                {isSuperAdmin && (
+                  <Card
+                    title={<span style={{ color: token.colorError }}>Danger Zone</span>}
+                    style={{ marginTop: 24, borderColor: token.colorError }}
+                    size="small"
+                  >
+                    <Space direction="vertical" style={{ width: '100%' }}>
+                      <Typography.Text type="secondary">
+                        Reset all documentation content to a baseline template. A backup is created automatically.
+                        Preserved: header config, analytics tracking, hooks, assets, stylesheets, blog.
+                      </Typography.Text>
+                      <Button
+                        danger
+                        onClick={() => {
+                          Modal.confirm({
+                            title: 'Reset Documentation Site',
+                            content: (
+                              <div>
+                                <p>This will reset all documentation content to a baseline template.</p>
+                                <p><strong>Preserved:</strong> header config, analytics, hooks, assets, stylesheets, blog.</p>
+                                <p><strong>Deleted:</strong> all custom content pages.</p>
+                                <p>A backup will be created automatically.</p>
+                              </div>
+                            ),
+                            okText: 'Reset Site',
+                            okButtonProps: { danger: true },
+                            onOk: async () => {
+                              try {
+                                const { data } = await api.post('/docs/reset');
+                                message.success(`Site reset complete. ${data.filesReset} files reset, ${data.filesPreserved} preserved.`);
+                              } catch {
+                                message.error('Failed to reset documentation site');
+                              }
+                            },
+                          });
+                        }}
+                      >
+                        Reset Site to Baseline
+                      </Button>
+                    </Space>
+                  </Card>
+                )}
+
               </div>
             ),
           },

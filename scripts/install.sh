@@ -5,7 +5,7 @@
 # Downloads the latest release tarball and runs the configuration wizard.
 #
 # Usage:
-#   curl -fsSL https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/v2/scripts/install.sh | bash
+#   curl -fsSL https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/main/scripts/install.sh | bash
 #   bash install.sh [OPTIONS]
 #
 # Options:

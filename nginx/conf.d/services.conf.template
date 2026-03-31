@@ -1,4 +1,5 @@
 # Gitea — allows iframe embedding from admin (app.${DOMAIN})
+# SSO: nginx validates cml_session cookie via API auth_request, injects X-WEBAUTH-USER
 server {
     listen 80;
     server_name git.${DOMAIN};
@@ -7,7 +8,20 @@ server {
     # Increase max body size for large git pushes (2GB)
     client_max_body_size 2048M;
 
+    # Internal: validate SSO session cookie via API
+    location = /_auth {
+        internal;
+        set $upstream_api http://changemaker-v2-api:4000;
+        proxy_pass $upstream_api/api/auth/gitea-sso-validate;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Cookie $http_cookie;
+    }
+
     location / {
+        auth_request /_auth;
+        auth_request_set $gitea_user $upstream_http_x_gitea_user;
+
         set $upstream_gitea http://gitea-changemaker:3000;
         proxy_pass $upstream_gitea;
         proxy_hide_header X-Frame-Options;
@@ -15,6 +29,8 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # SSO header — empty string if not authenticated (Gitea ignores it)
+        proxy_set_header X-WEBAUTH-USER $gitea_user;
     }
 }
 
@@ -300,11 +316,26 @@ server {
     }
 }
 
+# Gitea embed proxy — SSO via auth_request (same as subdomain block)
 server {
     listen ${GITEA_EMBED_PORT};
     # Increase max body size for large git pushes (2GB)
     client_max_body_size 2048M;
+
+    # Internal: validate SSO session cookie via API
+    location = /_auth {
+        internal;
+        set $upstream_api http://changemaker-v2-api:4000;
+        proxy_pass $upstream_api/api/auth/gitea-sso-validate;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Cookie $http_cookie;
+    }
+
     location / {
+        auth_request /_auth;
+        auth_request_set $gitea_user $upstream_http_x_gitea_user;
+
         set $upstream_gitea http://gitea-changemaker:3000;
         proxy_pass $upstream_gitea;
         proxy_hide_header X-Frame-Options;
@@ -314,6 +345,8 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # SSO header — empty string if not authenticated (Gitea ignores it)
+        proxy_set_header X-WEBAUTH-USER $gitea_user;
     }
 }
 

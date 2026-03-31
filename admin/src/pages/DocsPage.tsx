@@ -59,7 +59,6 @@ import {
   MobileOutlined,
   DesktopOutlined,
   CalendarOutlined,
-  ClearOutlined,
   FormOutlined,
   ShareAltOutlined,
   LockOutlined,
@@ -591,40 +590,6 @@ export default function DocsPage() {
   const isMobile = !screens.md;
   const { token } = theme.useToken();
   const { building, confirmAndBuild, isSuperAdmin } = useMkDocsBuild();
-  const [resetting, setResetting] = useState(false);
-
-  const confirmAndReset = useCallback(() => {
-    if (!isSuperAdmin) return;
-    Modal.confirm({
-      title: 'Reset Documentation Site',
-      content: (
-        <div>
-          <p>This will reset all documentation content to a baseline template.</p>
-          <p><strong>Preserved:</strong> header config, analytics tracking, hooks, assets, stylesheets, blog.</p>
-          <p><strong>Deleted:</strong> all custom content pages.</p>
-          <p>A backup will be created automatically.</p>
-        </div>
-      ),
-      okText: 'Reset Site',
-      okButtonProps: { danger: true },
-      onOk: async () => {
-        setResetting(true);
-        try {
-          const { data } = await api.post('/docs/reset');
-          message.success(`Site reset complete. ${data.filesReset} files reset, ${data.filesPreserved} preserved.`);
-          // Refresh file tree
-          const treeRes = await api.get('/docs/files');
-          setFileTree(treeRes.data.tree || []);
-          setSelectedFile(null);
-          setFileContent('');
-        } catch {
-          message.error('Failed to reset documentation site');
-        } finally {
-          setResetting(false);
-        }
-      },
-    });
-  }, [isSuperAdmin]);
 
   const [fileTree, setFileTree] = useState<FileNode[]>(() => getCachedTree() || []);
   const [config, setConfig] = useState<ServicesConfig | null>(null);
@@ -800,9 +765,10 @@ export default function DocsPage() {
     }
   }, [fileContentCache, messageApi]);
 
-  // Handle navigation state from command palette — auto-select a file
+  // Handle navigation state from command palette or metadata page — auto-select a file
   useEffect(() => {
-    const selectFile = (location.state as { selectFile?: string } | null)?.selectFile;
+    const state = location.state as { selectFile?: string; openFile?: string } | null;
+    const selectFile = state?.selectFile || state?.openFile;
     if (!selectFile || loading) return;
 
     // Expand parent directories so the file is visible in the tree
@@ -855,8 +821,22 @@ export default function DocsPage() {
       if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         e.preventDefault();
         if (collab.active) {
-          // In collab mode, auto-save handles persistence — just refresh preview
-          previewIframeRef.current?.contentWindow?.location.reload();
+          // In collab mode, explicitly save current content + refresh preview
+          if (selectedFile && collab.yText) {
+            const content = collab.yText.toString();
+            api.put(`/docs/files/${selectedFile}`, { content })
+              .then(() => messageApi.success('Saved'))
+              .catch(() => messageApi.error('Save failed'));
+          }
+          // Refresh preview with cache-buster
+          if (previewIframeRef.current && selectedFile) {
+            const url = filePathToMkDocsUrl(selectedFile);
+            setTimeout(() => {
+              if (previewIframeRef.current) {
+                previewIframeRef.current.src = url + '?_t=' + Date.now();
+              }
+            }, 1500);
+          }
         } else {
           saveFile();
         }
@@ -1603,13 +1583,10 @@ export default function DocsPage() {
           <Tooltip title="Build static site">
             <Button type="text" icon={<BuildOutlined />} onClick={confirmAndBuild} loading={building} size="middle" />
           </Tooltip>
-          <Tooltip title="Reset site to baseline">
-            <Button type="text" danger icon={<ClearOutlined />} onClick={confirmAndReset} loading={resetting} size="middle" />
-          </Tooltip>
         </>
       )}
     </Space>
-  ), [layout, dirty, saving, saveFile, refreshPreview, mkdocsDirectUrl, token.colorBorderSecondary, isSuperAdmin, building, confirmAndBuild, resetting, confirmAndReset]);
+  ), [layout, dirty, saving, saveFile, refreshPreview, mkdocsDirectUrl, token.colorBorderSecondary, isSuperAdmin, building, confirmAndBuild]);
 
   // Inject header
   useEffect(() => {

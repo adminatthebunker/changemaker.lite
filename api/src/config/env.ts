@@ -38,6 +38,11 @@ const envSchema = z.object({
   // Encryption (for DB-stored secrets like SMTP password — required for all environments)
   ENCRYPTION_KEY: z.string().min(32, 'ENCRYPTION_KEY must be at least 32 characters'),
 
+  // Gitea SSO cookie signing secret (falls back to JWT_ACCESS_SECRET if empty)
+  GITEA_SSO_SECRET: z.string().default(''),
+  // Salt for deriving deterministic service passwords (Gitea, Rocket.Chat — falls back to JWT_ACCESS_SECRET if empty)
+  SERVICE_PASSWORD_SALT: z.string().default(''),
+
   // Initial Super Admin (auto-created during database seeding)
   INITIAL_ADMIN_EMAIL: z.string().email().default('admin@cmlite.org'),
   INITIAL_ADMIN_PASSWORD: z.string().min(12).default('REQUIRED_STRONG_PASSWORD_CHANGE_THIS')

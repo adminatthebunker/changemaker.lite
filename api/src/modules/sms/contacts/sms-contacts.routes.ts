@@ -171,6 +171,11 @@ router.post('/:id/import-csv', async (req, res, next) => {
       res.status(400).json({ error: 'CSV text is required in the "csv" field' });
       return;
     }
+    const MAX_CSV_SIZE = 5 * 1024 * 1024; // 5MB
+    if (csv.length > MAX_CSV_SIZE) {
+      res.status(400).json({ error: { message: 'CSV too large (max 5MB)', code: 'CSV_TOO_LARGE' } });
+      return;
+    }
     const result = await smsContactsService.importCsv(req.params.id as string, csv, filename);
     res.json(result);
   } catch (err) { next(err); }

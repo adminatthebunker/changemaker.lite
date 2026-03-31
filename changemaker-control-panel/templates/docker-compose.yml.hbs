@@ -746,6 +746,12 @@ services:
       GITEA__attachment__MAX_SIZE: "1024"
       GITEA__repository__MAX_CREATION_LIMIT: "-1"
       GITEA__server__LFS_START_SERVER: "true"
+      # Reverse proxy auth — nginx injects X-WEBAUTH-USER for SSO
+      GITEA__service__ENABLE_REVERSE_PROXY_AUTHENTICATION: "true"
+      GITEA__service__ENABLE_REVERSE_PROXY_AUTO_REGISTRATION: "false"
+      GITEA__service__ENABLE_REVERSE_PROXY_EMAIL: "false"
+      GITEA__service__REVERSE_PROXY_AUTHENTICATION_HEADER: "X-WEBAUTH-USER"
+      GITEA__service__REQUIRE_SIGNIN_VIEW: "true"
     volumes:
       - {{containerPrefix}}-gitea-data:/data
     networks:

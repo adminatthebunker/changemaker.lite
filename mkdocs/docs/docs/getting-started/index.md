@@ -30,7 +30,7 @@ This guide walks you through installing Changemaker Lite, running your first dep
 The fastest way to deploy — no source code, no compilation:
 
 ```bash
-curl -fsSL https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/v2/scripts/install.sh | bash
+curl -fsSL https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/main/scripts/install.sh | bash
 ```
 
 This downloads a lightweight release package (~2 MB), runs the configuration wizard, and pulls pre-built Docker images. First startup takes ~2 minutes. See [Installation](installation.md#pre-built-image-installation) for details.
@@ -42,7 +42,6 @@ For development or customization, clone the full repository:
 ```bash
 git clone https://gitea.bnkops.com/admin/changemaker.lite
 cd changemaker.lite
-git checkout v2
 ```
 
 ```bash

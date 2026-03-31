@@ -599,6 +599,51 @@ class GiteaClient {
       { name: tokenName, scopes: ['read', 'write'] as unknown as Record<string, unknown> } as unknown as Record<string, unknown>,
     );
   }
+
+  // --- Repository Collaborator Management ---
+
+  /**
+   * Add a collaborator to a repository with the specified permission level.
+   * @param permission - "read", "write", or "admin"
+   */
+  async addCollaborator(
+    owner: string,
+    repo: string,
+    username: string,
+    permission: 'read' | 'write' | 'admin' = 'write',
+  ): Promise<void> {
+    await this.request(
+      'PUT',
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/collaborators/${encodeURIComponent(username)}`,
+      { permission },
+    );
+  }
+
+  /**
+   * Remove a collaborator from a repository.
+   */
+  async removeCollaborator(owner: string, repo: string, username: string): Promise<void> {
+    await this.request(
+      'DELETE',
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/collaborators/${encodeURIComponent(username)}`,
+    );
+  }
+
+  /**
+   * Check if a user is a collaborator on a repository.
+   * Returns true if they are, false otherwise.
+   */
+  async isCollaborator(owner: string, repo: string, username: string): Promise<boolean> {
+    try {
+      await this.request(
+        'GET',
+        `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/collaborators/${encodeURIComponent(username)}`,
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
 }
 
 export const giteaClient = new GiteaClient();

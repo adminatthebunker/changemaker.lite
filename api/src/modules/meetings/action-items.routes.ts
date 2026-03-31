@@ -8,7 +8,8 @@ import {
 import { validate } from '../../middleware/validate';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
-import { EVENTS_ROLES } from '../../utils/roles';
+import { EVENTS_ROLES, hasAnyRole } from '../../utils/roles';
+import { AppError } from '../../middleware/error-handler';
 
 const router = Router();
 
@@ -44,6 +45,14 @@ router.get('/:id', authenticate, async (req: Request, res: Response, next: NextF
   try {
     const id = req.params.id as string;
     const item = await actionItemsService.findById(id);
+
+    const isAdmin = hasAnyRole(req.user!, EVENTS_ROLES);
+    const isAssignee = item.assigneeUserId === req.user!.id;
+    const isCreator = item.createdByUserId === req.user!.id;
+    if (!isAdmin && !isAssignee && !isCreator) {
+      throw new AppError(403, 'Insufficient permissions', 'FORBIDDEN');
+    }
+
     res.json(item);
   } catch (err) { next(err); }
 });
@@ -56,10 +65,19 @@ router.post('/', authenticate, requireRole(...EVENTS_ROLES), validate(createActi
   } catch (err) { next(err); }
 });
 
-// Update action item (authenticate only - assignees can update their own)
+// Update action item — admins, assignees, or creators can update
 router.put('/:id', authenticate, validate(updateActionItemSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;
+    const existing = await actionItemsService.findById(id);
+
+    const isAdmin = hasAnyRole(req.user!, EVENTS_ROLES);
+    const isAssignee = existing.assigneeUserId === req.user!.id;
+    const isCreator = existing.createdByUserId === req.user!.id;
+    if (!isAdmin && !isAssignee && !isCreator) {
+      throw new AppError(403, 'Insufficient permissions', 'FORBIDDEN');
+    }
+
     const item = await actionItemsService.update(id, req.body);
     res.json(item);
   } catch (err) { next(err); }

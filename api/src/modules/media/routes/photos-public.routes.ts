@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify';
 import { createReadStream } from 'fs';
 import { access } from 'fs/promises';
+import { resolve } from 'path';
 import { prisma } from '../../../config/database';
 import { optionalAuth } from '../middleware/auth';
 import { logger } from '../../../utils/logger';
@@ -181,19 +182,25 @@ export async function photosPublicRoutes(fastify: FastifyInstance) {
         }
       }
 
-      if (!filePath || filePath.includes('..')) {
+      if (!filePath) {
         return reply.code(404).send({ message: 'Image variant not found' });
+      }
+      const PHOTOS_BASE = '/media/local/photos';
+      const resolvedPath = resolve(filePath);
+      if (!resolvedPath.startsWith(resolve(PHOTOS_BASE) + '/')) {
+        logger.warn(`Photo path traversal attempt blocked: ${filePath}`);
+        return reply.code(403).send({ message: 'Access denied' });
       }
 
       try {
-        await access(filePath);
+        await access(resolvedPath);
       } catch {
         return reply.code(404).send({ message: 'Image file not found' });
       }
 
       reply.header('Content-Type', contentType);
       reply.header('Cache-Control', 'public, max-age=604800, immutable');
-      return reply.send(createReadStream(filePath));
+      return reply.send(createReadStream(resolvedPath));
     }
   );
 
@@ -208,19 +215,25 @@ export async function photosPublicRoutes(fastify: FastifyInstance) {
         select: { thumbnailPath: true },
       });
 
-      if (!photo?.thumbnailPath || photo.thumbnailPath.includes('..')) {
+      if (!photo?.thumbnailPath) {
         return reply.code(404).send({ message: 'Thumbnail not found' });
+      }
+      const PHOTOS_BASE = '/media/local/photos';
+      const resolvedThumb = resolve(photo.thumbnailPath);
+      if (!resolvedThumb.startsWith(resolve(PHOTOS_BASE) + '/')) {
+        logger.warn(`Thumbnail path traversal attempt blocked: ${photo.thumbnailPath}`);
+        return reply.code(403).send({ message: 'Access denied' });
       }
 
       try {
-        await access(photo.thumbnailPath);
+        await access(resolvedThumb);
       } catch {
         return reply.code(404).send({ message: 'Thumbnail file not found' });
       }
 
       reply.header('Content-Type', 'image/jpeg');
       reply.header('Cache-Control', 'public, max-age=604800, immutable');
-      return reply.send(createReadStream(photo.thumbnailPath));
+      return reply.send(createReadStream(resolvedThumb));
     }
   );
 

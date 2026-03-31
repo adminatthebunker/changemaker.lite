@@ -16,7 +16,8 @@ const ROLE_MAP: Record<string, string[]> = {
 
 /** Deterministic password — never exposed to users, only used for RC internal auth */
 function generateRCPassword(userId: string): string {
-  return createHmac('sha256', env.JWT_ACCESS_SECRET)
+  const salt = env.SERVICE_PASSWORD_SALT || env.JWT_ACCESS_SECRET;
+  return createHmac('sha256', salt)
     .update(`rc:${userId}`)
     .digest('hex');
 }

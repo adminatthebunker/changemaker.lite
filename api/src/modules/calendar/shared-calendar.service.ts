@@ -925,7 +925,7 @@ export const sharedCalendarService = {
       include: {
         members: {
           where: { status: SharedViewMemberStatus.ACCEPTED },
-          include: { user: { select: { id: true, name: true, email: true } } },
+          include: { user: { select: { id: true, name: true } } },
         },
       },
     });
@@ -972,7 +972,7 @@ export const sharedCalendarService = {
           orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
         });
 
-        const memberName = member.user.name || member.user.email;
+        const memberName = member.user.name || 'Member';
         for (const item of items) {
           if (item.visibility === CalendarVisibility.PRIVATE || item.visibility === CalendarVisibility.FRIENDS) continue;
           allItems.push({
@@ -999,7 +999,7 @@ export const sharedCalendarService = {
       const sysLayers = filteredLayers.filter(l => l.layerType === CalendarLayerType.SYSTEM);
       for (const sysLayer of sysLayers) {
         const sysItems = await this.getSystemLayerItems(member.userId, sysLayer, start, end);
-        const memberName = member.user.name || member.user.email;
+        const memberName = member.user.name || 'Member';
         for (const si of sysItems) {
           allItems.push({
             ...si,

@@ -35,19 +35,36 @@ server {
     }
 }
 
-# Gitea embed proxy (internal 8883)
+# Gitea embed proxy (internal 8883) — SSO via auth_request
 server {
     listen 8883;
     client_max_body_size 2048M;
+
+    # Internal: validate SSO session cookie via API
+    location = /_auth {
+        internal;
+        set $upstream_api http://{{containerPrefix}}-api:4000;
+        proxy_pass $upstream_api/api/auth/gitea-sso-validate;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Cookie $http_cookie;
+    }
+
     location / {
+        auth_request /_auth;
+        auth_request_set $gitea_user $upstream_http_x_gitea_user;
+
         set $upstream_gitea http://{{containerPrefix}}-gitea:3000;
         proxy_pass $upstream_gitea;
         proxy_hide_header X-Frame-Options;
         proxy_hide_header Content-Security-Policy;
+        add_header Content-Security-Policy "frame-ancestors 'self' localhost 127.0.0.1" always;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # SSO header — empty string if not authenticated (Gitea ignores it)
+        proxy_set_header X-WEBAUTH-USER $gitea_user;
     }
 }
 

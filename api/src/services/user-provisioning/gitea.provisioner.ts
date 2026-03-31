@@ -1,9 +1,10 @@
 import { createHmac } from 'crypto';
-import { Prisma } from '@prisma/client';
+import { Prisma, UserRole } from '@prisma/client';
 import { prisma } from '../../config/database';
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
 import { giteaClient } from '../gitea.client';
+import { CONTENT_ROLES } from '../../utils/roles';
 import type { ServiceProvisioner, ProvisionerConfig, ProvisionResult, CMUser } from './provisioner.interface';
 
 const ROLE_MAP: Record<string, string[]> = {
@@ -14,9 +15,13 @@ const ROLE_MAP: Record<string, string[]> = {
   TEMP: [],
 };
 
+/** The private docs repo name created by gitea-setup */
+const DOCS_REPO_NAME = 'changemaker.lite';
+
 /** Deterministic password — never exposed to users */
 function generateGiteaPassword(userId: string): string {
-  return createHmac('sha256', env.JWT_ACCESS_SECRET)
+  const salt = env.SERVICE_PASSWORD_SALT || env.JWT_ACCESS_SECRET;
+  return createHmac('sha256', salt)
     .update(`gitea:${userId}`)
     .digest('hex');
 }
@@ -94,6 +99,9 @@ class GiteaProvisioner implements ServiceProvisioner {
         },
       });
 
+      // Grant docs repo access based on role
+      await this.syncDocsRepoAccess(giteaUser.login, user.role);
+
       return {
         success: true,
         serviceUserId: String(giteaUser.id),
@@ -121,6 +129,9 @@ class GiteaProvisioner implements ServiceProvisioner {
       admin: isAdmin,
       active: user.status === 'ACTIVE',
     });
+
+    // Re-evaluate docs repo access based on current role
+    await this.syncDocsRepoAccess(username, user.role);
   }
 
   async deactivate(serviceUserId: string): Promise<void> {
@@ -140,12 +151,56 @@ class GiteaProvisioner implements ServiceProvisioner {
     }
 
     await giteaClient.adminUpdateUser(username, { active: false });
+
+    // Remove docs repo collaborator access
+    try {
+      const config = await giteaClient.getConfig();
+      if (config.repoOwner) {
+        await giteaClient.removeCollaborator(config.repoOwner, DOCS_REPO_NAME, username);
+      }
+    } catch {
+      // Ignore — user may not have been a collaborator
+    }
+
     logger.info(`Gitea provisioner: deactivated user ${username}`);
   }
 
   async getAuthToken(_user: CMUser, _serviceUserId: string): Promise<string | null> {
-    // Gitea SSO via API tokens could be implemented here if needed for iframe embedding
     return null;
+  }
+
+  /**
+   * Ensure the user's collaborator status on the private docs repo matches
+   * their role. CONTENT_ROLES (SUPER_ADMIN, CONTENT_ADMIN) get write access;
+   * SUPER_ADMIN users already have admin access via the Gitea admin flag,
+   * but we also add them as explicit collaborators for consistency.
+   * Users without CONTENT_ROLES are removed as collaborators.
+   */
+  private async syncDocsRepoAccess(username: string, role: string): Promise<void> {
+    try {
+      const config = await giteaClient.getConfig();
+      const repoOwner = config.repoOwner;
+      if (!repoOwner) return; // Setup not complete — no repo owner yet
+
+      const hasDocsAccess = CONTENT_ROLES.includes(role as UserRole);
+
+      if (hasDocsAccess) {
+        // SUPER_ADMIN → admin, CONTENT_ADMIN → write
+        const permission = role === 'SUPER_ADMIN' ? 'admin' : 'write';
+        await giteaClient.addCollaborator(repoOwner, DOCS_REPO_NAME, username, permission);
+        logger.debug(`Gitea provisioner: granted ${permission} access to ${repoOwner}/${DOCS_REPO_NAME} for ${username}`);
+      } else {
+        // Remove access if user no longer has CONTENT_ROLES
+        const isCollab = await giteaClient.isCollaborator(repoOwner, DOCS_REPO_NAME, username);
+        if (isCollab) {
+          await giteaClient.removeCollaborator(repoOwner, DOCS_REPO_NAME, username);
+          logger.debug(`Gitea provisioner: removed ${username} from ${repoOwner}/${DOCS_REPO_NAME}`);
+        }
+      }
+    } catch (err) {
+      // Non-fatal — don't block provisioning if repo access sync fails
+      logger.warn(`Gitea provisioner: docs repo access sync failed for ${username}:`, err instanceof Error ? err.message : err);
+    }
   }
 }
 

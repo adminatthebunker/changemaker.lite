@@ -55,7 +55,7 @@ Read more in our [Philosophy](../../docs/phil.md) page.
 ## Get Started
 
 ```bash
-curl -fsSL https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/v2/scripts/install.sh | bash
+curl -fsSL https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/main/scripts/install.sh | bash
 ```
 
 Or follow the [Getting Started guide](../../docs/getting-started/index.md) for a walkthrough.

@@ -39,6 +39,30 @@ async function requireEventPermission(req: Request, _res: Response, next: NextFu
   return next({ status: 403, message: 'Insufficient permissions' });
 }
 
+/** Middleware: for :id routes, verify non-admin users own the event */
+async function requireEventOwnership(req: Request, res: Response, next: NextFunction) {
+  const eventId = req.params.id as string;
+  if (!eventId) return next();
+
+  const userRoles = req.user!.roles || [req.user!.role];
+  const isAdmin = userRoles.some(r => EVENTS_ROLES.includes(r as UserRole));
+  if (isAdmin) return next();
+
+  const event = await prisma.ticketedEvent.findUnique({
+    where: { id: eventId },
+    select: { createdByUserId: true },
+  });
+  if (!event) {
+    res.status(404).json({ error: { message: 'Event not found', code: 'NOT_FOUND' } });
+    return;
+  }
+  if (event.createdByUserId !== req.user!.id) {
+    res.status(403).json({ error: { message: 'Forbidden', code: 'FORBIDDEN' } });
+    return;
+  }
+  next();
+}
+
 // All routes require auth + event permission
 router.use(authenticate, requireEventPermission);
 
@@ -73,7 +97,7 @@ router.post('/', validate(createEventSchema), async (req: Request, res: Response
 });
 
 // GET /:id — event detail
-router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
+router.get('/:id', requireEventOwnership, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const event = await ticketedEventsService.findById(req.params.id as string);
     res.json(event);
@@ -144,7 +168,7 @@ router.post('/:id/complete', requireRole(...EVENTS_ROLES), async (req: Request, 
 // --- Meeting ---
 
 // POST /:id/meeting-token — generate moderator JWT for Jitsi
-router.post('/:id/meeting-token', async (req: Request, res: Response, next: NextFunction) => {
+router.post('/:id/meeting-token', requireEventOwnership, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.user!.id },
@@ -159,7 +183,7 @@ router.post('/:id/meeting-token', async (req: Request, res: Response, next: Next
 // --- Tiers ---
 
 // POST /:id/tiers
-router.post('/:id/tiers', validate(createTierSchema), async (req: Request, res: Response, next: NextFunction) => {
+router.post('/:id/tiers', requireEventOwnership, validate(createTierSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const tier = await ticketedEventsService.addTier(req.params.id as string, req.body);
     res.status(201).json(tier);
@@ -167,7 +191,7 @@ router.post('/:id/tiers', validate(createTierSchema), async (req: Request, res: 
 });
 
 // PUT /:id/tiers/:tierId
-router.put('/:id/tiers/:tierId', validate(updateTierSchema), async (req: Request, res: Response, next: NextFunction) => {
+router.put('/:id/tiers/:tierId', requireEventOwnership, validate(updateTierSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const tier = await ticketedEventsService.updateTier(
       req.params.tierId as string,
@@ -179,7 +203,7 @@ router.put('/:id/tiers/:tierId', validate(updateTierSchema), async (req: Request
 });
 
 // DELETE /:id/tiers/:tierId
-router.delete('/:id/tiers/:tierId', async (req: Request, res: Response, next: NextFunction) => {
+router.delete('/:id/tiers/:tierId', requireEventOwnership, async (req: Request, res: Response, next: NextFunction) => {
   try {
     await ticketedEventsService.deleteTier(req.params.tierId as string, req.params.id as string);
     res.json({ success: true });
@@ -189,7 +213,7 @@ router.delete('/:id/tiers/:tierId', async (req: Request, res: Response, next: Ne
 // --- Tickets ---
 
 // GET /:id/tickets
-router.get('/:id/tickets', async (req: Request, res: Response, next: NextFunction) => {
+router.get('/:id/tickets', requireEventOwnership, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const page = parseInt(req.query.page as string) || 1;
     const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
@@ -201,7 +225,7 @@ router.get('/:id/tickets', async (req: Request, res: Response, next: NextFunctio
 });
 
 // GET /:id/checkins
-router.get('/:id/checkins', async (req: Request, res: Response, next: NextFunction) => {
+router.get('/:id/checkins', requireEventOwnership, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const page = parseInt(req.query.page as string) || 1;
     const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
@@ -211,7 +235,7 @@ router.get('/:id/checkins', async (req: Request, res: Response, next: NextFuncti
 });
 
 // GET /:id/stats
-router.get('/:id/stats', async (req: Request, res: Response, next: NextFunction) => {
+router.get('/:id/stats', requireEventOwnership, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const stats = await ticketedEventsService.getEventStats(req.params.id as string);
     res.json(stats);
@@ -219,7 +243,7 @@ router.get('/:id/stats', async (req: Request, res: Response, next: NextFunction)
 });
 
 // POST /:id/resend-ticket/:ticketId
-router.post('/:id/resend-ticket/:ticketId', async (req: Request, res: Response, next: NextFunction) => {
+router.post('/:id/resend-ticket/:ticketId', requireEventOwnership, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const ticket = await prisma.ticket.findUnique({
       where: { id: req.params.ticketId as string },
@@ -273,7 +297,7 @@ router.post('/:id/resend-ticket/:ticketId', async (req: Request, res: Response, 
 });
 
 // POST /:id/tickets/:ticketId/cancel
-router.post('/:id/tickets/:ticketId/cancel', async (req: Request, res: Response, next: NextFunction) => {
+router.post('/:id/tickets/:ticketId/cancel', requireEventOwnership, async (req: Request, res: Response, next: NextFunction) => {
   try {
     await ticketsService.cancelTicket(req.params.ticketId as string);
     res.json({ success: true });

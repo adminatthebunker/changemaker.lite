@@ -530,7 +530,7 @@ Pre-configured alerts in `configs/prometheus/alerts.yml`:
 
 ```bash
 # Pull latest code
-git pull origin v2
+git pull origin main
 
 # Rebuild and restart containers
 docker compose build api admin

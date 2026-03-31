@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import { UserRole, UserStatus } from '@prisma/client';
 import { authService } from './auth.service';
 import { loginSchema, registerSchema, refreshSchema } from './auth.schemas';
@@ -21,6 +22,9 @@ const router = Router();
 
 const REFRESH_COOKIE_NAME = 'cml_refresh';
 const REFRESH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days in ms
+
+const SESSION_COOKIE_NAME = 'cml_session';
+const SESSION_COOKIE_MAX_AGE = 30 * 60 * 1000; // 30 min buffer (JWT inside enforces 15min expiry)
 
 /** Set the refresh token as an httpOnly cookie.
  *  Uses req.secure (respects trust proxy + X-Forwarded-Proto) to determine
@@ -45,6 +49,53 @@ function clearRefreshCookie(req: Request, res: Response) {
   });
 }
 
+/** Cookie options for the SSO session cookie (domain-wide for Gitea reverse proxy auth) */
+function sessionCookieOptions(req: Request) {
+  const isSecure = req.secure;
+  const domain = env.DOMAIN;
+  // Use domain-wide cookie for production (subdomains); omit for localhost dev
+  const hasDomain = domain && !domain.includes('localhost') && !domain.match(/^\d/);
+  return {
+    httpOnly: true,
+    secure: isSecure,
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge: SESSION_COOKIE_MAX_AGE,
+    ...(hasDomain ? { domain: `.${domain}` } : {}),
+  };
+}
+
+/** Set the SSO session cookie for Gitea reverse proxy auth (fire-and-forget).
+ *  Only sets the cookie if the user has a provisioned Gitea account. */
+async function setSessionCookie(req: Request, res: Response, userId: string) {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { permissions: true },
+    });
+    const permissions = (user?.permissions as Record<string, unknown>) || {};
+    const giteaUser = permissions._giteaUsername as string | undefined;
+    if (!giteaUser) return; // Not provisioned — skip
+
+    const ssoSecret = env.GITEA_SSO_SECRET || env.JWT_ACCESS_SECRET;
+    const token = jwt.sign(
+      { sub: userId, giteaUser },
+      ssoSecret,
+      { algorithm: 'HS256', expiresIn: '15m' },
+    );
+    res.cookie(SESSION_COOKIE_NAME, token, sessionCookieOptions(req));
+  } catch (err) {
+    logger.debug('Failed to set SSO session cookie:', err);
+  }
+}
+
+/** Clear the SSO session cookie */
+function clearSessionCookie(req: Request, res: Response) {
+  const opts = sessionCookieOptions(req);
+  delete (opts as Record<string, unknown>).maxAge;
+  res.clearCookie(SESSION_COOKIE_NAME, opts);
+}
+
 // POST /api/auth/login
 router.post(
   '/login',
@@ -55,6 +106,8 @@ router.post(
       const result = await authService.login(req.body.email, req.body.password);
       // Set refresh token as httpOnly cookie (not in response body)
       setRefreshCookie(req, res, result.refreshToken);
+      // Set SSO session cookie for Gitea reverse proxy auth
+      await setSessionCookie(req, res, result.user.id);
       const { refreshToken: _, ...responseWithoutRefresh } = result;
       res.json(responseWithoutRefresh);
     } catch (err) {
@@ -281,6 +334,10 @@ router.post(
       const result = await authService.refreshTokens(refreshToken);
       // Set new refresh token as httpOnly cookie
       setRefreshCookie(req, res, result.refreshToken);
+      // Renew SSO session cookie for Gitea reverse proxy auth
+      if (result.user?.id) {
+        await setSessionCookie(req, res, result.user.id);
+      }
       const { refreshToken: _, ...responseWithoutRefresh } = result;
       res.json(responseWithoutRefresh);
     } catch (err) {
@@ -302,9 +359,11 @@ router.post(
         await authService.logout(refreshToken);
       }
       clearRefreshCookie(req, res);
+      clearSessionCookie(req, res);
       res.json({ message: 'Logged out' });
     } catch (err) {
       clearRefreshCookie(req, res);
+      clearSessionCookie(req, res);
       next(err);
     }
   }

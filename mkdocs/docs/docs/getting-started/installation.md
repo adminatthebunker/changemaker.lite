@@ -34,7 +34,6 @@ Clone the repository:
 ```bash
 git clone https://gitea.bnkops.com/admin/changemaker.lite
 cd changemaker.lite
-git checkout v2
 ```
 
 Run the configuration wizard:
@@ -63,7 +62,7 @@ For production deployments, you can skip cloning the source repository entirely.
 ### One-Line Install
 
 ```bash
-curl -fsSL https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/v2/scripts/install.sh | bash
+curl -fsSL https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/main/scripts/install.sh | bash
 ```
 
 This script:

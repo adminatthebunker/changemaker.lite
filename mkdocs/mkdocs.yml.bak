@@ -9,7 +9,7 @@ use_directory_urls: true
 # Repository
 repo_url: https://gitea.bnkops.com/admin/changemaker.lite
 repo_name: changemaker.lite
-edit_uri: src/branch/v2/mkdocs/docs
+edit_uri: src/branch/main/mkdocs/docs
 
 # Theme
 theme:

@@ -61,12 +61,20 @@ sudo systemctl status changemaker-upgrade.path
 2. Click the **System** tab
 3. Click **Check for Updates**
 
+The System tab shows your current version, last commit message, and auto-upgrade settings:
+
+![System tab initial state](../../assets/images/screenshots/getting-started/upgrade-01-system-tab-initial.png)
+
 The system fetches from the git remote and shows:
 
 - Current commit hash and message
 - Remote commit hash (if different)
 - Number of commits behind
 - Changelog of incoming changes
+
+When updates are available, the panel highlights how many commits are behind and lists the incoming changes:
+
+![Update available notification](../../assets/images/screenshots/getting-started/upgrade-02-update-available.png)
 
 ### Starting an Upgrade
 
@@ -79,7 +87,18 @@ The system fetches from the git remote and shows:
     - **Dry run** — preview what would happen without making changes
 4. Monitor the 6-phase progress indicator
 
+![Confirm System Upgrade dialog](../../assets/images/screenshots/getting-started/upgrade-03-confirm-dialog.png)
+
 The GUI polls for progress updates and displays the current phase, percentage, and status message in real time.
+
+### Upgrade Results
+
+After the upgrade completes, the System tab shows the result — including the new version, health check status, and any warnings:
+
+![Upgrade success result](../../assets/images/screenshots/getting-started/upgrade-04-success-result.png)
+
+!!! tip
+    If health checks show warnings immediately after an upgrade, wait 1-2 minutes for services to fully start before investigating.
 
 ---
 

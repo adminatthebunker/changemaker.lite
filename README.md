@@ -105,7 +105,7 @@ Send SMS campaigns via an Android bridge, sync subscribers to Listmonk for newsl
 
 ```bash
 # One-command install (downloads pre-built images, runs config wizard)
-curl -fsSL https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/v2/scripts/install.sh | bash
+curl -fsSL https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/main/scripts/install.sh | bash
 
 cd ~/changemaker.lite
 docker compose up -d
@@ -115,7 +115,7 @@ Or clone and build from source:
 
 ```bash
 git clone <repo-url> changemaker.lite
-cd changemaker.lite && git checkout v2
+cd changemaker.lite
 
 cp .env.example .env
 # Edit .env -- set passwords, JWT secrets, admin credentials
