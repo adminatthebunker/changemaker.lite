@@ -44,7 +44,9 @@ Service Handler (shift created, donation completed, etc.)
 | `api/src/services/event-listeners/crm-activity.listener.ts` | CRM ContactActivity writer |
 | `api/src/services/event-listeners/calendar-sync.listener.ts` | Calendar unification |
 | `api/src/services/event-listeners/n8n-webhook.listener.ts` | n8n automation bridge |
-| `api/src/services/event-listeners/gancio.listener.ts` | Gancio event sync |
+| `api/src/services/event-listeners/gancio.listener.ts` | Gancio event sync (shifts + ticketed events) |
+| `api/src/services/event-listeners/engagement-scoring.listener.ts` | Contact engagement scores (Redis ZSET) |
+| `api/src/services/event-listeners/homepage-stats.listener.ts` | Homepage real-time counters + cache invalidation |
 
 ---
 
@@ -92,10 +94,16 @@ Service Handler (shift created, donation completed, etc.)
 - [x] Prisma migration: SHIFT, MEETING, TICKETED_EVENT added to CalendarItemSource enum
 - [x] Calendar sync listener: uses proper source types (SHIFT, MEETING, TICKETED_EVENT)
 
+### Phase 4c: New Data Listeners (2026-03-31)
+- [x] Engagement scoring listener (11 subscriptions, Redis ZSET leaderboard)
+- [x] Homepage stats listener (12 subscriptions, Redis counters + recent activity)
+- [x] GET /api/homepage/live-stats endpoint (public, real-time counters + recent)
+- [x] GET /api/observability/engagement-leaderboard endpoint (admin, top contacts)
+
 ### Phase 5: Future
-- [ ] Migrate remaining Gancio calls (ticketed-events, meeting-planner) to EventBus
-- [ ] Add engagement scoring listener
-- [ ] Add Homepage dashboard data listener
+- [ ] Migrate meeting-planner Gancio calls to EventBus (blocked: synchronous return value needed)
+- [ ] Homepage service: swap COUNT queries for Redis counters in getStats()
+- [ ] Engagement score materialization: periodic job to denormalize scores to Contact model
 
 ---
 

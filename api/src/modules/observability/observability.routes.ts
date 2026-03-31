@@ -230,4 +230,15 @@ router.get(
   },
 );
 
+// GET /api/observability/engagement-leaderboard — Top engaged contacts
+router.get(
+  '/engagement-leaderboard',
+  async (req: Request, res: Response) => {
+    const { engagementScoring } = await import('../../services/event-listeners/engagement-scoring.listener');
+    const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
+    const leaderboard = await engagementScoring.getLeaderboard(limit);
+    res.json({ leaderboard, count: leaderboard.length });
+  },
+);
+
 export const observabilityRouter = router;

@@ -12,6 +12,8 @@ import { registerCrmActivityListener } from './crm-activity.listener';
 import { registerCalendarSyncListener } from './calendar-sync.listener';
 import { registerN8nWebhookListener } from './n8n-webhook.listener';
 import { registerGancioListener } from './gancio.listener';
+import { registerEngagementScoringListener } from './engagement-scoring.listener';
+import { registerHomepageStatsListener } from './homepage-stats.listener';
 
 export function registerAllEventListeners(): void {
   const listeners = [
@@ -21,6 +23,8 @@ export function registerAllEventListeners(): void {
     { name: 'Calendar Sync', register: registerCalendarSyncListener },
     { name: 'n8n Webhook', register: registerN8nWebhookListener },
     { name: 'Gancio', register: registerGancioListener },
+    { name: 'Engagement Scoring', register: registerEngagementScoringListener },
+    { name: 'Homepage Stats', register: registerHomepageStatsListener },
   ];
 
   let registered = 0;
