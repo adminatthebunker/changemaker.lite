@@ -9,6 +9,7 @@ import { prisma } from '../../config/database';
 import { siteSettingsService } from '../settings/settings.service';
 import { isServiceOnline } from '../../utils/health-check';
 import { generateSlug, generateModeratorToken } from './jitsi.utils';
+import { eventBus } from '../../services/event-bus.service';
 
 const router = Router();
 
@@ -172,6 +173,14 @@ router.post(
         },
       });
 
+      eventBus.publish('meeting.created', {
+        meetingId: meeting.id,
+        title: meeting.title,
+        scheduledAt: meeting.startTime?.toISOString() ?? new Date().toISOString(),
+        jitsiRoomName: meeting.jitsiRoom,
+        createdByUserId: meeting.createdByUserId,
+      });
+
       res.status(201).json(meeting);
     } catch (err) {
       logger.error('Create meeting failed:', err);
@@ -226,6 +235,12 @@ router.delete(
       }
 
       await prisma.meeting.delete({ where: { id: meetingId } });
+
+      eventBus.publish('meeting.deleted', {
+        meetingId: meeting.id,
+        title: meeting.title,
+      });
+
       res.json({ success: true });
     } catch (err) {
       logger.error('Delete meeting failed:', err);

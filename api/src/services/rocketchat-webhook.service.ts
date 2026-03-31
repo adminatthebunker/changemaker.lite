@@ -58,6 +58,63 @@ class RocketChatWebhookService {
     await this.notify('#campaigns', text, '#9b59b6');
   }
 
+  async onCampaignPublished(data: {
+    campaignTitle: string;
+    campaignSlug: string;
+  }): Promise<void> {
+    const text = `:newspaper: Campaign published: *${data.campaignTitle}* → /campaigns/${data.campaignSlug}`;
+    await this.notify('#campaigns', text, '#27ae60');
+  }
+
+  async onDonationReceived(data: {
+    donorName: string;
+    amount: string;
+  }): Promise<void> {
+    const text = `:money_with_wings: **${data.donorName}** donated **$${data.amount}**`;
+    await this.notify('#campaigns', text, '#f1c40f');
+  }
+
+  async onSubscriptionActivated(data: {
+    userName: string;
+    planName: string;
+  }): Promise<void> {
+    const text = `:star: **${data.userName}** subscribed to *${data.planName}*`;
+    await this.notify('#campaigns', text, '#9b59b6');
+  }
+
+  async onSmsEscalation(data: {
+    phone: string;
+    responseType: string;
+    body: string;
+  }): Promise<void> {
+    const preview = data.body.length > 100 ? data.body.slice(0, 100) + '...' : data.body;
+    const text = `:warning: SMS ${data.responseType} from ${data.phone}: "${preview}"`;
+    await this.notify('#campaigns', text, '#e74c3c');
+  }
+
+  async onUserApproved(data: {
+    userName: string;
+    role: string;
+  }): Promise<void> {
+    const text = `:white_check_mark: User approved: **${data.userName}** (${data.role})`;
+    await this.notify('#campaigns', text, '#2ecc71');
+  }
+
+  async onVideoPublished(data: {
+    videoTitle: string;
+  }): Promise<void> {
+    const text = `:film_projector: New video published: *${data.videoTitle}*`;
+    await this.notify('#campaigns', text, '#3498db');
+  }
+
+  async onTicketedEventPublished(data: {
+    eventTitle: string;
+    eventDate: string;
+  }): Promise<void> {
+    const text = `:ticket: Event published: *${data.eventTitle}* (${data.eventDate})`;
+    await this.notify('#campaigns', text, '#e67e22');
+  }
+
   /**
    * Ensure default notification channels exist in Rocket.Chat.
    * Called during service startup.

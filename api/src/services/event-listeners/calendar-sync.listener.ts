@@ -156,7 +156,7 @@ async function deleteBySource(sourceType: string, sourceId: string): Promise<voi
 export function registerCalendarSyncListener(): void {
   // Shift created → Calendar item
   eventBus.subscribe('shift.created', 'calendar:shift-created', async (payload) => {
-    await upsertCalendarItem(payload.createdByUserId, 'MANUAL', payload.shiftId, {
+    await upsertCalendarItem(payload.createdByUserId, 'SHIFT', payload.shiftId, {
       title: `Shift: ${payload.title}`,
       date: payload.date,
       startTime: payload.startTime,
@@ -175,7 +175,7 @@ export function registerCalendarSyncListener(): void {
         select: { userId: true },
       });
       if (!existing) return;
-      await upsertCalendarItem(existing.userId, 'MANUAL', payload.shiftId, {
+      await upsertCalendarItem(existing.userId, 'SHIFT', payload.shiftId, {
         title: `Shift: ${payload.title}`,
         date: payload.date,
         startTime: payload.startTime,
@@ -189,7 +189,7 @@ export function registerCalendarSyncListener(): void {
 
   // Shift deleted → Remove calendar item
   eventBus.subscribe('shift.deleted', 'calendar:shift-deleted', async (payload) => {
-    await deleteBySource('MANUAL', payload.shiftId);
+    await deleteBySource('SHIFT', payload.shiftId);
   });
 
   // Meeting created → Calendar item
@@ -199,7 +199,7 @@ export function registerCalendarSyncListener(): void {
     const endHour = parseInt(time.split(':')[0]) + 1;
     const endTime = `${String(endHour).padStart(2, '0')}:${time.split(':')[1]}`;
 
-    await upsertCalendarItem(payload.createdByUserId, 'MANUAL', payload.meetingId, {
+    await upsertCalendarItem(payload.createdByUserId, 'MEETING', payload.meetingId, {
       title: `Meeting: ${payload.title}`,
       date,
       startTime: time,
@@ -223,7 +223,7 @@ export function registerCalendarSyncListener(): void {
       const endHour = parseInt(time.split(':')[0]) + 1;
       const endTime = `${String(endHour).padStart(2, '0')}:${time.split(':')[1]}`;
 
-      await upsertCalendarItem(existing.userId, 'MANUAL', payload.meetingId, {
+      await upsertCalendarItem(existing.userId, 'MEETING', payload.meetingId, {
         title: `Meeting: ${payload.title}`,
         date,
         startTime: time,
@@ -236,7 +236,7 @@ export function registerCalendarSyncListener(): void {
 
   // Meeting deleted → Remove calendar item
   eventBus.subscribe('meeting.deleted', 'calendar:meeting-deleted', async (payload) => {
-    await deleteBySource('MANUAL', payload.meetingId);
+    await deleteBySource('MEETING', payload.meetingId);
   });
 
   // Ticketed event published → Calendar item
@@ -249,7 +249,7 @@ export function registerCalendarSyncListener(): void {
         select: { createdByUserId: true },
       });
       if (!event) return;
-      await upsertCalendarItem(event.createdByUserId, 'MANUAL', payload.eventId, {
+      await upsertCalendarItem(event.createdByUserId, 'TICKETED_EVENT', payload.eventId, {
         title: `Event: ${payload.title}`,
         date: payload.date,
         startTime: payload.startTime,
@@ -263,6 +263,6 @@ export function registerCalendarSyncListener(): void {
 
   // Ticketed event cancelled → Remove calendar item
   eventBus.subscribe('ticketed-event.cancelled', 'calendar:ticketed-event-cancel', async (payload) => {
-    await deleteBySource('MANUAL', payload.eventId);
+    await deleteBySource('TICKETED_EVENT', payload.eventId);
   });
 }

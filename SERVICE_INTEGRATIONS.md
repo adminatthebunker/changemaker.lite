@@ -83,10 +83,16 @@ Service Handler (shift created, donation completed, etc.)
 - [x] Media video publish/unpublish/view (3 event types)
 - [x] Ticketed event publish/cancel (EventBus publishes alongside existing Gancio calls)
 - [x] Impact story publish (social.impact-story.published)
-- [ ] Meeting create/update/delete (not yet migrated — meetings module needs review)
+- [x] Meeting create/delete (jitsi.routes.ts — meeting.created, meeting.deleted)
+
+### Phase 4b: Extended Listeners (2026-03-31)
+- [x] RC listener: +7 subscriptions (campaign.published, donations, subscriptions, SMS escalation, user.approved, video.published, ticketed-event.published)
+- [x] CRM listener: +2 subscriptions (subscription activated, email bounced)
+- [x] RC webhook service: +7 new formatter methods
+- [x] Prisma migration: SHIFT, MEETING, TICKETED_EVENT added to CalendarItemSource enum
+- [x] Calendar sync listener: uses proper source types (SHIFT, MEETING, TICKETED_EVENT)
 
 ### Phase 5: Future
-- [ ] Add SHIFT, MEETING, TICKETED_EVENT to CalendarItemSource enum (Prisma migration)
 - [ ] Migrate remaining Gancio calls (ticketed-events, meeting-planner) to EventBus
 - [ ] Add engagement scoring listener
 - [ ] Add Homepage dashboard data listener

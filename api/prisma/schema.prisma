@@ -4968,6 +4968,9 @@ enum CalendarItemSource {
   MANUAL
   ICS_FEED
   POLL
+  SHIFT
+  MEETING
+  TICKETED_EVENT
 }
 
 enum CalendarRecurrenceFrequency {

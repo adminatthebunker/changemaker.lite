@@ -1,6 +1,5 @@
 import { prisma } from '../../config/database';
 import { TicketedEventStatus, TicketedEventVisibility, EventFormat, Prisma } from '@prisma/client';
-import { logger } from '../../utils/logger';
 import { AppError } from '../../middleware/error-handler';
 import { unifiedCalendarService } from '../events/unified-calendar.service';
 import { siteSettingsService } from '../settings/settings.service';
@@ -385,8 +384,7 @@ export const ticketedEventsService = {
       include: { ticketTiers: true },
     });
 
-    // Gancio sync + calendar cache bust (fire-and-forget)
-    this.syncToGancio(updated).catch(() => {});
+    // Calendar cache bust (fire-and-forget)
     unifiedCalendarService.bustCache().catch(() => {});
 
     eventBus.publish('ticketed-event.published', {
@@ -415,8 +413,18 @@ export const ticketedEventsService = {
       include: { ticketTiers: true },
     });
 
-    this.syncToGancio(updated).catch(() => {});
     unifiedCalendarService.bustCache().catch(() => {});
+
+    eventBus.publish('ticketed-event.published', {
+      eventId: updated.id,
+      title: updated.title,
+      date: updated.date.toISOString().split('T')[0],
+      startTime: updated.startTime,
+      endTime: updated.endTime,
+      location: updated.venueAddress || updated.venueName || undefined,
+      gancioEventId: updated.gancioEventId ?? undefined,
+    });
+
     return updated;
   },
 
@@ -456,10 +464,7 @@ export const ticketedEventsService = {
       data: { status: 'CANCELLED' },
     });
 
-    // Delete from Gancio if synced + bust calendar cache
-    if (event.gancioEventId) {
-      this.deleteFromGancio(event.gancioEventId).catch(() => {});
-    }
+    // Calendar cache bust (fire-and-forget)
     unifiedCalendarService.bustCache().catch(() => {});
 
     eventBus.publish('ticketed-event.cancelled', {
@@ -501,7 +506,10 @@ export const ticketedEventsService = {
     }
 
     if (event.gancioEventId) {
-      this.deleteFromGancio(event.gancioEventId).catch(() => {});
+      eventBus.publish('ticketed-event.cancelled', {
+        eventId: event.id,
+        title: event.title,
+      });
     }
 
     await prisma.ticketedEvent.delete({ where: { id } });
@@ -783,78 +791,4 @@ export const ticketedEventsService = {
     };
   },
 
-  // --- Gancio Sync ---
-
-  async syncToGancio(event: {
-    id: string;
-    title: string;
-    description?: string | null;
-    venueAddress?: string | null;
-    venueName?: string | null;
-    eventFormat?: EventFormat;
-    date: Date;
-    startTime: string;
-    endTime: string;
-    gancioEventId?: number | null;
-  }) {
-    try {
-      const { gancioClient } = await import('../../services/gancio.client');
-      if (!gancioClient.enabled) return;
-
-      // Determine location based on event format
-      let location: string | null;
-      const format = event.eventFormat || 'IN_PERSON';
-      if (format === 'ONLINE') {
-        location = 'Online Event';
-      } else if (format === 'HYBRID') {
-        const venue = event.venueAddress || event.venueName || '';
-        location = venue ? `${venue} (also streaming online)` : 'Online + In-Person';
-      } else {
-        location = event.venueAddress || event.venueName || null;
-      }
-
-      const tags = ['ticketed', 'community'];
-      if (format === 'ONLINE') tags.push('online');
-      if (format === 'HYBRID') tags.push('hybrid');
-
-      if (event.gancioEventId) {
-        await gancioClient.updateEvent(event.gancioEventId, {
-          title: event.title,
-          description: event.description,
-          location,
-          date: event.date,
-          startTime: event.startTime,
-          endTime: event.endTime,
-        });
-      } else {
-        const gancioId = await gancioClient.createEvent({
-          title: event.title,
-          description: event.description,
-          location,
-          date: event.date,
-          startTime: event.startTime,
-          endTime: event.endTime,
-          tags,
-        });
-        if (gancioId) {
-          await prisma.ticketedEvent.update({
-            where: { id: event.id },
-            data: { gancioEventId: gancioId },
-          });
-        }
-      }
-    } catch (err) {
-      logger.warn('Gancio sync failed for ticketed event:', err instanceof Error ? err.message : err);
-    }
-  },
-
-  async deleteFromGancio(gancioEventId: number) {
-    try {
-      const { gancioClient } = await import('../../services/gancio.client');
-      if (!gancioClient.enabled) return;
-      await gancioClient.deleteEvent(gancioEventId);
-    } catch (err) {
-      logger.warn(`Gancio delete failed for event ${gancioEventId}:`, err instanceof Error ? err.message : err);
-    }
-  },
 };

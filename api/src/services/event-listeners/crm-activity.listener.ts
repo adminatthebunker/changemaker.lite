@@ -190,6 +190,27 @@ export function registerCrmActivityListener(): void {
     }
   });
 
+  // Subscription activated
+  eventBus.subscribe('payment.subscription.activated', 'crm:subscription', async (payload) => {
+    const contactId = await findContactByEmail(payload.email);
+    if (!contactId) return;
+    await createActivity(contactId, 'PURCHASE', `Subscribed to "${payload.planName}"`, undefined, {
+      subscriptionId: payload.subscriptionId,
+      planName: payload.planName,
+    });
+  });
+
+  // Listmonk email bounced → flag contact
+  eventBus.subscribe('listmonk.email.bounced', 'crm:email-bounced', async (payload) => {
+    const contactId = await findContactByEmail(payload.subscriberEmail);
+    if (!contactId) return;
+    await createActivity(contactId, 'NOTE_ADDED', `Email bounced (${payload.bounceType})`, `Email address may be invalid — bounced on campaign #${payload.campaignId}`, {
+      listmonkCampaignId: payload.campaignId,
+      bounceType: payload.bounceType,
+      action: 'bounced',
+    });
+  });
+
   // Listmonk email opened → activity
   eventBus.subscribe('listmonk.email.opened', 'crm:email-opened', async (payload) => {
     const contactId = await findContactByEmail(payload.subscriberEmail);
