@@ -121,6 +121,7 @@ export interface UseDocsEditorReturn {
   onContentChange: (value: string) => void;
   handleDelete: (filePath: string) => void;
   handleModalOk: () => Promise<void>;
+  handleMoveFile: (sourcePath: string, targetDir: string) => Promise<void>;
   handleNewFileRoot: () => void;
   handleNewFolderRoot: () => void;
   refreshTree: () => void;
@@ -377,6 +378,45 @@ export function useDocsEditor(): UseDocsEditorReturn {
     setModalType(null);
   }, [modalType, modalInput, contextPath, messageApi, fetchTree, loadFile, selectedFile]);
 
+  const handleMoveFile = useCallback(async (sourcePath: string, targetDir: string) => {
+    const fileName = sourcePath.split('/').pop() || '';
+    const newPath = targetDir ? `${targetDir}/${fileName}` : fileName;
+    if (newPath === sourcePath) return;
+    if (sourcePath === targetDir || targetDir.startsWith(sourcePath + '/')) {
+      messageApi.warning('Cannot move a folder into itself');
+      return;
+    }
+    try {
+      await api.post('/docs/files/rename', { from: sourcePath, to: newPath });
+      messageApi.success(`Moved to ${targetDir || '/'}`);
+      invalidateTreeCache();
+      setFileContentCache(prev => {
+        const next = new Map(prev);
+        // Move exact match
+        const cached = next.get(sourcePath);
+        next.delete(sourcePath);
+        if (cached) next.set(newPath, cached);
+        // Move children (for directory moves)
+        const prefix = sourcePath + '/';
+        for (const [key, val] of Array.from(next.entries())) {
+          if (key.startsWith(prefix)) {
+            next.delete(key);
+            next.set(newPath + key.substring(sourcePath.length), val);
+          }
+        }
+        return next;
+      });
+      if (selectedFile === sourcePath) {
+        setSelectedFile(newPath);
+      } else if (selectedFile && selectedFile.startsWith(sourcePath + '/')) {
+        setSelectedFile(newPath + selectedFile.substring(sourcePath.length));
+      }
+      fetchTree();
+    } catch {
+      messageApi.error('Failed to move');
+    }
+  }, [selectedFile, messageApi, fetchTree]);
+
   const handleNewFileRoot = useCallback(() => { setContextPath(''); setModalInput(''); setModalType('newFile'); }, []);
   const handleNewFolderRoot = useCallback(() => { setContextPath(''); setModalInput(''); setModalType('newFolder'); }, []);
 
@@ -513,6 +553,7 @@ export function useDocsEditor(): UseDocsEditorReturn {
     onContentChange,
     handleDelete,
     handleModalOk,
+    handleMoveFile,
     handleNewFileRoot,
     handleNewFolderRoot,
     refreshTree,

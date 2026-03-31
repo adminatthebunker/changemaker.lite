@@ -63,6 +63,7 @@ import {
   ShareAltOutlined,
   LockOutlined,
   HistoryOutlined,
+  FolderOpenOutlined,
 } from '@ant-design/icons';
 import Editor from '@monaco-editor/react';
 import type { OnMount } from '@monaco-editor/react';
@@ -72,6 +73,7 @@ import { buildServiceUrl } from '@/lib/service-url';
 import { useMkDocsBuild } from '@/hooks/useMkDocsBuild';
 import { useDocsEditor } from '@/hooks/useDocsEditor';
 import { MobileDocsEditor } from '@/components/docs/MobileDocsEditor';
+import { MoveToModal } from '@/components/docs/MoveToModal';
 import type { FileNode, ServicesConfig } from '@/types/api';
 import type { AppOutletContext } from '@/components/AppLayout';
 import { VideoPickerModal } from '@/components/media/VideoPickerModal';
@@ -622,6 +624,9 @@ export default function DocsPage() {
   const [modalType, setModalType] = useState<'newFile' | 'newFolder' | 'rename' | null>(null);
   const [modalInput, setModalInput] = useState('');
   const [contextPath, setContextPath] = useState<string>('');
+
+  const [moveToModalOpen, setMoveToModalOpen] = useState(false);
+  const [moveSourcePath, setMoveSourcePath] = useState('');
 
   const [videoPickerOpen, setVideoPickerOpen] = useState(false);
   const [photoPickerOpen, setPhotoPickerOpen] = useState(false);
@@ -1412,6 +1417,7 @@ export default function DocsPage() {
     }
     items.push(
       { key: 'rename', icon: <EditOutlined />, label: 'Rename', onClick: () => { setContextPath(nodePath); setModalInput(nodePath.split('/').pop() || ''); setModalType('rename'); } },
+      { key: 'moveTo', icon: <FolderOpenOutlined />, label: 'Move to...', onClick: () => { setMoveSourcePath(nodePath); setMoveToModalOpen(true); } },
       { key: 'delete', icon: <DeleteOutlined />, label: 'Delete', danger: true, onClick: () => handleDelete(nodePath) },
     );
     return items;
@@ -1495,6 +1501,68 @@ export default function DocsPage() {
     }
     setModalType(null);
   }, [modalType, modalInput, contextPath, messageApi, fetchTree, loadFile, selectedFile]);
+
+  const handleMoveFile = useCallback(async (sourcePath: string, targetDir: string) => {
+    const fileName = sourcePath.split('/').pop() || '';
+    const newPath = targetDir ? `${targetDir}/${fileName}` : fileName;
+    if (newPath === sourcePath) return;
+    if (sourcePath === targetDir || targetDir.startsWith(sourcePath + '/')) {
+      messageApi.warning('Cannot move a folder into itself');
+      return;
+    }
+    try {
+      await api.post('/docs/files/rename', { from: sourcePath, to: newPath });
+      messageApi.success(`Moved to ${targetDir || '/'}`);
+      invalidateTreeCache();
+      setFileContentCache(prev => {
+        const next = new Map(prev);
+        const cached = next.get(sourcePath);
+        next.delete(sourcePath);
+        if (cached) next.set(newPath, cached);
+        const prefix = sourcePath + '/';
+        for (const [key, val] of Array.from(next.entries())) {
+          if (key.startsWith(prefix)) {
+            next.delete(key);
+            next.set(newPath + key.substring(sourcePath.length), val);
+          }
+        }
+        return next;
+      });
+      if (selectedFile === sourcePath) {
+        setSelectedFile(newPath);
+      } else if (selectedFile && selectedFile.startsWith(sourcePath + '/')) {
+        setSelectedFile(newPath + selectedFile.substring(sourcePath.length));
+      }
+      fetchTree();
+    } catch {
+      messageApi.error('Failed to move');
+    }
+  }, [selectedFile, messageApi, fetchTree]);
+
+  const handleTreeNodeDrop = useCallback((info: {
+    node: TreeDataNode;
+    dragNode: TreeDataNode;
+    dropToGap: boolean;
+  }) => {
+    const dragPath = info.dragNode.key as string;
+    let targetDir: string;
+
+    if (info.dropToGap) {
+      const targetPath = info.node.key as string;
+      const lastSlash = targetPath.lastIndexOf('/');
+      targetDir = lastSlash >= 0 ? targetPath.substring(0, lastSlash) : '';
+    } else {
+      const targetPath = info.node.key as string;
+      if (info.node.isLeaf) {
+        const lastSlash = targetPath.lastIndexOf('/');
+        targetDir = lastSlash >= 0 ? targetPath.substring(0, lastSlash) : '';
+      } else {
+        targetDir = targetPath;
+      }
+    }
+
+    handleMoveFile(dragPath, targetDir);
+  }, [handleMoveFile]);
 
   const handleNewFileRoot = useCallback(() => { setContextPath(''); setModalInput(''); setModalType('newFile'); }, []);
   const handleNewFolderRoot = useCallback(() => { setContextPath(''); setModalInput(''); setModalType('newFolder'); }, []);
@@ -1703,6 +1771,7 @@ export default function DocsPage() {
   }, []);
 
   const handleTreeDragOver = useCallback((e: React.DragEvent) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
     e.preventDefault();
     e.stopPropagation();
   }, []);
@@ -1800,6 +1869,15 @@ export default function DocsPage() {
         }
         .docs-tree .ant-tree-list-holder-inner {
           padding: 2px 0 !important;
+        }
+        .docs-tree .ant-tree-treenode.drag-over > .ant-tree-node-content-wrapper,
+        .docs-tree .ant-tree-treenode.drop-target:not(.drag-over-gap-top):not(.drag-over-gap-bottom) > .ant-tree-node-content-wrapper {
+          background: rgba(22, 119, 255, 0.15) !important;
+          outline: 1px solid rgba(22, 119, 255, 0.4);
+          border-radius: 3px !important;
+        }
+        .docs-tree .ant-tree-treenode.dragging {
+          opacity: 0.4;
         }
         .docs-filter .ant-input-affix-wrapper {
           border-radius: 0 !important;
@@ -1960,6 +2038,15 @@ export default function DocsPage() {
                   showIcon={false}
                   showLine={false}
                   motion={false}
+                  draggable={!filterQuery.trim() ? { icon: false, nodeDraggable: () => true } : false}
+                  allowDrop={({ dragNode, dropNode }) => {
+                    const dragPath = dragNode.key as string;
+                    const dropPath = dropNode.key as string;
+                    if (dragPath === dropPath) return false;
+                    if (dropPath.startsWith(dragPath + '/')) return false;
+                    return true;
+                  }}
+                  onDrop={handleTreeNodeDrop}
                   selectedKeys={selectedFile ? [selectedFile] : []}
                   expandedKeys={expandedKeys}
                   onExpand={(keys) => setExpandedKeys(keys)}
@@ -2432,6 +2519,14 @@ export default function DocsPage() {
           }
           setWikiLinkPickerOpen(false);
         }}
+      />
+
+      <MoveToModal
+        open={moveToModalOpen}
+        fileTree={fileTree}
+        sourcePath={moveSourcePath}
+        onMove={(targetDir) => { setMoveToModalOpen(false); handleMoveFile(moveSourcePath, targetDir); }}
+        onClose={() => setMoveToModalOpen(false)}
       />
 
       {/* Custom right-click context menu with submenus */}
