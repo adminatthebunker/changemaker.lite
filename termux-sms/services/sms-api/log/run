@@ -1,0 +1,8 @@
+#!/data/data/com.termux/files/usr/bin/bash
+#
+# runit log service for sms-api
+# Captures stdout/stderr via svlogd (automatic rotation)
+#
+
+mkdir -p "$HOME/logs/sms-api-sv"
+exec svlogd -tt "$HOME/logs/sms-api-sv"
