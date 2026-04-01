@@ -177,6 +177,7 @@ export default function ReferralsPage() {
           <Table
             dataSource={referrals}
             columns={referralColumns}
+            scroll={{ x: 'max-content' }}
             rowKey="id"
             size="small"
             pagination={{

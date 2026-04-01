@@ -1,7 +1,9 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
 import rateLimit from 'express-rate-limit';
 import RedisStore from 'rate-limit-redis';
 import { redis } from '../../config/redis';
+import { env } from '../../config/env';
 import { search } from './search.service';
 
 const router = Router();
@@ -27,7 +29,16 @@ router.get('/', searchRateLimit, async (req: Request, res: Response, next: NextF
       res.json([]);
       return;
     }
-    const results = await search(q, limit);
+    // Lightweight auth check — shifts only returned for authenticated users
+    let isAuthenticated = false;
+    const authHeader = req.headers.authorization;
+    if (authHeader?.startsWith('Bearer ')) {
+      try {
+        jwt.verify(authHeader.slice(7), env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] });
+        isAuthenticated = true;
+      } catch { /* unauthenticated — public results only */ }
+    }
+    const results = await search(q, limit, isAuthenticated);
     res.json(results);
   } catch (err) {
     next(err);

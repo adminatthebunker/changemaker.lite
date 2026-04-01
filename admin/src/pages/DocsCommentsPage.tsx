@@ -17,6 +17,7 @@ import {
 import { useOutletContext } from 'react-router-dom';
 import { api } from '@/lib/api';
 import { useSettingsStore } from '@/stores/settings.store';
+import { useMobile } from '@/hooks/useMobile';
 import type { AppOutletContext } from '@/types/api';
 
 interface DocsCommentItem {
@@ -122,7 +123,7 @@ function SettingsTab() {
         description="Comments are stored as Gitea issues. Anonymous comments go through a moderation queue. Authenticated users comment via Gitea OAuth2 login."
       />
 
-      <Form form={form} layout="vertical" style={{ maxWidth: 600 }}>
+      <Form form={form} layout="vertical" style={{ maxWidth: 600, width: '100%' }}>
         <Form.Item name="enableDocsComments" label="Enable Docs Comments" valuePropName="checked">
           <Switch onChange={(val) => setEnabled(val)} />
         </Form.Item>
@@ -211,6 +212,7 @@ function SettingsTab() {
 export default function DocsCommentsPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
   const { message } = App.useApp();
+  const { isMobile } = useMobile();
   const [activeTab, setActiveTab] = useState('moderation');
   const [stats, setStats] = useState<CommentStats | null>(null);
   const [comments, setComments] = useState<DocsCommentItem[]>([]);
@@ -282,6 +284,7 @@ export default function DocsCommentsPage() {
       dataIndex: 'authorName',
       key: 'authorName',
       width: 140,
+      responsive: ['md'] as any,
       render: (name: string, record: DocsCommentItem) => (
         <span title={record.authorEmail || undefined}>{name}</span>
       ),
@@ -309,6 +312,7 @@ export default function DocsCommentsPage() {
       dataIndex: 'createdAt',
       key: 'createdAt',
       width: 140,
+      responsive: ['md'] as any,
       render: (date: string) => new Date(date).toLocaleDateString(),
     },
     {
@@ -328,7 +332,7 @@ export default function DocsCommentsPage() {
               loading={moderating[record.id]}
               onClick={() => handleModerate(record.id, 'approve')}
             >
-              Approve
+              {!isMobile && 'Approve'}
             </Button>
             <Popconfirm
               title="Reject this comment?"
@@ -341,7 +345,7 @@ export default function DocsCommentsPage() {
                 icon={<CloseCircleOutlined />}
                 loading={moderating[record.id]}
               >
-                Reject
+                {!isMobile && 'Reject'}
               </Button>
             </Popconfirm>
           </Space>
@@ -404,6 +408,7 @@ export default function DocsCommentsPage() {
         <Table
           dataSource={comments}
           columns={columns}
+          scroll={{ x: 'max-content' }}
           rowKey="id"
           loading={loading}
           size="small"

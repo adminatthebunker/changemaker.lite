@@ -22,6 +22,7 @@ import {
 import dayjs from 'dayjs';
 import UnifiedCalendar from '@/components/calendar/UnifiedCalendar';
 import { api } from '@/lib/api';
+import { useMobile } from '@/hooks/useMobile';
 import type { UnifiedCalendarItem, AdminCalendarView } from '@/types/api';
 import { useNavigate } from 'react-router-dom';
 import { ROLE_COLORS, ROLE_OPTIONS } from '@/utils/role-constants';
@@ -40,6 +41,7 @@ const LAYER_TYPE_OPTIONS = [
 
 export default function SchedulingCalendarPage() {
   const navigate = useNavigate();
+  const { isMobile } = useMobile();
   const addEventRef = useRef<(() => void) | null>(null);
 
   // Panel state
@@ -154,6 +156,7 @@ export default function SchedulingCalendarPage() {
       dataIndex: 'createdAt',
       key: 'createdAt',
       width: 100,
+      responsive: ['md'] as any,
       render: (d: string) => dayjs(d).format('MMM D, YYYY'),
     },
     {
@@ -171,8 +174,10 @@ export default function SchedulingCalendarPage() {
     },
   ];
 
-  // Compute right margin to squish calendar when drawers are open
-  const drawerOffset = (viewsOpen ? VIEWS_PANEL_WIDTH : 0) + (formOpen ? FORM_PANEL_WIDTH : 0);
+  // Compute right margin to squish calendar when drawers are open (skip on mobile — drawers overlay)
+  const viewsWidth = isMobile ? '100%' : VIEWS_PANEL_WIDTH;
+  const formWidth = isMobile ? '100%' : FORM_PANEL_WIDTH;
+  const drawerOffset = isMobile ? 0 : (viewsOpen ? VIEWS_PANEL_WIDTH : 0) + (formOpen ? FORM_PANEL_WIDTH : 0);
 
   const DRAWER_ROOT = { position: 'absolute' as const, top: 64, height: 'calc(100vh - 64px)' };
 
@@ -212,7 +217,7 @@ export default function SchedulingCalendarPage() {
             type={viewsOpen ? 'primary' : 'default'}
             onClick={() => viewsOpen ? closeViews() : setViewsOpen(true)}
           >
-            Shared Views
+            {!isMobile && 'Shared Views'}
           </Button>
         </Space>
       </div>
@@ -228,13 +233,13 @@ export default function SchedulingCalendarPage() {
         open={viewsOpen}
         onClose={closeViews}
         mask={false}
-        width={VIEWS_PANEL_WIDTH}
+        width={viewsWidth}
         rootStyle={DRAWER_ROOT}
         destroyOnHidden
         styles={{
           wrapper: {
             transition: 'transform 0.3s ease, width 0.3s ease',
-            transform: formOpen ? `translateX(-${FORM_PANEL_WIDTH}px)` : undefined,
+            transform: formOpen && !isMobile ? `translateX(-${FORM_PANEL_WIDTH}px)` : undefined,
           },
         }}
         extra={
@@ -246,6 +251,7 @@ export default function SchedulingCalendarPage() {
         <Table
           dataSource={views}
           columns={viewColumns}
+          scroll={{ x: 'max-content' }}
           rowKey="id"
           loading={viewsLoading}
           pagination={false}
@@ -263,7 +269,7 @@ export default function SchedulingCalendarPage() {
         open={formOpen}
         onClose={() => setFormOpen(false)}
         mask={false}
-        width={FORM_PANEL_WIDTH}
+        width={formWidth}
         rootStyle={DRAWER_ROOT}
         destroyOnHidden
         extra={

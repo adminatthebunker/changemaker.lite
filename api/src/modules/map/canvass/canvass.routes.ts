@@ -18,13 +18,14 @@ import { locationsService } from '../locations/locations.service';
 import { geocodingService } from '../geocoding/geocoding.service';
 import { validate } from '../../../middleware/validate';
 import { authenticate } from '../../../middleware/auth.middleware';
-import { requireRole } from '../../../middleware/rbac.middleware';
+import { requireRole, requireNonTemp } from '../../../middleware/rbac.middleware';
 import { canvassVisitRateLimit, canvassBulkVisitRateLimit, canvassGeocodeRateLimit } from '../../../middleware/rate-limit';
 import { MAP_ROLES } from '../../../utils/roles';
 
 // ─── Volunteer Router ────────────────────────────────────────────────
 const volunteerRouter = Router();
 volunteerRouter.use(authenticate);
+volunteerRouter.use(requireNonTemp);
 
 // GET /api/map/canvass/my/assignments
 volunteerRouter.get(

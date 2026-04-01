@@ -59,7 +59,7 @@ export default function MeetingJoinPage() {
   const handleJoin = () => {
     if (!meeting) return;
     const url = `https://${meeting.domain}/${meeting.jitsiRoom}`;
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   if (loading) {

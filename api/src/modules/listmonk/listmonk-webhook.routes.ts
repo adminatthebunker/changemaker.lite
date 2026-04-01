@@ -1,4 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import { timingSafeEqual } from 'crypto';
 import { prisma } from '../../config/database';
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
@@ -18,7 +19,14 @@ router.post(
     try {
       // Accept secret from header only (query param removed — secrets must not appear in logs)
       const secret = req.headers['x-webhook-secret'] as string;
-      if (!env.LISTMONK_WEBHOOK_SECRET || secret !== env.LISTMONK_WEBHOOK_SECRET) {
+      if (!env.LISTMONK_WEBHOOK_SECRET || !secret) {
+        res.status(403).json({ error: 'Invalid webhook secret' });
+        return;
+      }
+      // Constant-time comparison to prevent timing attacks
+      const incoming = Buffer.from(secret);
+      const expected = Buffer.from(env.LISTMONK_WEBHOOK_SECRET);
+      if (incoming.length !== expected.length || !timingSafeEqual(incoming, expected)) {
         res.status(403).json({ error: 'Invalid webhook secret' });
         return;
       }

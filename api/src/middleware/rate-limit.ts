@@ -209,7 +209,7 @@ export const paymentCheckoutRateLimit = rateLimit({
 
 export const authRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10, // Reduced from 20 to prevent brute force attacks
+  max: 15,
   standardHeaders: true,
   legacyHeaders: false,
   store: new RedisStore({
@@ -220,6 +220,25 @@ export const authRateLimit = rateLimit({
     error: {
       message: 'Too many authentication attempts, please try again later',
       code: 'AUTH_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
+// Separate stricter rate limit for login to prevent credential stuffing
+// Isolated from the general auth budget so register/refresh/logout don't consume login slots
+export const loginRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:login:',
+  }),
+  message: {
+    error: {
+      message: 'Too many login attempts, please try again later',
+      code: 'LOGIN_RATE_LIMIT_EXCEEDED',
     },
   },
 });

@@ -15,6 +15,7 @@ import {
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { api } from '@/lib/api';
+import { useMobile } from '@/hooks/useMobile';
 import type { AdminCalendarView } from '@/types/api';
 import type { AppOutletContext } from '@/components/AppLayout';
 import { ROLE_COLORS, ROLE_OPTIONS } from '@/utils/role-constants';
@@ -28,6 +29,7 @@ const LAYER_TYPE_OPTIONS = [
 
 export default function AdminCalendarPage() {
   const navigate = useNavigate();
+  const { isMobile } = useMobile();
   const { setPageHeader } = useOutletContext<AppOutletContext>();
   const [views, setViews] = useState<AdminCalendarView[]>([]);
   const [loading, setLoading] = useState(true);
@@ -125,6 +127,7 @@ export default function AdminCalendarPage() {
       title: 'Layer Types',
       dataIndex: 'includedLayerTypes',
       key: 'layerTypes',
+      responsive: ['md'] as any,
       render: (types: string[]) => (
         <Space size={4} wrap>
           {types.map((t) => (
@@ -138,12 +141,14 @@ export default function AdminCalendarPage() {
       dataIndex: 'userCount',
       key: 'userCount',
       width: 80,
+      responsive: ['lg'] as any,
     },
     {
       title: 'Created',
       dataIndex: 'createdAt',
       key: 'createdAt',
       width: 120,
+      responsive: ['md'] as any,
       render: (d: string) => dayjs(d).format('MMM D, YYYY'),
     },
     {
@@ -187,6 +192,7 @@ export default function AdminCalendarPage() {
       <Table
         dataSource={views}
         columns={columns}
+        scroll={{ x: 'max-content' }}
         rowKey="id"
         loading={loading}
         pagination={false}
@@ -202,6 +208,7 @@ export default function AdminCalendarPage() {
         onOk={handleSave}
         onCancel={() => setModalOpen(false)}
         confirmLoading={saving}
+        width={isMobile ? '100%' : undefined}
         destroyOnHidden
       >
         <Form form={form} layout="vertical">

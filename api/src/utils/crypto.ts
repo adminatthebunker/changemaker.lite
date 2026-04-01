@@ -1,20 +1,36 @@
-import { createCipheriv, createDecipheriv, randomBytes, createHash } from 'crypto';
+import { createCipheriv, createDecipheriv, randomBytes, createHash, hkdfSync } from 'crypto';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
-const PREFIX = 'enc:';
 
-/** Derive a 32-byte key from an arbitrary-length secret */
-function deriveKey(secret: string): Buffer {
+/** Legacy prefix (SHA-256 derived key) — read-only, never written for new data */
+const LEGACY_PREFIX = 'enc:';
+/** V2 prefix (HKDF derived key) — used for all new encryptions */
+const V2_PREFIX = 'enc2:';
+
+const HKDF_SALT = 'changemaker-lite-encryption-v2';
+const HKDF_INFO = 'aes-256-gcm-data-encryption';
+
+/** Derive a 32-byte key using SHA-256 (legacy, for decrypting old data) */
+function deriveLegacyKey(secret: string): Buffer {
   return createHash('sha256').update(secret).digest();
 }
 
+/** Derive a 32-byte key using HKDF-SHA256 (RFC 5869) */
+function deriveKey(secret: string): Buffer {
+  return Buffer.from(
+    hkdfSync('sha256', secret, HKDF_SALT, HKDF_INFO, 32)
+  );
+}
+
 let _key: Buffer | null = null;
+let _legacyKey: Buffer | null = null;
 
 /** Initialize (or re-initialize) the encryption key. Call once at startup. */
 export function initEncryption(secret: string): void {
   _key = deriveKey(secret);
+  _legacyKey = deriveLegacyKey(secret);
 }
 
 function getKey(): Buffer {
@@ -24,9 +40,16 @@ function getKey(): Buffer {
   return _key;
 }
 
+function getLegacyKey(): Buffer {
+  if (!_legacyKey) {
+    throw new Error('Encryption not initialized — call initEncryption() first');
+  }
+  return _legacyKey;
+}
+
 /**
  * Encrypt a plaintext string.
- * Returns format: `enc:<iv>:<authTag>:<ciphertext>` (all base64).
+ * Returns format: `enc2:<iv>:<authTag>:<ciphertext>` (all base64).
  */
 export function encrypt(plaintext: string): string {
   if (!plaintext) return plaintext;
@@ -37,18 +60,31 @@ export function encrypt(plaintext: string): string {
   const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
   const authTag = cipher.getAuthTag();
 
-  return `${PREFIX}${iv.toString('base64')}:${authTag.toString('base64')}:${encrypted.toString('base64')}`;
+  return `${V2_PREFIX}${iv.toString('base64')}:${authTag.toString('base64')}:${encrypted.toString('base64')}`;
 }
 
 /**
  * Decrypt a value produced by encrypt().
- * If the value doesn't have the `enc:` prefix, returns it as-is (backward compat for plaintext).
+ * Supports both v2 (HKDF) and legacy (SHA-256) key derivation.
+ * If the value doesn't have a recognized prefix, returns it as-is (backward compat for plaintext).
  */
 export function decrypt(value: string): string {
-  if (!value || !value.startsWith(PREFIX)) return value;
+  if (!value) return value;
 
-  const key = getKey();
-  const parts = value.slice(PREFIX.length).split(':');
+  let key: Buffer;
+  let payload: string;
+
+  if (value.startsWith(V2_PREFIX)) {
+    key = getKey();
+    payload = value.slice(V2_PREFIX.length);
+  } else if (value.startsWith(LEGACY_PREFIX)) {
+    key = getLegacyKey();
+    payload = value.slice(LEGACY_PREFIX.length);
+  } else {
+    return value; // Plaintext fallback
+  }
+
+  const parts = payload.split(':');
   if (parts.length !== 3) return value;
 
   const iv = Buffer.from(parts[0], 'base64');
@@ -64,5 +100,5 @@ export function decrypt(value: string): string {
 
 /** Check whether a value is already encrypted */
 export function isEncrypted(value: string): boolean {
-  return !!value && value.startsWith(PREFIX);
+  return !!value && (value.startsWith(V2_PREFIX) || value.startsWith(LEGACY_PREFIX));
 }

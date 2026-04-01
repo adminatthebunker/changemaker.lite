@@ -132,6 +132,7 @@ export default function CanvassDashboardPage() {
       dataIndex: 'visitedAt',
       key: 'visitedAt',
       width: 80,
+      responsive: ['md'] as any,
       render: (val: string) => dayjs(val).format('h:mm A'),
     },
   ];
@@ -144,12 +145,13 @@ export default function CanvassDashboardPage() {
       render: (_: unknown, r: VolunteerSummary) => r.name || r.email,
     },
     { title: 'Visits', dataIndex: 'totalVisits', key: 'visits', width: 60, sorter: (a: VolunteerSummary, b: VolunteerSummary) => a.totalVisits - b.totalVisits },
-    { title: 'Sessions', dataIndex: 'sessions', key: 'sessions', width: 70 },
+    { title: 'Sessions', dataIndex: 'sessions', key: 'sessions', width: 70, responsive: ['md'] as any },
     {
       title: 'Last Active',
       dataIndex: 'lastActive',
       key: 'lastActive',
       width: 120,
+      responsive: ['md'] as any,
       render: (val: string | null) => val ? dayjs(val).format('MMM D, h:mm A') : '—',
     },
   ];
@@ -173,6 +175,7 @@ export default function CanvassDashboardPage() {
       dataIndex: 'lastCanvassed',
       key: 'lastCanvassed',
       width: 100,
+      responsive: ['md'] as any,
       render: (val: string | null) => val ? dayjs(val).format('MMM D') : 'Never',
     },
   ];
@@ -288,7 +291,7 @@ export default function CanvassDashboardPage() {
           rowKey="id"
           size="small"
           pagination={false}
-          scroll={{ x: true }}
+          scroll={{ x: 'max-content' }}
           locale={{ emptyText: 'No activity recorded yet.' }}
         />
         {activityPagination && activityPagination.total > 10 && (
@@ -305,7 +308,7 @@ export default function CanvassDashboardPage() {
           rowKey="id"
           size="small"
           pagination={false}
-          scroll={{ x: true }}
+          scroll={{ x: 'max-content' }}
           locale={{ emptyText: 'No cuts assigned.' }}
         />
       </Card>
@@ -317,7 +320,7 @@ export default function CanvassDashboardPage() {
           rowKey="userId"
           size="small"
           pagination={false}
-          scroll={{ x: true }}
+          scroll={{ x: 'max-content' }}
           locale={{ emptyText: 'No sessions recorded yet.' }}
         />
       </Card>

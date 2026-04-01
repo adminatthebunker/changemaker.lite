@@ -13,6 +13,7 @@ import {
   GiftOutlined,
 } from '@ant-design/icons';
 import { api } from '@/lib/api';
+import { useMobile } from '@/hooks/useMobile';
 import type { AppOutletContext } from '@/types/api';
 
 const { Text } = Typography;
@@ -89,6 +90,7 @@ const PRIVACY_LABELS: Record<string, string> = {
 
 export default function SocialModerationPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
+  const { isMobile } = useMobile();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<ModerationData | null>(null);
   const [blockPage, setBlockPage] = useState(1);
@@ -188,6 +190,7 @@ export default function SocialModerationPage() {
             children: (
               <Table
                 dataSource={data.blocks.items}
+                scroll={{ x: 'max-content' }}
                 rowKey="id"
                 size="small"
                 pagination={{
@@ -221,6 +224,7 @@ export default function SocialModerationPage() {
                     title: 'Date',
                     dataIndex: 'createdAt',
                     width: 120,
+                    responsive: ['md'] as any,
                     render: (v: string) => new Date(v).toLocaleDateString(),
                   },
                   {
@@ -235,7 +239,7 @@ export default function SocialModerationPage() {
                         okType="danger"
                       >
                         <Button size="small" danger icon={<DeleteOutlined />}>
-                          Remove
+                          {!isMobile && 'Remove'}
                         </Button>
                       </Popconfirm>
                     ),
@@ -260,6 +264,7 @@ export default function SocialModerationPage() {
                 </div>
                 <Table
                   dataSource={data.achievementStats}
+                  scroll={{ x: 'max-content' }}
                   rowKey="achievementId"
                   size="small"
                   pagination={false}
@@ -287,6 +292,7 @@ export default function SocialModerationPage() {
                       title: 'Unlock Rate',
                       dataIndex: 'unlockRate',
                       width: 200,
+                      responsive: ['md'] as any,
                       render: (v: number) => <Progress percent={v} size="small" />,
                       sorter: (a, b) => a.unlockRate - b.unlockRate,
                     },
@@ -333,6 +339,7 @@ export default function SocialModerationPage() {
                 </Row>
                 <Table
                   dataSource={data.notificationStats}
+                  scroll={{ x: 'max-content' }}
                   rowKey="type"
                   size="small"
                   pagination={false}
@@ -362,6 +369,7 @@ export default function SocialModerationPage() {
             children: (
               <Table
                 dataSource={data.privacyAdoption}
+                scroll={{ x: 'max-content' }}
                 rowKey="setting"
                 size="small"
                 pagination={false}

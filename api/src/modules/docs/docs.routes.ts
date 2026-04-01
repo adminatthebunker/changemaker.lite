@@ -397,6 +397,15 @@ router.post(
         res.status(400).json({ error: { message: 'File path required', code: 'VALIDATION_ERROR' } });
         return;
       }
+
+      // Per-file access check (matches PUT/DELETE guards)
+      const userRoles = getUserRoles(req.user!);
+      const canEdit = await docsAccessService.canUserEdit(req.user!.id, userRoles, filePath);
+      if (!canEdit) {
+        res.status(403).json({ error: { message: 'You do not have edit access to this directory', code: 'DOC_ACCESS_DENIED' } });
+        return;
+      }
+
       const { content, isDirectory } = req.body as { content?: string; isDirectory?: boolean };
       await docsFilesService.createFile(filePath, content, isDirectory);
       res.status(201).json({ success: true, path: filePath });

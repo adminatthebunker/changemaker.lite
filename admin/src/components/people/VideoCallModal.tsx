@@ -57,7 +57,7 @@ export default function VideoCallModal({ open, onClose, personName }: VideoCallM
       const { data } = await api.post<{ token: string; jitsiRoom: string; domain: string }>(
         `/jitsi/meetings/${meeting.slug}/token`,
       );
-      window.open(`https://${data.domain}/${data.jitsiRoom}?jwt=${data.token}`, '_blank');
+      window.open(`https://${data.domain}/${data.jitsiRoom}?jwt=${data.token}`, '_blank', 'noopener,noreferrer');
     } catch (err: unknown) {
       message.error(getErrorMessage(err, 'Failed to get moderator token'));
     } finally {

@@ -429,7 +429,7 @@ services:
     environment:
       LISTMONK_app__address: 0.0.0.0:9000
       LISTMONK_db__user: ${LISTMONK_DB_USER:-listmonk}
-      LISTMONK_db__password: ${LISTMONK_DB_PASSWORD:-listmonk}
+      LISTMONK_db__password: ${LISTMONK_DB_PASSWORD:?LISTMONK_DB_PASSWORD must be set in .env}
       LISTMONK_db__database: ${LISTMONK_DB_NAME:-listmonk}
       LISTMONK_db__host: listmonk-db
       LISTMONK_db__port: 5432
@@ -451,7 +451,7 @@ services:
       - "127.0.0.1:${LISTMONK_DB_PORT:-5434}:5432"
     environment:
       POSTGRES_USER: ${LISTMONK_DB_USER:-listmonk}
-      POSTGRES_PASSWORD: ${LISTMONK_DB_PASSWORD:-listmonk}
+      POSTGRES_PASSWORD: ${LISTMONK_DB_PASSWORD:?LISTMONK_DB_PASSWORD must be set in .env}
       POSTGRES_DB: ${LISTMONK_DB_NAME:-listmonk}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${LISTMONK_DB_USER:-listmonk}"]
@@ -474,7 +474,7 @@ services:
         condition: service_started
     restart: "no"
     environment:
-      PGPASSWORD: ${LISTMONK_DB_PASSWORD:-listmonk}
+      PGPASSWORD: ${LISTMONK_DB_PASSWORD:?LISTMONK_DB_PASSWORD must be set in .env}
       LISTMONK_API_USER: ${LISTMONK_API_USER:-v2-api}
       LISTMONK_API_TOKEN: ${LISTMONK_API_TOKEN:-}
       LISTMONK_SMTP_HOST: ${LISTMONK_SMTP_HOST:-mailhog-changemaker}
@@ -874,7 +874,7 @@ services:
     environment:
       - ROOT_URL=http://chat.${DOMAIN:-cmlite.org}
       - MONGO_URL=mongodb://${MONGO_ROOT_USER:-rocketchat}:${MONGO_ROOT_PASSWORD}@mongodb-rocketchat:27017/rocketchat?replicaSet=rs0&authSource=admin
-      - MONGO_OPLOG_URL=mongodb://mongodb-rocketchat:27017/local?replicaSet=rs0
+      - MONGO_OPLOG_URL=mongodb://${MONGO_ROOT_USER:-rocketchat}:${MONGO_ROOT_PASSWORD}@mongodb-rocketchat:27017/local?replicaSet=rs0&authSource=admin
       - TRANSPORTER=monolith+nats://nats-rocketchat:4222
       - PORT=3000
       - ADMIN_USERNAME=${ROCKETCHAT_ADMIN_USER:-rcadmin}
@@ -1247,7 +1247,13 @@ services:
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
       - /dev/disk/:/dev/disk:ro
-    privileged: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SYS_PTRACE
+      - DAC_READ_SEARCH
+    security_opt:
+      - no-new-privileges:true
     read_only: true
     devices:
       - /dev/kmsg

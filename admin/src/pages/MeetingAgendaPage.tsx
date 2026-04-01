@@ -501,6 +501,7 @@ export default function MeetingAgendaPage() {
         <Table
           dataSource={agendas}
           columns={columns}
+          scroll={{ x: 'max-content' }}
           rowKey="id"
           loading={loading}
           pagination={{
@@ -803,6 +804,7 @@ export default function MeetingAgendaPage() {
               <Table
                 dataSource={selectedAgenda.actionItems || []}
                 columns={actionItemColumns}
+                scroll={{ x: 'max-content' }}
                 rowKey="id"
                 size="small"
                 pagination={false}

@@ -2,24 +2,31 @@ import crypto from 'crypto';
 import { prisma } from '../config/database';
 import { logger } from '../utils/logger';
 
+/** Hash a token with SHA-256 for storage (raw token is sent to user, hash is stored in DB). */
+function hashToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
 export const verificationTokenService = {
   async createToken(userId: string): Promise<string> {
     // Delete any existing tokens for this user
     await prisma.emailVerificationToken.deleteMany({ where: { userId } });
 
-    const token = crypto.randomBytes(32).toString('hex');
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = hashToken(rawToken);
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
     await prisma.emailVerificationToken.create({
-      data: { userId, token, expiresAt },
+      data: { userId, token: tokenHash, expiresAt },
     });
 
     logger.info(`Verification token created for user ${userId}`);
-    return token;
+    return rawToken; // Send raw token in email; DB stores only the hash
   },
 
   async verifyToken(token: string): Promise<{ valid: boolean; userId?: string; error?: string }> {
-    const record = await prisma.emailVerificationToken.findUnique({ where: { token } });
+    const tokenHash = hashToken(token);
+    const record = await prisma.emailVerificationToken.findUnique({ where: { token: tokenHash } });
 
     if (!record) {
       return { valid: false, error: 'Invalid or expired verification token' };

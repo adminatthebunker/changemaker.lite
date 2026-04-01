@@ -134,6 +134,7 @@ export default function CampaignModerationPage() {
     {
       title: 'Creator',
       key: 'creator',
+      responsive: ['md'] as any,
       render: (_, record) => (
         <div>
           <Text style={{ display: 'block' }}>{record.createdByUserName || 'Unknown'}</Text>
@@ -155,6 +156,7 @@ export default function CampaignModerationPage() {
       title: 'Levels',
       dataIndex: 'targetGovernmentLevels',
       key: 'levels',
+      responsive: ['lg'] as any,
       render: (levels: GovernmentLevel[]) => (
         <Space size={4} wrap>
           {levels.map(l => <Tag key={l} color={GOVERNMENT_LEVEL_COLORS[l]} style={{ fontSize: 11 }}>{GOVERNMENT_LEVEL_LABELS[l]}</Tag>)}
@@ -165,6 +167,7 @@ export default function CampaignModerationPage() {
       title: 'Submitted',
       dataIndex: 'createdAt',
       key: 'createdAt',
+      responsive: ['md'] as any,
       render: (d: string) => dayjs(d).format('MMM D, YYYY'),
     },
     {
@@ -181,7 +184,7 @@ export default function CampaignModerationPage() {
                 style={{ background: '#52c41a', borderColor: '#52c41a' }}
                 onClick={() => handleModerate(record.id, 'approve')}
               >
-                Approve
+                {!isMobile && 'Approve'}
               </Button>
               <Button
                 size="small"
@@ -189,14 +192,14 @@ export default function CampaignModerationPage() {
                 icon={<CloseCircleOutlined />}
                 onClick={() => { setSelectedCampaign(record); openActionModal('reject'); }}
               >
-                Reject
+                {!isMobile && 'Reject'}
               </Button>
               <Button
                 size="small"
                 icon={<ExclamationCircleOutlined />}
                 onClick={() => { setSelectedCampaign(record); openActionModal('request_changes'); }}
               >
-                Request Changes
+                {!isMobile && 'Request Changes'}
               </Button>
             </>
           )}
@@ -278,7 +281,7 @@ export default function CampaignModerationPage() {
           showSizeChanger: false,
           showTotal: (t) => `${t} campaigns`,
         }}
-        scroll={{ x: 800 }}
+        scroll={{ x: 'max-content' }}
       />
 
       {/* Detail Drawer */}

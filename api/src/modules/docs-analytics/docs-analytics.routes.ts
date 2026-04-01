@@ -12,7 +12,7 @@ export const docsAnalyticsPublicRouter = Router();
 
 // Per-route CORS override: MkDocs runs on a different origin (root domain vs API subdomain)
 import { env } from '../../config/env';
-const DOCS_ORIGIN = env.ADMIN_URL || `https://docs.${env.DOMAIN}`;
+const DOCS_ORIGIN = env.DOMAIN ? `https://docs.${env.DOMAIN}` : (env.ADMIN_URL || 'http://localhost:4003');
 docsAnalyticsPublicRouter.use((_req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', DOCS_ORIGIN);
   res.setHeader('Vary', 'Origin');

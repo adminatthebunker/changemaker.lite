@@ -327,7 +327,7 @@ export default function ResponsesPage() {
         dataSource={responses}
         rowKey="id"
         loading={loading}
-        scroll={{ x: 900 }}
+        scroll={{ x: 'max-content' }}
         onRow={(record) => ({
           onClick: () => setDetailResponse(record),
           style: { cursor: 'pointer' },

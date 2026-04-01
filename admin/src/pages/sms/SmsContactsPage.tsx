@@ -539,6 +539,7 @@ export default function SmsContactsPage() {
                   showSizeChanger: false,
                 }}
                 size="small"
+                scroll={{ x: 'max-content' }}
               />
             ),
           }]}
@@ -575,6 +576,7 @@ export default function SmsContactsPage() {
           columns={contactColumns}
           dataSource={entries}
           loading={entriesLoading}
+          scroll={{ x: 'max-content' }}
           rowSelection={{
             selectedRowKeys,
             onChange: setSelectedRowKeys,

@@ -29,6 +29,7 @@ import {
 import dayjs from 'dayjs';
 import { mediaApi } from '@/lib/media-api';
 import type { AppOutletContext } from '@/types/api';
+import { useMobile } from '@/hooks/useMobile';
 import CreatePlaylistModal from '@/components/media/CreatePlaylistModal';
 import EditPlaylistModal from '@/components/media/EditPlaylistModal';
 import axios from 'axios';
@@ -86,6 +87,7 @@ const sorterFieldMap: Record<string, string> = {
 
 export default function PlaylistManagementPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
+  const { isMobile } = useMobile();
 
   useEffect(() => {
     setPageHeader({ title: 'Playlist Management' });
@@ -311,6 +313,7 @@ export default function PlaylistManagementPage() {
     {
       title: 'Creator',
       key: 'creator',
+      responsive: ['md'] as any,
       render: (_: any, record: PlaylistRow) => (
         <Text type="secondary" style={{ fontSize: 12 }}>
           {record.creator.name || record.creator.email}
@@ -330,6 +333,7 @@ export default function PlaylistManagementPage() {
       dataIndex: 'totalDurationSeconds',
       key: 'duration',
       width: 100,
+      responsive: ['lg'] as any,
       sorter: true,
       render: (seconds: number) => formatDuration(seconds),
     },
@@ -346,6 +350,7 @@ export default function PlaylistManagementPage() {
       dataIndex: 'createdAt',
       key: 'createdAt',
       width: 110,
+      responsive: ['md'] as any,
       sorter: true,
       render: (date: string) => dayjs(date).format('MMM D, YYYY'),
     },
@@ -354,6 +359,7 @@ export default function PlaylistManagementPage() {
       dataIndex: 'isPublic',
       key: 'isPublic',
       width: 90,
+      responsive: ['md'] as any,
       render: (isPublic: boolean, record: PlaylistRow) => (
         <Tag
           color={isPublic ? 'green' : 'default'}
@@ -453,6 +459,7 @@ export default function PlaylistManagementPage() {
     {
       title: 'Featured By',
       key: 'featuredBy',
+      responsive: ['md'] as any,
       render: (_: any, record: FeaturedRow) => (
         <Text type="secondary" style={{ fontSize: 12 }}>
           {record.featuredBy?.name || record.featuredBy?.email || '\u2014'}
@@ -526,7 +533,7 @@ export default function PlaylistManagementPage() {
                       setPagination((p) => ({ ...p, current: 1 }));
                     }}
                     allowClear
-                    style={{ width: 300 }}
+                    style={{ width: isMobile ? '100%' : 300 }}
                   />
 
                   {/* Bulk actions bar */}
@@ -539,7 +546,7 @@ export default function PlaylistManagementPage() {
                         onClick={() => handleBulkAction('public')}
                         loading={bulkLoading}
                       >
-                        Make Public
+                        {!isMobile && 'Make Public'}
                       </Button>
                       <Button
                         size="small"
@@ -547,7 +554,7 @@ export default function PlaylistManagementPage() {
                         onClick={() => handleBulkAction('private')}
                         loading={bulkLoading}
                       >
-                        Make Private
+                        {!isMobile && 'Make Private'}
                       </Button>
                       <Button
                         size="small"
@@ -555,7 +562,7 @@ export default function PlaylistManagementPage() {
                         onClick={() => handleBulkAction('feature')}
                         loading={bulkLoading}
                       >
-                        Feature
+                        {!isMobile && 'Feature'}
                       </Button>
                       <Popconfirm
                         title={`Delete ${selectedRowKeys.length} playlist(s)?`}
@@ -582,6 +589,7 @@ export default function PlaylistManagementPage() {
                 <Table
                   dataSource={playlists}
                   columns={allColumns}
+                  scroll={{ x: 'max-content' }}
                   rowKey="id"
                   loading={loadingAll}
                   rowSelection={{
@@ -610,6 +618,7 @@ export default function PlaylistManagementPage() {
               <Table
                 dataSource={featured}
                 columns={featuredColumns}
+                scroll={{ x: 'max-content' }}
                 rowKey="id"
                 loading={loadingFeatured}
                 pagination={false}

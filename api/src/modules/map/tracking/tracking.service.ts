@@ -113,8 +113,14 @@ class TrackingService {
     });
   }
 
-  /** Link a canvass session to an existing tracking session. */
-  async linkCanvassSession(trackingSessionId: string, data: LinkCanvassInput) {
+  /** Link a canvass session to an existing tracking session (ownership-verified). */
+  async linkCanvassSession(trackingSessionId: string, userId: string, data: LinkCanvassInput) {
+    const session = await prisma.trackingSession.findFirst({
+      where: { id: trackingSessionId, userId, isActive: true },
+    });
+    if (!session) {
+      throw Object.assign(new Error('Active tracking session not found'), { statusCode: 404 });
+    }
     return prisma.trackingSession.update({
       where: { id: trackingSessionId },
       data: { canvassSessionId: data.canvassSessionId },

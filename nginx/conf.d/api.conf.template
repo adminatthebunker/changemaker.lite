@@ -26,6 +26,19 @@ server {
         proxy_set_header Connection "upgrade";
     }
 
+    # Auth endpoints — stricter rate limit to prevent credential stuffing
+    location /api/auth/ {
+        limit_req zone=api_auth burst=10 nodelay;
+        set $upstream_api http://changemaker-v2-api:4000;
+        proxy_pass $upstream_api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 300s;
+        proxy_connect_timeout 75s;
+    }
+
     # Main API (Express)
     location / {
         limit_req zone=api_global burst=60 nodelay;

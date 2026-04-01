@@ -606,6 +606,7 @@ export default function MeetingPlannerPage() {
       <Table
         dataSource={polls}
         columns={columns}
+        scroll={{ x: 'max-content' }}
         rowKey="id"
         loading={loading}
         pagination={{

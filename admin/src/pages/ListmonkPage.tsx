@@ -202,7 +202,7 @@ export default function ListmonkPage() {
     try {
       const res = await api.get<{ port: number; token: string }>('/listmonk/proxy-url');
       const url = buildProxyAuthUrl(res.data.token);
-      if (url) window.open(url, '_blank');
+      if (url) window.open(url, '_blank', 'noopener,noreferrer');
     } catch {
       message.error('Failed to get Listmonk auth URL');
     }

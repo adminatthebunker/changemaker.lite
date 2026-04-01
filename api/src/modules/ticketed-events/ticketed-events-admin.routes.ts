@@ -260,7 +260,9 @@ router.post('/:id/resend-ticket/:ticketId', requireEventOwnership, async (req: R
     const crypto = await import('crypto');
     const { env: envConfig } = await import('../../config/env');
     const nonce = crypto.randomBytes(16);
-    const hmac = crypto.createHmac('sha256', envConfig.ENCRYPTION_KEY);
+    // Use domain-separated key for ticket HMACs (matches tickets.service.ts)
+    const ticketKey = crypto.createHmac('sha256', envConfig.ENCRYPTION_KEY).update('ticket-hmac-v1').digest();
+    const hmac = crypto.createHmac('sha256', ticketKey);
     hmac.update(ticket.id);
     hmac.update(nonce);
     const token = Buffer.concat([

@@ -399,6 +399,7 @@ export default function GalleryAdsPage() {
       <Table
         dataSource={ads}
         columns={columns}
+        scroll={{ x: 'max-content' }}
         rowKey="id"
         loading={loading}
         pagination={false}
@@ -630,6 +631,7 @@ export default function GalleryAdsPage() {
             ) : (
               <Table
                 dataSource={analytics.daily}
+                scroll={{ x: 'max-content' }}
                 rowKey="date"
                 pagination={false}
                 size="small"

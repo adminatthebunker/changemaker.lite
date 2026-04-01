@@ -14,7 +14,7 @@ export interface SearchResult {
 const CACHE_PREFIX = 'search:';
 const CACHE_TTL = 60; // 60 seconds
 
-export async function search(query: string, limit = 5): Promise<SearchResult[]> {
+export async function search(query: string, limit = 5, isAuthenticated = false): Promise<SearchResult[]> {
   const q = query.trim().toLowerCase();
   if (!q || q.length < 2) return [];
 
@@ -34,7 +34,7 @@ export async function search(query: string, limit = 5): Promise<SearchResult[]> 
   if (settings.enableInfluence !== false) {
     promises.push(searchCampaigns(q, limit));
   }
-  if (settings.enableMap !== false) {
+  if (settings.enableMap !== false && isAuthenticated) {
     promises.push(searchShifts(q, limit));
   }
   if (settings.enableLandingPages !== false) {

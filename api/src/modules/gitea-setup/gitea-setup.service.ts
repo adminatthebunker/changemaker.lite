@@ -3,6 +3,7 @@ import { prisma } from '../../config/database';
 import { logger } from '../../utils/logger';
 import { encrypt } from '../../utils/crypto';
 import { giteaClient } from '../../services/gitea.client';
+import { updateEnvFile } from '../../services/env-writer.service';
 
 const SETUP_TIMEOUT = 15000;
 
@@ -428,6 +429,17 @@ async function autoSetupIfNeeded(): Promise<{ alreadyComplete: boolean; success:
     logger.info('Gitea auto-setup: completed successfully');
     for (const step of result.steps) {
       logger.info(`  ${step.step}: ${step.success ? 'OK' : 'FAILED'}${step.data?.note ? ` (${step.data.note})` : ''}`);
+    }
+
+    // Clear GITEA_ADMIN_PASSWORD from .env — it's no longer needed after setup
+    // (the API token is now encrypted in the database)
+    try {
+      const envResult = updateEnvFile({ GITEA_ADMIN_PASSWORD: '' });
+      if (envResult.success) {
+        logger.info('Gitea auto-setup: cleared GITEA_ADMIN_PASSWORD from .env');
+      }
+    } catch (err) {
+      logger.warn(`Gitea auto-setup: could not clear GITEA_ADMIN_PASSWORD from .env: ${err instanceof Error ? err.message : err}`);
     }
   } else {
     logger.warn(`Gitea auto-setup: failed — ${result.error}`);

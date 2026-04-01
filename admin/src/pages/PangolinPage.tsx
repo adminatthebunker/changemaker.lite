@@ -406,6 +406,7 @@ export default function PangolinPage() {
           <Paragraph strong style={{ marginTop: 24 }}>Resources to Create ({resourceDefinitions.length})</Paragraph>
           <Table
             dataSource={resourceDefinitions}
+            scroll={{ x: 'max-content' }}
             rowKey="fullDomain"
             size="small"
             pagination={false}
@@ -488,6 +489,7 @@ export default function PangolinPage() {
                   {setupResult.resources?.items && setupResult.resources.items.length > 0 && (
                     <Table
                       dataSource={setupResult.resources.items}
+                      scroll={{ x: 'max-content' }}
                       rowKey="resourceId"
                       size="small"
                       pagination={false}

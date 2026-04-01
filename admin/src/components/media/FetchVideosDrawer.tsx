@@ -148,15 +148,9 @@ export default function FetchVideosDrawer({ open, onClose, onSuccess }: FetchVid
 
     const connectSSE = async () => {
       try {
-        // Get auth token from localStorage
-        const stored = localStorage.getItem('auth-storage');
-        let token = '';
-        if (stored) {
-          try {
-            const parsed = JSON.parse(stored);
-            token = parsed?.state?.accessToken || '';
-          } catch {}
-        }
+        // Get auth token from in-memory store (not localStorage)
+        const { useAuthStore } = await import('@/stores/auth.store');
+        const token = useAuthStore.getState().accessToken || '';
 
         const response = await fetch(baseUrl, {
           headers: {

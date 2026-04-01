@@ -26,6 +26,7 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { api } from '@/lib/api';
+import { useMobile } from '@/hooks/useMobile';
 import { METRIC_MAP, STATUS_COLORS } from '@/components/social/ChallengeCard';
 import type { PaginationMeta } from '@/types/api';
 import axios from 'axios';
@@ -57,6 +58,7 @@ const STATUS_TABS = ['ALL', 'DRAFT', 'UPCOMING', 'ACTIVE', 'COMPLETED', 'CANCELL
 
 export default function ChallengesAdminPage() {
   const { message } = App.useApp();
+  const { isMobile } = useMobile();
   const [challenges, setChallenges] = useState<ChallengeRow[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta | null>(null);
   const [loading, setLoading] = useState(true);
@@ -166,6 +168,7 @@ export default function ChallengesAdminPage() {
       dataIndex: 'metric',
       key: 'metric',
       width: 160,
+      responsive: ['md'] as any,
       render: (m: string) => {
         const info = METRIC_MAP[m];
         return info ? <Tag icon={info.icon} color={info.color}>{info.label}</Tag> : m;
@@ -182,6 +185,7 @@ export default function ChallengesAdminPage() {
       title: 'Period',
       key: 'period',
       width: 180,
+      responsive: ['md'] as any,
       render: (_: unknown, r: ChallengeRow) =>
         `${dayjs(r.startsAt).format('MMM D')} - ${dayjs(r.endsAt).format('MMM D')}`,
     },
@@ -189,6 +193,7 @@ export default function ChallengesAdminPage() {
       title: 'Teams',
       key: 'teams',
       width: 70,
+      responsive: ['lg'] as any,
       render: (_: unknown, r: ChallengeRow) => r._count?.teams ?? 0,
     },
     {
@@ -199,25 +204,25 @@ export default function ChallengesAdminPage() {
         <Space size={4} wrap>
           {r.status === 'DRAFT' && (
             <Button size="small" icon={<PlayCircleOutlined />} onClick={() => handleAction(r.id, 'activate')}>
-              Activate
+              {!isMobile && 'Activate'}
             </Button>
           )}
           {r.status === 'ACTIVE' && (
             <>
               <Button size="small" icon={<CheckCircleOutlined />} onClick={() => handleAction(r.id, 'complete')}>
-                Complete
+                {!isMobile && 'Complete'}
               </Button>
               <Button size="small" icon={<ReloadOutlined />} onClick={() => handleAction(r.id, 'rescore')}>
-                Rescore
+                {!isMobile && 'Rescore'}
               </Button>
             </>
           )}
           {(r.status === 'DRAFT' || r.status === 'UPCOMING') && (
-            <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)}>Edit</Button>
+            <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)}>{!isMobile && 'Edit'}</Button>
           )}
           {r.status !== 'COMPLETED' && r.status !== 'CANCELLED' && (
             <Popconfirm title="Cancel this challenge?" onConfirm={() => handleAction(r.id, 'cancel')}>
-              <Button size="small" danger icon={<CloseCircleOutlined />}>Cancel</Button>
+              <Button size="small" danger icon={<CloseCircleOutlined />}>{!isMobile && 'Cancel'}</Button>
             </Popconfirm>
           )}
           {(r.status === 'DRAFT' || r.status === 'CANCELLED') && (
@@ -232,11 +237,12 @@ export default function ChallengesAdminPage() {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: isMobile ? 'stretch' : 'center', marginBottom: 16, flexDirection: isMobile ? 'column' : 'row', gap: isMobile ? 8 : 0 }}>
         <Tabs
           activeKey={statusFilter}
           onChange={(key) => { setStatusFilter(key); setPage(1); }}
           items={STATUS_TABS.map((s) => ({ key: s, label: s === 'ALL' ? 'All' : s }))}
+          size={isMobile ? 'small' : 'middle'}
           style={{ marginBottom: 0 }}
         />
         <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
@@ -247,6 +253,7 @@ export default function ChallengesAdminPage() {
       <Table
         dataSource={challenges}
         columns={columns}
+        scroll={{ x: 'max-content' }}
         rowKey="id"
         size="small"
         loading={loading}

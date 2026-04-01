@@ -7,7 +7,7 @@ import { authService } from './auth.service';
 import { loginSchema, registerSchema, refreshSchema } from './auth.schemas';
 import { validate } from '../../middleware/validate';
 import { authenticate } from '../../middleware/auth.middleware';
-import { authRateLimit } from '../../middleware/rate-limit';
+import { authRateLimit, loginRateLimit } from '../../middleware/rate-limit';
 import { prisma } from '../../config/database';
 import { verificationTokenService } from '../../services/verification-token.service';
 import { passwordResetTokenService } from '../../services/password-reset-token.service';
@@ -99,7 +99,7 @@ function clearSessionCookie(req: Request, res: Response) {
 // POST /api/auth/login
 router.post(
   '/login',
-  authRateLimit,
+  loginRateLimit,
   validate(loginSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {

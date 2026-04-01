@@ -73,7 +73,7 @@ volunteerRouter.post(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id as string;
-      const session = await trackingService.linkCanvassSession(id, req.body);
+      const session = await trackingService.linkCanvassSession(id, req.user!.id, req.body);
       res.json(session);
     } catch (err) {
       next(err);

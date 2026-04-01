@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Table, Card, Input, Typography, App, Tag, Button, Space, Modal, Select } from 'antd';
+import { Table, Card, Input, Typography, App, Tag, Button, Space, Modal, Select, Grid } from 'antd';
 import { SearchOutlined, DownloadOutlined, RollbackOutlined } from '@ant-design/icons';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '@/lib/api';
@@ -10,6 +10,7 @@ const { TextArea } = Input;
 
 export default function DonationsPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
+  const isMobile = !Grid.useBreakpoint().md;
   const [donations, setDonations] = useState<Order[]>([]);
   const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, limit: 20, total: 0, totalPages: 0 });
   const [loading, setLoading] = useState(false);
@@ -164,7 +165,7 @@ export default function DonationsPage() {
                 setRefundModalOpen(true);
               }}
             >
-              Refund
+              {!isMobile && 'Refund'}
             </Button>
           )}
         </Space>
@@ -207,6 +208,7 @@ export default function DonationsPage() {
         columns={columns}
         rowKey="id"
         loading={loading}
+        scroll={{ x: 'max-content' }}
         pagination={{
           current: pagination.page,
           pageSize: pagination.limit,

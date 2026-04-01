@@ -361,6 +361,7 @@ export default function ActionItemsPage() {
         <Table
           dataSource={items}
           columns={columns}
+          scroll={{ x: 'max-content' }}
           rowKey="id"
           loading={loading}
           pagination={{

@@ -484,6 +484,7 @@ export default function LandingPagesPage() {
           dataSource={pages}
           rowKey="id"
           loading={loading}
+          scroll={{ x: 'max-content' }}
           pagination={{
             current: pagination.page,
             pageSize: pagination.limit,

@@ -647,11 +647,14 @@ export default function AppLayout() {
             const getIcon = (iconName: string) => ADMIN_ICON_OVERRIDES[iconName] ?? ICON_MAP[iconName] ?? <GlobalOutlined />;
             const handleItemClick = (item: NavItem) => {
               if (item.path.startsWith('$')) {
-                window.open(resolveNavUrl(item.path), '_blank');
+                window.open(resolveNavUrl(item.path), '_blank', 'noopener,noreferrer');
               } else if (item.external && item.id === 'home') {
-                window.open(buildHomeUrl(), '_blank');
+                window.open(buildHomeUrl(), '_blank', 'noopener,noreferrer');
               } else if (item.external) {
-                window.open(item.path, '_blank');
+                // Only open http/https URLs to prevent javascript: URI injection
+                if (item.path.startsWith('http://') || item.path.startsWith('https://')) {
+                  window.open(item.path, '_blank', 'noopener,noreferrer');
+                }
               } else {
                 navigate(item.path);
               }

@@ -286,7 +286,12 @@ export const effectivenessService = {
     }
 
     // For city/province grouping, we need to join with postal_code_cache
-    const groupCol = query.groupBy === 'province' ? Prisma.raw('pcc.province') : Prisma.raw('pcc.city');
+    // Use pre-validated lookup map to prevent SQL injection if enum expands
+    const GROUP_COL_MAP: Record<string, ReturnType<typeof Prisma.sql>> = {
+      province: Prisma.sql`pcc.province`,
+      city: Prisma.sql`pcc.city`,
+    };
+    const groupCol = GROUP_COL_MAP[query.groupBy!] ?? GROUP_COL_MAP.city;
     const campaignFilter = query.campaignId
       ? Prisma.sql`AND ce."campaignId" = ${query.campaignId}`
       : Prisma.sql``;

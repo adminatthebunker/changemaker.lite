@@ -185,6 +185,7 @@ export default function SocialDashboardPage() {
           <Card title={<><HeartOutlined /> Top Connected Users</>} size="small">
             <Table
               dataSource={topConnected}
+              scroll={{ x: 'max-content' }}
               rowKey="userId"
               size="small"
               pagination={false}

@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { prisma } from '../../config/database';
 import { redis } from '../../config/redis';
+import { env } from '../../config/env';
 import { siteSettingsService } from '../settings/settings.service';
 import { escapeHtml } from '../../utils/escapeHtml';
 
@@ -65,8 +66,8 @@ router.get('/campaign/:slug', async (req: Request, res: Response, next: NextFunc
     if (!campaign) { res.status(404).send('Not found'); return; }
 
     const settings = await siteSettingsService.getPublic();
-    const appDomain = req.get('host') || 'app.cmlite.org';
-    const protocol = req.protocol;
+    const appDomain = env.DOMAIN ? `app.${env.DOMAIN}` : 'app.cmlite.org';
+    const protocol = env.DOMAIN ? 'https' : req.protocol;
     const url = `${protocol}://${appDomain}/campaign/${slug}`;
 
     const html = ogHtml({
@@ -104,8 +105,8 @@ router.get('/page/:slug', async (req: Request, res: Response, next: NextFunction
     if (!page) { res.status(404).send('Not found'); return; }
 
     const settings = await siteSettingsService.getPublic();
-    const appDomain = req.get('host') || 'app.cmlite.org';
-    const protocol = req.protocol;
+    const appDomain = env.DOMAIN ? `app.${env.DOMAIN}` : 'app.cmlite.org';
+    const protocol = env.DOMAIN ? 'https' : req.protocol;
     const url = `${protocol}://${appDomain}/p/${slug}`;
 
     const html = ogHtml({
@@ -146,8 +147,8 @@ router.get('/gallery/:id', async (req: Request, res: Response, next: NextFunctio
     if (!video) { res.status(404).send('Not found'); return; }
 
     const settings = await siteSettingsService.getPublic();
-    const appDomain = req.get('host') || 'app.cmlite.org';
-    const protocol = req.protocol;
+    const appDomain = env.DOMAIN ? `app.${env.DOMAIN}` : 'app.cmlite.org';
+    const protocol = env.DOMAIN ? 'https' : req.protocol;
     const url = `${protocol}://${appDomain}/gallery/watch/${id}`;
 
     const html = ogHtml({

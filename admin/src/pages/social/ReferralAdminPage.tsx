@@ -112,6 +112,7 @@ export default function ReferralAdminPage() {
               <Table
                 dataSource={referrals}
                 columns={referralColumns}
+                scroll={{ x: 'max-content' }}
                 rowKey="id"
                 size="small"
                 loading={loading}
@@ -134,6 +135,7 @@ export default function ReferralAdminPage() {
               <Table
                 dataSource={leaderboard}
                 columns={leaderboardColumns}
+                scroll={{ x: 'max-content' }}
                 rowKey="userId"
                 size="small"
                 pagination={false}

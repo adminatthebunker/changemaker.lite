@@ -96,7 +96,7 @@ export default function EventDetailPage() {
     setJoiningMeeting(true);
     try {
       const { data } = await api.post(`/ticketed-events/admin/${id}/meeting-token`);
-      window.open(data.jitsiUrl, '_blank');
+      window.open(data.jitsiUrl, '_blank', 'noopener,noreferrer');
     } catch {
       message.error('Failed to generate meeting token');
     } finally {
@@ -232,6 +232,7 @@ export default function EventDetailPage() {
             rowKey="id"
             pagination={false}
             size="small"
+            scroll={{ x: 'max-content' }}
             columns={[
               { title: 'Tier', dataIndex: 'name', key: 'name' },
               { title: 'Type', dataIndex: 'tierType', key: 'type', render: (v: string) => <Tag>{v}</Tag> },
@@ -257,7 +258,7 @@ export default function EventDetailPage() {
                 prefix={<UserOutlined />}
                 value={ticketSearch}
                 onChange={e => setTicketSearch(e.target.value)}
-                style={{ width: 300, marginBottom: 16 }}
+                style={{ maxWidth: 300, width: '100%', marginBottom: 16 }}
                 allowClear
               />
               <Table
@@ -266,6 +267,7 @@ export default function EventDetailPage() {
                 rowKey="id"
                 loading={loading}
                 size="small"
+                scroll={{ x: 'max-content' }}
                 pagination={{
                   current: ticketPagination.page,
                   pageSize: ticketPagination.limit,
@@ -285,6 +287,7 @@ export default function EventDetailPage() {
               columns={checkInColumns}
               rowKey="id"
               size="small"
+              scroll={{ x: 'max-content' }}
               pagination={{ pageSize: 20 }}
             />
           ),

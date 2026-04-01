@@ -34,9 +34,57 @@ interface FetchJobResult {
 // Shell metacharacters that could enable command injection
 const SHELL_METACHAR_REGEX = /[`$;|&<>(){}[\]\\!#]/;
 
+// Hostnames that resolve to internal/cloud-metadata addresses
+const BLOCKED_HOSTNAMES = new Set([
+  'localhost',
+  'metadata.google.internal',
+  'metadata.gcp.internal',
+  '169.254.169.254',          // AWS/GCP/Azure metadata
+  '169.254.170.2',            // AWS ECS task metadata
+  'kubernetes.default',
+  'kubernetes.default.svc',
+]);
+
+// Docker internal container names used in this project
+const DOCKER_INTERNAL_SUFFIXES = [
+  '-changemaker',             // Our container naming convention
+  '-rocketchat',
+  '-listmonk',
+];
+
+/**
+ * Check if an IP address is in a private/reserved range (SSRF protection).
+ */
+function isPrivateIP(hostname: string): boolean {
+  // IPv6 loopback
+  if (hostname === '::1' || hostname === '[::1]') return true;
+
+  // Strip IPv6 brackets
+  const clean = hostname.replace(/^\[|\]$/g, '');
+
+  // IPv4 patterns
+  const parts = clean.split('.').map(Number);
+  if (parts.length === 4 && parts.every(p => !isNaN(p) && p >= 0 && p <= 255)) {
+    const [a, b] = parts;
+    if (a === 127) return true;                         // 127.0.0.0/8   loopback
+    if (a === 10) return true;                          // 10.0.0.0/8    private
+    if (a === 172 && b >= 16 && b <= 31) return true;   // 172.16.0.0/12 private
+    if (a === 192 && b === 168) return true;            // 192.168.0.0/16 private
+    if (a === 169 && b === 254) return true;            // 169.254.0.0/16 link-local / cloud metadata
+    if (a === 0) return true;                           // 0.0.0.0/8
+  }
+
+  // IPv6 private ranges (simplified check for common prefixes)
+  if (clean.startsWith('fc') || clean.startsWith('fd')) return true;   // ULA
+  if (clean.startsWith('fe80')) return true;                           // Link-local
+
+  return false;
+}
+
 /**
  * Sanitize and validate a URL for safe shell usage.
- * Returns the URL if valid, or null if invalid or contains shell metacharacters.
+ * Returns the URL if valid, or null if invalid, contains shell metacharacters,
+ * or targets private/internal network addresses (SSRF protection).
  */
 function sanitizeUrl(url: string): string | null {
   if (!url || typeof url !== 'string') return null;
@@ -45,8 +93,9 @@ function sanitizeUrl(url: string): string | null {
   if (!trimmed) return null;
 
   // Validate URL structure
+  let parsed: URL;
   try {
-    const parsed = new URL(trimmed);
+    parsed = new URL(trimmed);
     if (!['http:', 'https:'].includes(parsed.protocol)) return null;
   } catch {
     return null;
@@ -54,6 +103,16 @@ function sanitizeUrl(url: string): string | null {
 
   // Reject shell metacharacters
   if (SHELL_METACHAR_REGEX.test(trimmed)) return null;
+
+  // SSRF protection: block private/internal IPs and hostnames
+  const hostname = parsed.hostname.toLowerCase();
+
+  if (isPrivateIP(hostname)) return null;
+  if (BLOCKED_HOSTNAMES.has(hostname)) return null;
+  if (DOCKER_INTERNAL_SUFFIXES.some(suffix => hostname.endsWith(suffix))) return null;
+
+  // Block numeric IPv6 addresses entirely (too many bypass variants)
+  if (hostname.includes(':')) return null;
 
   return trimmed;
 }

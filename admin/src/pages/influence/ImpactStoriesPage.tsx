@@ -23,6 +23,7 @@ import {
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { api } from '@/lib/api';
+import { useMobile } from '@/hooks/useMobile';
 import axios from 'axios';
 
 const { TextArea } = Input;
@@ -62,6 +63,7 @@ const statusColors: Record<string, string> = {
 };
 
 export default function ImpactStoriesPage() {
+  const { isMobile } = useMobile();
   const [stories, setStories] = useState<ImpactStory[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(false);
@@ -197,6 +199,7 @@ export default function ImpactStoriesPage() {
       title: 'Campaign',
       dataIndex: ['campaign', 'title'],
       ellipsis: true,
+      responsive: ['md'] as any,
     },
     {
       title: 'Type',
@@ -214,12 +217,14 @@ export default function ImpactStoriesPage() {
       title: 'Milestone',
       dataIndex: 'milestoneValue',
       width: 100,
+      responsive: ['lg'] as any,
       render: (val: number | null) => val ? <Tag color="gold">{val}</Tag> : '-',
     },
     {
       title: 'Published',
       dataIndex: 'publishedAt',
       width: 140,
+      responsive: ['md'] as any,
       render: (date: string | null) => date ? dayjs(date).format('MMM D, YYYY') : '-',
     },
     {
@@ -282,6 +287,7 @@ export default function ImpactStoriesPage() {
       />
 
       <Table
+        scroll={{ x: 'max-content' }}
         rowKey="id"
         columns={columns}
         dataSource={stories}
@@ -302,7 +308,7 @@ export default function ImpactStoriesPage() {
         open={modalOpen}
         onCancel={() => setModalOpen(false)}
         onOk={handleSave}
-        width={640}
+        width={isMobile ? '100%' : 640}
         destroyOnHidden
       >
         <Form form={form} layout="vertical">

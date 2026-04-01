@@ -27,6 +27,7 @@ import {
   ExclamationCircleOutlined,
 } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
+import { useMobile } from '@/hooks/useMobile';
 import type { AppOutletContext } from '@/components/AppLayout';
 import type { NavItem } from '@/types/api';
 import {
@@ -39,6 +40,7 @@ import {
 
 export default function NavigationSettingsPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
+  const { isMobile } = useMobile();
   const { settings, loading, fetchAdminSettings, updateSettings } = useSettingsStore();
 
   const [navItems, setNavItems] = useState<NavItem[]>(DEFAULT_NAV_ITEMS);
@@ -293,6 +295,7 @@ export default function NavigationSettingsPage() {
           alignItems: 'center',
           padding: '8px 12px',
           paddingLeft: indent ? 52 : 12,
+          minWidth: 600,
           background: isGroup
             ? 'rgba(100,150,255,0.06)'
             : item.enabled ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.01)',
@@ -432,7 +435,7 @@ export default function NavigationSettingsPage() {
   const sorted = [...navItems].sort((a, b) => a.order - b.order);
 
   return (
-    <div style={{ maxWidth: 800 }}>
+    <div style={{ maxWidth: isMobile ? undefined : 800 }}>
       <Alert
         type="info"
         message="Configure the navigation bar shown on all public pages, the admin header, Gancio events page, and MkDocs site. Groups appear as dropdowns on desktop and collapsible sections on mobile."
@@ -457,7 +460,7 @@ export default function NavigationSettingsPage() {
         />
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 16 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 16, overflowX: isMobile ? 'auto' : undefined, WebkitOverflowScrolling: 'touch' as any }}>
         {sorted.map((item, idx) => (
           <div key={item.id}>
             {renderItemRow(item, idx, sorted, false)}
@@ -469,18 +472,18 @@ export default function NavigationSettingsPage() {
         ))}
       </div>
 
-      <Space>
+      <Space wrap>
         <Button
           icon={<PlusOutlined />}
           onClick={() => setCustomLinkModalOpen(true)}
         >
-          Add Custom Link
+          {!isMobile && 'Add Custom Link'}
         </Button>
         <Button
           icon={<FolderAddOutlined />}
           onClick={addGroup}
         >
-          Add Group
+          {!isMobile && 'Add Group'}
         </Button>
       </Space>
 

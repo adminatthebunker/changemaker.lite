@@ -4,8 +4,9 @@ import { env } from '../../config/env';
 import { AppError } from '../../middleware/error-handler';
 import { logger } from '../../utils/logger';
 
-function getEncryptionKey(): string {
-  return env.ENCRYPTION_KEY;
+/** Derive a domain-separated key for ticket HMACs (not the raw ENCRYPTION_KEY). */
+function getTicketHmacKey(): Buffer {
+  return crypto.createHmac('sha256', env.ENCRYPTION_KEY).update('ticket-hmac-v1').digest();
 }
 
 /** Generate a human-readable ticket code like "ABCD-1234" */
@@ -19,7 +20,7 @@ function generateTicketCode(): string {
 /** Generate HMAC token for QR code validation */
 function generateToken(ticketId: string): { token: string; tokenHash: string } {
   const nonce = crypto.randomBytes(16);
-  const hmac = crypto.createHmac('sha256', getEncryptionKey());
+  const hmac = crypto.createHmac('sha256', getTicketHmacKey());
   hmac.update(ticketId);
   hmac.update(nonce);
   const token = Buffer.concat([

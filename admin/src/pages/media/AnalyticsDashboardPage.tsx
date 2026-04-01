@@ -130,11 +130,11 @@ export default function AnalyticsDashboardPage() {
               </Col>
             ))}
           </Row>
-          <Row gutter={16} style={{ marginBottom: 24 }}>
-            <Col span={12}>
+          <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+            <Col xs={24} sm={12}>
               <Skeleton.Button active block style={{ height: 100 }} />
             </Col>
-            <Col span={12}>
+            <Col xs={24} sm={12}>
               <Skeleton.Button active block style={{ height: 100 }} />
             </Col>
           </Row>
@@ -185,8 +185,8 @@ export default function AnalyticsDashboardPage() {
           </Row>
 
           {/* Additional Stats */}
-          <Row gutter={16} style={{ marginBottom: 24 }}>
-            <Col span={12}>
+          <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+            <Col xs={24} sm={12}>
               <Card>
                 <Statistic
                   title="Average Views per Video"
@@ -194,7 +194,7 @@ export default function AnalyticsDashboardPage() {
                 />
               </Card>
             </Col>
-            <Col span={12}>
+            <Col xs={24} sm={12}>
               <Card>
                 <Statistic
                   title="Average Watch Time per Video"
@@ -230,6 +230,7 @@ export default function AnalyticsDashboardPage() {
               <Table
                 dataSource={topVideos.videos}
                 columns={topVideosColumns}
+                scroll={{ x: 'max-content' }}
                 rowKey="id"
                 pagination={false}
                 size="small"

@@ -225,6 +225,7 @@ export default function StrawPollsPage() {
         <Table
           dataSource={polls}
           columns={columns}
+          scroll={{ x: 'max-content' }}
           rowKey="id"
           loading={loading}
           pagination={{ current: page, total, pageSize: 20, onChange: setPage, showSizeChanger: false }}

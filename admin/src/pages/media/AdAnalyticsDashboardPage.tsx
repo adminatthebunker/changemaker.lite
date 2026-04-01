@@ -279,6 +279,7 @@ export default function AdAnalyticsDashboardPage() {
             <Table
               dataSource={data.topAds}
               columns={topAdsColumns}
+              scroll={{ x: 'max-content' }}
               rowKey="id"
               pagination={false}
               size="small"
@@ -291,6 +292,7 @@ export default function AdAnalyticsDashboardPage() {
                 <Table
                   dataSource={data.byPlacement}
                   columns={placementColumns}
+                  scroll={{ x: 'max-content' }}
                   rowKey="placement"
                   pagination={false}
                   size="small"
@@ -307,6 +309,7 @@ export default function AdAnalyticsDashboardPage() {
                   <Table
                     dataSource={data.daily}
                     columns={dailyColumns}
+                    scroll={{ x: 'max-content' }}
                     rowKey="date"
                     pagination={false}
                     size="small"

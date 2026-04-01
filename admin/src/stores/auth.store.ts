@@ -133,14 +133,18 @@ export const useAuthStore = create<AuthState & AuthActions>()(
       },
 
       hydrate: async () => {
-        const { accessToken } = get();
-        if (!accessToken) {
-          set({ isLoading: false });
-          return;
-        }
+        // Always attempt to restore session via httpOnly refresh cookie.
+        // Access token is no longer persisted to localStorage (XSS protection).
         try {
-          await get().fetchMe();
+          const { data } = await api.post<AuthResponse>('/auth/refresh');
+          set({
+            accessToken: data.accessToken || null,
+            user: data.user,
+            isAuthenticated: true,
+            isLoading: false,
+          });
         } catch {
+          // No valid refresh cookie — user is not logged in
           set({ isLoading: false });
         }
       },
@@ -167,9 +171,9 @@ export const useAuthStore = create<AuthState & AuthActions>()(
     }),
     {
       name: 'cml-auth',
-      partialize: (state) => ({
-        accessToken: state.accessToken,
-      }),
+      // Do not persist accessToken to localStorage — XSS could steal it.
+      // Session is restored via httpOnly refresh cookie in hydrate().
+      partialize: () => ({}),
     }
   )
 );

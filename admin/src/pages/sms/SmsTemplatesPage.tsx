@@ -5,6 +5,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { api } from '@/lib/api';
 import type { SmsMessageTemplate, SmsPaginatedResponse } from '@/types/sms';
 import type { AppOutletContext } from '@/types/api';
+import { useMobile } from '@/hooks/useMobile';
 import { useOutletContext } from 'react-router-dom';
 import { useDebounce } from '@/hooks/useDebounce';
 
@@ -55,6 +56,7 @@ function renderPreview(template: string): string {
 export default function SmsTemplatesPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
   const { message } = App.useApp();
+  const { isMobile } = useMobile();
 
   const [templates, setTemplates] = useState<SmsMessageTemplate[]>([]);
   const [total, setTotal] = useState(0);
@@ -205,6 +207,7 @@ export default function SmsTemplatesPage() {
     {
       title: 'Variables',
       width: 200,
+      responsive: ['lg'] as any,
       render: (_, record) => (
         <Space wrap size={2}>
           {(record.variables || []).map((v) => (
@@ -219,11 +222,13 @@ export default function SmsTemplatesPage() {
       dataIndex: 'usageCount',
       width: 70,
       align: 'center',
+      responsive: ['md'] as any,
     },
     {
       title: 'Updated',
       dataIndex: 'updatedAt',
       width: 100,
+      responsive: ['md'] as any,
       render: (d) => {
         const diff = Date.now() - new Date(d).getTime();
         const mins = Math.floor(diff / 60000);
@@ -268,11 +273,11 @@ export default function SmsTemplatesPage() {
     },
   ];
 
-  const drawerWidth = 480;
+  const drawerWidth = isMobile ? '100%' : 480;
 
   return (
     <>
-      <div style={{ marginRight: drawerOpen ? drawerWidth : 0, transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)' }}>
+      <div style={{ marginRight: drawerOpen && !isMobile ? 480 : 0, transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)' }}>
         <Space style={{ marginBottom: 16 }} wrap>
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
             New Template
@@ -309,6 +314,7 @@ export default function SmsTemplatesPage() {
           loading={loading}
           pagination={{ current: page, total, pageSize: 50, onChange: setPage, showSizeChanger: false }}
           size="middle"
+          scroll={{ x: 'max-content' }}
         />
       </div>
 

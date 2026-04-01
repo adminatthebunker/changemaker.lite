@@ -171,6 +171,7 @@ export default function MediaJobsPage() {
       <Table
         columns={columns}
         dataSource={jobs}
+        scroll={{ x: 'max-content' }}
         rowKey="id"
         pagination={false}
         onRow={(record) => ({

@@ -5,6 +5,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { api } from '@/lib/api';
 import type { SmsCampaign, SmsContactList, SmsPaginatedResponse } from '@/types/sms';
 import type { AppOutletContext } from '@/types/api';
+import { useMobile } from '@/hooks/useMobile';
 import { useOutletContext } from 'react-router-dom';
 
 const { TextArea } = Input;
@@ -21,6 +22,7 @@ const STATUS_COLORS: Record<string, string> = {
 export default function SmsCampaignsPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
   const { message } = App.useApp();
+  const { isMobile } = useMobile();
 
   const [campaigns, setCampaigns] = useState<SmsCampaign[]>([]);
   const [total, setTotal] = useState(0);
@@ -173,6 +175,7 @@ export default function SmsCampaignsPage() {
       title: 'Responses',
       dataIndex: 'totalResponded',
       width: 100,
+      responsive: ['lg'] as any,
       render: (v, record) => {
         const rate = record.totalSent > 0 ? ((v / record.totalSent) * 100).toFixed(1) : '0';
         return <Text>{v} ({rate}%)</Text>;
@@ -181,12 +184,14 @@ export default function SmsCampaignsPage() {
     {
       title: 'Contact List',
       width: 150,
+      responsive: ['md'] as any,
       render: (_, record) => record.contactList?.name || <Text type="secondary">-</Text>,
     },
     {
       title: 'Created',
       dataIndex: 'createdAt',
       width: 100,
+      responsive: ['md'] as any,
       render: (d) => new Date(d).toLocaleDateString(),
     },
     {
@@ -196,14 +201,14 @@ export default function SmsCampaignsPage() {
         <Space>
           {record.status === 'DRAFT' && (
             <Popconfirm title="Start this campaign?" onConfirm={() => handleStart(record.id)}>
-              <Button size="small" type="primary" icon={<PlayCircleOutlined />}>Start</Button>
+              <Button size="small" type="primary" icon={<PlayCircleOutlined />}>{!isMobile && 'Start'}</Button>
             </Popconfirm>
           )}
           {record.status === 'RUNNING' && (
-            <Button size="small" icon={<PauseCircleOutlined />} onClick={() => handlePause(record.id)}>Pause</Button>
+            <Button size="small" icon={<PauseCircleOutlined />} onClick={() => handlePause(record.id)}>{!isMobile && 'Pause'}</Button>
           )}
           {record.status === 'PAUSED' && (
-            <Button size="small" icon={<CaretRightOutlined />} onClick={() => handleResume(record.id)}>Resume</Button>
+            <Button size="small" icon={<CaretRightOutlined />} onClick={() => handleResume(record.id)}>{!isMobile && 'Resume'}</Button>
           )}
           {record.status === 'DRAFT' && (
             <Popconfirm title="Delete campaign?" onConfirm={() => handleDelete(record.id)}>
@@ -215,11 +220,11 @@ export default function SmsCampaignsPage() {
     },
   ];
 
-  const drawerWidth = 480;
+  const drawerWidth = isMobile ? '100%' : 480;
 
   return (
     <>
-      <div style={{ marginRight: drawerOpen ? drawerWidth : 0, transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)' }}>
+      <div style={{ marginRight: drawerOpen && !isMobile ? 480 : 0, transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)' }}>
         <Space style={{ marginBottom: 16 }}>
           <Button
             type="primary"
@@ -237,6 +242,7 @@ export default function SmsCampaignsPage() {
           loading={loading}
           pagination={{ current: page, total, pageSize: 50, onChange: setPage }}
           size="middle"
+          scroll={{ x: 'max-content' }}
         />
       </div>
 

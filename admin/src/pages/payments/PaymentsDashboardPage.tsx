@@ -85,6 +85,7 @@ export default function PaymentsDashboardPage() {
           columns={donationColumns}
           rowKey="id"
           pagination={false}
+          scroll={{ x: 'max-content' }}
           size="small"
         />
       </Card>

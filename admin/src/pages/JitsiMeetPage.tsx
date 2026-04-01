@@ -107,7 +107,7 @@ export default function JitsiMeetPage() {
     try {
       const res = await api.post<{ token: string; jitsiRoom: string; domain: string }>(`/jitsi/meetings/${meeting.slug}/token`);
       const url = `${meetUrl}/${res.data.jitsiRoom}?jwt=${res.data.token}`;
-      window.open(url, '_blank');
+      window.open(url, '_blank', 'noopener,noreferrer');
     } catch {
       message.error('Failed to generate meeting token');
     }
@@ -149,7 +149,7 @@ export default function JitsiMeetPage() {
       await navigator.clipboard.writeText(guestLink);
 
       message.success('Guest link copied — opening meeting...');
-      window.open(`${meetUrl}/${tokenRes.data.jitsiRoom}?jwt=${tokenRes.data.token}`, '_blank');
+      window.open(`${meetUrl}/${tokenRes.data.jitsiRoom}?jwt=${tokenRes.data.token}`, '_blank', 'noopener,noreferrer');
       fetchMeetings();
     } catch {
       message.error('Failed to create fast meeting');

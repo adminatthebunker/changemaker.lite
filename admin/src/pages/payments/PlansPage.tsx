@@ -274,6 +274,7 @@ export default function PlansPage() {
         columns={columns}
         rowKey="id"
         loading={loading}
+        scroll={{ x: 'max-content' }}
         pagination={{
           current: pagination.page,
           pageSize: pagination.limit,
