@@ -638,7 +638,7 @@ export default function AppLayout() {
             />
           </Tooltip>
           {pageHeader?.actions}
-          {(() => {
+          {!isMobile && (() => {
             const merged = mergeNavDefaults(settings?.navConfig?.items ?? DEFAULT_NAV_ITEMS);
             const withOverrides = applyAdminOverrides(merged);
             const flags = buildFeatureFlags(settings);
@@ -676,7 +676,7 @@ export default function AppLayout() {
                     placement="bottomRight"
                   >
                     <Button type="text" size="small" icon={getIcon(item.icon)}>
-                      {!isMobile && !collapsed && item.label}
+                      {!collapsed && item.label}
                     </Button>
                   </Dropdown>
                 );
@@ -689,23 +689,25 @@ export default function AppLayout() {
                     icon={getIcon(item.icon)}
                     onClick={() => handleItemClick(item)}
                   >
-                    {!isMobile && !collapsed && item.label}
+                    {!collapsed && item.label}
                   </Button>
                 </Tooltip>
               );
             });
           })()}
           {/* Volunteer Portal button — always visible for quick switching */}
-          <Tooltip title="Switch to Volunteer Portal">
-            <Button
-              type="text"
-              size="small"
-              icon={<TeamOutlined />}
-              onClick={() => navigate('/volunteer')}
-            >
-              {!isMobile && !collapsed && 'Volunteer'}
-            </Button>
-          </Tooltip>
+          {!isMobile && (
+            <Tooltip title="Switch to Volunteer Portal">
+              <Button
+                type="text"
+                size="small"
+                icon={<TeamOutlined />}
+                onClick={() => navigate('/volunteer')}
+              >
+                {!collapsed && 'Volunteer'}
+              </Button>
+            </Tooltip>
+          )}
           <Dropdown menu={{ items: userMenuItems }} placement="bottomRight">
             <Button type="text" icon={<UserOutlined />} data-tour="user-menu">
               {!isMobile && !collapsed && (
