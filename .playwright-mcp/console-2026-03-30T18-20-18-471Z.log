@@ -1,0 +1,4 @@
+[     384ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://localhost:4003/lander/search/search_index.json:0
+[     384ms] [ERROR] Search init failed: Error: Failed to load search index
+    at MkDocsSearch.initialize (http://localhost:4003/lander/:3905:41)
+    at async initSearch (http://localhost:4003/lander/:3970:9) @ http://localhost:4003/lander/:3917
