@@ -277,6 +277,23 @@ export const docsAnalyticsRateLimit = rateLimit({
   },
 });
 
+export const analyticsAdminRateLimit = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:analytics-admin:',
+  }),
+  message: {
+    error: {
+      message: 'Too many analytics requests, please try again later',
+      code: 'ANALYTICS_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
 export const docsCommentAnonRateLimit = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   max: 5,
@@ -426,6 +443,23 @@ export const errorReportRateLimit = rateLimit({
     error: {
       message: 'Too many error reports, please try again later',
       code: 'ERROR_REPORT_RATE_LIMIT_EXCEEDED',
+    },
+  },
+});
+
+export const petitionSignRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new RedisStore({
+    sendCommand: (command: string, ...args: string[]) => redis.call(command, ...args) as Promise<any>,
+    prefix: 'rl:petition-sign:',
+  }),
+  message: {
+    error: {
+      message: 'Too many petition signatures, please try again later',
+      code: 'PETITION_SIGN_RATE_LIMIT_EXCEEDED',
     },
   },
 });

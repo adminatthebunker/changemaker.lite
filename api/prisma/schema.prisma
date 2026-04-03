@@ -22,6 +22,7 @@ enum UserRole {
   EVENTS_ADMIN
   SOCIAL_ADMIN
   POLLS_ADMIN
+  ANALYTICS_ADMIN
   USER
   TEMP
 }
@@ -223,6 +224,10 @@ model User {
   docShareLinksCreated     DocShareLink[]             @relation("DocShareLinkCreator")
   docWatches               DocWatch[]                 @relation("DocWatcher")
 
+  // Petitions
+  petitionsCreated         Petition[]                 @relation("PetitionCreator")
+  petitionsReviewed        Petition[]                 @relation("PetitionReviewer")
+
   @@map("users")
 }
 
@@ -315,10 +320,138 @@ model Campaign {
   stories                ImpactStory[]          @relation("CampaignStories")
   milestones             CampaignMilestone[]    @relation("CampaignMilestones")
   donationOrders         Order[]                @relation("CampaignDonations")
+  petitions              Petition[]             @relation("PetitionLinkedCampaign")
 
   @@index([moderationStatus])
   @@index([isUserGenerated])
   @@map("campaigns")
+}
+
+// ============================================================================
+// INFLUENCE — PETITIONS
+// ============================================================================
+
+enum PetitionStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  CLOSED
+  ARCHIVED
+}
+
+enum PetitionSignatureStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  UNVERIFIED
+  REJECTED
+}
+
+model Petition {
+  id                        String                    @id @default(cuid())
+  slug                      String                    @unique
+  title                     String
+  description               String?                   @db.Text
+
+  // Goal and progress
+  signatureGoal             Int?
+  showProgress              Boolean                   @default(true)
+  showSignatureCount        Boolean                   @default(true)
+  showSignerNames           Boolean                   @default(true)
+  signatureCountOffset      Int                       @default(0)
+
+  // Form fields
+  requireName               Boolean                   @default(true)
+  requireEmail              Boolean                   @default(true)
+  requirePostalCode         Boolean                   @default(false)
+  requirePhone              Boolean                   @default(false)
+  allowComment              Boolean                   @default(true)
+  commentLabel              String?
+
+  // Email confirmation
+  requireEmailConfirmation  Boolean                   @default(false)
+  confirmationEmailSubject  String?
+  confirmationEmailBody     String?                   @db.Text
+
+  // Presentation
+  coverPhoto                String?
+  coverVideoId              Int?
+  callToAction              String?                   @db.Text
+  thankYouMessage           String?                   @db.Text
+  highlightPetition         Boolean                   @default(false)
+
+  // Linked campaign (post-sign CTA)
+  linkedCampaignId          String?
+  linkedCampaign            Campaign?                 @relation("PetitionLinkedCampaign", fields: [linkedCampaignId], references: [id], onDelete: SetNull)
+
+  // Status and moderation
+  status                    PetitionStatus            @default(DRAFT)
+  isUserGenerated           Boolean                   @default(false)
+  moderationStatus          CampaignModerationStatus?
+  rejectionReason           String?                   @db.Text
+  moderationNotes           String?                   @db.Text
+
+  // Creator
+  createdByUserId           String?
+  createdByUser             User?                     @relation("PetitionCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdByUserEmail        String?
+  createdByUserName         String?
+
+  // Reviewer
+  reviewedByUserId          String?
+  reviewedByUser            User?                     @relation("PetitionReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  reviewedAt                DateTime?
+
+  createdAt                 DateTime                  @default(now())
+  updatedAt                 DateTime                  @updatedAt
+
+  signatures                PetitionSignature[]
+
+  @@index([status])
+  @@index([isUserGenerated])
+  @@index([highlightPetition])
+  @@index([linkedCampaignId])
+  @@map("petitions")
+}
+
+model PetitionSignature {
+  id                String                   @id @default(cuid())
+  petitionId        String
+  petition          Petition                 @relation(fields: [petitionId], references: [id], onDelete: Cascade)
+
+  // Signer info
+  signerName        String?
+  signerEmail       String?
+  signerPostalCode  String?
+  signerPhone       String?
+  signerComment     String?                  @db.Text
+  isAnonymous       Boolean                  @default(false)
+  displayName       String?
+
+  // Status and verification
+  status            PetitionSignatureStatus  @default(UNVERIFIED)
+  verificationToken String?                  @unique
+  verificationSentAt DateTime?
+  verifiedAt        DateTime?
+
+  // CRM link
+  contactId         String?
+  contact           Contact?                 @relation("PetitionSignatureContact", fields: [contactId], references: [id], onDelete: SetNull)
+
+  // Geo (from IP via MaxMind)
+  signerIp          String?
+  geoCountry        String?
+  geoRegion         String?
+  geoCity           String?
+
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  @@unique([petitionId, signerEmail])
+  @@index([petitionId])
+  @@index([signerEmail])
+  @@index([petitionId, status])
+  @@index([contactId])
+  @@map("petition_signatures")
 }
 
 // ============================================================================
@@ -971,6 +1104,11 @@ model SiteSettings {
   enableTicketedEvents   Boolean  @default(false) @map("enable_ticketed_events")
   enableSocialCalendar   Boolean  @default(false) @map("enable_social_calendar")
   enablePolls             Boolean  @default(false) @map("enable_polls")
+  enableAnalytics         Boolean  @default(false) @map("enable_analytics")
+  analyticsRetentionDays  Int      @default(90)    @map("analytics_retention_days")
+  analyticsGeoEnabled     Boolean  @default(true)  @map("analytics_geo_enabled")
+  trackAuthenticatedUsers Boolean  @default(true)  @map("track_authenticated_users")
+  enablePetitions        Boolean  @default(false) @map("enable_petitions")
   enableDocsCollaboration Boolean @default(false) @map("enable_docs_collaboration")
   requireEventApproval   Boolean  @default(true)  @map("require_event_approval")
   autoSyncPeopleToMap    Boolean  @default(false) @map("auto_sync_people_to_map")
@@ -995,6 +1133,7 @@ model SiteSettings {
   notifyAdminShiftSignup        Boolean  @default(true)
   notifyAdminResponseSubmitted  Boolean  @default(true)
   notifyAdminSignRequested      Boolean  @default(true)
+  notifyAdminPetitionMilestone  Boolean  @default(false) @map("notify_admin_petition_milestone")
   notifyAdminShiftCancellation  Boolean  @default(true)
   notifyVolunteerSessionSummary Boolean  @default(true)
   notifyVolunteerCancellation   Boolean  @default(true)
@@ -3704,6 +3843,11 @@ model VideoView {
   ipAddressHash    String?   @map("ip_address_hash") @db.VarChar(64) // SHA-256 hash
   userAgentHash    String?   @map("user_agent_hash") @db.VarChar(64) // SHA-256 hash
   referer          String?   @db.Text
+  country          String?   @db.VarChar(2)        // ISO 3166-1 alpha-2
+  region           String?   @db.VarChar(100)
+  city             String?   @db.VarChar(100)
+  latitude         Float?
+  longitude        Float?
   watchTimeSeconds Int       @default(0) @map("watch_time_seconds")
   completed        Boolean   @default(false)
   createdAt        DateTime  @default(now()) @map("created_at")
@@ -3717,6 +3861,7 @@ model VideoView {
   @@index([userId], map: "idx_video_views_user")
   @@index([createdAt], map: "idx_video_views_created")
   @@index([videoId, createdAt], map: "idx_video_views_video_created")
+  @@index([country, createdAt], map: "idx_video_views_country_created")
   @@map("video_views")
 }
 
@@ -3765,15 +3910,22 @@ model VideoScheduleHistory {
 // ============================================================================
 
 model DocsPageView {
-  id          String   @id @default(cuid())
-  path        String                          // e.g. "/docs/getting-started/"
-  referrer    String?  @db.Text              // document.referrer
-  sessionHash String?                        // anonymous session UUID (sessionStorage)
-  userAgent   String?                        // for device type breakdown
-  createdAt   DateTime @default(now())
+  id            String   @id @default(cuid())
+  path          String                          // e.g. "/docs/getting-started/"
+  referrer      String?  @db.Text              // document.referrer
+  sessionHash   String?                        // anonymous session UUID (sessionStorage)
+  userAgent     String?                        // for device type breakdown
+  ipAddressHash String?  @map("ip_address_hash") @db.VarChar(64)
+  country       String?  @db.VarChar(2)        // ISO 3166-1 alpha-2
+  region        String?  @db.VarChar(100)
+  city          String?  @db.VarChar(100)
+  latitude      Float?
+  longitude     Float?
+  createdAt     DateTime @default(now())
 
   @@index([createdAt])
   @@index([path, createdAt])
+  @@index([country, createdAt])
   @@map("docs_page_views")
 }
 
@@ -3938,12 +4090,18 @@ model PhotoView {
   sessionId     String?   @map("session_id")
   userId        String?   @map("user_id")
   ipAddressHash String?   @map("ip_address_hash")
+  country       String?   @db.VarChar(2)        // ISO 3166-1 alpha-2
+  region        String?   @db.VarChar(100)
+  city          String?   @db.VarChar(100)
+  latitude      Float?
+  longitude     Float?
   viewedAt      DateTime  @default(now()) @map("viewed_at")
 
   photo         Photo     @relation(fields: [photoId], references: [id], onDelete: Cascade)
 
   @@index([photoId, viewedAt], map: "idx_photo_views_photo_date")
   @@index([sessionId], map: "idx_photo_views_session")
+  @@index([country, viewedAt], map: "idx_photo_views_country_date")
   @@map("photo_views")
 }
 
@@ -4210,6 +4368,7 @@ enum ContactSource {
   SMS_CONTACT
   DONATION
   POLL_VOTE
+  PETITION_SIGNER
   MANUAL
 }
 
@@ -4237,6 +4396,7 @@ enum ContactActivityType {
   PROFILE_PHOTO_UPDATED
   USER_LOGIN
   POLL_VOTED
+  PETITION_SIGNED
 }
 
 model Contact {
@@ -4294,6 +4454,7 @@ model Contact {
   pollVotes          SchedulingPollVote[] @relation("PollVoteContact")
   strawPollVotes     StrawPollVote[]      @relation("StrawPollVoteContact")
   participantNeeds   ParticipantNeeds?    @relation("ContactParticipantNeeds")
+  petitionSignatures PetitionSignature[]  @relation("PetitionSignatureContact")
 
   @@index([email])
   @@index([phone])

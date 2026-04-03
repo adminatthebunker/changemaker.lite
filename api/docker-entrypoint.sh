@@ -30,6 +30,48 @@ echo "Running database seed..."
 npx prisma db seed 2>&1 || echo "WARNING: Seed failed (non-fatal — seed.ts may require source files not present in production image)"
 echo "Seed step done."
 
+# Download MaxMind GeoLite2 database if credentials are provided and DB is missing/stale
+if [ -n "$MAXMIND_ACCOUNT_ID" ] && [ -n "$MAXMIND_LICENSE_KEY" ]; then
+  GEOIP_DIR="/data/geoip"
+  GEOIP_DB="$GEOIP_DIR/GeoLite2-City.mmdb"
+  mkdir -p "$GEOIP_DIR" 2>/dev/null || true
+  # Re-download weekly (if file is older than 7 days or missing)
+  if [ ! -f "$GEOIP_DB" ] || [ "$(find "$GEOIP_DB" -mtime +7 2>/dev/null | wc -l)" -gt 0 ]; then
+    echo "Downloading MaxMind GeoLite2-City database..."
+    DOWNLOAD_URL="https://download.maxmind.com/geoip/databases/GeoLite2-City/download?suffix=tar.gz"
+    # Use Node.js for download (BusyBox wget leaks auth header on redirects)
+    if node -e "
+      const https = require('https');
+      const fs = require('fs');
+      const auth = Buffer.from('$MAXMIND_ACCOUNT_ID:$MAXMIND_LICENSE_KEY').toString('base64');
+      const get = (url, cb) => https.get(url, { headers: url.includes('maxmind.com') ? { Authorization: 'Basic ' + auth } : {} }, (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) return get(res.headers.location, cb);
+        if (res.statusCode !== 200) { cb(new Error('HTTP ' + res.statusCode)); return; }
+        const out = fs.createWriteStream('/tmp/geolite2.tar.gz');
+        res.pipe(out);
+        out.on('close', () => cb(null));
+      }).on('error', cb);
+      get('$DOWNLOAD_URL', (err) => { if (err) { console.error(err.message); process.exit(1); } });
+    "; then
+      tar -xzf /tmp/geolite2.tar.gz -C /tmp/ 2>/dev/null
+      MMDB_FILE=$(find /tmp -name 'GeoLite2-City.mmdb' -type f 2>/dev/null | head -1)
+      if [ -n "$MMDB_FILE" ]; then
+        mv "$MMDB_FILE" "$GEOIP_DB"
+        echo "GeoLite2-City database updated."
+      else
+        echo "WARNING: Downloaded archive but no .mmdb file found (non-fatal)"
+      fi
+      rm -rf /tmp/geolite2.tar.gz /tmp/GeoLite2-City_* 2>/dev/null
+    else
+      echo "WARNING: Failed to download GeoLite2 database (non-fatal — geo features disabled)"
+    fi
+  else
+    echo "GeoLite2-City database is up to date."
+  fi
+else
+  echo "MaxMind credentials not set — GeoIP lookup disabled."
+fi
+
 # If running production mode (node dist/server.js) and dist is stale, recompile
 if [ -f "src/server.ts" ] && echo "$@" | grep -q "npm.*start\|node.*dist"; then
   if [ ! -f "dist/server.js" ] || [ "src/server.ts" -nt "dist/server.js" ]; then

@@ -72,6 +72,7 @@ import {
   PAYMENTS_ROLES,
   SOCIAL_ROLES,
   POLLS_ROLES,
+  ANALYTICS_ROLES,
 } from '@/types/api';
 import { buildHomeUrl, resolveNavUrl } from '@/lib/service-url';
 import type { NavItem } from '@/types/api';
@@ -188,6 +189,10 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, use
         { key: '/app/responses', icon: <MessageOutlined />, label: badges?.pendingResponses ? <Badge count={badges.pendingResponses} size="small" offset={[8, 0]}>Responses</Badge> : 'Responses' },
         { key: '/app/influence/effectiveness', icon: <LineChartOutlined />, label: 'Effectiveness' },
         { key: '/app/influence/stories', icon: <TrophyOutlined />, label: 'Impact Stories' },
+        ...(settings?.enablePetitions !== false ? [
+          { key: '/app/influence/petitions', icon: <FileTextOutlined />, label: 'Petitions' },
+          { key: '/app/influence/petitions/moderation', icon: <FileTextOutlined />, label: 'Petition Review' },
+        ] : []),
         ...(settings?.enablePolls !== false && can(POLLS_ROLES) ? [{ key: '/app/influence/straw-polls', icon: <BarChartOutlined />, label: 'Straw Polls' }] : []),
       ],
     });
@@ -326,6 +331,20 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, use
   }
 
   if (isSuperAdmin) {
+  if (settings?.enableAnalytics !== false && can(ANALYTICS_ROLES)) {
+    items.push({
+      key: 'analytics-submenu',
+      icon: <BarChartOutlined />,
+      label: 'Analytics',
+      children: [
+        { key: '/app/analytics', icon: <DashboardOutlined />, label: 'Overview' },
+        { key: '/app/analytics/geo', icon: <GlobalOutlined />, label: 'Geography' },
+        { key: '/app/analytics/content', icon: <FileTextOutlined />, label: 'Content' },
+        { key: '/app/analytics/users', icon: <TeamOutlined />, label: 'Users' },
+      ],
+    });
+  }
+
     items.push({
       key: 'services-submenu',
       icon: <CloudServerOutlined />,

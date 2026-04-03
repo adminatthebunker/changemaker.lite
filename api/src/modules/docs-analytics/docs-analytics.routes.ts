@@ -12,9 +12,19 @@ export const docsAnalyticsPublicRouter = Router();
 
 // Per-route CORS override: MkDocs runs on a different origin (root domain vs API subdomain)
 import { env } from '../../config/env';
-const DOCS_ORIGIN = env.DOMAIN ? `https://docs.${env.DOMAIN}` : (env.ADMIN_URL || 'http://localhost:4003');
-docsAnalyticsPublicRouter.use((_req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', DOCS_ORIGIN);
+const DOCS_ORIGINS = new Set([
+  env.DOMAIN ? `https://${env.DOMAIN}` : '',
+  env.DOMAIN ? `https://docs.${env.DOMAIN}` : '',
+  env.DOMAIN ? `http://${env.DOMAIN}` : '',
+  env.ADMIN_URL || 'http://localhost:4003',
+  'http://localhost:4003',
+  'http://localhost:4004',
+].filter(Boolean));
+docsAnalyticsPublicRouter.use((req, res, next) => {
+  const origin = req.headers.origin || '';
+  if (DOCS_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+  }
   res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -34,9 +44,10 @@ docsAnalyticsPublicRouter.post(
   async (req, res) => {
     const { path, referrer, sessionHash } = req.body;
     const userAgent = req.headers['user-agent'] || undefined;
+    const ipAddress = req.ip || req.socket.remoteAddress || undefined;
 
     // Fire-and-forget: don't await, respond immediately
-    docsAnalyticsService.recordPageView({ path, referrer, sessionHash, userAgent }).catch(() => {});
+    docsAnalyticsService.recordPageView({ path, referrer, sessionHash, userAgent, ipAddress }).catch(() => {});
 
     res.sendStatus(204);
   },

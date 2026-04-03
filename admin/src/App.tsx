@@ -45,6 +45,10 @@ import NavigationSettingsPage from '@/pages/NavigationSettingsPage';
 import PangolinPage from '@/pages/PangolinPage';
 import ObservabilityPage from '@/pages/ObservabilityPage';
 import DocsAnalyticsPage from '@/pages/DocsAnalyticsPage';
+import AnalyticsOverviewPage from '@/pages/analytics/AnalyticsOverviewPage';
+import GeoAnalyticsPage from '@/pages/analytics/GeoAnalyticsPage';
+import ContentAnalyticsPage from '@/pages/analytics/ContentAnalyticsPage';
+import UserAnalyticsPage from '@/pages/analytics/UserAnalyticsPage';
 import DocsCommentsPage from '@/pages/DocsCommentsPage';
 import DocsMetadataPage from '@/pages/DocsMetadataPage';
 import PaymentsDashboardPage from '@/pages/payments/PaymentsDashboardPage';
@@ -62,6 +66,11 @@ import GalleryAdsPage from '@/pages/media/GalleryAdsPage';
 import AdAnalyticsDashboardPage from '@/pages/media/AdAnalyticsDashboardPage';
 import CampaignModerationPage from '@/pages/influence/CampaignModerationPage';
 import CampaignEffectivenessPage from '@/pages/influence/CampaignEffectivenessPage';
+import PetitionsPage from '@/pages/influence/PetitionsPage';
+import PetitionSignaturesPage from '@/pages/influence/PetitionSignaturesPage';
+import PetitionModerationPage from '@/pages/influence/PetitionModerationPage';
+import PetitionsListPage from '@/pages/public/PetitionsListPage';
+import PetitionPage from '@/pages/public/PetitionPage';
 import PublicLandingPage from '@/pages/public/LandingPage';
 import PagesIndexPage from '@/pages/public/PagesIndexPage';
 import EventsPage from '@/pages/public/EventsPage';
@@ -100,6 +109,7 @@ import SocialFeedPage from '@/pages/volunteer/SocialFeedPage';
 import DiscoverPage from '@/pages/volunteer/DiscoverPage';
 import GroupDetailPage from '@/pages/volunteer/GroupDetailPage';
 import AchievementsPage from '@/pages/volunteer/AchievementsPage';
+import MyAnalyticsPage from '@/pages/volunteer/MyAnalyticsPage';
 import {
   ADMIN_ROLES,
   INFLUENCE_ROLES,
@@ -113,6 +123,7 @@ import {
   SOCIAL_ROLES,
   SYSTEM_ROLES,
   POLLS_ROLES,
+  ANALYTICS_ROLES,
 } from '@/types/api';
 import { isAdmin } from '@/utils/roles';
 import QuickJoinPage from '@/pages/public/QuickJoinPage';
@@ -239,6 +250,12 @@ export default function App() {
             {/* Public pages (no auth, dark blue theme) — feature-gated */}
             <Route path="/campaigns" element={<FeatureGate feature="enableInfluence"><PublicLayout /></FeatureGate>}>
               <Route index element={<CampaignsListPage />} />
+            </Route>
+            <Route path="/petitions" element={<FeatureGate feature="enablePetitions"><PublicLayout /></FeatureGate>}>
+              <Route index element={<PetitionsListPage />} />
+            </Route>
+            <Route path="/petition/:slug" element={<FeatureGate feature="enablePetitions"><PublicLayout /></FeatureGate>}>
+              <Route index element={<PetitionPage />} />
             </Route>
             <Route path="/campaigns/create" element={
               <FeatureGate feature="enableInfluence">
@@ -399,6 +416,7 @@ export default function App() {
               <Route path="/volunteer/calendar/shared" element={<FeatureGate feature="enableSocialCalendar"><SharedCalendarsPage /></FeatureGate>} />
               <Route path="/volunteer/calendar/friend/:userId" element={<FeatureGate feature="enableSocialCalendar"><FriendCalendarPage /></FeatureGate>} />
               <Route path="/volunteer/calendar" element={<FeatureGate feature="enableSocialCalendar"><MyCalendarPage /></FeatureGate>} />
+              <Route path="/volunteer/my-analytics" element={<FeatureGate feature="enableAnalytics"><MyAnalyticsPage /></FeatureGate>} />
               <Route path="/volunteer/*" element={<NotFoundPage />} />
             </Route>
 
@@ -571,6 +589,30 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={INFLUENCE_ROLES}>
                     <ImpactStoriesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="influence/petitions"
+                element={
+                  <ProtectedRoute requiredRoles={INFLUENCE_ROLES}>
+                    <PetitionsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="influence/petitions/:id/signatures"
+                element={
+                  <ProtectedRoute requiredRoles={INFLUENCE_ROLES}>
+                    <PetitionSignaturesPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="influence/petitions/moderation"
+                element={
+                  <ProtectedRoute requiredRoles={INFLUENCE_ROLES}>
+                    <PetitionModerationPage />
                   </ProtectedRoute>
                 }
               />
@@ -812,6 +854,46 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={SYSTEM_ROLES}>
                     <ObservabilityPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="analytics"
+                element={
+                  <ProtectedRoute requiredRoles={ANALYTICS_ROLES}>
+                    <AnalyticsOverviewPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="analytics/geo"
+                element={
+                  <ProtectedRoute requiredRoles={ANALYTICS_ROLES}>
+                    <GeoAnalyticsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="analytics/content"
+                element={
+                  <ProtectedRoute requiredRoles={ANALYTICS_ROLES}>
+                    <ContentAnalyticsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="analytics/users"
+                element={
+                  <ProtectedRoute requiredRoles={ANALYTICS_ROLES}>
+                    <UserAnalyticsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="analytics/users/:userId"
+                element={
+                  <ProtectedRoute requiredRoles={ANALYTICS_ROLES}>
+                    <UserAnalyticsPage />
                   </ProtectedRoute>
                 }
               />

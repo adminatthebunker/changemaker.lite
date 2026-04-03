@@ -20,6 +20,7 @@
     "@fastify/multipart": "^9.4.0",
     "@fastify/static": "^9.0.0",
     "@hocuspocus/server": "^3.4.4",
+    "@maxmind/geoip2-node": "^6.3.4",
     "@prisma/client": "^6.3.0",
     "@types/mime-types": "^3.0.1",
     "bcryptjs": "^2.4.3",

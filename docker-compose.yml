@@ -125,12 +125,16 @@ services:
       - GITEA_DOCS_REPO=${GITEA_DOCS_REPO:-admin/changemaker.lite}
       - GITEA_DOCS_PREFIX=${GITEA_DOCS_PREFIX:-mkdocs/docs}
       - GITEA_DOCS_BRANCH=${GITEA_DOCS_BRANCH:-v2}
+      # GeoIP (MaxMind GeoLite2)
+      - MAXMIND_ACCOUNT_ID=${MAXMIND_ACCOUNT_ID:-}
+      - MAXMIND_LICENSE_KEY=${MAXMIND_LICENSE_KEY:-}
     volumes:
       - ./api:/app
       - /app/node_modules
       - ./assets/uploads:/app/uploads
       - ./mkdocs:/mkdocs:rw
       - ./data:/data:ro
+      - ./data/geoip:/data/geoip:rw
       - ./data/upgrade:/app/upgrade:rw
       - ./configs:/app/configs:ro
       - ./logs/api:/app/logs

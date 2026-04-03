@@ -11,6 +11,7 @@ type ScheduledJobType =
   | 'close-stale-tracking-sessions'
   | 'cleanup-tracking-data'
   | 'cleanup-docs-analytics'
+  | 'cleanup-analytics-data'
   | 'cleanup-verification-tokens'
   | 'listmonk-full-sync'
   | 'validate-mkdocs-exports'
@@ -30,6 +31,7 @@ const JOB_DEFINITIONS: Array<{ type: ScheduledJobType; every: number; conditiona
   { type: 'close-stale-tracking-sessions', every: HOUR },
   { type: 'cleanup-tracking-data', every: 24 * HOUR },
   { type: 'cleanup-docs-analytics', every: 24 * HOUR },
+  { type: 'cleanup-analytics-data', every: 24 * HOUR },
   { type: 'cleanup-verification-tokens', every: HOUR },
   { type: 'listmonk-full-sync', every: 6 * HOUR, conditional: true },
   { type: 'validate-mkdocs-exports', every: 24 * HOUR },
@@ -65,8 +67,14 @@ async function executeJob(type: ScheduledJobType): Promise<void> {
       break;
     }
     case 'cleanup-docs-analytics': {
-      const { docsAnalyticsService } = await import('../modules/docs-analytics/docs-analytics.service');
-      await docsAnalyticsService.cleanupOldData(90);
+      // Delegated to unified analytics cleanup
+      const { analyticsCleanupService } = await import('../modules/analytics/analytics-cleanup.service');
+      await analyticsCleanupService.cleanupAll();
+      break;
+    }
+    case 'cleanup-analytics-data': {
+      const { analyticsCleanupService } = await import('../modules/analytics/analytics-cleanup.service');
+      await analyticsCleanupService.cleanupAll();
       break;
     }
     case 'cleanup-verification-tokens': {

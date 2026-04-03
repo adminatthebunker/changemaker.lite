@@ -4705,5 +4705,27 @@
 
 })();
 </script>
+<!-- Docs Analytics Tracking -->
+<script>
+(function() {
+  var apiUrl = "{{ config.extra.api_url }}";
+  if (!apiUrl) return;
+  var trackUrl = apiUrl + "/api/docs-analytics/track";
+  function getSessionHash() {
+    var key = "__docs_sh";
+    var hash = sessionStorage.getItem(key);
+    if (!hash) {
+      hash = crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(c) {
+        var r = (Math.random() * 16) | 0; return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+      });
+      sessionStorage.setItem(key, hash);
+    }
+    return hash;
+  }
+  var payload = JSON.stringify({ path: location.pathname, referrer: document.referrer || undefined, sessionHash: getSessionHash() });
+  if (navigator.sendBeacon) { navigator.sendBeacon(trackUrl, new Blob([payload], { type: "application/json" })); }
+  else { fetch(trackUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: payload, keepalive: true }).catch(function() {}); }
+})();
+</script>
 </body>
 </html>

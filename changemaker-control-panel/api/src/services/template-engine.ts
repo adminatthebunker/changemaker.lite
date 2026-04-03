@@ -79,6 +79,7 @@ export interface TemplateContext {
   enableSms: boolean;
   enableSocial: boolean;
   enablePeople: boolean;
+  enableAnalytics: boolean;
   jvbAdvertiseIp: string;
   enablePangolin: boolean;
 
@@ -190,6 +191,7 @@ export function buildTemplateContext(
     enableSms: instance.enableSms,
     enableSocial: instance.enableSocial,
     enablePeople: instance.enablePeople,
+    enableAnalytics: instance.enableAnalytics,
     jvbAdvertiseIp: instance.jvbAdvertiseIp || '',
     enablePangolin: !!(instance.pangolinEndpoint && instance.pangolinNewtId && instance.pangolinNewtSecret),
     pangolin: {

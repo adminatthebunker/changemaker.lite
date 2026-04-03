@@ -13,7 +13,7 @@ export interface AppOutletContext {
   setPageHeader: (config: PageHeaderConfig | null) => void;
 }
 
-export type UserRole = 'SUPER_ADMIN' | 'INFLUENCE_ADMIN' | 'MAP_ADMIN' | 'BROADCAST_ADMIN' | 'CONTENT_ADMIN' | 'MEDIA_ADMIN' | 'PAYMENTS_ADMIN' | 'EVENTS_ADMIN' | 'SOCIAL_ADMIN' | 'POLLS_ADMIN' | 'USER' | 'TEMP';
+export type UserRole = 'SUPER_ADMIN' | 'INFLUENCE_ADMIN' | 'MAP_ADMIN' | 'BROADCAST_ADMIN' | 'CONTENT_ADMIN' | 'MEDIA_ADMIN' | 'PAYMENTS_ADMIN' | 'EVENTS_ADMIN' | 'SOCIAL_ADMIN' | 'POLLS_ADMIN' | 'ANALYTICS_ADMIN' | 'USER' | 'TEMP';
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'EXPIRED' | 'PENDING_VERIFICATION' | 'PENDING_APPROVAL';
 
@@ -101,7 +101,7 @@ export interface UsersListParams {
   status?: UserStatus;
 }
 
-export const ADMIN_ROLES: UserRole[] = ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN', 'BROADCAST_ADMIN', 'CONTENT_ADMIN', 'MEDIA_ADMIN', 'PAYMENTS_ADMIN', 'EVENTS_ADMIN', 'SOCIAL_ADMIN', 'POLLS_ADMIN'];
+export const ADMIN_ROLES: UserRole[] = ['SUPER_ADMIN', 'INFLUENCE_ADMIN', 'MAP_ADMIN', 'BROADCAST_ADMIN', 'CONTENT_ADMIN', 'MEDIA_ADMIN', 'PAYMENTS_ADMIN', 'EVENTS_ADMIN', 'SOCIAL_ADMIN', 'POLLS_ADMIN', 'ANALYTICS_ADMIN'];
 
 // Module-specific role groups
 export const INFLUENCE_ROLES: UserRole[] = ['SUPER_ADMIN', 'INFLUENCE_ADMIN'];
@@ -115,6 +115,7 @@ export const SOCIAL_ROLES: UserRole[] = ['SUPER_ADMIN', 'SOCIAL_ADMIN'];
 export const SYSTEM_ROLES: UserRole[] = ['SUPER_ADMIN'];
 export const SCHEDULING_ROLES: UserRole[] = ['SUPER_ADMIN', 'MAP_ADMIN', 'EVENTS_ADMIN'];
 export const POLLS_ROLES: UserRole[] = ['SUPER_ADMIN', 'POLLS_ADMIN', 'INFLUENCE_ADMIN'];
+export const ANALYTICS_ROLES: UserRole[] = ['SUPER_ADMIN', 'ANALYTICS_ADMIN'];
 
 // --- User Provisioning ---
 
@@ -1170,7 +1171,12 @@ export interface SiteSettings {
   enableMeetingPlanner: boolean;
   enableTicketedEvents: boolean;
   enableSocialCalendar: boolean;
+  enablePetitions: boolean;
   enablePolls: boolean;
+  enableAnalytics: boolean;
+  analyticsRetentionDays: number;
+  analyticsGeoEnabled: boolean;
+  trackAuthenticatedUsers: boolean;
   enableDocsCollaboration: boolean;
   requireEventApproval: boolean;
   autoSyncPeopleToMap: boolean;
@@ -3451,5 +3457,90 @@ export interface StrawPoll {
   showResults?: boolean;
   hasVoted?: boolean;
   requiresAuth?: boolean;
+}
+
+// --- Petitions ---
+
+export type PetitionStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'CLOSED' | 'ARCHIVED';
+export type PetitionSignatureStatus = 'PENDING_VERIFICATION' | 'VERIFIED' | 'UNVERIFIED' | 'REJECTED';
+
+export interface Petition {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  signatureGoal: number | null;
+  showProgress: boolean;
+  showSignatureCount: boolean;
+  showSignerNames: boolean;
+  signatureCountOffset: number;
+  requireName: boolean;
+  requireEmail: boolean;
+  requirePostalCode: boolean;
+  requirePhone: boolean;
+  allowComment: boolean;
+  commentLabel: string | null;
+  requireEmailConfirmation: boolean;
+  coverPhoto: string | null;
+  coverVideoId: number | null;
+  callToAction: string | null;
+  thankYouMessage: string | null;
+  highlightPetition: boolean;
+  linkedCampaignId: string | null;
+  linkedCampaign?: { id: string; slug: string; title: string; description: string | null; status: string } | null;
+  status: PetitionStatus;
+  isUserGenerated: boolean;
+  moderationStatus: CampaignModerationStatus | null;
+  rejectionReason?: string | null;
+  moderationNotes?: string | null;
+  createdByUserId?: string | null;
+  createdByUserEmail?: string | null;
+  createdByUserName: string | null;
+  reviewedByUserId?: string | null;
+  reviewedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  _count: { signatures: number };
+}
+
+export interface PetitionSignature {
+  id: string;
+  petitionId: string;
+  signerName: string | null;
+  signerEmail: string | null;
+  signerPostalCode: string | null;
+  signerPhone: string | null;
+  signerComment: string | null;
+  isAnonymous: boolean;
+  displayName: string | null;
+  status: PetitionSignatureStatus;
+  geoCountry: string | null;
+  geoRegion: string | null;
+  geoCity: string | null;
+  verifiedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PetitionStats {
+  total: number;
+  verified: number;
+  goal: number | null;
+  percentComplete: number | null;
+  byCountry: Record<string, number>;
+  byRegion: Record<string, number>;
+  recentSigners: { displayName: string | null; geoCity: string | null; geoCountry: string | null; createdAt: string }[];
+}
+
+export interface PetitionsListResponse {
+  petitions: Petition[];
+  pagination: PaginationMeta;
+}
+
+export interface SignPetitionResponse {
+  id: string;
+  status: PetitionSignatureStatus;
+  verificationSent: boolean;
+  alreadySigned?: boolean;
 }
 

@@ -248,6 +248,11 @@ const envSchema = z.object({
   REDIS_EXPORTER_PORT: z.coerce.number().default(9121),
   GOTIFY_URL: z.string().default('http://gotify-changemaker:80'),
   GOTIFY_PORT: z.coerce.number().default(8889),
+
+  // GeoIP (MaxMind GeoLite2)
+  MAXMIND_ACCOUNT_ID: z.string().default(''),
+  MAXMIND_LICENSE_KEY: z.string().default(''),
+  GEOIP_DB_PATH: z.string().default('/data/geoip/GeoLite2-City.mmdb'),
 });
 
 export type Env = z.infer<typeof envSchema>;

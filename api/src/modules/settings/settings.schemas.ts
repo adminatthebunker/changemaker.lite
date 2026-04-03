@@ -59,7 +59,12 @@ export const updateSiteSettingsSchema = z.object({
   enableMeetingPlanner: z.boolean().optional(),
   enableTicketedEvents: z.boolean().optional(),
   enablePolls: z.boolean().optional(),
+  enableAnalytics: z.boolean().optional(),
+  analyticsRetentionDays: z.number().int().min(7).max(365).optional(),
+  analyticsGeoEnabled: z.boolean().optional(),
+  trackAuthenticatedUsers: z.boolean().optional(),
   enableSocialCalendar: z.boolean().optional(),
+  enablePetitions: z.boolean().optional(),
   enableDocsCollaboration: z.boolean().optional(),
   requireEventApproval: z.boolean().optional(),
   autoSyncPeopleToMap: z.boolean().optional(),
@@ -125,6 +130,7 @@ export const updateSiteSettingsSchema = z.object({
   }).optional(),
 
   // Notification settings
+  notifyAdminPetitionMilestone: z.boolean().optional(),
   notifyAdminShiftSignup: z.boolean().optional(),
   notifyAdminResponseSubmitted: z.boolean().optional(),
   notifyAdminSignRequested: z.boolean().optional(),

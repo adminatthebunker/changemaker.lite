@@ -14,6 +14,7 @@ import {
   TagOutlined,
   TeamOutlined,
   MessageOutlined,
+  BarChartOutlined,
 } from '@ant-design/icons';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
@@ -64,6 +65,9 @@ export default function VolunteerLayout() {
     }
     if (settings?.enableChat) {
       items.push({ key: '/volunteer/chat', icon: <MessageOutlined />, label: 'Chat' });
+    }
+    if (settings?.enableAnalytics) {
+      items.push({ key: '/volunteer/my-analytics', icon: <BarChartOutlined />, label: 'My Stats' });
     }
     return items;
   }, [settings?.enableSocialCalendar, settings?.enableTicketedEvents, settings?.enableSocial, settings?.enableChat]);

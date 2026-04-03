@@ -55,6 +55,7 @@ import {
   LoadingOutlined,
   ReloadOutlined,
   ClockCircleOutlined,
+  BarChartOutlined,
 } from '@ant-design/icons';
 import { useSettingsStore } from '@/stores/settings.store';
 import { api } from '@/lib/api';
@@ -470,6 +471,9 @@ export default function SettingsPage() {
                 <Form.Item label="Advocacy Campaigns" name="enableInfluence" valuePropName="checked" style={{ marginBottom: 12 }}>
                   <Switch />
                 </Form.Item>
+                <Form.Item label="Petitions" name="enablePetitions" valuePropName="checked" extra="Public petition pages with signature collection, progress tracking, and campaign linking" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
                 <Form.Item label="Straw Polls" name="enablePolls" valuePropName="checked" extra="Quick opinion polls with public landers and MkDocs widgets" style={{ marginBottom: 12 }}>
                   <Switch />
                 </Form.Item>
@@ -565,6 +569,27 @@ export default function SettingsPage() {
                 </Form.Item>
               </Card>
             </Col>
+
+            {/* Analytics */}
+            <Col xs={24} lg={12}>
+              <Card
+                size="small"
+                title={<Space><BarChartOutlined /> Analytics</Space>}
+              >
+                <Form.Item label="Analytics Dashboard" name="enableAnalytics" valuePropName="checked" extra="Unified cross-module analytics with geo-tracking" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="GeoIP Tracking" name="analyticsGeoEnabled" valuePropName="checked" extra="Resolve visitor locations from IP addresses (requires MaxMind credentials in .env)" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Track Authenticated Users" name="trackAuthenticatedUsers" valuePropName="checked" extra="Include logged-in user activity in analytics" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Retention (days)" name="analyticsRetentionDays" extra="Auto-delete analytics data older than this (7-365)" style={{ marginBottom: 0 }}>
+                  <InputNumber min={7} max={365} style={{ width: '100%' }} />
+                </Form.Item>
+              </Card>
+            </Col>
           </Row>
         </div>
       ),
@@ -596,7 +621,10 @@ export default function SettingsPage() {
                 <Form.Item label="Sign Request" name="notifyAdminSignRequested" valuePropName="checked" extra="When a resident requests a yard sign during canvassing" style={{ marginBottom: 12 }}>
                   <Switch />
                 </Form.Item>
-                <Form.Item label="Shift Cancellation" name="notifyAdminShiftCancellation" valuePropName="checked" extra="When a volunteer cancels their shift signup" style={{ marginBottom: 0 }}>
+                <Form.Item label="Shift Cancellation" name="notifyAdminShiftCancellation" valuePropName="checked" extra="When a volunteer cancels their shift signup" style={{ marginBottom: 12 }}>
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="Petition Milestones" name="notifyAdminPetitionMilestone" valuePropName="checked" extra="When a petition reaches a signature milestone (100, 500, 1000, etc.)" style={{ marginBottom: 0 }}>
                   <Switch />
                 </Form.Item>
               </Card>

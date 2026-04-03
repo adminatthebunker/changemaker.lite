@@ -705,6 +705,29 @@ configure_features() {
   else
     BUNKER_OPS_ENABLED="no"
   fi
+
+  echo ""
+  if prompt_yes_no "Enable Analytics & GeoIP tracking (visitor geography)?"; then
+    update_env_var "ENABLE_ANALYTICS" "true"
+    success "Analytics enabled"
+
+    echo ""
+    info "GeoIP tracking requires a free MaxMind account."
+    info "Sign up at: https://www.maxmind.com/en/geolite2/signup"
+    read -rp "  MaxMind Account ID [leave blank to set later]: " maxmind_id
+    if [[ -n "$maxmind_id" ]]; then
+      update_env_var "MAXMIND_ACCOUNT_ID" "$maxmind_id"
+      read -rp "  MaxMind License Key: " maxmind_key
+      if [[ -n "$maxmind_key" ]]; then
+        update_env_var "MAXMIND_LICENSE_KEY" "$maxmind_key"
+        success "MaxMind GeoIP credentials configured"
+      fi
+    else
+      info "Set MAXMIND_ACCOUNT_ID and MAXMIND_LICENSE_KEY in .env to enable geo tracking."
+    fi
+  else
+    info "Analytics disabled (can enable later in admin Settings)"
+  fi
 }
 
 configure_pangolin() {

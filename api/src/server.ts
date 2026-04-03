@@ -83,8 +83,12 @@ import { donationPagesAdminRouter } from './modules/payments/donation-pages-admi
 import { webhookService } from './modules/payments/webhook.service';
 import { galleryAdsPublicRouter } from './modules/gallery-ads/gallery-ads-public.routes';
 import { galleryAdsAdminRouter } from './modules/gallery-ads/gallery-ads-admin.routes';
+import { petitionsPublicRouter, petitionVerifyRouter } from './modules/influence/petitions/petitions-public.routes';
+import { petitionsAdminRouter } from './modules/influence/petitions/petitions.routes';
 import { effectivenessRouter } from './modules/influence/effectiveness/effectiveness.routes';
 import { docsAnalyticsPublicRouter, docsAnalyticsAdminRouter } from './modules/docs-analytics/docs-analytics.routes';
+import { analyticsUserRouter } from './modules/analytics/analytics-user.routes';
+import { analyticsAdminRouter } from './modules/analytics/analytics.routes';
 import { docsCommentsPublicRouter, docsCommentsAdminRouter } from './modules/docs-comments/docs-comments.routes';
 import { volunteerInviteRouter } from './modules/volunteer-invite/volunteer-invite.routes';
 import { docsAnalyticsService } from './modules/docs-analytics/docs-analytics.service';
@@ -140,8 +144,8 @@ import { eventBus } from './services/event-bus.service';
 
 const app = express();
 
-// Trust proxy for reverse proxy (nginx adds X-Forwarded-For)
-app.set('trust proxy', 1);
+// Trust proxy chain: Pangolin/Newt → Nginx → API (2 hops in production)
+app.set('trust proxy', 2);
 
 // --- Middleware Stack ---
 app.use(correlationId);
@@ -343,11 +347,16 @@ app.use('/api/donation-pages', donationPagesPublicRouter);    // Public donation
 app.use('/api/payments', paymentsPublicRouter);              // Public payment routes (plans, checkout, my subscription)
 app.use('/api/payments/admin/donation-pages', donationPagesAdminRouter); // Admin donation page CRUD (SUPER_ADMIN)
 app.use('/api/payments/admin', paymentsAdminRouter);         // Admin payment management (SUPER_ADMIN)
+app.use('/api/petitions', petitionsPublicRouter);                // Public petition listing + signing (no auth)
+app.use('/api/petitions', petitionVerifyRouter);                // Petition email verification (no auth)
+app.use('/api/petitions', petitionsAdminRouter);                // Admin petition CRUD (INFLUENCE_ROLES)
 app.use('/api/influence/effectiveness', effectivenessRouter);   // Campaign effectiveness analytics (ADMIN)
 app.use('/api/gallery-ads', galleryAdsPublicRouter);          // Public gallery ads (optional auth)
 app.use('/api/gallery-ads/admin', galleryAdsAdminRouter);     // Admin gallery ad CRUD (SUPER_ADMIN)
 app.use('/api/docs-analytics', docsAnalyticsPublicRouter);    // Public docs page view tracking (no auth)
 app.use('/api/docs-analytics', docsAnalyticsAdminRouter);     // Admin docs analytics (ADMIN roles)
+app.use('/api/analytics', analyticsUserRouter);                // User self-service analytics (any auth)
+app.use('/api/analytics', analyticsAdminRouter);               // Admin unified analytics (ANALYTICS_ROLES)
 app.use('/api/docs-comments', docsCommentsPublicRouter);      // Public docs comments (CORS override for docs origin)
 app.use('/api/docs-comments', docsCommentsAdminRouter);       // Admin docs comment moderation (ADMIN roles)
 app.use('/api/volunteer-invite', volunteerInviteRouter);       // Quick join invite (admin generate + public redeem)

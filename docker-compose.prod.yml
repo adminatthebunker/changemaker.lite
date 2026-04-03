@@ -117,10 +117,14 @@ services:
       - GITEA_REGISTRY=${GITEA_REGISTRY:-gitea.bnkops.com/admin}
       - GITEA_REGISTRY_USER=${GITEA_REGISTRY_USER:-}
       - GITEA_REGISTRY_PASS=${GITEA_REGISTRY_PASS:-}
+      # GeoIP (MaxMind GeoLite2)
+      - MAXMIND_ACCOUNT_ID=${MAXMIND_ACCOUNT_ID:-}
+      - MAXMIND_LICENSE_KEY=${MAXMIND_LICENSE_KEY:-}
     volumes:
       - ./assets/uploads:/app/uploads
       - ./mkdocs:/mkdocs:rw
       - ./data:/data:ro
+      - ./data/geoip:/data/geoip:rw
       - ./data/upgrade:/app/upgrade:rw
       - ./configs:/app/configs:ro
       - ./logs/api:/app/logs

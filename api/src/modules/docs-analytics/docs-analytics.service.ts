@@ -1,11 +1,14 @@
+import { createHash } from 'crypto';
 import { prisma } from '../../config/database';
 import { logger } from '../../utils/logger';
+import { geoipService } from '../../services/geoip.service';
 
 interface PageViewData {
   path: string;
   referrer?: string;
   sessionHash?: string;
   userAgent?: string;
+  ipAddress?: string;
 }
 
 interface TopPage {
@@ -25,27 +28,53 @@ interface TopReferrer {
   count: number;
 }
 
+interface CountryViews {
+  country: string;
+  views: number;
+}
+
+interface GeoPoint {
+  latitude: number;
+  longitude: number;
+  count: number;
+}
+
 interface AnalyticsSummary {
   totalViews: number;
   uniqueSessions: number;
   topPages: TopPage[];
   viewsByDay: DayViews[];
   topReferrers: TopReferrer[];
+  viewsByCountry: CountryViews[];
+  geoPoints: GeoPoint[];
 }
 
 type UniqueCountRow = { count: bigint };
 type TopPageRow = { path: string; views: bigint; unique_sessions: bigint };
 type DayViewRow = { day: Date; views: bigint; unique_sessions: bigint };
 type ReferrerRow = { referrer: string; count: bigint };
+type CountryRow = { country: string; views: bigint };
+type GeoPointRow = { latitude: number; longitude: number; count: bigint };
 
 export const docsAnalyticsService = {
   async recordPageView(data: PageViewData): Promise<void> {
+    const geo = data.ipAddress ? await geoipService.lookup(data.ipAddress) : null;
+    const ipAddressHash = data.ipAddress
+      ? createHash('sha256').update(data.ipAddress).digest('hex')
+      : null;
+
     await prisma.docsPageView.create({
       data: {
         path: data.path,
         referrer: data.referrer || null,
         sessionHash: data.sessionHash || null,
         userAgent: data.userAgent || null,
+        ipAddressHash,
+        country: geo?.country ?? null,
+        region: geo?.region ?? null,
+        city: geo?.city ?? null,
+        latitude: geo?.latitude ?? null,
+        longitude: geo?.longitude ?? null,
       },
     });
   },
@@ -98,8 +127,29 @@ export const docsAnalyticsService = {
       LIMIT 10
     `;
 
-    const [totalViews, uniqueSessionsResult, topPagesRaw, viewsByDayRaw, topReferrersRaw] =
-      await Promise.all([totalViewsP, uniqueSessionsP, topPagesP, viewsByDayP, topReferrersP]);
+    const viewsByCountryP = prisma.$queryRaw<CountryRow[]>`
+      SELECT country,
+             COUNT(*) as views
+      FROM docs_page_views
+      WHERE "createdAt" >= ${since}
+        AND country IS NOT NULL
+      GROUP BY country
+      ORDER BY views DESC
+      LIMIT 20
+    `;
+
+    const geoPointsP = prisma.$queryRaw<GeoPointRow[]>`
+      SELECT latitude, longitude, COUNT(*) as count
+      FROM docs_page_views
+      WHERE "createdAt" >= ${since}
+        AND latitude IS NOT NULL
+      GROUP BY latitude, longitude
+      ORDER BY count DESC
+      LIMIT 500
+    `;
+
+    const [totalViews, uniqueSessionsResult, topPagesRaw, viewsByDayRaw, topReferrersRaw, viewsByCountryRaw, geoPointsRaw] =
+      await Promise.all([totalViewsP, uniqueSessionsP, topPagesP, viewsByDayP, topReferrersP, viewsByCountryP, geoPointsP]);
 
     return {
       totalViews,
@@ -118,6 +168,15 @@ export const docsAnalyticsService = {
       })),
       topReferrers: topReferrersRaw.map((r) => ({
         referrer: r.referrer,
+        count: Number(r.count),
+      })),
+      viewsByCountry: viewsByCountryRaw.map((r) => ({
+        country: r.country,
+        views: Number(r.views),
+      })),
+      geoPoints: geoPointsRaw.map((r) => ({
+        latitude: r.latitude,
+        longitude: r.longitude,
         count: Number(r.count),
       })),
     };

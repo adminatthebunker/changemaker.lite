@@ -2,6 +2,7 @@ import { prisma } from '../../../config/database';
 import { logger } from '../../../utils/logger';
 import { createHash } from 'crypto';
 import { Decimal } from '@prisma/client/runtime/library';
+import { geoipService } from '../../../services/geoip.service';
 
 export class VideoAnalyticsService {
   /**
@@ -35,6 +36,9 @@ export class VideoAnalyticsService {
     const { videoId, userId, ipAddress, userAgent, referer } = params;
 
     try {
+      // Resolve geo before hashing (IP is discarded after this block)
+      const geo = ipAddress ? await geoipService.lookup(ipAddress) : null;
+
       const view = await prisma.videoView.create({
         data: {
           videoId,
@@ -42,6 +46,11 @@ export class VideoAnalyticsService {
           ipAddressHash: ipAddress ? this.hashIpAddress(ipAddress) : null,
           userAgentHash: userAgent ? this.hashUserAgent(userAgent) : null,
           referer: referer || null,
+          country: geo?.country ?? null,
+          region: geo?.region ?? null,
+          city: geo?.city ?? null,
+          latitude: geo?.latitude ?? null,
+          longitude: geo?.longitude ?? null,
           watchTimeSeconds: 0,
           completed: false,
         },

@@ -100,6 +100,7 @@ function extractFeatureFlags(envVars: Record<string, string>) {
     enableSms: isTrue(envVars.ENABLE_SMS),
     enableSocial: isTrue(envVars.ENABLE_SOCIAL),
     enablePeople: isTrue(envVars.ENABLE_PEOPLE),
+    enableAnalytics: isTrue(envVars.ENABLE_ANALYTICS),
     emailTestMode: isTrue(envVars.EMAIL_TEST_MODE),
   };
 }

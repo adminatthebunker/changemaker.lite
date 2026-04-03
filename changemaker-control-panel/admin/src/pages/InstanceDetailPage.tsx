@@ -587,6 +587,9 @@ export default function InstanceDetailPage() {
           <Tag color={instance.enablePeople ? 'red' : 'default'}>
             People CRM {instance.enablePeople ? 'ON' : 'OFF'}
           </Tag>
+          <Tag color={instance.enableAnalytics ? 'geekblue' : 'default'}>
+            Analytics {instance.enableAnalytics ? 'ON' : 'OFF'}
+          </Tag>
         </Space>
       </Card>
 
@@ -977,6 +980,19 @@ export default function InstanceDetailPage() {
             <Switch
               checked={featureFlags.enablePeople}
               onChange={(v) => setFeatureFlags((f) => ({ ...f, enablePeople: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+          <Divider style={{ margin: '4px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>Analytics & GeoIP</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Unified analytics, visitor geography, user drill-down</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enableAnalytics}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableAnalytics: v }))}
               disabled={isRegistered}
             />
           </div>

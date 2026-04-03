@@ -287,6 +287,12 @@ export default function CreateWizardPage() {
               <span>Unified people management, contact linking (no additional containers)</span>
             </Space>
           </Card>
+          <Card size="small" title="Analytics & GeoIP">
+            <Space>
+              <Switch checked={data.enableAnalytics} onChange={(v) => update({ enableAnalytics: v })} />
+              <span>Unified analytics dashboard, visitor geo-tracking</span>
+            </Space>
+          </Card>
         </Space>
       ),
     },

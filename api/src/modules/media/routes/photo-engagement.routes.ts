@@ -3,6 +3,7 @@ import { prisma } from '../../../config/database';
 import { optionalAuth } from '../middleware/auth';
 import { createHash } from 'crypto';
 import { logger } from '../../../utils/logger';
+import { geoipService } from '../../../services/geoip.service';
 
 /**
  * Photo engagement routes — upvotes, comments, reactions, views (prefix: /api)
@@ -227,9 +228,10 @@ export async function photoEngagementRoutes(fastify: FastifyInstance) {
         return reply.code(400).send({ message: 'photoId is required' });
       }
 
-      // Hash IP for privacy
+      // Resolve geo before hashing IP (IP is discarded after this block)
       const ipRaw = request.ip || request.headers['x-forwarded-for'] || '';
       const ipStr = Array.isArray(ipRaw) ? ipRaw[0] : ipRaw;
+      const geo = ipStr ? await geoipService.lookup(ipStr) : null;
       const ipHash = createHash('sha256').update(ipStr).digest('hex').slice(0, 16);
 
       await prisma.photoView.create({
@@ -238,6 +240,11 @@ export async function photoEngagementRoutes(fastify: FastifyInstance) {
           sessionId: sessionId || null,
           userId: request.user?.id || null,
           ipAddressHash: ipHash,
+          country: geo?.country ?? null,
+          region: geo?.region ?? null,
+          city: geo?.city ?? null,
+          latitude: geo?.latitude ?? null,
+          longitude: geo?.longitude ?? null,
         },
       });
 

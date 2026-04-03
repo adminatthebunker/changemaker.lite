@@ -90,6 +90,7 @@ model Instance {
   enableSms       Boolean        @default(false) @map("enable_sms")
   enableSocial    Boolean        @default(false) @map("enable_social")
   enablePeople    Boolean        @default(false) @map("enable_people")
+  enableAnalytics Boolean        @default(false) @map("enable_analytics")
   jvbAdvertiseIp  String?        @map("jvb_advertise_ip")
 
   // Admin config
