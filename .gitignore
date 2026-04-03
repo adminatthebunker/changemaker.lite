@@ -70,3 +70,8 @@ core.*
 /changemaker-control-panel/instances/
 /changemaker-control-panel/backups/
 logs/
+
+# Playwright MCP browser automation logs
+.playwright-mcp/
+
+/docs

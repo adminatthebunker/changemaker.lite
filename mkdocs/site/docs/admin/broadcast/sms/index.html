@@ -77,7 +77,7 @@
   <script>
 (function () {
   // API URL injected from MkDocs config.extra (set by env_config_hook.py)
-  var apiUrl = "http://localhost:4002";
+  var apiUrl = "https://api.cmlite.org";
   if (!apiUrl) return;
 
   var trackUrl = apiUrl + "/api/docs-analytics/track";
@@ -3884,10 +3884,12 @@ body.cm-search-active .md-header--cm-hidden .md-search__output {
 <h3 id="step-3-run-the-setup-script">Step 3: Run the Setup Script<a class="headerlink" href="#step-3-run-the-setup-script" title="Permanent link">&para;</a></h3>
 <p>Open Termux on the phone and run:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># Clone the SMS server (first time only)</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>pkg<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>git<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>clone<span class="w"> </span>https://gitea.bnkops.com/admin/campaign_connector.git<span class="w"> </span>~/sms-server
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># Run the setup script — paste your API key at the end</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>bash<span class="w"> </span>~/sms-server/android/setup.sh<span class="w"> </span>YOUR_API_KEY_HERE
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>pkg<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>git<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>clone<span class="w"> </span>--depth<span class="w"> </span><span class="m">1</span><span class="w"> </span>--filter<span class="o">=</span>blob:none<span class="w"> </span>--sparse<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>https://gitea.bnkops.com/admin/changemaker.lite.git<span class="w"> </span>~/sms-server<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>~/sms-server<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>git<span class="w"> </span>sparse-checkout<span class="w"> </span><span class="nb">set</span><span class="w"> </span>termux-sms
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="c1"># Run the setup script — paste your API key at the end</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>bash<span class="w"> </span>~/sms-server/termux-sms/setup.sh<span class="w"> </span>YOUR_API_KEY_HERE
 </span></code></pre></div>
 <p>The setup script automatically:</p>
 <ul>
@@ -3900,7 +3902,7 @@ body.cm-search-active .md-header--cm-hidden .md-search__output {
 <p>When done, note the <strong>Phone URL</strong> displayed (e.g. <code>http://100.64.0.5:5001</code>).</p>
 <h4 id="recommended-install-service-supervisor">Recommended: Install Service Supervisor<a class="headerlink" href="#recommended-install-service-supervisor" title="Permanent link">&para;</a></h4>
 <p>After initial setup, install <code>termux-services</code> for reliable process management. This uses runit, a proper UNIX service supervisor that automatically restarts the server if it crashes:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">cd</span><span class="w"> </span>~/sms-server<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>bash<span class="w"> </span>android/setup-services.sh
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">cd</span><span class="w"> </span>~/sms-server<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>bash<span class="w"> </span>termux-sms/setup-services.sh
 </span></code></pre></div>
 <p>This registers two supervised services:</p>
 <ul>

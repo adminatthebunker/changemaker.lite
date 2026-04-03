@@ -4,13 +4,13 @@
   "description": "Create & scan cute qr codes easily \ud83d\udc7e",
   "html_url": "https://github.com/lyqht/mini-qr",
   "language": "Vue",
-  "stars_count": 1938,
-  "forks_count": 245,
-  "open_issues_count": 23,
-  "updated_at": "2026-03-31T12:32:17Z",
+  "stars_count": 1940,
+  "forks_count": 246,
+  "open_issues_count": 22,
+  "updated_at": "2026-04-02T10:46:58Z",
   "created_at": "2023-04-21T14:20:14Z",
   "clone_url": "https://github.com/lyqht/mini-qr.git",
   "ssh_url": "git@github.com:lyqht/mini-qr.git",
   "default_branch": "main",
-  "last_build_update": "2026-03-31T12:43:07Z"
+  "last_build_update": "2026-04-02T01:49:35Z"
 }

@@ -3,7 +3,7 @@
 (function() {
   window.MEDIA_API_URL = 'http://localhost:4100';
   window.PUBLIC_URL = 'http://localhost:3002';
-  window.PAYMENT_API_URL = 'http://localhost:4002';
+  window.PAYMENT_API_URL = 'https://api.cmlite.org';
   window.APP_URL = 'http://localhost:3002';
   window.GANCIO_URL = 'http://localhost:8092';
   window.VIDEO_PLAYER_DEBUG = false;

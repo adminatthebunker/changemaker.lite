@@ -2200,7 +2200,7 @@
         .hero-terminal-cmd { font-size: 0.65rem; }
         .hero-terminal-copy { font-size: 0.62rem; padding: 0.2rem 0.4rem; }
         .hero-terminal-copy .copy-label { display: none; }
-        .hero-rotating-line { text-align: center; }
+        .hero-rotating-line { text-align: center; min-height: 3.2em; }
         .hero-subtitle { margin-left: auto; margin-right: auto; }
 
         .hero-stats {
@@ -4716,6 +4716,28 @@
         ParticleDrift.init();
     });
 
+})();
+</script>
+<!-- Docs Analytics Tracking -->
+<script>
+(function() {
+  var apiUrl = "https://api.cmlite.org";
+  if (!apiUrl) return;
+  var trackUrl = apiUrl + "/api/docs-analytics/track";
+  function getSessionHash() {
+    var key = "__docs_sh";
+    var hash = sessionStorage.getItem(key);
+    if (!hash) {
+      hash = crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function(c) {
+        var r = (Math.random() * 16) | 0; return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+      });
+      sessionStorage.setItem(key, hash);
+    }
+    return hash;
+  }
+  var payload = JSON.stringify({ path: location.pathname, referrer: document.referrer || undefined, sessionHash: getSessionHash() });
+  if (navigator.sendBeacon) { navigator.sendBeacon(trackUrl, new Blob([payload], { type: "application/json" })); }
+  else { fetch(trackUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: payload, keepalive: true }).catch(function() {}); }
 })();
 </script>
 </body>
