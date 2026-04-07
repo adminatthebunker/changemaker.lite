@@ -1,7 +1,7 @@
 FROM node:20-alpine
 
-# Install Docker CLI (needed to manage instance containers) + rsync (for provisioning)
-RUN apk add --no-cache docker-cli docker-cli-compose rsync
+# Install Docker CLI (needed to manage instance containers), rsync (provisioning), openssl (cert generation)
+RUN apk add --no-cache docker-cli docker-cli-compose rsync openssl
 
 WORKDIR /app
 
