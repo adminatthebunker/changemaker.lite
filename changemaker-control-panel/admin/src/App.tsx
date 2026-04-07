@@ -10,6 +10,8 @@ import InstanceListPage from '@/pages/InstanceListPage';
 import CreateWizardPage from '@/pages/CreateWizardPage';
 import InstanceDetailPage from '@/pages/InstanceDetailPage';
 import RegisterInstancePage from '@/pages/RegisterInstancePage';
+import AgentRegistrationsPage from '@/pages/AgentRegistrationsPage';
+import InviteCodesPage from '@/pages/InviteCodesPage';
 import BackupsPage from '@/pages/BackupsPage';
 import AuditLogPage from '@/pages/AuditLogPage';
 import SettingsPage from '@/pages/SettingsPage';
@@ -58,6 +60,8 @@ export default function App() {
               <Route path="instances/new" element={<CreateWizardPage />} />
               <Route path="instances/register" element={<RegisterInstancePage />} />
               <Route path="instances/:id" element={<InstanceDetailPage />} />
+              <Route path="agents/registrations" element={<AgentRegistrationsPage />} />
+              <Route path="agents/invite-codes" element={<InviteCodesPage />} />
               <Route path="backups" element={<BackupsPage />} />
               <Route path="audit" element={<AuditLogPage />} />
               <Route path="settings" element={<SettingsPage />} />

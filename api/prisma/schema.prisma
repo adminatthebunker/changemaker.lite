@@ -1025,7 +1025,7 @@ model MapSettings {
   qrCode2Label     String?
   qrCode3Url       String?
   qrCode3Label     String?
-  publicMapEnabled       Boolean  @default(true)
+  publicMapEnabled       Boolean  @default(false)
   publicShowLocations    Boolean  @default(true)
   publicShowSupportLevels Boolean @default(true)
   publicShowCuts         Boolean  @default(true)
@@ -1087,7 +1087,7 @@ model SiteSettings {
 
   // Feature toggles
   enableInfluence        Boolean  @default(true)
-  enableMap              Boolean  @default(true)
+  enableMap              Boolean  @default(false)
   enableNewsletter       Boolean  @default(true)
   enableLandingPages     Boolean  @default(true)
   enableMediaFeatures    Boolean  @default(true) @map("enable_media_features")

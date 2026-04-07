@@ -124,6 +124,7 @@ export interface InstanceForTemplate {
   enableSms: boolean;
   enableSocial: boolean;
   enablePeople: boolean;
+  enableAnalytics: boolean;
   jvbAdvertiseIp: string | null;
   pangolinEndpoint: string | null;
   pangolinNewtId: string | null;
@@ -292,4 +293,62 @@ export async function renderAllTemplates(context: TemplateContext, outputDir: st
 
 export function clearTemplateCache(): void {
   templateCache.clear();
+}
+
+/**
+ * Render all templates in memory and return them as an array of { relativePath, content }.
+ * Used for remote instances where we can't write to the local filesystem — rendered
+ * files are sent to the remote agent via HTTP instead.
+ */
+export async function renderAllTemplatesInMemory(
+  context: TemplateContext
+): Promise<Array<{ relativePath: string; content: string }>> {
+  clearTemplateCache();
+  const templatesDir = path.resolve(__dirname, '../..', 'templates');
+  const result: Array<{ relativePath: string; content: string }> = [];
+
+  const templateFiles = [
+    { template: 'docker-compose.yml.hbs', output: 'docker-compose.yml' },
+    { template: 'env.hbs', output: '.env' },
+    { template: 'nginx/conf.d/default.conf.hbs', output: 'nginx/conf.d/default.conf' },
+    { template: 'nginx/conf.d/api.conf.hbs', output: 'nginx/conf.d/api.conf' },
+    { template: 'nginx/conf.d/services.conf.hbs', output: 'nginx/conf.d/services.conf' },
+    { template: 'configs/pangolin/resources.yml.hbs', output: 'configs/pangolin/resources.yml' },
+    { template: 'configs/prometheus/prometheus.yml.hbs', output: 'configs/prometheus/prometheus.yml' },
+    { template: 'configs/grafana/datasources/datasources.yml.hbs', output: 'configs/grafana/datasources/datasources.yml' },
+  ];
+
+  for (const { template, output } of templateFiles) {
+    const templatePath = path.join(templatesDir, template);
+    try {
+      await fs.access(templatePath);
+    } catch {
+      logger.warn(`Template not found: ${template}, skipping`);
+      continue;
+    }
+    const rendered = await renderTemplate(template, context);
+    result.push({ relativePath: output, content: rendered });
+  }
+
+  // Read static files into memory
+  const staticFiles = [
+    'nginx/nginx.conf',
+    'configs/prometheus/alerts.yml',
+    'configs/alertmanager/alertmanager.yml',
+    'configs/grafana/dashboards/dashboards.yml',
+    'configs/grafana/dashboards/application-overview.json',
+    'configs/grafana/dashboards/api-performance.json',
+    'configs/grafana/dashboards/system-health.json',
+  ];
+  for (const file of staticFiles) {
+    const srcPath = path.join(templatesDir, file);
+    try {
+      const content = await fs.readFile(srcPath, 'utf-8');
+      result.push({ relativePath: file, content });
+    } catch {
+      logger.warn(`Static file not found: ${file}, skipping`);
+    }
+  }
+
+  return result;
 }

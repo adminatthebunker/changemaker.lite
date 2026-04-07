@@ -1323,6 +1323,34 @@ services:
     profiles:
       - monitoring
 
+  # =========================================================================
+  # CCP REMOTE AGENT (optional — enabled via COMPOSE_PROFILES=ccp-agent)
+  # =========================================================================
+
+  ccp-agent:
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/ccp-agent:${IMAGE_TAG:-latest}
+    container_name: ${COMPOSE_PROJECT_NAME:-changemaker-lite}-ccp-agent
+    restart: unless-stopped
+    profiles: ["ccp-agent"]
+    ports:
+      - "${CCP_AGENT_PORT:-7443}:7443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ccp-agent-data:/var/lib/ccp-agent
+      - ccp-agent-certs:/etc/ccp-agent
+    environment:
+      - AGENT_PORT=7443
+      - AGENT_DATA_DIR=/var/lib/ccp-agent
+      - CCP_URL=${CCP_URL:-}
+      - CCP_INVITE_CODE=${CCP_INVITE_CODE:-}
+      - CCP_AGENT_URL=${CCP_AGENT_URL:-}
+      - INSTANCE_SLUG=${COMPOSE_PROJECT_NAME:-changemaker-lite}
+      - INSTANCE_DOMAIN=${DOMAIN:-localhost}
+      - INSTANCE_BASE_PATH=/app/instance
+    logging: *default-logging
+    networks:
+      - changemaker-lite
+
 # =============================================================================
 # NETWORKS & VOLUMES
 # =============================================================================
@@ -1359,3 +1387,6 @@ volumes:
   grafana-data:
   alertmanager-data:
   gotify-data:
+  # CCP Agent
+  ccp-agent-data:
+  ccp-agent-certs:

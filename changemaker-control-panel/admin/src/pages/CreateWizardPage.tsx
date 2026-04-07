@@ -37,6 +37,7 @@ interface WizardData {
   enableSms: boolean;
   enableSocial: boolean;
   enablePeople: boolean;
+  enableAnalytics: boolean;
   jvbAdvertiseIp: string;
   smtpHost: string;
   smtpPort: number;
@@ -66,6 +67,7 @@ const defaultData: WizardData = {
   enableSms: false,
   enableSocial: false,
   enablePeople: false,
+  enableAnalytics: false,
   jvbAdvertiseIp: '',
   smtpHost: '',
   smtpPort: 587,
@@ -246,10 +248,10 @@ export default function CreateWizardPage() {
               <span>Code Server, Gitea, n8n, Homepage, Excalidraw</span>
             </Space>
           </Card>
-          <Card size="small" title="Payments">
+          <Card size="small" title="Payments (Stripe)">
             <Space>
               <Switch checked={data.enablePayments} onChange={(v) => update({ enablePayments: v })} />
-              <span>Vaultwarden (secrets vault, future)</span>
+              <span>Products, donations, subscriptions, ticketed events</span>
             </Space>
           </Card>
           <Card size="small" title="Video Conferencing (Jitsi Meet)">

@@ -8,6 +8,7 @@ import { encryptJson, decryptJson } from '../../utils/encryption';
 import { generateSecrets } from '../../services/secret-generator';
 import { allocatePorts, releasePorts } from '../../services/port-allocator';
 import * as docker from '../../services/docker.service';
+import { getDriverForInstance, AgentUnreachableError } from '../../services/execution-driver';
 import { provision } from './provisioner';
 import { CreateInstanceInput, UpdateInstanceInput, RegisterInstanceInput, ReconfigureInstanceInput, ConfigureTunnelInput } from './instances.schemas';
 import { buildTemplateContext, renderAllTemplates, clearTemplateCache } from '../../services/template-engine';
@@ -86,6 +87,7 @@ export async function createInstance(input: CreateInstanceInput, userId: string,
       enableSms: input.enableSms,
       enableSocial: input.enableSocial,
       enablePeople: input.enablePeople,
+      enableAnalytics: input.enableAnalytics,
       jvbAdvertiseIp: input.jvbAdvertiseIp,
       adminEmail: input.adminEmail,
       pangolinEndpoint: input.enablePangolin ? input.pangolinEndpoint : null,
@@ -184,6 +186,7 @@ export async function registerInstance(input: RegisterInstanceInput, userId: str
       enableSms: input.enableSms,
       enableSocial: input.enableSocial,
       enablePeople: input.enablePeople,
+      enableAnalytics: input.enableAnalytics,
       adminEmail: input.adminEmail,
       notes: input.notes,
     },
@@ -282,7 +285,8 @@ export async function deleteInstance(id: string, userId: string, ipAddress?: str
 
   // Stop containers and remove volumes
   try {
-    await docker.composeDown(instance.basePath, instance.composeProject, true);
+    const driver = await getDriverForInstance(instance);
+    await driver.composeDown(instance.basePath, instance.composeProject, true);
     logger.info(`[instances] ${instance.slug}: Containers stopped and volumes removed`);
   } catch (err) {
     logger.warn(`[instances] ${instance.slug}: Docker cleanup warning: ${(err as Error).message}`);
@@ -413,7 +417,8 @@ export async function startInstance(id: string, userId: string, ipAddress?: stri
   }
 
   try {
-    await docker.composeUp(instance.basePath, instance.composeProject);
+    const driver = await getDriverForInstance(instance);
+    await driver.composeUp(instance.basePath, instance.composeProject);
 
     await prisma.instance.update({
       where: { id },
@@ -432,6 +437,13 @@ export async function startInstance(id: string, userId: string, ipAddress?: stri
 
     return { message: 'Instance started' };
   } catch (err) {
+    if (err instanceof AgentUnreachableError) {
+      await prisma.instance.update({
+        where: { id },
+        data: { status: InstanceStatus.ERROR, statusMessage: `Agent unreachable: ${err.agentUrl}` },
+      });
+      throw new AppError(503, err.message, 'AGENT_UNREACHABLE');
+    }
     const errorMsg = (err as Error).message;
     await prisma.instance.update({
       where: { id },
@@ -452,7 +464,8 @@ export async function stopInstance(id: string, userId: string, ipAddress?: strin
   }
 
   try {
-    await docker.composeStop(instance.basePath, instance.composeProject);
+    const driver = await getDriverForInstance(instance);
+    await driver.composeStop(instance.basePath, instance.composeProject);
 
     await prisma.instance.update({
       where: { id },
@@ -471,6 +484,9 @@ export async function stopInstance(id: string, userId: string, ipAddress?: strin
 
     return { message: 'Instance stopped' };
   } catch (err) {
+    if (err instanceof AgentUnreachableError) {
+      throw new AppError(503, err.message, 'AGENT_UNREACHABLE');
+    }
     const errorMsg = (err as Error).message;
     throw new AppError(500, `Failed to stop instance: ${errorMsg}`, 'DOCKER_ERROR');
   }
@@ -483,7 +499,8 @@ export async function restartInstance(id: string, userId: string, ipAddress?: st
   }
 
   try {
-    await docker.composeRestart(instance.basePath, instance.composeProject, service);
+    const driver = await getDriverForInstance(instance);
+    await driver.composeRestart(instance.basePath, instance.composeProject, service);
 
     await prisma.auditLog.create({
       data: {
@@ -497,6 +514,9 @@ export async function restartInstance(id: string, userId: string, ipAddress?: st
 
     return { message: `${service || 'All services'} restarted` };
   } catch (err) {
+    if (err instanceof AgentUnreachableError) {
+      throw new AppError(503, err.message, 'AGENT_UNREACHABLE');
+    }
     const errorMsg = (err as Error).message;
     throw new AppError(500, `Failed to restart: ${errorMsg}`, 'DOCKER_ERROR');
   }
@@ -509,9 +529,10 @@ export async function getInstanceServices(id: string) {
   }
 
   try {
-    return await docker.composePs(instance.basePath, instance.composeProject);
+    const driver = await getDriverForInstance(instance);
+    return await driver.composePs(instance.basePath, instance.composeProject);
   } catch {
-    // If compose ps fails (e.g. no containers), return empty array
+    // If compose ps fails (e.g. no containers or agent unreachable), return empty array
     return [];
   }
 }
@@ -528,7 +549,8 @@ export async function getInstanceLogs(
   }
 
   try {
-    return await docker.composeLogs(
+    const driver = await getDriverForInstance(instance);
+    return await driver.composeLogs(
       instance.basePath,
       instance.composeProject,
       service,
@@ -536,6 +558,9 @@ export async function getInstanceLogs(
       since
     );
   } catch (err) {
+    if (err instanceof AgentUnreachableError) {
+      throw new AppError(503, err.message, 'AGENT_UNREACHABLE');
+    }
     throw new AppError(500, `Failed to get logs: ${(err as Error).message}`, 'DOCKER_ERROR');
   }
 }
@@ -577,12 +602,21 @@ export async function reconfigureInstance(
   // Re-render templates with updated flags
   const secrets = decryptJson<Record<string, string>>(instance.encryptedSecrets);
   const context = buildTemplateContext(updated, secrets);
-  await renderAllTemplates(context, instance.basePath);
+
+  const driver = await getDriverForInstance(instance);
+  if (instance.isRemote) {
+    // Remote: render in memory, send files to agent
+    const { renderAllTemplatesInMemory } = await import('../../services/template-engine');
+    const files = await renderAllTemplatesInMemory(context);
+    await driver.writeFiles(instance.basePath, files);
+  } else {
+    await renderAllTemplates(context, instance.basePath);
+  }
 
   // If instance is running, apply changes via docker compose up
   if (instance.status === 'RUNNING') {
     try {
-      await docker.composeUp(instance.basePath, instance.composeProject);
+      await driver.composeUp(instance.basePath, instance.composeProject);
       // --remove-orphans (from composeUp) will clean up disabled services
 
       await prisma.instance.update({
@@ -590,6 +624,13 @@ export async function reconfigureInstance(
         data: { statusMessage: 'Reconfiguration complete' },
       });
     } catch (err) {
+      if (err instanceof AgentUnreachableError) {
+        await prisma.instance.update({
+          where: { id },
+          data: { statusMessage: `Agent unreachable: ${(err as AgentUnreachableError).agentUrl}` },
+        });
+        throw new AppError(503, err.message, 'AGENT_UNREACHABLE');
+      }
       const errorMsg = (err as Error).message;
       await prisma.instance.update({
         where: { id },
@@ -661,12 +702,20 @@ export async function configureTunnel(
   clearTemplateCache();
   const secrets = decryptJson<Record<string, string>>(instance.encryptedSecrets);
   const context = buildTemplateContext(updated, secrets);
-  await renderAllTemplates(context, instance.basePath);
+
+  const driver = await getDriverForInstance(instance);
+  if (instance.isRemote) {
+    const { renderAllTemplatesInMemory } = await import('../../services/template-engine');
+    const files = await renderAllTemplatesInMemory(context);
+    await driver.writeFiles(instance.basePath, files);
+  } else {
+    await renderAllTemplates(context, instance.basePath);
+  }
 
   // If running, bring up the newt container
   if (instance.status === 'RUNNING') {
     try {
-      await docker.composeUp(instance.basePath, instance.composeProject, ['newt']);
+      await driver.composeUp(instance.basePath, instance.composeProject, ['newt']);
       await prisma.instance.update({
         where: { id },
         data: { statusMessage: 'Tunnel configured and Newt started' },
@@ -738,12 +787,20 @@ export async function removeTunnel(
   clearTemplateCache();
   const secrets = decryptJson<Record<string, string>>(instance.encryptedSecrets);
   const context = buildTemplateContext(updated, secrets);
-  await renderAllTemplates(context, instance.basePath);
+
+  const driver = await getDriverForInstance(instance);
+  if (instance.isRemote) {
+    const { renderAllTemplatesInMemory } = await import('../../services/template-engine');
+    const files = await renderAllTemplatesInMemory(context);
+    await driver.writeFiles(instance.basePath, files);
+  } else {
+    await renderAllTemplates(context, instance.basePath);
+  }
 
   // If running, full compose up with --remove-orphans removes the orphaned newt container
   if (instance.status === 'RUNNING') {
     try {
-      await docker.composeUp(instance.basePath, instance.composeProject);
+      await driver.composeUp(instance.basePath, instance.composeProject);
       await prisma.instance.update({
         where: { id },
         data: { statusMessage: 'Tunnel removed' },

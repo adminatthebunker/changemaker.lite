@@ -112,6 +112,7 @@ export default function InstanceListPage() {
         <Space size="small">
           <a onClick={() => navigate(`/app/instances/${record.id}`)}>{name}</a>
           {record.isRegistered && <Tag color="purple">External</Tag>}
+          {record.isRemote && <Tag color="cyan">Remote</Tag>}
         </Space>
       ),
     },

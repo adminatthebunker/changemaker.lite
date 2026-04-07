@@ -28,6 +28,7 @@ model CcpUser {
   auditLogs       AuditLog[]
   triggeredUpgrades InstanceUpgrade[]
   acknowledgedEvents InstanceEvent[]
+  agentInviteCodes AgentInviteCode[]
 
   @@map("ccp_users")
 }
@@ -78,6 +79,13 @@ model Instance {
   // True if this instance was registered externally (not provisioned by CCP)
   isRegistered    Boolean        @default(false) @map("is_registered")
 
+  // Remote agent management
+  isRemote         Boolean       @default(false) @map("is_remote")
+  agentUrl         String?       @map("agent_url")
+  agentFingerprint String?       @map("agent_fingerprint")
+  agentVersion     String?       @map("agent_version")
+  agentLastSeen    DateTime?     @map("agent_last_seen")
+
   // Feature flags
   enableMedia     Boolean        @default(false) @map("enable_media")
   enableChat      Boolean        @default(false) @map("enable_chat")
@@ -120,6 +128,7 @@ model Instance {
   auditLogs       AuditLog[]
   upgrades        InstanceUpgrade[]
   events          InstanceEvent[]
+  agentCert       IssuedAgentCert?
 
   @@map("instances")
 }
@@ -208,6 +217,14 @@ enum AuditAction {
   BACKUP_DELETE
   PANGOLIN_SETUP
   PANGOLIN_SYNC
+  AGENT_CONNECT
+  AGENT_REGISTER
+  AGENT_APPROVE
+  AGENT_REJECT
+  INVITE_CREATE
+  INVITE_REVOKE
+  CERT_ISSUE
+  CERT_REVOKE
   USER_LOGIN
   USER_CREATE
   USER_UPDATE
@@ -312,4 +329,82 @@ model CcpSetting {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("ccp_settings")
+}
+
+// ─── Remote Agent Management ──────────────────────────────
+
+model CcpCertificateAuthority {
+  id            String   @id @default(uuid())
+  commonName    String   @map("common_name")
+  encryptedKey  String   @map("encrypted_key")
+  certPem       String   @map("cert_pem")
+  fingerprint   String
+  createdAt     DateTime @default(now()) @map("created_at")
+  expiresAt     DateTime @map("expires_at")
+
+  issuedCerts IssuedAgentCert[]
+
+  @@map("ccp_certificate_authority")
+}
+
+model IssuedAgentCert {
+  id           String    @id @default(uuid())
+  caId         String    @map("ca_id")
+  instanceId   String    @unique @map("instance_id")
+  commonName   String    @map("common_name")
+  encryptedKey String    @map("encrypted_key")
+  certPem      String    @map("cert_pem")
+  fingerprint  String
+  issuedAt     DateTime  @default(now()) @map("issued_at")
+  expiresAt    DateTime  @map("expires_at")
+  revokedAt    DateTime? @map("revoked_at")
+
+  ca       CcpCertificateAuthority @relation(fields: [caId], references: [id])
+  instance Instance                @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([instanceId])
+  @@map("issued_agent_certs")
+}
+
+model AgentInviteCode {
+  id          String    @id @default(uuid())
+  code        String    @unique
+  createdById String    @map("created_by_id")
+  usedById    String?   @map("used_by_id")
+  expiresAt   DateTime  @map("expires_at")
+  usedAt      DateTime? @map("used_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  createdBy CcpUser @relation(fields: [createdById], references: [id])
+
+  @@map("agent_invite_codes")
+}
+
+enum AgentRegistrationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+model AgentRegistration {
+  id             String                  @id @default(uuid())
+  inviteCodeId   String                  @map("invite_code_id")
+  slug           String
+  name           String
+  domain         String
+  agentUrl       String                  @map("agent_url")
+  basePath       String                  @map("base_path")
+  composeProject String                  @map("compose_project")
+  metadata       Json?
+  status         AgentRegistrationStatus @default(PENDING)
+  instanceId     String?                 @map("instance_id")
+  approvedById   String?                 @map("approved_by_id")
+  approvedAt     DateTime?               @map("approved_at")
+  rejectedAt     DateTime?               @map("rejected_at")
+  certBundle     Json?                   @map("cert_bundle")
+  createdAt      DateTime                @default(now()) @map("created_at")
+
+  @@index([status])
+  @@map("agent_registrations")
 }

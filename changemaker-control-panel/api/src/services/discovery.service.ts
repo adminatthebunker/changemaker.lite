@@ -32,6 +32,7 @@ export interface DiscoveredInstance {
   enableSms: boolean;
   enableSocial: boolean;
   enablePeople: boolean;
+  enableAnalytics: boolean;
   emailTestMode: boolean;
   // Discovery metadata (UI-only, not persisted)
   source: 'parent' | 'docker';
@@ -388,6 +389,7 @@ export async function autoDiscoverOnStartup(): Promise<void> {
           enableSms: inst.enableSms,
           enableSocial: inst.enableSocial,
           enablePeople: inst.enablePeople,
+          enableAnalytics: inst.enableAnalytics,
           emailTestMode: inst.emailTestMode,
         },
         userId,

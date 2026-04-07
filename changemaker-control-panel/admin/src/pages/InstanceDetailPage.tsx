@@ -405,6 +405,7 @@ export default function InstanceDetailPage() {
         enableSms: instance.enableSms,
         enableSocial: instance.enableSocial,
         enablePeople: instance.enablePeople,
+        enableAnalytics: instance.enableAnalytics,
       });
       tunnelForm.setFieldsValue({
         pangolinEndpoint: instance.pangolinEndpoint || '',
@@ -492,7 +493,8 @@ export default function InstanceDetailPage() {
     featureFlags.enableMeet !== instance.enableMeet ||
     featureFlags.enableSms !== instance.enableSms ||
     featureFlags.enableSocial !== instance.enableSocial ||
-    featureFlags.enablePeople !== instance.enablePeople
+    featureFlags.enablePeople !== instance.enablePeople ||
+    featureFlags.enableAnalytics !== instance.enableAnalytics
   ) : false;
 
   if (loading || !instance) {
@@ -821,7 +823,7 @@ export default function InstanceDetailPage() {
       {isRegistered && (
         <Alert
           message="Features are read-only for external instances"
-          description="This instance was deployed outside the control panel. Feature toggles are informational only — changes must be made directly on the instance."
+          description="This instance was deployed outside the control panel. Feature toggles are synced automatically from the instance's .env file during health checks."
           type="info"
           showIcon
         />
@@ -846,6 +848,19 @@ export default function InstanceDetailPage() {
             <Switch
               checked={featureFlags.enableMedia}
               onChange={(v) => setFeatureFlags((f) => ({ ...f, enableMedia: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+          <Divider style={{ margin: '4px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>Payments (Stripe)</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Products, donations, subscriptions, ticketed events</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enablePayments}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enablePayments: v }))}
               disabled={isRegistered}
             />
           </div>
@@ -878,6 +893,36 @@ export default function InstanceDetailPage() {
           <Divider style={{ margin: '4px 0' }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
+              <Typography.Text strong>People CRM</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Unified people management, contact linking</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enablePeople}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enablePeople: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+          <Divider style={{ margin: '4px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>Analytics & GeoIP</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Visitor geography tracking, user drill-down, unified dashboard</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enableAnalytics}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableAnalytics: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+        </Space>
+      </Card>
+
+      <Card title="Communication" size="small">
+        <Space direction="vertical" style={{ width: '100%' }} size="middle">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
               <Typography.Text strong>Chat (Rocket.Chat)</Typography.Text>
               <br />
               <Typography.Text type="secondary">Team communication, channels</Typography.Text>
@@ -885,6 +930,45 @@ export default function InstanceDetailPage() {
             <Switch
               checked={featureFlags.enableChat}
               onChange={(v) => setFeatureFlags((f) => ({ ...f, enableChat: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+          <Divider style={{ margin: '4px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>Video Conferencing (Jitsi Meet)</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Self-hosted video calls (4 containers)</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enableMeet}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableMeet: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+          <Divider style={{ margin: '4px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>SMS Campaigns</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Termux Android bridge, bulk SMS outreach</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enableSms}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableSms: v }))}
+              disabled={isRegistered}
+            />
+          </div>
+          <Divider style={{ margin: '4px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div>
+              <Typography.Text strong>Social Connections</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">Volunteer friendships, challenges, spotlights, referrals</Typography.Text>
+            </div>
+            <Switch
+              checked={featureFlags.enableSocial}
+              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableSocial: v }))}
               disabled={isRegistered}
             />
           </div>
@@ -897,7 +981,7 @@ export default function InstanceDetailPage() {
             <div>
               <Typography.Text strong>Monitoring</Typography.Text>
               <br />
-              <Typography.Text type="secondary">Prometheus, Grafana, Alertmanager</Typography.Text>
+              <Typography.Text type="secondary">Prometheus, Grafana, Alertmanager, cAdvisor</Typography.Text>
             </div>
             <Switch
               checked={featureFlags.enableMonitoring}
@@ -915,84 +999,6 @@ export default function InstanceDetailPage() {
             <Switch
               checked={featureFlags.enableDevTools}
               onChange={(v) => setFeatureFlags((f) => ({ ...f, enableDevTools: v }))}
-              disabled={isRegistered}
-            />
-          </div>
-          <Divider style={{ margin: '4px 0' }} />
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <Typography.Text strong>Payments</Typography.Text>
-              <br />
-              <Typography.Text type="secondary">Vaultwarden (secrets vault, future)</Typography.Text>
-            </div>
-            <Switch
-              checked={featureFlags.enablePayments}
-              onChange={(v) => setFeatureFlags((f) => ({ ...f, enablePayments: v }))}
-              disabled={isRegistered}
-            />
-          </div>
-          <Divider style={{ margin: '4px 0' }} />
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <Typography.Text strong>Video Conferencing (Jitsi Meet)</Typography.Text>
-              <br />
-              <Typography.Text type="secondary">Self-hosted video calls, Rocket.Chat integration (4 containers)</Typography.Text>
-            </div>
-            <Switch
-              checked={featureFlags.enableMeet}
-              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableMeet: v }))}
-              disabled={isRegistered}
-            />
-          </div>
-          <Divider style={{ margin: '4px 0' }} />
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <Typography.Text strong>SMS Campaigns</Typography.Text>
-              <br />
-              <Typography.Text type="secondary">Termux-based SMS outreach (no additional containers)</Typography.Text>
-            </div>
-            <Switch
-              checked={featureFlags.enableSms}
-              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableSms: v }))}
-              disabled={isRegistered}
-            />
-          </div>
-          <Divider style={{ margin: '4px 0' }} />
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <Typography.Text strong>Social Connections</Typography.Text>
-              <br />
-              <Typography.Text type="secondary">Volunteer social features, friend connections</Typography.Text>
-            </div>
-            <Switch
-              checked={featureFlags.enableSocial}
-              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableSocial: v }))}
-              disabled={isRegistered}
-            />
-          </div>
-          <Divider style={{ margin: '4px 0' }} />
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <Typography.Text strong>People CRM</Typography.Text>
-              <br />
-              <Typography.Text type="secondary">Unified people management, contact linking</Typography.Text>
-            </div>
-            <Switch
-              checked={featureFlags.enablePeople}
-              onChange={(v) => setFeatureFlags((f) => ({ ...f, enablePeople: v }))}
-              disabled={isRegistered}
-            />
-          </div>
-          <Divider style={{ margin: '4px 0' }} />
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <Typography.Text strong>Analytics & GeoIP</Typography.Text>
-              <br />
-              <Typography.Text type="secondary">Unified analytics, visitor geography, user drill-down</Typography.Text>
-            </div>
-            <Switch
-              checked={featureFlags.enableAnalytics}
-              onChange={(v) => setFeatureFlags((f) => ({ ...f, enableAnalytics: v }))}
               disabled={isRegistered}
             />
           </div>
@@ -1015,6 +1021,7 @@ export default function InstanceDetailPage() {
                 enableSms: instance.enableSms,
                 enableSocial: instance.enableSocial,
                 enablePeople: instance.enablePeople,
+                enableAnalytics: instance.enableAnalytics,
               });
             }}
             disabled={!hasFeatureChanges}

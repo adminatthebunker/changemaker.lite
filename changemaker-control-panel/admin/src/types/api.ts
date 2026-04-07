@@ -21,8 +21,14 @@ export interface Instance {
   enableSms: boolean;
   enableSocial: boolean;
   enablePeople: boolean;
+  enableAnalytics: boolean;
   jvbAdvertiseIp?: string;
   isRegistered: boolean;
+  isRemote: boolean;
+  agentUrl?: string;
+  agentFingerprint?: string;
+  agentVersion?: string;
+  agentLastSeen?: string;
   adminEmail: string;
   pangolinEndpoint?: string;
   pangolinSiteId?: string;
@@ -95,6 +101,7 @@ export interface DiscoveredInstance {
   enableSms: boolean;
   enableSocial: boolean;
   enablePeople: boolean;
+  enableAnalytics: boolean;
   emailTestMode: boolean;
   source: 'parent' | 'docker';
   isRunning: boolean;
@@ -201,4 +208,42 @@ export interface AuditLogEntry {
   createdAt: string;
   user?: { id: string; email: string; name: string } | null;
   instance?: { id: string; name: string; slug: string } | null;
+}
+
+// ─── Remote Agent Types ─────────────────────────────────────────────
+
+export interface AgentRegistration {
+  id: string;
+  inviteCodeId: string;
+  slug: string;
+  name: string;
+  domain: string;
+  agentUrl: string;
+  basePath: string;
+  composeProject: string;
+  metadata?: Record<string, unknown>;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
+  instanceId?: string;
+  approvedById?: string;
+  approvedAt?: string;
+  rejectedAt?: string;
+  createdAt: string;
+}
+
+export interface AgentInviteCode {
+  id: string;
+  code: string;
+  createdById: string;
+  usedById?: string;
+  expiresAt: string;
+  usedAt?: string;
+  createdAt: string;
+  createdBy?: { id: string; name: string; email: string };
+}
+
+export interface AgentStatus {
+  reachable: boolean;
+  version?: string;
+  uptime?: number;
+  error?: string;
 }

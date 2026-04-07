@@ -102,6 +102,17 @@ async function main() {
         smtpActiveProvider: isMailhog ? 'mailhog' : 'production',
         emailTestMode: env.EMAIL_TEST_MODE === 'true',
         testEmailRecipient: env.TEST_EMAIL_RECIPIENT,
+        // Feature flags from .env (DB authoritative once admin saves settings)
+        enableMediaFeatures: env.ENABLE_MEDIA_FEATURES !== 'false',
+        enableChat: env.ENABLE_CHAT === 'true',
+        enableMeet: env.ENABLE_MEET === 'true',
+        enableSms: env.ENABLE_SMS === 'true',
+        enablePayments: env.ENABLE_PAYMENTS === 'true',
+        enableSocial: env.ENABLE_SOCIAL === 'true',
+        enablePeople: env.ENABLE_PEOPLE === 'true',
+        enableAnalytics: env.ENABLE_ANALYTICS === 'true',
+        enableEvents: env.GANCIO_SYNC_ENABLED === 'true',
+        enableNewsletter: env.LISTMONK_SYNC_ENABLED === 'true',
         navConfig: {
           items: [
             { id: 'home', label: 'Home', path: '/', icon: 'HomeOutlined', enabled: true, order: 0, type: 'builtin', external: true },

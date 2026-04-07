@@ -16,6 +16,7 @@ export const createInstanceSchema = z.object({
   enableSms: z.boolean().default(false),
   enableSocial: z.boolean().default(false),
   enablePeople: z.boolean().default(false),
+  enableAnalytics: z.boolean().default(false),
   jvbAdvertiseIp: z.string().ip({ version: 'v4' }).optional(),
   smtpHost: z.string().regex(/^[a-zA-Z0-9.\-]+$/, 'SMTP host must be a valid hostname').optional(),
   smtpPort: z.coerce.number().optional(),
@@ -42,6 +43,7 @@ export const updateInstanceSchema = z.object({
   enableSms: z.boolean().optional(),
   enableSocial: z.boolean().optional(),
   enablePeople: z.boolean().optional(),
+  enableAnalytics: z.boolean().optional(),
   jvbAdvertiseIp: z.string().ip({ version: 'v4' }).nullable().optional(),
   smtpHost: z.string().regex(/^[a-zA-Z0-9.\-]+$/, 'SMTP host must be a valid hostname').optional(),
   smtpPort: z.coerce.number().optional(),
@@ -76,6 +78,7 @@ export const registerInstanceSchema = z.object({
   enableSms: z.boolean().default(false),
   enableSocial: z.boolean().default(false),
   enablePeople: z.boolean().default(false),
+  enableAnalytics: z.boolean().default(false),
   emailTestMode: z.boolean().default(true),
   notes: z.string().optional(),
 });
@@ -92,6 +95,7 @@ export const reconfigureInstanceSchema = z.object({
   enableSms: z.boolean().optional(),
   enableSocial: z.boolean().optional(),
   enablePeople: z.boolean().optional(),
+  enableAnalytics: z.boolean().optional(),
 });
 
 export const configureTunnelSchema = z.object({

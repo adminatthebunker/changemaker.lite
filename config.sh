@@ -1099,6 +1099,35 @@ pangolin_connect_site() {
   fi
 }
 
+configure_control_panel() {
+  header "Control Panel Registration"
+
+  if prompt_yes_no "Register this instance with a Changemaker Control Panel?"; then
+    echo ""
+    read -rp "  Enter Control Panel URL (e.g., https://ccp.example.com): " ccp_url
+    read -rp "  Enter invite code: " invite_code
+    read -rp "  Agent URL (how the CCP reaches this host, e.g., https://this-host:7443): " agent_url
+
+    update_env_var "ENABLE_CCP_AGENT" "true"
+    update_env_var "CCP_URL" "$ccp_url"
+    update_env_var "CCP_INVITE_CODE" "$invite_code"
+    update_env_var "CCP_AGENT_URL" "$agent_url"
+
+    # Add ccp-agent to compose profiles
+    local existing_profiles
+    existing_profiles=$(grep -oP 'COMPOSE_PROFILES=\K.*' "$ENV_FILE" 2>/dev/null || echo "")
+    if [[ -n "$existing_profiles" ]]; then
+      update_env_var "COMPOSE_PROFILES" "${existing_profiles},ccp-agent"
+    else
+      update_env_var "COMPOSE_PROFILES" "ccp-agent"
+    fi
+
+    success "Control Panel registration configured — agent will phone home on startup"
+  else
+    update_env_var "ENABLE_CCP_AGENT" "false"
+  fi
+}
+
 configure_cors() {
   local domain="${CONFIGURED_DOMAIN:-cmlite.org}"
   # Include app subdomain + root domain (for MkDocs payment widgets) + localhost fallbacks
@@ -1810,6 +1839,7 @@ main() {
   configure_smtp
   configure_features
   configure_pangolin
+  configure_control_panel
   configure_cors
   generate_nginx_configs
   generate_services_yaml

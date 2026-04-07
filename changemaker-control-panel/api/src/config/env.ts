@@ -62,6 +62,12 @@ const envSchema = z.object({
   // Health checks
   HEALTH_CHECK_INTERVAL_MS: z.coerce.number().default(300_000), // 5 min (0 to disable)
 
+  // Remote agent defaults
+  AGENT_CONNECT_TIMEOUT_MS: z.coerce.number().default(10_000),
+  AGENT_REQUEST_TIMEOUT_MS: z.coerce.number().default(30_000),
+  AGENT_LONG_OP_TIMEOUT_MS: z.coerce.number().default(600_000), // 10 min for backups/builds
+  AGENT_HEALTH_FAILURE_THRESHOLD: z.coerce.number().default(3),
+
   // Backups
   BACKUP_STORAGE_PATH: z.string().default(
     path.resolve(process.cwd(), '..', 'backups')

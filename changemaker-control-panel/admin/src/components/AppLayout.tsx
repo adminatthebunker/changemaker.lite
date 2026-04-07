@@ -11,6 +11,8 @@ import {
   MenuFoldOutlined,
   MenuUnfoldOutlined,
   MenuOutlined,
+  ApiOutlined,
+  KeyOutlined,
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@/stores/auth.store';
@@ -43,6 +45,15 @@ export default function AppLayout() {
       label: 'Backups',
     },
     {
+      key: '/app/agents',
+      icon: <ApiOutlined />,
+      label: 'Remote Agents',
+      children: [
+        { key: '/app/agents/registrations', icon: <ApiOutlined />, label: 'Registrations' },
+        { key: '/app/agents/invite-codes', icon: <KeyOutlined />, label: 'Invite Codes' },
+      ],
+    },
+    {
       key: '/app/audit',
       icon: <AuditOutlined />,
       label: 'Audit Log',
@@ -56,7 +67,13 @@ export default function AppLayout() {
 
   // Use startsWith matching with longest-match preference so sub-routes
   // like /app/instances/123 highlight the "Instances" menu item, not Dashboard.
-  const selectedKey = menuItems
+  // Flatten children for matching.
+  const allKeys = menuItems.flatMap((item) =>
+    'children' in item && item.children
+      ? item.children.map((c) => ({ key: c.key as string }))
+      : [{ key: item.key as string }]
+  );
+  const selectedKey = allKeys
     .filter((item) => location.pathname === item.key || location.pathname.startsWith(item.key + '/'))
     .sort((a, b) => b.key.length - a.key.length)[0]?.key || '/app';
 

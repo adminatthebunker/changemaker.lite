@@ -1,6 +1,10 @@
+import fs from 'fs/promises';
+import path from 'path';
+import { parse as parseDotenv } from 'dotenv';
 import { InstanceStatus, HealthStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import * as docker from './docker.service';
+import { getDriverForInstance, AgentUnreachableError } from './execution-driver';
 import { logger } from '../utils/logger';
 import { createEvent } from './event.service';
 import type { ContainerInfo } from './docker.service';
@@ -53,7 +57,42 @@ function determineHealth(containers: ContainerInfo[]): {
 }
 
 /**
+ * Parse an instance's .env file and return all variables.
+ * Returns null if the file doesn't exist or can't be read.
+ */
+async function readEnvFile(basePath: string): Promise<Record<string, string> | null> {
+  try {
+    const content = await fs.readFile(path.join(basePath, '.env'), 'utf-8');
+    return parseDotenv(Buffer.from(content));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Extract feature flags from parsed .env variables.
+ */
+function extractFeatureFlags(envVars: Record<string, string>): Record<string, boolean> {
+  const isTrue = (val?: string) => val?.toLowerCase() === 'true';
+  return {
+    enableMedia: isTrue(envVars.ENABLE_MEDIA_FEATURES),
+    enableChat: isTrue(envVars.ENABLE_CHAT),
+    enableGancio: isTrue(envVars.GANCIO_SYNC_ENABLED),
+    enableListmonk: isTrue(envVars.LISTMONK_SYNC_ENABLED),
+    enablePayments: isTrue(envVars.ENABLE_PAYMENTS),
+    enableMeet: isTrue(envVars.ENABLE_MEET),
+    enableSms: isTrue(envVars.ENABLE_SMS),
+    enableSocial: isTrue(envVars.ENABLE_SOCIAL),
+    enablePeople: isTrue(envVars.ENABLE_PEOPLE),
+    enableAnalytics: isTrue(envVars.ENABLE_ANALYTICS),
+  };
+}
+
+/**
  * Check the health of a single instance. Returns the created HealthCheck record.
+ * Also auto-corrects instance.status based on actual container state:
+ *   - RUNNING instance with 0 containers → STOPPED
+ *   - STOPPED instance with running containers → RUNNING
  */
 export async function checkInstanceHealth(instanceId: string) {
   const instance = await prisma.instance.findUnique({ where: { id: instanceId } });
@@ -61,17 +100,29 @@ export async function checkInstanceHealth(instanceId: string) {
     throw new Error(`Instance ${instanceId} not found`);
   }
 
-  if (instance.status !== InstanceStatus.RUNNING) {
-    throw new Error(`Instance ${instance.slug} is not running (status: ${instance.status})`);
+  // Only check RUNNING or STOPPED instances (skip PROVISIONING, ERROR, DESTROYING)
+  if (instance.status !== InstanceStatus.RUNNING && instance.status !== InstanceStatus.STOPPED) {
+    throw new Error(`Instance ${instance.slug} is not checkable (status: ${instance.status})`);
   }
 
   const startTime = Date.now();
   let containers: ContainerInfo[];
 
+  const driver = await getDriverForInstance(instance);
+
   try {
-    containers = await docker.composePs(instance.basePath, instance.composeProject);
+    containers = await driver.composePs(instance.basePath, instance.composeProject);
   } catch (err) {
     // If compose ps fails, record UNKNOWN status
+    const updateData: { lastHealthCheck: Date; status?: InstanceStatus } = {
+      lastHealthCheck: new Date(),
+    };
+    // If we thought it was RUNNING but can't even reach compose, mark as STOPPED
+    if (instance.status === InstanceStatus.RUNNING) {
+      updateData.status = InstanceStatus.STOPPED;
+      logger.info(`[health] ${instance.slug}: auto-corrected status RUNNING → STOPPED (compose ps failed)`);
+    }
+
     const healthCheck = await prisma.healthCheck.create({
       data: {
         instanceId,
@@ -85,7 +136,7 @@ export async function checkInstanceHealth(instanceId: string) {
 
     await prisma.instance.update({
       where: { id: instanceId },
-      data: { lastHealthCheck: new Date() },
+      data: updateData,
     });
 
     logger.warn(`[health] ${instance.slug}: compose ps failed: ${(err as Error).message}`);
@@ -94,6 +145,62 @@ export async function checkInstanceHealth(instanceId: string) {
 
   const responseTimeMs = Date.now() - startTime;
   const { status, serviceStatus, totalServices, healthyServices } = determineHealth(containers);
+
+  // Auto-correct instance status based on actual container state
+  const hasRunningContainers = containers.some((c) => c.state === 'running');
+
+  if (instance.status === InstanceStatus.RUNNING && !hasRunningContainers) {
+    await prisma.instance.update({
+      where: { id: instanceId },
+      data: { status: InstanceStatus.STOPPED },
+    });
+    logger.info(`[health] ${instance.slug}: auto-corrected status RUNNING → STOPPED (0 running containers)`);
+  } else if (instance.status === InstanceStatus.STOPPED && hasRunningContainers) {
+    await prisma.instance.update({
+      where: { id: instanceId },
+      data: { status: InstanceStatus.RUNNING },
+    });
+    logger.info(`[health] ${instance.slug}: auto-corrected status STOPPED → RUNNING (${containers.filter((c) => c.state === 'running').length} running containers detected)`);
+  }
+
+  // Sync domain and feature flags from .env if they have drifted
+  const envVars = instance.isRemote
+    ? await driver.readEnvFile(instance.basePath)
+    : await readEnvFile(instance.basePath);
+  if (envVars) {
+    const driftUpdates: Record<string, unknown> = {};
+
+    // Domain sync
+    const envDomain = envVars.DOMAIN;
+    if (envDomain && envDomain !== instance.domain) {
+      driftUpdates.domain = envDomain;
+      logger.info(`[health] ${instance.slug}: synced domain ${instance.domain} → ${envDomain}`);
+    }
+
+    // Feature flag sync (only for registered/external instances)
+    if (instance.isRegistered) {
+      const envFlags = extractFeatureFlags(envVars);
+      const flagKeys = Object.keys(envFlags) as Array<keyof typeof envFlags>;
+      for (const key of flagKeys) {
+        if ((instance as Record<string, unknown>)[key] !== envFlags[key]) {
+          driftUpdates[key] = envFlags[key];
+        }
+      }
+      if (Object.keys(driftUpdates).length > (envDomain && envDomain !== instance.domain ? 1 : 0)) {
+        const changedFlags = flagKeys.filter(k => (instance as Record<string, unknown>)[k] !== envFlags[k]);
+        if (changedFlags.length > 0) {
+          logger.info(`[health] ${instance.slug}: synced feature flags: ${changedFlags.join(', ')}`);
+        }
+      }
+    }
+
+    if (Object.keys(driftUpdates).length > 0) {
+      await prisma.instance.update({
+        where: { id: instanceId },
+        data: driftUpdates,
+      });
+    }
+  }
 
   // Get the previous health check to detect transitions
   const previousCheck = await prisma.healthCheck.findFirst({
@@ -113,9 +220,13 @@ export async function checkInstanceHealth(instanceId: string) {
     },
   });
 
+  const healthUpdateData: Record<string, unknown> = { lastHealthCheck: new Date() };
+  if (instance.isRemote) {
+    healthUpdateData.agentLastSeen = new Date();
+  }
   await prisma.instance.update({
     where: { id: instanceId },
-    data: { lastHealthCheck: new Date() },
+    data: healthUpdateData,
   });
 
   // Create events on health transitions
@@ -160,16 +271,17 @@ export async function checkInstanceHealth(instanceId: string) {
 }
 
 /**
- * Check all running instances sequentially.
+ * Check all checkable instances (RUNNING + STOPPED) sequentially.
+ * STOPPED instances are checked so we can detect when they come back online.
  */
 export async function checkAllInstances(): Promise<void> {
   const instances = await prisma.instance.findMany({
-    where: { status: InstanceStatus.RUNNING },
-    select: { id: true, slug: true },
+    where: { status: { in: [InstanceStatus.RUNNING, InstanceStatus.STOPPED] } },
+    select: { id: true, slug: true, status: true },
   });
 
   if (instances.length === 0) {
-    logger.debug('[health] No running instances to check');
+    logger.debug('[health] No checkable instances');
     return;
   }
 
