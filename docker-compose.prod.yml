@@ -102,6 +102,10 @@ services:
       - ALERTMANAGER_EMBED_PORT=${ALERTMANAGER_EMBED_PORT:-8895}
       # SMS Campaigns (Termux Android Bridge)
       - ENABLE_SMS=${ENABLE_SMS:-false}
+      # Social, People, Analytics (initial defaults; DB authoritative once admin saves)
+      - ENABLE_SOCIAL=${ENABLE_SOCIAL:-false}
+      - ENABLE_PEOPLE=${ENABLE_PEOPLE:-false}
+      - ENABLE_ANALYTICS=${ENABLE_ANALYTICS:-false}
       - TERMUX_API_URL=${TERMUX_API_URL:-http://10.0.0.193:5001}
       - TERMUX_API_KEY=${TERMUX_API_KEY:-}
       - SMS_DELAY_BETWEEN_MS=${SMS_DELAY_BETWEEN_MS:-3000}
@@ -128,6 +132,7 @@ services:
       - ./data/upgrade:/app/upgrade:rw
       - ./configs:/app/configs:ro
       - ./logs/api:/app/logs
+      - ./.env:/.env:rw          # Pangolin setup auto-writes credentials
     deploy:
       resources:
         limits:
@@ -167,6 +172,7 @@ services:
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
       - JWT_INVITE_SECRET=${JWT_INVITE_SECRET}
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost:3100}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
       - ENABLE_MEDIA_FEATURES=${ENABLE_MEDIA_FEATURES:-true}
       - MEDIA_ROOT=/media/local
       - MEDIA_UPLOADS=/media/uploads
@@ -362,7 +368,7 @@ services:
   redis:
     image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/redis:7-alpine
     container_name: redis-changemaker
-    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru --requirepass "${REDIS_PASSWORD}"
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction --requirepass "${REDIS_PASSWORD}"
     ports:
       - "127.0.0.1:6379:6379"
     volumes:

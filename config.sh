@@ -12,6 +12,42 @@ ENV_EXAMPLE="$SCRIPT_DIR/.env.example"
 MKDOCS_YML="$SCRIPT_DIR/mkdocs/mkdocs.yml"
 SERVICES_YAML="$SCRIPT_DIR/configs/homepage/services.yaml"
 
+# --- Non-interactive mode flags ---
+NON_INTERACTIVE=false
+NI_DOMAIN=""
+NI_ADMIN_EMAIL=""
+NI_ADMIN_PASSWORD=""
+NI_PRODUCTION=true
+NI_ENABLE_ALL=false
+
+# --- Arg parser ---
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --non-interactive|-y) NON_INTERACTIVE=true; shift ;;
+    --domain)       NI_DOMAIN="$2"; shift 2 ;;
+    --admin-email)  NI_ADMIN_EMAIL="$2"; shift 2 ;;
+    --admin-password) NI_ADMIN_PASSWORD="$2"; shift 2 ;;
+    --development)  NI_PRODUCTION=false; shift ;;
+    --enable-all)   NI_ENABLE_ALL=true; shift ;;
+    --help|-h)
+      echo "Usage: bash config.sh [OPTIONS]"
+      echo ""
+      echo "Options:"
+      echo "  --non-interactive, -y   Skip all prompts (generate secrets, use defaults)"
+      echo "  --domain DOMAIN         Set domain (default: cmlite.org)"
+      echo "  --admin-email EMAIL     Set admin email (default: admin@DOMAIN)"
+      echo "  --admin-password PASS   Set admin password (must meet policy: 12+ chars, upper+lower+digit)"
+      echo "  --development           Set NODE_ENV=development (default: production)"
+      echo "  --enable-all            Enable all optional features"
+      echo "  --help, -h              Show this help"
+      echo ""
+      echo "Example:"
+      echo "  bash config.sh --non-interactive --domain example.org --admin-password MyStr0ngPass123"
+      exit 0 ;;
+    *) shift ;;
+  esac
+done
+
 # --- Detect install mode ---
 # Release mode: installed from tarball (has VERSION file, no .git directory)
 # Source mode: cloned from git repository
@@ -35,13 +71,15 @@ fi
 # =============================================================================
 # Ensure stdin is connected to the terminal (handles curl | bash case)
 # =============================================================================
-if [[ ! -t 0 ]]; then
-  if [[ -e /dev/tty ]]; then
-    exec 0</dev/tty
-  else
-    echo "[ERR] This script requires an interactive terminal." >&2
-    echo "      Download and run manually:  bash config.sh" >&2
-    exit 1
+if [[ "$NON_INTERACTIVE" == "false" ]]; then
+  if [[ ! -t 0 ]]; then
+    if [[ -e /dev/tty ]]; then
+      exec 0</dev/tty
+    else
+      echo "[ERR] This script requires an interactive terminal." >&2
+      echo "      Use --non-interactive for headless mode, or run manually:  bash config.sh" >&2
+      exit 1
+    fi
   fi
 fi
 
@@ -110,6 +148,13 @@ validate_password() {
 
 prompt_yes_no() {
   local prompt=$1 default=${2:-n}
+  # In non-interactive mode, use default (or yes-for-all if --enable-all)
+  if [[ "$NON_INTERACTIVE" == "true" ]]; then
+    if [[ "$NI_ENABLE_ALL" == "true" ]]; then
+      return 0  # yes to everything
+    fi
+    [[ "$default" == "y" ]] && return 0 || return 1
+  fi
   local yn
   if [[ "$default" == "y" ]]; then
     read -rp "$prompt [Y/n]: " yn
@@ -196,14 +241,21 @@ initialize_env() {
   RECONFIGURE_MODE=false
 
   if [[ -f "$ENV_FILE" ]]; then
-    warn "Existing .env file found at $ENV_FILE"
-    if prompt_yes_no "Back up existing .env and create a fresh one?"; then
+    if [[ "$NON_INTERACTIVE" == "true" ]]; then
+      # Non-interactive: back up and create fresh
       backup_env_file
       cp "$ENV_EXAMPLE" "$ENV_FILE"
-      success "Created fresh .env from .env.example"
+      success "Created fresh .env from .env.example (backed up existing)"
     else
-      info "Keeping existing .env. Existing secrets will be preserved."
-      RECONFIGURE_MODE=true
+      warn "Existing .env file found at $ENV_FILE"
+      if prompt_yes_no "Back up existing .env and create a fresh one?"; then
+        backup_env_file
+        cp "$ENV_EXAMPLE" "$ENV_FILE"
+        success "Created fresh .env from .env.example"
+      else
+        info "Keeping existing .env. Existing secrets will be preserved."
+        RECONFIGURE_MODE=true
+      fi
     fi
   else
     cp "$ENV_EXAMPLE" "$ENV_FILE"
@@ -218,12 +270,15 @@ initialize_env() {
 configure_domain() {
   header "Domain Configuration"
 
-  info "Root domain serves MkDocs documentation."
-  info "All application routes are at app.<domain>."
-  echo ""
-
-  read -rp "Enter your domain (e.g., example.org) [default: cmlite.org]: " domain
-  domain=${domain:-cmlite.org}
+  if [[ "$NON_INTERACTIVE" == "true" ]]; then
+    domain="${NI_DOMAIN:-cmlite.org}"
+  else
+    info "Root domain serves MkDocs documentation."
+    info "All application routes are at app.<domain>."
+    echo ""
+    read -rp "Enter your domain (e.g., example.org) [default: cmlite.org]: " domain
+    domain=${domain:-cmlite.org}
+  fi
 
   update_env_var "DOMAIN" "$domain"
   update_env_var "BASE_DOMAIN" "https://$domain"
@@ -252,14 +307,23 @@ configure_domain() {
 
   success "Domain set to: $domain"
 
-  echo ""
-  if prompt_yes_no "Is this a production deployment?"; then
-    update_env_var "NODE_ENV" "production"
-    success "NODE_ENV set to production"
-    IS_PRODUCTION="yes"
+  if [[ "$NON_INTERACTIVE" == "true" ]]; then
+    if [[ "$NI_PRODUCTION" == "true" ]]; then
+      update_env_var "NODE_ENV" "production"
+      IS_PRODUCTION="yes"
+    else
+      IS_PRODUCTION="no"
+    fi
   else
-    info "NODE_ENV stays as development"
-    IS_PRODUCTION="no"
+    echo ""
+    if prompt_yes_no "Is this a production deployment?"; then
+      update_env_var "NODE_ENV" "production"
+      success "NODE_ENV set to production"
+      IS_PRODUCTION="yes"
+    else
+      info "NODE_ENV stays as development"
+      IS_PRODUCTION="no"
+    fi
   fi
 
   # Store for later use
@@ -269,34 +333,55 @@ configure_domain() {
 configure_admin() {
   header "Admin Credentials"
 
-  local default_email="admin@${CONFIGURED_DOMAIN:-cmlite.org}"
-  read -rp "Admin email [default: $default_email]: " admin_email
-  admin_email=${admin_email:-$default_email}
+  if [[ "$NON_INTERACTIVE" == "true" ]]; then
+    local admin_email="${NI_ADMIN_EMAIL:-admin@${CONFIGURED_DOMAIN:-cmlite.org}}"
+    local admin_password="${NI_ADMIN_PASSWORD:-}"
 
-  local admin_password=""
-  while true; do
-    echo ""
-    read -rsp "Admin password (min 12 chars, uppercase + lowercase + digit): " admin_password
-    echo ""
-
-    if validate_password "$admin_password"; then
-      read -rsp "Confirm password: " confirm_password
-      echo ""
-      if [[ "$admin_password" == "$confirm_password" ]]; then
-        break
-      else
-        warn "Passwords do not match. Try again."
-      fi
-    else
-      warn "Password must be 12+ characters with uppercase, lowercase, and a digit."
+    # Generate a password if not provided
+    if [[ -z "$admin_password" ]]; then
+      admin_password="CmLite$(openssl rand -base64 12 | tr -dc 'a-zA-Z0-9' | head -c 12)1"
+      info "Generated admin password: $admin_password"
+      info "SAVE THIS — it will not be shown again."
     fi
-  done
 
-  update_env_var "INITIAL_ADMIN_EMAIL" "$admin_email"
-  update_env_var "INITIAL_ADMIN_PASSWORD" "$admin_password"
-  update_env_var "N8N_USER_EMAIL" "$admin_email"
+    if ! validate_password "$admin_password"; then
+      error "Admin password does not meet policy (12+ chars, uppercase + lowercase + digit)"
+      exit 1
+    fi
 
-  success "Admin credentials configured"
+    update_env_var "INITIAL_ADMIN_EMAIL" "$admin_email"
+    update_env_var "INITIAL_ADMIN_PASSWORD" "$admin_password"
+    update_env_var "N8N_USER_EMAIL" "$admin_email"
+    success "Admin credentials configured ($admin_email)"
+  else
+    local default_email="admin@${CONFIGURED_DOMAIN:-cmlite.org}"
+    read -rp "Admin email [default: $default_email]: " admin_email
+    admin_email=${admin_email:-$default_email}
+
+    local admin_password=""
+    while true; do
+      echo ""
+      read -rsp "Admin password (min 12 chars, uppercase + lowercase + digit): " admin_password
+      echo ""
+
+      if validate_password "$admin_password"; then
+        read -rsp "Confirm password: " confirm_password
+        echo ""
+        if [[ "$admin_password" == "$confirm_password" ]]; then
+          break
+        else
+          warn "Passwords do not match. Try again."
+        fi
+      else
+        warn "Password must be 12+ characters with uppercase, lowercase, and a digit."
+      fi
+    done
+
+    update_env_var "INITIAL_ADMIN_EMAIL" "$admin_email"
+    update_env_var "INITIAL_ADMIN_PASSWORD" "$admin_password"
+    update_env_var "N8N_USER_EMAIL" "$admin_email"
+    success "Admin credentials configured"
+  fi
 }
 
 # Check if a key already has a real value in .env (non-empty, not a placeholder)
@@ -537,6 +622,14 @@ generate_all_secrets() {
 configure_smtp() {
   header "Email Configuration"
 
+  if [[ "$NON_INTERACTIVE" == "true" ]]; then
+    # Non-interactive: use MailHog defaults (production SMTP can be configured later)
+    update_env_var "VAULTWARDEN_SMTP_SECURITY" "off"
+    info "Using MailHog for email (configure SMTP later via .env)"
+    SMTP_MODE="mailhog"
+    return
+  fi
+
   info "By default, emails are captured by MailHog (test mode)."
   info "You can configure a production SMTP server now or later."
   echo ""
@@ -623,15 +716,17 @@ configure_features() {
     success "Jitsi Meet enabled"
     MEET_ENABLED="yes"
 
-    echo ""
-    info "Jitsi requires your server's public IP for media traffic (NAT traversal)."
-    info "Firewall must allow UDP port 10000 for video/audio."
-    read -rp "  Server public IP [leave blank to set later]: " jvb_ip
-    if [[ -n "$jvb_ip" ]]; then
-      update_env_var "JVB_ADVERTISE_IP" "$jvb_ip"
-      success "JVB advertise IP set to $jvb_ip"
-    else
-      warn "Set JVB_ADVERTISE_IP in .env before starting Jitsi containers."
+    if [[ "$NON_INTERACTIVE" == "false" ]]; then
+      echo ""
+      info "Jitsi requires your server's public IP for media traffic (NAT traversal)."
+      info "Firewall must allow UDP port 10000 for video/audio."
+      read -rp "  Server public IP [leave blank to set later]: " jvb_ip
+      if [[ -n "$jvb_ip" ]]; then
+        update_env_var "JVB_ADVERTISE_IP" "$jvb_ip"
+        success "JVB advertise IP set to $jvb_ip"
+      else
+        warn "Set JVB_ADVERTISE_IP in .env before starting Jitsi containers."
+      fi
     fi
   else
     MEET_ENABLED="no"
@@ -642,18 +737,41 @@ configure_features() {
     success "SMS Campaigns enabled"
     SMS_ENABLED="yes"
 
-    echo ""
-    info "SMS uses a Termux-based Android phone as the sending device."
-    read -rp "  Termux API URL [default: http://10.0.0.193:5001]: " termux_url
-    termux_url=${termux_url:-http://10.0.0.193:5001}
-    update_env_var "TERMUX_API_URL" "$termux_url"
+    if [[ "$NON_INTERACTIVE" == "false" ]]; then
+      echo ""
+      info "SMS uses a Termux-based Android phone as the sending device."
+      read -rp "  Termux API URL [default: http://10.0.0.193:5001]: " termux_url
+      termux_url=${termux_url:-http://10.0.0.193:5001}
+      update_env_var "TERMUX_API_URL" "$termux_url"
 
-    read -rp "  Termux API Key [leave blank to set later]: " termux_key
-    if [[ -n "$termux_key" ]]; then
-      update_env_var "TERMUX_API_KEY" "$termux_key"
+      read -rp "  Termux API Key [leave blank to set later]: " termux_key
+      if [[ -n "$termux_key" ]]; then
+        update_env_var "TERMUX_API_KEY" "$termux_key"
+      fi
     fi
   else
     SMS_ENABLED="no"
+  fi
+
+  if prompt_yes_no "Enable Social Connections (friendships, challenges, spotlights)?"; then
+    update_env_var "ENABLE_SOCIAL" "true"
+    success "Social Connections enabled"
+  else
+    update_env_var "ENABLE_SOCIAL" "false"
+  fi
+
+  if prompt_yes_no "Enable People CRM (unified contact management)?"; then
+    update_env_var "ENABLE_PEOPLE" "true"
+    success "People CRM enabled"
+  else
+    update_env_var "ENABLE_PEOPLE" "false"
+  fi
+
+  if prompt_yes_no "Enable Analytics & GeoIP (visitor tracking, geo dashboard)?"; then
+    update_env_var "ENABLE_ANALYTICS" "true"
+    success "Analytics enabled"
+  else
+    update_env_var "ENABLE_ANALYTICS" "false"
   fi
 
   if prompt_yes_no "Enable Docs Comments & Version History (Gitea-backed)?"; then
@@ -661,19 +779,21 @@ configure_features() {
     success "Docs Comments & Version History enabled"
     DOCS_COMMENTS_ENABLED="yes"
 
-    echo ""
-    info "Gitea auto-setup will create the API token, repos, and OAuth app automatically."
-    info "You need to provide the Gitea admin password (set during Gitea's first-run install)."
-    echo ""
+    if [[ "$NON_INTERACTIVE" == "false" ]]; then
+      echo ""
+      info "Gitea auto-setup will create the API token, repos, and OAuth app automatically."
+      info "You need to provide the Gitea admin password (set during Gitea's first-run install)."
+      echo ""
 
-    read -srp "  Gitea admin password [leave blank to set up later via admin GUI]: " gitea_admin_pw
-    echo ""
-    if [[ -n "$gitea_admin_pw" ]]; then
-      update_env_var "GITEA_ADMIN_PASSWORD" "$gitea_admin_pw"
-      update_env_var "GITEA_COMMENTS_REPO_OWNER" "admin"
-      success "Gitea admin password saved — auto-setup will run on next start"
-    else
-      info "No password provided. Run Gitea Setup from the admin GUI after first start."
+      read -srp "  Gitea admin password [leave blank to set up later via admin GUI]: " gitea_admin_pw
+      echo ""
+      if [[ -n "$gitea_admin_pw" ]]; then
+        update_env_var "GITEA_ADMIN_PASSWORD" "$gitea_admin_pw"
+        update_env_var "GITEA_COMMENTS_REPO_OWNER" "admin"
+        success "Gitea admin password saved — auto-setup will run on next start"
+      else
+        info "No password provided. Run Gitea Setup from the admin GUI after first start."
+      fi
     fi
   else
     DOCS_COMMENTS_ENABLED="no"
@@ -692,15 +812,17 @@ configure_features() {
     success "Bunker Ops enabled"
     BUNKER_OPS_ENABLED="yes"
 
-    echo ""
-    read -rp "  Instance label [default: domain name]: " instance_label
-    if [[ -n "$instance_label" ]]; then
-      update_env_var "INSTANCE_LABEL" "$instance_label"
-    fi
+    if [[ "$NON_INTERACTIVE" == "false" ]]; then
+      echo ""
+      read -rp "  Instance label [default: domain name]: " instance_label
+      if [[ -n "$instance_label" ]]; then
+        update_env_var "INSTANCE_LABEL" "$instance_label"
+      fi
 
-    read -rp "  Remote write URL (VictoriaMetrics endpoint): " remote_write_url
-    if [[ -n "$remote_write_url" ]]; then
-      update_env_var "BUNKER_OPS_REMOTE_WRITE_URL" "$remote_write_url"
+      read -rp "  Remote write URL (VictoriaMetrics endpoint): " remote_write_url
+      if [[ -n "$remote_write_url" ]]; then
+        update_env_var "BUNKER_OPS_REMOTE_WRITE_URL" "$remote_write_url"
+      fi
     fi
   else
     BUNKER_OPS_ENABLED="no"
@@ -711,19 +833,21 @@ configure_features() {
     update_env_var "ENABLE_ANALYTICS" "true"
     success "Analytics enabled"
 
-    echo ""
-    info "GeoIP tracking requires a free MaxMind account."
-    info "Sign up at: https://www.maxmind.com/en/geolite2/signup"
-    read -rp "  MaxMind Account ID [leave blank to set later]: " maxmind_id
-    if [[ -n "$maxmind_id" ]]; then
-      update_env_var "MAXMIND_ACCOUNT_ID" "$maxmind_id"
-      read -rp "  MaxMind License Key: " maxmind_key
-      if [[ -n "$maxmind_key" ]]; then
-        update_env_var "MAXMIND_LICENSE_KEY" "$maxmind_key"
-        success "MaxMind GeoIP credentials configured"
+    if [[ "$NON_INTERACTIVE" == "false" ]]; then
+      echo ""
+      info "GeoIP tracking requires a free MaxMind account."
+      info "Sign up at: https://www.maxmind.com/en/geolite2/signup"
+      read -rp "  MaxMind Account ID [leave blank to set later]: " maxmind_id
+      if [[ -n "$maxmind_id" ]]; then
+        update_env_var "MAXMIND_ACCOUNT_ID" "$maxmind_id"
+        read -rp "  MaxMind License Key: " maxmind_key
+        if [[ -n "$maxmind_key" ]]; then
+          update_env_var "MAXMIND_LICENSE_KEY" "$maxmind_key"
+          success "MaxMind GeoIP credentials configured"
+        fi
+      else
+        info "Set MAXMIND_ACCOUNT_ID and MAXMIND_LICENSE_KEY in .env to enable geo tracking."
       fi
-    else
-      info "Set MAXMIND_ACCOUNT_ID and MAXMIND_LICENSE_KEY in .env to enable geo tracking."
     fi
   else
     info "Analytics disabled (can enable later in admin Settings)"
@@ -733,25 +857,245 @@ configure_features() {
 configure_pangolin() {
   header "Tunnel Configuration (Pangolin)"
 
+  if [[ "$NON_INTERACTIVE" == "true" ]]; then
+    info "Skipping Pangolin setup (configure later via admin GUI or .env)"
+    PANGOLIN_CONFIGURED="no"
+    return
+  fi
+
   info "Pangolin provides secure public access to your services."
   info "Skip this if you'll configure tunneling later."
   echo ""
 
-  if prompt_yes_no "Configure Pangolin tunnel now?"; then
-    read -rp "  Pangolin API URL [default: https://api.bnkserve.org/v1]: " pang_url
-    pang_url=${pang_url:-https://api.bnkserve.org/v1}
-    read -rp "  Pangolin API key: " pang_key
-    read -rp "  Pangolin Organization ID: " pang_org
+  if ! prompt_yes_no "Configure Pangolin tunnel now?"; then
+    PANGOLIN_CONFIGURED="no"
+    return
+  fi
 
-    update_env_var "PANGOLIN_API_URL" "$pang_url"
-    update_env_var "PANGOLIN_API_KEY" "$pang_key"
-    update_env_var "PANGOLIN_ORG_ID" "$pang_org"
+  read -rp "  Pangolin API URL [default: https://api.bnkserve.org/v1]: " pang_url
+  pang_url=${pang_url:-https://api.bnkserve.org/v1}
+  read -rp "  Pangolin API key: " pang_key
+  read -rp "  Pangolin Organization ID: " pang_org
 
-    success "Pangolin configured"
+  update_env_var "PANGOLIN_API_URL" "$pang_url"
+  update_env_var "PANGOLIN_API_KEY" "$pang_key"
+  update_env_var "PANGOLIN_ORG_ID" "$pang_org"
+
+  success "Pangolin API credentials saved"
+
+  # Check if curl and jq are available for site setup
+  if ! command -v curl &>/dev/null || ! command -v jq &>/dev/null; then
+    warn "curl or jq not found — skipping site setup."
     info "Complete tunnel setup in the admin GUI at /app/pangolin after starting services."
     PANGOLIN_CONFIGURED="yes"
+    return
+  fi
+
+  # Verify API connectivity
+  info "Verifying Pangolin API connectivity..."
+  local health_status
+  health_status=$(curl -s -o /dev/null -w "%{http_code}" -m 10 \
+    -H "Authorization: Bearer $pang_key" \
+    "$pang_url/" 2>/dev/null) || true
+
+  if [[ "$health_status" != "200" ]]; then
+    warn "Could not reach Pangolin API (HTTP $health_status)."
+    info "Complete tunnel setup in the admin GUI at /app/pangolin after starting services."
+    PANGOLIN_CONFIGURED="yes"
+    return
+  fi
+
+  success "Pangolin API reachable"
+  echo ""
+
+  # Offer site setup options
+  info "Set up a tunnel site now?"
+  echo -e "  ${BOLD}1)${NC} Create a new site"
+  echo -e "  ${BOLD}2)${NC} Connect to an existing site"
+  echo -e "  ${BOLD}3)${NC} Skip (configure later in admin GUI)"
+  echo ""
+  local site_choice
+  read -rp "  Choose [1-3, default: 3]: " site_choice
+  site_choice=${site_choice:-3}
+
+  case "$site_choice" in
+    1) pangolin_create_site "$pang_url" "$pang_key" "$pang_org" ;;
+    2) pangolin_connect_site "$pang_url" "$pang_key" "$pang_org" ;;
+    *)
+      info "Complete tunnel setup in the admin GUI at /app/pangolin after starting services."
+      ;;
+  esac
+
+  PANGOLIN_CONFIGURED="yes"
+}
+
+# Helper: Call Pangolin API and extract data from response envelope
+pangolin_api() {
+  local method=$1 url=$2 api_key=$3
+  shift 3
+  local body_args=()
+  if [[ $# -gt 0 ]]; then
+    body_args=(-d "$1")
+  fi
+  curl -s -m 15 -X "$method" "$url" \
+    -H "Authorization: Bearer $api_key" \
+    -H "Content-Type: application/json" \
+    "${body_args[@]}" 2>/dev/null
+}
+
+pangolin_create_site() {
+  local api_url=$1 api_key=$2 org_id=$3
+  local domain="${CONFIGURED_DOMAIN:-cmlite.org}"
+  local site_name
+
+  read -rp "  Site name [default: changemaker-$domain]: " site_name
+  site_name=${site_name:-changemaker-$domain}
+
+  info "Fetching Newt credentials..."
+  local defaults_resp
+  defaults_resp=$(pangolin_api GET "$api_url/org/$org_id/pick-site-defaults" "$api_key")
+
+  local newt_id newt_secret client_address
+  newt_id=$(echo "$defaults_resp" | jq -r '.data.newtId // .newtId // empty' 2>/dev/null)
+  newt_secret=$(echo "$defaults_resp" | jq -r '.data.newtSecret // .newtSecret // .data.secret // .secret // empty' 2>/dev/null)
+  client_address=$(echo "$defaults_resp" | jq -r '.data.clientAddress // .clientAddress // .data.address // .address // empty' 2>/dev/null)
+
+  if [[ -z "$newt_id" || -z "$newt_secret" ]]; then
+    warn "Could not fetch Newt credentials from pickSiteDefaults."
+    info "Complete tunnel setup in the admin GUI at /app/pangolin after starting services."
+    return
+  fi
+
+  success "Got Newt credentials (newtId: $newt_id)"
+
+  info "Creating site \"$site_name\"..."
+  local create_payload
+  create_payload=$(jq -n \
+    --arg name "$site_name" \
+    --arg newtId "$newt_id" \
+    --arg secret "$newt_secret" \
+    --arg address "$client_address" \
+    '{name: $name, type: "newt", newtId: $newtId, secret: $secret, address: $address}')
+
+  local site_resp
+  site_resp=$(pangolin_api PUT "$api_url/org/$org_id/site" "$api_key" "$create_payload")
+
+  local site_id
+  site_id=$(echo "$site_resp" | jq -r '.data.siteId // .siteId // empty' 2>/dev/null)
+
+  if [[ -z "$site_id" ]]; then
+    local err_msg
+    err_msg=$(echo "$site_resp" | jq -r '.message // .error // "Unknown error"' 2>/dev/null)
+    warn "Site creation failed: $err_msg"
+    info "Complete tunnel setup in the admin GUI at /app/pangolin after starting services."
+    return
+  fi
+
+  success "Site created: $site_id ($site_name)"
+
+  # Derive endpoint from API URL (strip /v1 path)
+  local endpoint
+  endpoint=$(echo "$api_url" | sed 's|/v1/*$||')
+
+  # Write credentials to .env
+  update_env_var "PANGOLIN_SITE_ID" "$site_id"
+  update_env_var "PANGOLIN_NEWT_ID" "$newt_id"
+  update_env_var "PANGOLIN_NEWT_SECRET" "$newt_secret"
+  update_env_var "PANGOLIN_ENDPOINT" "$endpoint"
+
+  success "Tunnel credentials written to .env"
+  info "Resources will be created automatically via the admin GUI or sync endpoint."
+}
+
+pangolin_connect_site() {
+  local api_url=$1 api_key=$2 org_id=$3
+
+  info "Fetching sites from organization..."
+  local sites_resp
+  sites_resp=$(pangolin_api GET "$api_url/org/$org_id/sites" "$api_key")
+
+  # Extract sites array (handle Pangolin response envelope)
+  local sites_json
+  sites_json=$(echo "$sites_resp" | jq '.data.sites // .data // .sites // []' 2>/dev/null)
+
+  local site_count
+  site_count=$(echo "$sites_json" | jq 'length' 2>/dev/null)
+
+  if [[ -z "$site_count" || "$site_count" -eq 0 ]]; then
+    warn "No sites found in this organization."
+    info "Use option 1 to create a new site, or set up via the admin GUI."
+    return
+  fi
+
+  echo ""
+  echo -e "  ${BOLD}Available sites:${NC}"
+  echo ""
+
+  local i=1
+  while IFS= read -r line; do
+    local name site_id online last_seen
+    name=$(echo "$line" | jq -r '.name')
+    site_id=$(echo "$line" | jq -r '.siteId')
+    online=$(echo "$line" | jq -r '.online // false')
+    last_seen=$(echo "$line" | jq -r '.lastSeen // "never"')
+
+    local status_tag
+    if [[ "$online" == "true" ]]; then
+      status_tag="${GREEN}online${NC}"
+    else
+      status_tag="${DIM}offline${NC}"
+    fi
+
+    echo -e "  ${BOLD}$i)${NC} $name ${DIM}(ID: $site_id)${NC} — $status_tag"
+    i=$((i + 1))
+  done < <(echo "$sites_json" | jq -c '.[]')
+
+  echo ""
+  local choice
+  read -rp "  Select site [1-$site_count]: " choice
+
+  if [[ -z "$choice" || "$choice" -lt 1 || "$choice" -gt "$site_count" ]] 2>/dev/null; then
+    warn "Invalid selection."
+    return
+  fi
+
+  local selected
+  selected=$(echo "$sites_json" | jq -c ".[$((choice - 1))]")
+
+  local sel_id sel_name
+  sel_id=$(echo "$selected" | jq -r '.siteId')
+  sel_name=$(echo "$selected" | jq -r '.name')
+
+  # Derive endpoint from API URL
+  local endpoint
+  endpoint=$(echo "$api_url" | sed 's|/v1/*$||')
+
+  # Write site ID to .env
+  update_env_var "PANGOLIN_SITE_ID" "$sel_id"
+  update_env_var "PANGOLIN_ENDPOINT" "$endpoint"
+
+  success "Connected to site: $sel_name (ID: $sel_id)"
+
+  # Check if we also need Newt credentials
+  local existing_newt_id
+  existing_newt_id=$(grep "^PANGOLIN_NEWT_ID=" "$ENV_FILE" 2>/dev/null | cut -d= -f2-)
+
+  if [[ -z "$existing_newt_id" ]]; then
+    info "Newt credentials not yet set."
+    info "If you have the Newt ID and Secret for this site, enter them now."
+    info "Otherwise, set them later via the admin GUI."
+    echo ""
+    read -rp "  Newt ID (leave blank to skip): " newt_id_input
+    if [[ -n "$newt_id_input" ]]; then
+      read -rp "  Newt Secret: " newt_secret_input
+      if [[ -n "$newt_secret_input" ]]; then
+        update_env_var "PANGOLIN_NEWT_ID" "$newt_id_input"
+        update_env_var "PANGOLIN_NEWT_SECRET" "$newt_secret_input"
+        success "Newt credentials written to .env"
+      fi
+    fi
   else
-    PANGOLIN_CONFIGURED="no"
+    info "Existing Newt credentials found in .env (newtId: $existing_newt_id)"
   fi
 }
 
@@ -1182,6 +1526,11 @@ YAML
 configure_docs_reset() {
   header "Documentation Site"
 
+  if [[ "$NON_INTERACTIVE" == "true" ]]; then
+    info "Keeping existing documentation content"
+    return
+  fi
+
   if prompt_yes_no "Reset documentation site to baseline? (keeps header & tracking)"; then
     touch "$SCRIPT_DIR/mkdocs/.reset-docs-on-startup"
     success "Docs reset scheduled for first startup"
@@ -1248,6 +1597,13 @@ fix_container_permissions() {
 install_upgrade_watcher() {
   header "System Upgrade Watcher"
 
+  if [[ "$NON_INTERACTIVE" == "true" ]]; then
+    mkdir -p "$SCRIPT_DIR/data/upgrade"
+    info "Skipping systemd watcher install (run manually later)"
+    UPGRADE_WATCHER="skipped"
+    return
+  fi
+
   info "The upgrade watcher lets you trigger upgrades from the admin Settings page."
   info "It installs a systemd path watcher that monitors for trigger files."
   echo ""
@@ -1303,6 +1659,12 @@ install_upgrade_watcher() {
 
 install_backup_timer() {
   header "Automated Backups"
+
+  if [[ "$NON_INTERACTIVE" == "true" ]]; then
+    info "Skipping backup timer install (run manually later)"
+    BACKUP_TIMER="skipped"
+    return
+  fi
 
   info "Daily automated backups protect against data loss."
   info "Backs up PostgreSQL databases + uploads to ./backups/ with 30-day retention."

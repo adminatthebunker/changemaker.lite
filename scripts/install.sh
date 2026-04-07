@@ -26,7 +26,6 @@ HEALTH_TIMEOUT=180
 HEALTH_INTERVAL=5
 
 # --- State flags for cleanup ---
-EXTRACT_DIR=""
 TARBALL_PATH=""
 CONFIG_COMPLETE=false
 
@@ -47,10 +46,6 @@ error()   { echo -e "${RED}[ERROR]${NC} $*" >&2; }
 cleanup() {
   local exit_code=$?
   if [[ $exit_code -ne 0 ]]; then
-    # Clean up temp extraction directory
-    if [[ -n "$EXTRACT_DIR" ]] && [[ -d "$EXTRACT_DIR" ]]; then
-      rm -rf "$EXTRACT_DIR"
-    fi
     # Clean up downloaded tarball (but not user-provided ones)
     if [[ -z "$LOCAL_TARBALL" ]] && [[ -n "$TARBALL_PATH" ]] && [[ -f "$TARBALL_PATH" ]]; then
       rm -f "$TARBALL_PATH"
@@ -192,22 +187,32 @@ fi
 # =============================================================================
 
 info "Extracting to ${INSTALL_DIR}..."
-mkdir -p "$(dirname "$INSTALL_DIR")"
 
-# Extract to temp, then move (handles tarball root directory naming)
-EXTRACT_DIR=$(mktemp -d)
-tar xzf "$TARBALL_PATH" -C "$EXTRACT_DIR"
-
-# Find the extracted directory (tarball might have any root name)
-EXTRACTED=$(find "$EXTRACT_DIR" -maxdepth 1 -mindepth 1 -type d | head -1)
-if [[ -z "$EXTRACTED" ]]; then
-  error "Tarball extraction failed — no directory found"
-  exit 1
+# Ensure the install directory exists and is empty
+if [[ -d "$INSTALL_DIR" ]]; then
+  # Remove any leftover files (may need sudo for root-owned Docker artifacts)
+  rm -rf "${INSTALL_DIR:?}"/* "${INSTALL_DIR}"/.[!.]* 2>/dev/null || true
+  if [[ -n "$(ls -A "$INSTALL_DIR" 2>/dev/null)" ]]; then
+    if command -v sudo &>/dev/null; then
+      warn "Removing root-owned leftovers from previous install..."
+      sudo rm -rf "${INSTALL_DIR:?}"/* "${INSTALL_DIR}"/.[!.]* 2>/dev/null || true
+    fi
+    if [[ -n "$(ls -A "$INSTALL_DIR" 2>/dev/null)" ]]; then
+      error "Cannot clean install directory ${INSTALL_DIR} — remove manually (may need sudo)"
+      exit 1
+    fi
+  fi
+else
+  mkdir -p "$INSTALL_DIR"
 fi
 
-mv "$EXTRACTED" "$INSTALL_DIR"
-rm -rf "$EXTRACT_DIR"
-EXTRACT_DIR=""  # Clear so cleanup doesn't try to remove it
+# Extract directly into INSTALL_DIR, stripping the tarball's root directory
+tar xzf "$TARBALL_PATH" --strip-components=1 -C "$INSTALL_DIR"
+
+if [[ ! -f "$INSTALL_DIR/docker-compose.yml" ]]; then
+  error "Tarball extraction failed — docker-compose.yml not found"
+  exit 1
+fi
 
 # Clean up downloaded tarball
 if [[ -z "$LOCAL_TARBALL" ]] && [[ -f "$TARBALL_PATH" ]]; then
