@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Card, Row, Col, Button, Typography, Tag, Spin, Select, Space, App } from 'antd';
+import { Card, Row, Col, Button, Typography, Tag, Spin, Select, Space, Pagination, App } from 'antd';
 import { ShoppingCartOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -15,6 +15,8 @@ export default function ShopPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [typeFilter, setTypeFilter] = useState<string>();
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const { user, isAuthenticated } = useAuthStore();
   const { message } = App.useApp();
   const { settings: siteSettings } = useSettingsStore();
@@ -26,13 +28,17 @@ export default function ShopPage() {
   }, [siteSettings?.organizationName]);
 
   useEffect(() => {
-    const params: Record<string, string> = {};
+    setLoading(true);
+    const params: Record<string, string | number> = { page, limit: 20 };
     if (typeFilter) params.type = typeFilter;
     axios.get('/api/payments/products', { params })
-      .then(({ data }) => setProducts(data))
+      .then(({ data }) => {
+        setProducts(data.products);
+        setTotal(data.pagination.total);
+      })
       .catch(() => message.error('Failed to load products'))
       .finally(() => setLoading(false));
-  }, [typeFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [typeFilter, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handlePurchase = async (e: React.MouseEvent, product: Product) => {
     e.stopPropagation(); // prevent card click navigation
@@ -80,7 +86,7 @@ export default function ShopPage() {
           placeholder="Filter by type"
           allowClear
           value={typeFilter}
-          onChange={setTypeFilter}
+          onChange={(v) => { setTypeFilter(v); setPage(1); }}
           style={{ width: 200 }}
           options={[
             { value: 'DIGITAL', label: 'Digital Products' },
@@ -201,6 +207,18 @@ export default function ShopPage() {
             );
           })}
         </Row>
+      )}
+
+      {total > 20 && (
+        <div style={{ textAlign: 'center', marginTop: 32 }}>
+          <Pagination
+            current={page}
+            total={total}
+            pageSize={20}
+            onChange={(p) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            showSizeChanger={false}
+          />
+        </div>
       )}
     </div>
   );

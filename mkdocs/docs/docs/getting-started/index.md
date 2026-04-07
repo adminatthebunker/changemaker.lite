@@ -101,6 +101,7 @@ See [Services Overview](services.md) for the complete catalog with ports, featur
 
 ## Next Steps
 
+- [Prerequisites](prerequisites.md) — external services checklist (domain, SMTP, tunnel)
 - [Installation](installation.md) — detailed setup walkthrough and manual configuration
 - [Services Overview](services.md) — complete service catalog (30+ containers)
 - [Environment Variables](environment-variables.md) — complete `.env` reference

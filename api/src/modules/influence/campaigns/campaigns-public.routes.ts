@@ -5,13 +5,15 @@ import { redis } from '../../../config/redis';
 
 const router = Router();
 
-// GET /api/campaigns/public — list all active campaigns (public)
+// GET /api/campaigns/public?page=1&limit=20 — list active campaigns (public, paginated)
 router.get(
   '/public',
-  async (_req: Request, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const campaigns = await campaignsService.findActiveCampaigns();
-      res.json(campaigns);
+      const page = Math.max(parseInt(req.query.page as string) || 1, 1);
+      const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
+      const result = await campaignsService.findActiveCampaigns(page, limit);
+      res.json(result);
     } catch (err) {
       next(err);
     }

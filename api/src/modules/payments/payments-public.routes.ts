@@ -36,10 +36,11 @@ router.get('/config', async (_req: Request, res: Response, next: NextFunction) =
   }
 });
 
-// GET /api/payments/plans — list active subscription plans
-router.get('/plans', async (_req: Request, res: Response, next: NextFunction) => {
+// GET /api/payments/plans?limit=50 — list active subscription plans
+router.get('/plans', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const plans = await plansService.listActivePlans();
+    const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
+    const plans = await plansService.listActivePlans(limit);
     res.json(plans);
   } catch (err) {
     next(err);
@@ -57,12 +58,14 @@ router.get('/plans/:slug', async (req: Request, res: Response, next: NextFunctio
   }
 });
 
-// GET /api/payments/products — list active products
+// GET /api/payments/products?page=1&limit=20 — list active products (paginated)
 router.get('/products', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const type = req.query.type as string | undefined;
-    const products = await productsService.listActive(type);
-    res.json(products);
+    const page = Math.max(parseInt(req.query.page as string) || 1, 1);
+    const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
+    const result = await productsService.listActive(type, page, limit);
+    res.json(result);
   } catch (err) {
     next(err);
   }

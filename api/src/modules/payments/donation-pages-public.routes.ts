@@ -8,10 +8,11 @@ import { donationPageCheckoutSchema } from './donation-pages.schemas';
 
 const router = Router();
 
-// GET /api/donation-pages — list active pages (with stats)
-router.get('/', async (_req: Request, res: Response, next: NextFunction) => {
+// GET /api/donation-pages?limit=20 — list active pages (with stats)
+router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const pages = await donationPagesService.findActivePages();
+    const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
+    const pages = await donationPagesService.findActivePages(limit);
     res.json(pages);
   } catch (err) {
     next(err);

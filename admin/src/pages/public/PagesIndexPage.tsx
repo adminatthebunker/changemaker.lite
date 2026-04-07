@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Typography, Card, Row, Col, Spin, Empty, Grid, theme } from 'antd';
+import { Typography, Card, Row, Col, Spin, Empty, Grid, Pagination, theme } from 'antd';
 import { FileTextOutlined } from '@ant-design/icons';
 import axios from 'axios';
 import dayjs from 'dayjs';
@@ -19,6 +19,8 @@ interface ListedPage {
 export default function PagesIndexPage() {
   const [pages, setPages] = useState<ListedPage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const { token } = theme.useToken();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
@@ -29,11 +31,15 @@ export default function PagesIndexPage() {
   }, [settings?.organizationName]);
 
   useEffect(() => {
-    axios.get<ListedPage[]>('/api/pages/listed')
-      .then(({ data }) => setPages(data))
+    setLoading(true);
+    axios.get('/api/pages/listed', { params: { page, limit: 20 } })
+      .then(({ data }) => {
+        setPages(data.pages);
+        setTotal(data.pagination.total);
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [page]);
 
   if (loading) {
     return (
@@ -121,6 +127,18 @@ export default function PagesIndexPage() {
             </Col>
           ))}
         </Row>
+      )}
+
+      {total > 20 && (
+        <div style={{ textAlign: 'center', marginTop: 32 }}>
+          <Pagination
+            current={page}
+            total={total}
+            pageSize={20}
+            onChange={(p) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            showSizeChanger={false}
+          />
+        </div>
       )}
     </div>
   );

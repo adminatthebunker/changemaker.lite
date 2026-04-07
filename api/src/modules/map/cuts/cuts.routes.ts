@@ -175,12 +175,13 @@ adminRouter.get(
 // --- Public Router ---
 const publicRouter = Router();
 
-// GET /api/map/cuts/public — all public cuts for map display
+// GET /api/map/cuts/public?limit=50 — public cuts for map display
 publicRouter.get(
   '/public',
-  async (_req: Request, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const cuts = await cutsService.getPublicCuts();
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
+      const cuts = await cutsService.getPublicCuts(limit);
       res.json(cuts);
     } catch (err) {
       next(err);

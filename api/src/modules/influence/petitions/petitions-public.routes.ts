@@ -6,13 +6,15 @@ import { petitionSignRateLimit } from '../../../middleware/rate-limit';
 
 const router = Router();
 
-// GET /api/petitions/public — list active petitions
+// GET /api/petitions/public?page=1&limit=20 — list active petitions (paginated)
 router.get(
   '/public',
-  async (_req: Request, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const petitions = await petitionsService.findActivePetitions();
-      res.json(petitions);
+      const page = Math.max(parseInt(req.query.page as string) || 1, 1);
+      const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
+      const result = await petitionsService.findActivePetitions(page, limit);
+      res.json(result);
     } catch (err) { next(err); }
   }
 );

@@ -125,7 +125,7 @@ export const cutsService = {
     await prisma.cut.delete({ where: { id } });
   },
 
-  async getPublicCuts() {
+  async getPublicCuts(limit: number = 50) {
     const cuts = await prisma.cut.findMany({
       where: { isPublic: true },
       select: {
@@ -139,6 +139,7 @@ export const cutsService = {
         bounds: true,
       },
       orderBy: { name: 'asc' },
+      take: limit,
     });
     return cuts;
   },

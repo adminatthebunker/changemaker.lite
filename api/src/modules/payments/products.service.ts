@@ -88,15 +88,26 @@ function productAdDefaults(product: { title: string; description: string | null;
 }
 
 export const productsService = {
-  /** List active products (public) */
-  async listActive(type?: string) {
+  /** List active products (public, paginated) */
+  async listActive(type?: string, page: number = 1, limit: number = 20) {
     const where: Prisma.ProductWhereInput = { isActive: true };
     if (type) where.type = type as Prisma.EnumProductTypeFilter['equals'];
-    const products = await prisma.product.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-    });
-    return products.map(resolveMediaUrls);
+    const skip = (page - 1) * limit;
+
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      prisma.product.count({ where }),
+    ]);
+
+    return {
+      products: products.map(resolveMediaUrls),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
   },
 
   /** List all products (admin) */

@@ -12,7 +12,7 @@ import { api } from '@/lib/api';
 import type { AppOutletContext } from '@/components/AppLayout';
 import type {
   PangolinStatus, PangolinConfig, PangolinResource, PangolinNewtStatus, PangolinExitNode,
-  ResourceStatusResponse, ResourceStatusItem, SyncResult,
+  PangolinSite, ConnectSiteResult, ResourceStatusResponse, ResourceStatusItem, SyncResult,
 } from '@/types/api';
 
 const { Text, Paragraph } = Typography;
@@ -90,6 +90,9 @@ export default function PangolinPage() {
   const [resourceStatus, setResourceStatus] = useState<ResourceStatusResponse | null>(null);
   const [statusLoading, setStatusLoading] = useState(false);
   const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
+  const [orgSites, setOrgSites] = useState<(PangolinSite & { isCurrentSite?: boolean })[]>([]);
+  const [sitesLoading, setSitesLoading] = useState(false);
+  const [connectLoading, setConnectLoading] = useState<string | null>(null); // siteId being connected
 
   useEffect(() => {
     setPageHeader({ title: 'Tunnel Management' });
@@ -154,6 +157,46 @@ export default function PangolinPage() {
       fetchResourceStatus();
     }
   }, [status?.configured, config?.siteId, fetchResourceStatus]);
+
+  // Fetch org sites when site ID is stale/missing (for site picker)
+  const fetchOrgSites = useCallback(async () => {
+    setSitesLoading(true);
+    try {
+      const res = await api.get<{ sites: (PangolinSite & { isCurrentSite?: boolean })[]; currentNewtId: string | null }>('/pangolin/sites');
+      setOrgSites(res.data.sites);
+    } catch {
+      message.error('Failed to load sites from Pangolin');
+    } finally {
+      setSitesLoading(false);
+    }
+  }, [message]);
+
+  useEffect(() => {
+    // Load org sites when: configured but site ID is stale/missing (for site picker)
+    if (status?.configured && (status?.siteIdMismatch || !config?.siteId)) {
+      fetchOrgSites();
+    }
+  }, [status?.configured, status?.siteIdMismatch, config?.siteId, fetchOrgSites]);
+
+  const handleConnectSite = async (siteId: string) => {
+    setConnectLoading(siteId);
+    try {
+      const res = await api.post<ConnectSiteResult>('/pangolin/connect-site', { siteId });
+      if (res.data.success) {
+        message.success(res.data.message);
+        // Refresh everything after connecting
+        setTimeout(() => {
+          fetchData();
+          fetchNewtStatus();
+        }, 1500);
+      }
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message ?? 'Failed to connect to site';
+      message.error(msg);
+    } finally {
+      setConnectLoading(null);
+    }
+  };
 
   // Fetch exit nodes for site creation
   useEffect(() => {
@@ -312,10 +355,104 @@ export default function PangolinPage() {
             <Text code>{config?.orgId || 'Not set'}</Text>
           </Descriptions.Item>
           <Descriptions.Item label="Site ID">
-            <Text code>{config?.siteId || 'Not set'}</Text>
+            <Space>
+              <Text code>{config?.siteId || 'Not set'}</Text>
+              {status?.siteIdMismatch && (
+                <Tag icon={<ExclamationCircleOutlined />} color="warning">Stale</Tag>
+              )}
+              {status?.siteIdValid === true && (
+                <Tag icon={<CheckCircleOutlined />} color="success">Valid</Tag>
+              )}
+            </Space>
           </Descriptions.Item>
         </Descriptions>
       </Card>
+
+      {/* Site Picker — shown when site ID is stale or mismatched */}
+      {isConfigured && status?.siteIdMismatch && (
+        <Card title={<><ExclamationCircleOutlined /> Site ID Mismatch</>}>
+          <Alert
+            type="warning"
+            showIcon
+            message="Your PANGOLIN_SITE_ID no longer matches this organization"
+            description={
+              <div>
+                <Paragraph>
+                  The site ID <Text code>{config?.siteId}</Text> in your <Text code>.env</Text> file
+                  {status?.resolvedSiteId
+                    ? <> does not match the detected site <Text code>{status.resolvedSiteId}</Text>.</>
+                    : <> was not found in the organization.</>
+                  }
+                  {' '}The Newt tunnel may still be working, but resource management (sync, status checks) will fail.
+                </Paragraph>
+                <Paragraph>Select the correct site below to fix this:</Paragraph>
+              </div>
+            }
+            style={{ marginBottom: 16 }}
+          />
+          <Table<PangolinSite & { isCurrentSite?: boolean }>
+            dataSource={orgSites}
+            rowKey="siteId"
+            size="small"
+            loading={sitesLoading}
+            pagination={false}
+            columns={[
+              {
+                title: 'Site Name',
+                dataIndex: 'name',
+                key: 'name',
+                render: (name: string, record) => (
+                  <Space>
+                    <Text strong>{sanitizeText(name)}</Text>
+                    {record.isCurrentSite && <Tag color="blue">Matches Newt ID</Tag>}
+                  </Space>
+                ),
+              },
+              {
+                title: 'Site ID',
+                dataIndex: 'siteId',
+                key: 'siteId',
+                render: (id: string) => <Text code>{id}</Text>,
+              },
+              ...(!isMobile ? [{
+                title: 'Status',
+                key: 'online',
+                width: 100,
+                render: (_: unknown, record: PangolinSite) =>
+                  record.online
+                    ? <Tag color="success">Online</Tag>
+                    : <Tag color="default">Offline</Tag>,
+              }] : []),
+              ...(!isMobile ? [{
+                title: 'Last Seen',
+                dataIndex: 'lastSeen',
+                key: 'lastSeen',
+                render: (d: string) => d ? new Date(d).toLocaleString() : '—',
+              }] : []),
+              {
+                title: '',
+                key: 'action',
+                width: 120,
+                render: (_: unknown, record: PangolinSite) => (
+                  <Button
+                    type={record.isCurrentSite ? 'primary' : 'default'}
+                    size="small"
+                    loading={connectLoading === record.siteId}
+                    onClick={() => handleConnectSite(record.siteId)}
+                  >
+                    Connect
+                  </Button>
+                ),
+              },
+            ]}
+          />
+          <div style={{ marginTop: 12 }}>
+            <Button icon={<ReloadOutlined />} loading={sitesLoading} onClick={fetchOrgSites} size="small">
+              Refresh Sites
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {/* Setup Card — shown when API credentials configured but no site yet */}
       {isConfigured && !config?.siteId && (
@@ -437,6 +574,68 @@ export default function PangolinPage() {
               },
             ]}
           />
+
+          {/* Connect to existing site — shown when org already has sites */}
+          {orgSites.length > 0 && (
+            <>
+              <Paragraph strong style={{ marginTop: 24 }}>Or Connect to an Existing Site</Paragraph>
+              <Alert
+                type="info"
+                message="Sites already exist in this organization. You can connect to one instead of creating a new one."
+                style={{ marginBottom: 12 }}
+              />
+              <Table<PangolinSite & { isCurrentSite?: boolean }>
+                dataSource={orgSites}
+                rowKey="siteId"
+                size="small"
+                loading={sitesLoading}
+                pagination={false}
+                columns={[
+                  {
+                    title: 'Site Name',
+                    dataIndex: 'name',
+                    key: 'name',
+                    render: (name: string, record) => (
+                      <Space>
+                        <Text strong>{sanitizeText(name)}</Text>
+                        {record.isCurrentSite && <Tag color="blue">Matches Newt ID</Tag>}
+                      </Space>
+                    ),
+                  },
+                  {
+                    title: 'Site ID',
+                    dataIndex: 'siteId',
+                    key: 'siteId',
+                    render: (id: string) => <Text code>{id}</Text>,
+                  },
+                  ...(!isMobile ? [{
+                    title: 'Status',
+                    key: 'online',
+                    width: 100,
+                    render: (_: unknown, record: PangolinSite) =>
+                      record.online
+                        ? <Tag color="success">Online</Tag>
+                        : <Tag color="default">Offline</Tag>,
+                  }] : []),
+                  {
+                    title: '',
+                    key: 'action',
+                    width: 120,
+                    render: (_: unknown, record: PangolinSite) => (
+                      <Button
+                        type={record.isCurrentSite ? 'primary' : 'default'}
+                        size="small"
+                        loading={connectLoading === record.siteId}
+                        onClick={() => handleConnectSite(record.siteId)}
+                      >
+                        Connect
+                      </Button>
+                    ),
+                  },
+                ]}
+              />
+            </>
+          )}
         </Card>
       )}
 

@@ -35,8 +35,8 @@ export function ProductInsertModal({ open, onClose, onInsert }: ProductInsertMod
     if (open && products.length === 0) {
       setLoading(true);
       setError(null);
-      axios.get('/api/payments/products')
-        .then(({ data }) => setProducts(data))
+      axios.get('/api/payments/products', { params: { limit: 50 } })
+        .then(({ data }) => setProducts(data.products))
         .catch(() => setError('Failed to load products'))
         .finally(() => setLoading(false));
     }

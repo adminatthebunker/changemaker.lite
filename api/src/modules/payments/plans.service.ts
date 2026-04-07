@@ -152,13 +152,14 @@ export const plansService = {
   },
 
   /** Public: list active plans for pricing page */
-  async listActivePlans() {
+  async listActivePlans(limit: number = 50) {
     return prisma.subscriptionPlan.findMany({
       where: { isActive: true },
       orderBy: [
         { highlightPlan: 'desc' },
         { displayOrder: 'asc' },
       ],
+      take: limit,
     });
   },
 

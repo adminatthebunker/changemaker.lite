@@ -193,13 +193,14 @@ export const donationPagesService = {
   },
 
   /** Public: list active donation pages with stats */
-  async findActivePages() {
+  async findActivePages(limit: number = 20) {
     const pages = await prisma.donationPage.findMany({
       where: { status: 'ACTIVE' },
       orderBy: [
         { highlightPage: 'desc' },
         { createdAt: 'desc' },
       ],
+      take: limit,
     });
 
     return Promise.all(

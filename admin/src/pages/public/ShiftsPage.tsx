@@ -10,6 +10,7 @@ import {
   message,
   Spin,
   Result,
+  Pagination,
   Grid,
   theme,
 } from 'antd';
@@ -57,6 +58,8 @@ export default function PublicShiftsPage() {
 
   const [shifts, setShifts] = useState<PublicShift[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [signupModalOpen, setSignupModalOpen] = useState(false);
   const [selectedShift, setSelectedShift] = useState<PublicShift | null>(null);
   const [relatedCampaigns, setRelatedCampaigns] = useState<any[]>([]);
@@ -74,13 +77,14 @@ export default function PublicShiftsPage() {
 
   useEffect(() => {
     fetchShifts();
-  }, []);
+  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchShifts = async () => {
     setLoading(true);
     try {
-      const { data } = await axios.get<PublicShift[]>(`${apiBase}/map/shifts/public`);
-      setShifts(data);
+      const { data } = await axios.get(`${apiBase}/map/shifts/public`, { params: { page, limit: 20 } });
+      setShifts(data.shifts);
+      setTotal(data.pagination.total);
     } catch {
       message.error('Failed to load volunteer opportunities');
     } finally {
@@ -237,6 +241,18 @@ export default function PublicShiftsPage() {
             );
           })}
         </Row>
+      )}
+
+      {total > 20 && (
+        <div style={{ textAlign: 'center', marginTop: 32 }}>
+          <Pagination
+            current={page}
+            total={total}
+            pageSize={20}
+            onChange={(p) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            showSizeChanger={false}
+          />
+        </div>
       )}
 
       {/* Related Campaigns */}

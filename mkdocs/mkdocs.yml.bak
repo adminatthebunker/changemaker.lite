@@ -1,6 +1,6 @@
 site_name: Changemaker Lite
 site_description: Build Power. Not Rent It. Own your digital infrastructure.
-site_url: https://bnkserve.org
+site_url: https://cmlite.org
 site_author: Bunker Operations
 docs_dir: docs
 site_dir: site
@@ -15,8 +15,8 @@ edit_uri: src/branch/main/mkdocs/docs
 theme:
   name: material
   custom_dir: docs/overrides
-  logo: assets/logo.png
-  favicon: assets/favicon.png
+  logo: assets/logo.svg
+  favicon: assets/favicon.svg
   palette:
     - scheme: slate
       primary: deep purple
@@ -95,6 +95,7 @@ extra_javascript:
   - assets/js/gancio-events.js
   - assets/js/payment-widgets.js
   - assets/js/scheduling-poll.js
+  - assets/js/straw-poll-widget.js
   - javascripts/ad-widgets.js
   - javascripts/docs-comments.js
 
@@ -122,8 +123,8 @@ markdown_extensions:
   - pymdownx.caret
   - pymdownx.details
   - pymdownx.emoji:
-      emoji_index: !!python/name:material.extensions.emoji.twemoji
-      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+      emoji_index: !!python/name:material.extensions.emoji.twemoji ""
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg ""
   - pymdownx.highlight:
       anchor_linenums: true
       line_spans: __span
@@ -139,7 +140,7 @@ markdown_extensions:
       custom_fences:
         - name: mermaid
           class: mermaid
-          format: !!python/name:pymdownx.superfences.fence_code_format
+          format: !!python/name:pymdownx.superfences.fence_code_format ""
   - pymdownx.tabbed:
       alternate_style: true
       combine_header_slug: true
@@ -154,9 +155,7 @@ extra:
   consent:
     title: Cookie consent
     description: >
-      We use cookies to recognize your repeated visits and preferences,
-      as well as to measure the effectiveness of our documentation.
-      With your consent, you help us improve.
+      We use cookies to recognize your repeated visits and preferences, as well as to measure the effectiveness of our documentation. With your consent, you help us improve.
     actions:
       - accept
       - reject
@@ -175,8 +174,7 @@ extra:
 
 # Copyright
 copyright: >
-  Copyright &copy; 2024–2026 The Bunker Operations –
-  <a href="#__consent">Change cookie settings</a>
+  Copyright &copy; 2024–2026 The Bunker Operations – <a href="#__consent">Change cookie settings</a>
 
 # Navigation
 nav:

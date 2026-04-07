@@ -4,13 +4,13 @@
   "description": "VS Code in the browser",
   "html_url": "https://github.com/coder/code-server",
   "language": "TypeScript",
-  "stars_count": 76948,
-  "forks_count": 6581,
-  "open_issues_count": 182,
-  "updated_at": "2026-04-02T23:00:45Z",
+  "stars_count": 76996,
+  "forks_count": 6596,
+  "open_issues_count": 143,
+  "updated_at": "2026-04-07T19:48:34Z",
   "created_at": "2019-02-27T16:50:41Z",
   "clone_url": "https://github.com/coder/code-server.git",
   "ssh_url": "git@github.com:coder/code-server.git",
   "default_branch": "main",
-  "last_build_update": "2026-04-02T17:26:29Z"
+  "last_build_update": "2026-04-06T23:31:43Z"
 }

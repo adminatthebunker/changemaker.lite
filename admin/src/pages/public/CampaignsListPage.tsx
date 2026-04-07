@@ -19,6 +19,7 @@ import {
   Grid,
   Tooltip,
   Popover,
+  Pagination,
   message,
   theme,
 } from 'antd';
@@ -55,6 +56,8 @@ export default function CampaignsListPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const { token } = theme.useToken();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
@@ -85,14 +88,15 @@ export default function CampaignsListPage() {
 
   useEffect(() => {
     fetchCampaigns();
-  }, []);
+  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fetchCampaigns = async () => {
     setLoading(true);
     setError(false);
     try {
-      const { data } = await axios.get<Campaign[]>('/api/campaigns/public');
-      setCampaigns(data);
+      const { data } = await axios.get('/api/campaigns/public', { params: { page, limit: 20 } });
+      setCampaigns(data.campaigns);
+      setTotal(data.pagination.total);
     } catch {
       setError(true);
     } finally {
@@ -525,6 +529,18 @@ export default function CampaignsListPage() {
             </Col>
           ))}
         </Row>
+      )}
+
+      {total > 20 && (
+        <div style={{ textAlign: 'center', marginTop: 32 }}>
+          <Pagination
+            current={page}
+            total={total}
+            pageSize={20}
+            onChange={(p) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            showSizeChanger={false}
+          />
+        </div>
       )}
 
       <AuthModal

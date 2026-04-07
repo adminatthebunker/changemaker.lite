@@ -309,11 +309,10 @@ export default function AdAnalyticsDashboardPage() {
                   <Table
                     dataSource={data.daily}
                     columns={dailyColumns}
-                    scroll={{ x: 'max-content' }}
+                    scroll={{ x: 'max-content', y: 400 }}
                     rowKey="date"
                     pagination={false}
                     size="small"
-                    scroll={{ y: 400 }}
                   />
                 )}
               </Card>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Typography, Card, Row, Col, Spin, Empty, Progress, Grid, theme } from 'antd';
+import { Typography, Card, Row, Col, Spin, Empty, Progress, Grid, Pagination, theme } from 'antd';
 import { FileTextOutlined, TeamOutlined } from '@ant-design/icons';
 import axios from 'axios';
 import type { Petition } from '@/types/api';
@@ -11,22 +11,22 @@ const API = '/api';
 export default function PetitionsListPage() {
   const [petitions, setPetitions] = useState<Petition[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const { token } = theme.useToken();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
 
   useEffect(() => {
-    (async () => {
-      try {
-        const { data } = await axios.get(`${API}/petitions/public`);
-        setPetitions(data);
-      } catch {
-        /* ignore */
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+    setLoading(true);
+    axios.get(`${API}/petitions/public`, { params: { page, limit: 20 } })
+      .then(({ data }) => {
+        setPetitions(data.petitions);
+        setTotal(data.pagination.total);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [page]);
 
   if (loading) return <Spin size="large" style={{ display: 'block', margin: '80px auto' }} />;
   if (!petitions.length) return <Empty description="No active petitions" style={{ marginTop: 80 }} />;
@@ -84,6 +84,18 @@ export default function PetitionsListPage() {
           );
         })}
       </Row>
+
+      {total > 20 && (
+        <div style={{ textAlign: 'center', marginTop: 32 }}>
+          <Pagination
+            current={page}
+            total={total}
+            pageSize={20}
+            onChange={(p) => { setPage(p); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+            showSizeChanger={false}
+          />
+        </div>
+      )}
     </div>
   );
 }

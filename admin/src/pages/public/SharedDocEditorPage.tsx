@@ -14,6 +14,8 @@ import type { editor as monacoEditor } from 'monaco-editor';
 import { MonacoBinding } from 'y-monaco';
 import { useDocShareCollaboration } from '@/hooks/useDocShareCollaboration';
 import { CollaboratorAvatars } from '@/components/docs/CollaboratorAvatars';
+import DocsEditorToolbar from '@/components/docs/DocsEditorToolbar';
+import { SNIPPETS, applySnippet } from '@/components/docs/mkdocs-snippets';
 
 const { Header, Content } = Layout;
 const { Title, Text } = Typography;
@@ -36,6 +38,7 @@ export default function SharedDocEditorPage() {
   const [pageState, setPageState] = useState<PageState>({ status: 'loading' });
 
   const monacoEditorRef = useRef<monacoEditor.IStandaloneCodeEditor | null>(null);
+  const monacoRef = useRef<typeof import('monaco-editor') | null>(null);
   const monacoBindingRef = useRef<MonacoBinding | null>(null);
   const [editorReady, setEditorReady] = useState(false);
 
@@ -95,9 +98,23 @@ export default function SharedDocEditorPage() {
   }, [shareToken]);
 
   // Monaco editor mount handler
-  const handleEditorMount: OnMount = useCallback((editor) => {
+  const handleEditorMount: OnMount = useCallback((editor, monaco) => {
     monacoEditorRef.current = editor;
+    monacoRef.current = monaco;
     setEditorReady(true);
+
+    // Register Ctrl+B / Ctrl+I keyboard shortcuts for markdown formatting
+    SNIPPETS.filter(s => s.keybinding).forEach(snippet => {
+      const kb = snippet.keybinding === 'ctrl+b'
+        ? monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyB
+        : monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyI;
+      editor.addAction({
+        id: `mkdocs.${snippet.id}`,
+        label: snippet.label,
+        keybindings: [kb],
+        run: (ed) => applySnippet(ed as monacoEditor.IStandaloneCodeEditor, snippet, monaco),
+      });
+    });
   }, []);
 
   // MonacoBinding effect: binds Y.Text to Monaco editor when both are ready
@@ -150,7 +167,7 @@ export default function SharedDocEditorPage() {
         },
       }}
     >
-      <Layout style={{ minHeight: '100vh', background: '#0d1b2a' }}>
+      <Layout style={{ height: '100vh', background: '#0d1b2a' }}>
         {/* Header */}
         <Header
           style={{
@@ -248,7 +265,7 @@ export default function SharedDocEditorPage() {
           )}
 
           {pageState.status === 'ready' && (
-            <div style={{ flex: 1, position: 'relative' }}>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative' }}>
               {!collab.active && (
                 <div
                   style={{
@@ -268,22 +285,33 @@ export default function SharedDocEditorPage() {
                 </div>
               )}
 
-              <Editor
-                height="100%"
-                language={getLanguage(shareData?.documentPath ?? '')}
-                theme="vs-dark"
-                options={{
-                  readOnly: !shareData?.canEdit,
-                  minimap: { enabled: false },
-                  wordWrap: 'on',
-                  lineNumbers: 'on',
-                  fontSize: 14,
-                  scrollBeyondLastLine: false,
-                  automaticLayout: true,
-                  padding: { top: 12 },
-                }}
-                onMount={handleEditorMount}
-              />
+              {/* Formatting toolbar for editable markdown files */}
+              {shareData?.canEdit && shareData.documentPath.endsWith('.md') && (
+                <DocsEditorToolbar
+                  editorRef={monacoEditorRef}
+                  monacoRef={monacoRef}
+                  background="#1b2838"
+                />
+              )}
+
+              <div style={{ flex: 1, minHeight: 0 }}>
+                <Editor
+                  height="100%"
+                  language={getLanguage(shareData?.documentPath ?? '')}
+                  theme="vs-dark"
+                  options={{
+                    readOnly: !shareData?.canEdit,
+                    minimap: { enabled: false },
+                    wordWrap: 'on',
+                    lineNumbers: 'on',
+                    fontSize: 14,
+                    scrollBeyondLastLine: false,
+                    automaticLayout: true,
+                    padding: { top: 12 },
+                  }}
+                  onMount={handleEditorMount}
+                />
+              </div>
             </div>
           )}
         </Content>

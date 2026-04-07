@@ -304,14 +304,14 @@ export default function MkDocsSettingsPage() {
       const [configRes, filesRes, campaignsRes] = await Promise.all([
         api.get<MkDocsConfigResponse>('/docs/mkdocs-config'),
         api.get<FileNode[]>('/docs/files'),
-        api.get<Campaign[]>('/campaigns/public').catch(() => ({ data: [] as Campaign[] })),
+        api.get('/campaigns/public', { params: { limit: 50 } }).catch(() => ({ data: { campaigns: [] } })),
       ]);
       const content = configRes.data.content;
       setRawYaml(content);
       setOriginalYaml(content);
       setEditorYaml(content);
       setFileTree(filesRes.data);
-      setCampaigns(campaignsRes.data);
+      setCampaigns(campaignsRes.data.campaigns);
 
       // Parse for settings tab
       syncSettingsFromYaml(content);

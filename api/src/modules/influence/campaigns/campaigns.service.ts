@@ -256,15 +256,28 @@ export const campaignsService = {
     return campaign;
   },
 
-  async findActiveCampaigns() {
-    return prisma.campaign.findMany({
-      where: { status: 'ACTIVE' },
-      select: publicCampaignSelect,
-      orderBy: [
-        { highlightCampaign: 'desc' },
-        { createdAt: 'desc' },
-      ],
-    });
+  async findActiveCampaigns(page: number = 1, limit: number = 20) {
+    const where = { status: 'ACTIVE' as const };
+    const skip = (page - 1) * limit;
+
+    const [campaigns, total] = await Promise.all([
+      prisma.campaign.findMany({
+        where,
+        select: publicCampaignSelect,
+        orderBy: [
+          { highlightCampaign: 'desc' },
+          { createdAt: 'desc' },
+        ],
+        skip,
+        take: limit,
+      }),
+      prisma.campaign.count({ where }),
+    ]);
+
+    return {
+      campaigns,
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
   },
 
   async findBySlugPublic(slug: string) {

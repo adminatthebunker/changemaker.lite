@@ -15,6 +15,13 @@ search:
 
 Changemaker Lite runs as a set of Docker containers orchestrated by Docker Compose. The `config.sh` wizard handles all configuration — or you can set things up manually.
 
+!!! info "Have your external services ready?"
+    For a **production deployment**, you'll need a domain name, SMTP email provider, and a reverse tunnel (like Pangolin) or public IP with SSL. Gather these **before** running the wizard — it makes the process much smoother.
+
+    **:material-arrow-right: [Prerequisites & External Services](prerequisites.md)** — full checklist with provider recommendations
+
+    *For local development/evaluation, you can skip this — Docker and MailHog handle everything out of the box.*
+
 ---
 
 ## Prerequisites
@@ -24,6 +31,8 @@ Changemaker Lite runs as a set of Docker containers orchestrated by Docker Compo
 - A Linux server (Ubuntu 22.04+ recommended) or macOS for development
 - At least **2 GB RAM** for core services, **4 GB** for the full stack
 - A domain name (optional for development, recommended for production)
+- An SMTP provider for production email delivery (see [Prerequisites](prerequisites.md#3-smtp-email-provider))
+- A reverse tunnel or public IP for internet access (see [Prerequisites](prerequisites.md#2-a-reverse-tunnel-or-public-ip))
 
 ---
 

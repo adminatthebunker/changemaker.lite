@@ -21,9 +21,9 @@ export function ProductWidget({ productSlug, buttonText = 'Buy Now' }: ProductWi
       return;
     }
 
-    axios.get('/api/payments/products')
+    axios.get('/api/payments/products', { params: { limit: 50 } })
       .then(({ data }) => {
-        const found = (data as Product[]).find(p => p.slug === productSlug);
+        const found = (data.products as Product[]).find(p => p.slug === productSlug);
         if (found) {
           setProduct(found);
         } else {

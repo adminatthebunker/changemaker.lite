@@ -1304,6 +1304,9 @@ export interface PangolinStatus {
   orgId: string | null;
   siteId: string | null;
   newtConfigured: boolean;
+  siteIdValid: boolean | null;
+  resolvedSiteId: string | null;
+  siteIdMismatch: boolean;
 }
 
 export interface PangolinConfig {
@@ -1329,6 +1332,24 @@ export interface PangolinSite {
   lastSeen?: string;
   online?: boolean;
   type?: string;
+  isCurrentSite?: boolean;
+}
+
+export interface ConnectSiteResult {
+  success: boolean;
+  site: {
+    siteId: string;
+    name: string;
+    niceId: string;
+    online: boolean;
+  };
+  envUpdate: {
+    success: boolean;
+    updated: string[];
+    added: string[];
+    error?: string;
+  };
+  message: string;
 }
 
 export interface PangolinExitNode {

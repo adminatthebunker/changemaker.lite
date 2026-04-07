@@ -260,13 +260,15 @@ volunteerRouter.delete(
 // --- Public Router ---
 const publicRouter = Router();
 
-// GET /api/map/shifts/public — list upcoming public shifts
+// GET /api/map/shifts/public?page=1&limit=20 — list upcoming public shifts (paginated)
 publicRouter.get(
   '/public',
-  async (_req: Request, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const shifts = await shiftsService.getPublicShifts();
-      res.json(shifts);
+      const page = Math.max(parseInt(req.query.page as string) || 1, 1);
+      const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
+      const result = await shiftsService.getPublicShifts(page, limit);
+      res.json(result);
     } catch (err) {
       next(err);
     }

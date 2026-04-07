@@ -25,6 +25,8 @@ RUN npm run build
 # Production stage
 FROM node:22-alpine AS production
 WORKDIR /app
+# su-exec for dropping privileges after fixing mounted volume permissions
+RUN apk add --no-cache su-exec
 # Copy compiled output and manifests
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/package.json ./
@@ -37,8 +39,10 @@ COPY --from=build /app/tsconfig.json ./
 RUN npm ci --omit=dev && npm install tsx && npx prisma generate
 COPY --from=build /app/docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
-    && mkdir -p /app/uploads && chown -R node:node /app/uploads
+    && mkdir -p /app/uploads /app/logs /data/geoip \
+    && chown -R node:node /app/uploads /app/logs /data/geoip
 
-USER node
+# Note: USER node is NOT set here — entrypoint runs as root to fix
+# mounted volume permissions, then drops to node via su-exec
 ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["npm", "start"]

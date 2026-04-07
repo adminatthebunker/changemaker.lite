@@ -251,21 +251,34 @@ export const petitionsService = {
 
   // ─── Public Routes ───────────────────────────────────────────────────
 
-  async findActivePetitions() {
-    return prisma.petition.findMany({
-      where: {
-        status: 'ACTIVE',
-        OR: [
-          { isUserGenerated: false },
-          { isUserGenerated: true, moderationStatus: 'APPROVED' },
-        ],
-      },
-      select: publicPetitionSelect,
-      orderBy: [
-        { highlightPetition: 'desc' },
-        { createdAt: 'desc' },
+  async findActivePetitions(page: number = 1, limit: number = 20) {
+    const where = {
+      status: 'ACTIVE' as const,
+      OR: [
+        { isUserGenerated: false },
+        { isUserGenerated: true, moderationStatus: 'APPROVED' as const },
       ],
-    });
+    };
+    const skip = (page - 1) * limit;
+
+    const [petitions, total] = await Promise.all([
+      prisma.petition.findMany({
+        where,
+        select: publicPetitionSelect,
+        orderBy: [
+          { highlightPetition: 'desc' },
+          { createdAt: 'desc' },
+        ],
+        skip,
+        take: limit,
+      }),
+      prisma.petition.count({ where }),
+    ]);
+
+    return {
+      petitions,
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
   },
 
   async findBySlugPublic(slug: string) {

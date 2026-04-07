@@ -4,13 +4,13 @@
   "description": "Get up and running with Kimi-K2.5, GLM-5, MiniMax, DeepSeek, gpt-oss, Qwen, Gemma and other models.",
   "html_url": "https://github.com/ollama/ollama",
   "language": "Go",
-  "stars_count": 166846,
-  "forks_count": 15277,
-  "open_issues_count": 2805,
-  "updated_at": "2026-04-02T23:45:01Z",
+  "stars_count": 168028,
+  "forks_count": 15420,
+  "open_issues_count": 2875,
+  "updated_at": "2026-04-07T21:14:42Z",
   "created_at": "2023-06-26T19:39:32Z",
   "clone_url": "https://github.com/ollama/ollama.git",
   "ssh_url": "git@github.com:ollama/ollama.git",
   "default_branch": "main",
-  "last_build_update": "2026-04-02T21:23:53Z"
+  "last_build_update": "2026-04-07T16:18:40Z"
 }

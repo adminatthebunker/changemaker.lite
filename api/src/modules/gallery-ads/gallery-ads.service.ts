@@ -142,6 +142,7 @@ class GalleryAdsService {
         ],
       },
       orderBy: { position: 'asc' },
+      take: 100, // Safety cap: post-fetch filter may reduce further
     });
 
     // Filter in application layer for complex logic

@@ -172,14 +172,44 @@ const router = Router();
 router.use(authenticate);
 router.use(requireRole('SUPER_ADMIN'));
 
-// GET /api/pangolin/status — Health + connection info
+// GET /api/pangolin/status — Health + connection info + site ID validation
 router.get('/status', async (_req: Request, res: Response) => {
   try {
     const configured = pangolinClient.configured;
     let healthy = false;
+    let siteIdValid: boolean | null = null;
+    let resolvedSiteId: string | null = null;
+    let siteIdMismatch = false;
 
     if (configured) {
       healthy = await pangolinClient.healthCheck();
+
+      // Validate site ID by checking if it exists in the org
+      // Pangolin returns siteId as a number; env stores it as a string — compare with String()
+      if (healthy) {
+        const envSiteId = env.PANGOLIN_SITE_ID;
+        if (envSiteId) {
+          try {
+            const sites = await pangolinClient.listSites();
+
+            // Match env siteId against org sites (coerce types for comparison)
+            const match = sites.find(s =>
+              String(s.siteId) === envSiteId || s.niceId === envSiteId
+            );
+
+            if (match) {
+              siteIdValid = true;
+              resolvedSiteId = String(match.siteId);
+            } else {
+              siteIdValid = false;
+              siteIdMismatch = true;
+              logger.warn(`PANGOLIN_SITE_ID "${envSiteId}" not found in org (${sites.length} sites available)`);
+            }
+          } catch (err) {
+            logger.warn('Could not validate site ID (non-critical):', err instanceof Error ? err.message : err);
+          }
+        }
+      }
     }
 
     res.json({
@@ -189,6 +219,9 @@ router.get('/status', async (_req: Request, res: Response) => {
       orgId: env.PANGOLIN_ORG_ID || null,
       siteId: env.PANGOLIN_SITE_ID || null,
       newtConfigured: !!(env.PANGOLIN_NEWT_ID && env.PANGOLIN_NEWT_SECRET),
+      siteIdValid,
+      resolvedSiteId,
+      siteIdMismatch,
     });
   } catch (err) {
     logger.error('Pangolin status check failed:', err);
@@ -265,13 +298,91 @@ router.post('/newt-restart', async (_req: Request, res: Response) => {
   }
 });
 
-// GET /api/pangolin/sites — List sites
+// GET /api/pangolin/sites — List sites (with newtId matching for site picker)
 router.get('/sites', async (_req: Request, res: Response) => {
   try {
     const sites = await pangolinClient.listSites();
-    res.json({ sites });
+    const currentNewtId = env.PANGOLIN_NEWT_ID || null;
+    const currentSiteId = env.PANGOLIN_SITE_ID || null;
+
+    // Annotate each site with whether it matches current env config
+    // Pangolin returns siteId as a number; env stores it as a string — compare with String()
+    const annotatedSites = sites.map(s => ({
+      ...s,
+      isCurrentSite: currentSiteId
+        ? (String(s.siteId) === currentSiteId || s.niceId === currentSiteId)
+        : false,
+    }));
+
+    res.json({ sites: annotatedSites, currentNewtId, currentSiteId });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown error';
+    res.status(500).json({ error: { message: msg, code: 'PANGOLIN_ERROR' } });
+  }
+});
+
+// POST /api/pangolin/connect-site — Connect to an existing site (write site ID + newt creds to .env)
+const connectSiteSchema = z.object({
+  siteId: z.union([z.string().min(1).max(200), z.number().int().positive()]).transform(String),
+});
+
+router.post('/connect-site', pangolinSetupLimiter, async (req: Request, res: Response) => {
+  try {
+    if (!pangolinClient.configured) {
+      res.status(400).json({
+        error: { message: 'Pangolin not configured', code: 'NOT_CONFIGURED' },
+      });
+      return;
+    }
+
+    const { siteId } = connectSiteSchema.parse(req.body);
+
+    // Verify the site exists in the org
+    const sites = await pangolinClient.listSites();
+    const site = sites.find(s => String(s.siteId) === siteId || s.niceId === siteId);
+
+    if (!site) {
+      res.status(404).json({
+        error: { message: `Site "${siteId}" not found in organization`, code: 'SITE_NOT_FOUND' },
+      });
+      return;
+    }
+
+    // Build env updates — always write the site ID (coerce to string for .env)
+    const envUpdates: Record<string, string> = {
+      PANGOLIN_SITE_ID: String(site.siteId),
+    };
+
+    // If the site has a Pangolin endpoint, write that too
+    if (env.PANGOLIN_API_URL) {
+      // Derive the endpoint from the API URL (strip /v1 path)
+      const endpoint = env.PANGOLIN_API_URL.replace(/\/v1\/?$/, '');
+      envUpdates.PANGOLIN_ENDPOINT = endpoint;
+    }
+
+    // Write to .env
+    const envResult = updateEnvFile(envUpdates);
+
+    logger.info(`Connected to Pangolin site: ${site.siteId} (name: ${site.name})`);
+
+    res.json({
+      success: true,
+      site: {
+        siteId: site.siteId,
+        name: site.name,
+        niceId: site.niceId,
+        online: site.online,
+      },
+      envUpdate: envResult,
+      message: `Connected to site "${site.name}". Restart the API container to apply the new PANGOLIN_SITE_ID.`,
+    });
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      res.status(400).json({ error: { message: 'Invalid request body', code: 'VALIDATION_ERROR' } });
+      return;
+    }
+    const msg = err instanceof Error ? err.message : 'Unknown error';
+    logger.error('Connect site failed:', err);
     res.status(500).json({ error: { message: msg, code: 'PANGOLIN_ERROR' } });
   }
 });

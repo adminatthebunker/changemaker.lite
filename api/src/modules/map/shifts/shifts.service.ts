@@ -1121,30 +1121,41 @@ export const shiftsService = {
     return signups;
   },
 
-  async getPublicShifts() {
-    const shifts = await prisma.shift.findMany({
-      where: {
-        isPublic: true,
-        status: { not: ShiftStatus.CANCELLED },
-        date: { gte: new Date(new Date().toISOString().split('T')[0]) },
-      },
-      select: {
-        id: true,
-        title: true,
-        description: true,
-        date: true,
-        startTime: true,
-        endTime: true,
-        location: true,
-        maxVolunteers: true,
-        currentVolunteers: true,
-        status: true,
-        meeting: { select: { id: true, slug: true, isActive: true } },
-      },
-      orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
-    });
+  async getPublicShifts(page: number = 1, limit: number = 20) {
+    const where = {
+      isPublic: true,
+      status: { not: ShiftStatus.CANCELLED },
+      date: { gte: new Date(new Date().toISOString().split('T')[0]) },
+    };
+    const skip = (page - 1) * limit;
 
-    return shifts;
+    const [shifts, total] = await Promise.all([
+      prisma.shift.findMany({
+        where,
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          date: true,
+          startTime: true,
+          endTime: true,
+          location: true,
+          maxVolunteers: true,
+          currentVolunteers: true,
+          status: true,
+          meeting: { select: { id: true, slug: true, isActive: true } },
+        },
+        orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
+        skip,
+        take: limit,
+      }),
+      prisma.shift.count({ where: { isPublic: true, status: { not: ShiftStatus.CANCELLED }, date: { gte: new Date(new Date().toISOString().split('T')[0]) } } }),
+    ]);
+
+    return {
+      shifts,
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
   },
 
   async emailShiftDetails(shiftId: string) {

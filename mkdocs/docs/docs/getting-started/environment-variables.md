@@ -74,6 +74,7 @@ The primary database for both the Express API and the Fastify Media API (shared)
 |----------|---------|-------------|
 | `JWT_ACCESS_SECRET` | &mdash; | :material-alert-circle:{ .text-red } Secret for signing access tokens. Generate with `openssl rand -hex 32`. |
 | `JWT_REFRESH_SECRET` | &mdash; | :material-alert-circle:{ .text-red } Secret for signing refresh tokens. **Must differ** from the access secret. |
+| `JWT_INVITE_SECRET` | &mdash; | :material-alert-circle:{ .text-red } Secret for signing volunteer invite tokens. **Must differ** from access and refresh secrets. Generate with `openssl rand -hex 32`. |
 | `JWT_ACCESS_EXPIRY` | `15m` | Access token lifetime. Short-lived by design. |
 | `JWT_REFRESH_EXPIRY` | `7d` | Refresh token lifetime. Tokens are rotated atomically on each refresh. |
 
@@ -84,6 +85,21 @@ The primary database for both the Express API and the Fastify Media API (shared)
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `ENCRYPTION_KEY` | &mdash; | :material-alert-circle:{ .text-red } AES key for encrypting secrets stored in the database (SMTP passwords, API keys, etc.). Generate with `openssl rand -hex 32`. **Must not** reuse a JWT secret. **Required in all environments** (no longer falls back to JWT secret in development). |
+
+---
+
+## Security Extras :material-tune-variant:
+
+Additional secrets for key separation. These fall back to `JWT_ACCESS_SECRET` if empty, but setting unique values is **strongly recommended** for production.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `GITEA_SSO_SECRET` | *(empty)* | Cookie signing secret for Gitea SSO integration. Falls back to `JWT_ACCESS_SECRET` if empty. Generate with `openssl rand -hex 32`. |
+| `SERVICE_PASSWORD_SALT` | *(empty)* | Salt for deriving deterministic service passwords (Gitea, Rocket.Chat user provisioning). Falls back to `JWT_ACCESS_SECRET` if empty &mdash; rotating JWT_ACCESS_SECRET would then invalidate all provisioned service passwords. Generate with `openssl rand -hex 32`. |
+| `CSP_ENABLED` | `false` | Enable Content Security Policy headers in API responses. |
+
+!!! warning "Key separation"
+    If `GITEA_SSO_SECRET` and `SERVICE_PASSWORD_SALT` are left empty, the API logs security warnings on every startup. Set unique values to isolate secret rotation and prevent one compromised key from affecting other subsystems.
 
 ---
 
@@ -121,6 +137,15 @@ These credentials create the first super-admin user during database seeding (`np
 |----------|---------|-------------|
 | `ADMIN_PORT` | `3000` | Host port for the React admin dashboard. |
 | `ADMIN_URL` | `http://localhost:3000` | Public URL of the admin GUI. |
+
+---
+
+## Rate Limiting :material-tune-variant:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `RATE_LIMIT_WINDOW_MS` | `900000` | Rate limit window in milliseconds (default: 15 minutes). |
+| `RATE_LIMIT_MAX` | `500` | Maximum requests per window per IP. Auth endpoints have a stricter limit (10/min). |
 
 ---
 
@@ -553,17 +578,131 @@ Remote metrics push for managing multiple Changemaker Lite instances from a cent
 
 ---
 
+## Social, People & Analytics :material-flask:
+
+Feature flags for the social graph, CRM people module, and analytics dashboard.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ENABLE_SOCIAL` | `false` | :material-flask: Enable the social module (friendships, challenges, spotlights, referrals). The initial default; once saved in admin Settings, the DB value is authoritative. |
+| `ENABLE_PEOPLE` | `false` | :material-flask: Enable the CRM people module. The initial default; once saved in admin Settings, the DB value is authoritative. |
+| `ENABLE_ANALYTICS` | `false` | :material-flask: Enable the analytics dashboard with visitor tracking and geographic insights. The initial default; once saved in admin Settings, the DB value is authoritative. |
+
+---
+
+## GeoIP (MaxMind GeoLite2) :material-flask:
+
+Geographic IP lookup for analytics visitor location tracking. Requires a free MaxMind account.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MAXMIND_ACCOUNT_ID` | *(empty)* | MaxMind account ID. [Sign up free](https://www.maxmind.com/en/geolite2/signup). |
+| `MAXMIND_LICENSE_KEY` | *(empty)* | MaxMind license key. When set, the GeoLite2-City database auto-downloads at startup. |
+| `GEOIP_DB_PATH` | `/data/geoip/GeoLite2-City.mmdb` | Path to the GeoLite2 database file inside the container. |
+
+---
+
+## Control Panel Agent (CCP) :material-flask:
+
+Remote management agent for the Changemaker Control Panel &mdash; enables centralized multi-instance management.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ENABLE_CCP_AGENT` | `false` | :material-flask: Enable the CCP remote management agent. |
+| `CCP_URL` | *(empty)* | URL of the Changemaker Control Panel server. |
+| `CCP_INVITE_CODE` | *(empty)* | One-time invite code for agent registration with the control panel. |
+| `CCP_AGENT_URL` | *(empty)* | How the CCP can reach this agent (must be externally accessible). |
+| `CCP_AGENT_PORT` | `7443` | Agent listener port. |
+
+---
+
+## Container Registry :material-tune-variant:
+
+Settings for pulling pre-built production images from the Gitea container registry.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `GITEA_REGISTRY` | `gitea.bnkops.com/admin` | Registry hostname and namespace for pulling images. |
+| `IMAGE_TAG` | *(empty)* | Image tag to pull. Set to a commit SHA or `latest` for pre-built images. Leave empty (defaults to `local`) to build from source. |
+| `COMPOSE_PROFILES` | *(empty)* | Docker Compose profiles to activate. Set to `monitoring` to include Prometheus/Grafana/Alertmanager in every `docker compose up -d`. |
+| `GITEA_REGISTRY_USER` | `admin` | Registry username for `docker login` and the registry status API endpoint. |
+| `GITEA_REGISTRY_PASS` | *(empty)* | Registry password for the status API endpoint. For `docker push/pull`, use `docker login gitea.bnkops.com`. |
+| `GITEA_REGISTRY_API_TOKEN` | *(empty)* | API token for the **remote** registry (gitea.bnkops.com). Used by `build-release.sh --upload` to publish release tarballs. Create at Gitea &rarr; User Settings &rarr; Applications. **Not** the same as `GITEA_API_TOKEN`. |
+
+---
+
+## Docker / Container Management :material-tune-variant:
+
+Internal settings for the admin dashboard's service status panel and container management.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DOCKER_NETWORK_NAME` | `changemaker-lite` | Docker bridge network name. Used by the dashboard to auto-discover containers. |
+| `DOCKER_PROXY_URL` | `http://docker-socket-proxy:2375` | Read-only Docker socket proxy URL for container inspection. |
+| `NEWT_CONTAINER_NAME` | `newt-changemaker` | Newt tunnel container name (for restart/status checks). |
+| `NEWT_COMPOSE_SERVICE` | `newt` | Docker Compose service name for the Newt container. |
+
+---
+
+## Embed Proxy Ports :material-tune-variant:
+
+Dedicated nginx ports for iframe embedding services in the admin dashboard without requiring DNS/subdomains. Change these to avoid port conflicts when running multiple instances on one host.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `NOCODB_EMBED_PORT` | `8881` | NocoDB iframe port. |
+| `N8N_EMBED_PORT` | `8882` | n8n iframe port. |
+| `GITEA_EMBED_PORT` | `8883` | Gitea iframe port. |
+| `MAILHOG_EMBED_PORT` | `8884` | MailHog iframe port. |
+| `MINI_QR_EMBED_PORT` | `8885` | Mini QR iframe port. |
+| `EXCALIDRAW_EMBED_PORT` | `8886` | Excalidraw iframe port. |
+| `HOMEPAGE_EMBED_PORT` | `8887` | Homepage iframe port. |
+| `VAULTWARDEN_EMBED_PORT` | `8890` | Vaultwarden iframe port. |
+| `ROCKETCHAT_EMBED_PORT` | `8891` | Rocket.Chat iframe port. |
+| `GANCIO_EMBED_PORT` | `8892` | Gancio iframe port. |
+| `JITSI_EMBED_PORT` | `8893` | Jitsi iframe port. |
+| `GRAFANA_EMBED_PORT` | `8894` | Grafana iframe port. |
+| `ALERTMANAGER_EMBED_PORT` | `8895` | Alertmanager iframe port. |
+
+---
+
+## Gitea Docs Version History :material-tune-variant:
+
+Settings for the documentation version history feature (backed by Gitea repository commits).
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `GITEA_DOCS_REPO` | `admin/changemaker.lite` | Gitea repository path for docs version history. |
+| `GITEA_DOCS_PREFIX` | `mkdocs/docs` | Path prefix within the repository where documentation files live. |
+| `GITEA_DOCS_BRANCH` | `v2` | Git branch to query for version history. |
+| `GITEA_ADMIN_PASSWORD` | *(empty)* | Gitea admin password. Used **once** during initial setup to create an API token, then can be cleared. |
+
+---
+
+## Prisma CLI (Host-Side) :material-tune-variant:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DATABASE_URL` | `postgresql://changemaker:YOUR_POSTGRES_PASSWORD@localhost:5433/changemaker_v2` | Full PostgreSQL connection string. **Only used when running Prisma CLI on the host** (`npx prisma migrate dev`). Docker containers resolve the database hostname internally via Docker Compose environment variables. |
+
+---
+
 ## Generating Secrets
 
 Use these commands to generate all required secrets at once:
 
 ```bash
-# JWT secrets (two separate values)
+# JWT secrets (three separate values)
 echo "JWT_ACCESS_SECRET=$(openssl rand -hex 32)"
 echo "JWT_REFRESH_SECRET=$(openssl rand -hex 32)"
+echo "JWT_INVITE_SECRET=$(openssl rand -hex 32)"
 
 # Encryption key (must differ from JWT secrets)
 echo "ENCRYPTION_KEY=$(openssl rand -hex 32)"
+
+# Security extras (key separation)
+echo "GITEA_SSO_SECRET=$(openssl rand -hex 32)"
+echo "SERVICE_PASSWORD_SALT=$(openssl rand -hex 32)"
 
 # Database and Redis passwords
 echo "V2_POSTGRES_PASSWORD=$(openssl rand -hex 24)"
@@ -616,6 +755,7 @@ echo "JITSI_JVB_AUTH_PASSWORD=$(openssl rand -hex 16)"
     REDIS_PASSWORD=...
     JWT_ACCESS_SECRET=...
     JWT_REFRESH_SECRET=...
+    JWT_INVITE_SECRET=...
     ENCRYPTION_KEY=...
     INITIAL_ADMIN_PASSWORD=...
     ```
