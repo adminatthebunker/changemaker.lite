@@ -212,6 +212,12 @@ const envSchema = z.object({
   ENABLE_SOCIAL: z.string().default('false'),
   ENABLE_PEOPLE: z.string().default('false'),
   ENABLE_ANALYTICS: z.string().default('false'),
+
+  // CCP Agent (remote management)
+  ENABLE_CCP_AGENT: z.string().default('false'),
+  CCP_URL: z.string().default(''),
+  CCP_AGENT_URL: z.string().default(''),
+  COMPOSE_PROFILES: z.string().default(''),
   TERMUX_API_URL: z.string().default('http://10.0.0.193:5001'),
   TERMUX_API_KEY: z.string().default(''),
   SMS_DELAY_BETWEEN_MS: z.coerce.number().default(3000),

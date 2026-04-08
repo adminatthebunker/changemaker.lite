@@ -53,6 +53,7 @@ import { trackingVolunteerRouter, trackingAdminRouter } from './modules/map/trac
 import { geocodingRouter } from './modules/map/geocoding/geocoding.routes';
 import { eventsPublicRouter } from './modules/map/events/events.routes';
 import { pangolinRouter } from './modules/pangolin/pangolin.routes';
+import ccpRegistrationRouter from './modules/ccp-registration/ccp-registration.routes';
 import { rocketchatRouter } from './modules/rocketchat/rocketchat.routes';
 import { jitsiRouter } from './modules/jitsi/jitsi.routes';
 import { rocketchatWebhookService } from './services/rocketchat-webhook.service';
@@ -337,6 +338,7 @@ app.use('/api/map/tracking', trackingVolunteerRouter);    // Volunteer GPS track
 app.use('/api/map/tracking', trackingAdminRouter);        // Admin GPS tracking (MAP_ADMIN+)
 app.use('/api/settings', siteSettingsRouter);              // Site settings (public GET, SUPER_ADMIN PUT)
 app.use('/api/pangolin', pangolinRouter);                  // Pangolin tunnel management (SUPER_ADMIN)
+app.use('/api/ccp-registration', ccpRegistrationRouter);  // CCP remote management registration (SUPER_ADMIN)
 app.use('/api/rocketchat', rocketchatRouter);              // Rocket.Chat SSO + status (auth required)
 app.use('/api/jitsi', jitsiRouter);                        // Jitsi Meet JWT + status (auth required)
 app.use('/api/observability', observabilityRouter);        // Observability / monitoring (SUPER_ADMIN)

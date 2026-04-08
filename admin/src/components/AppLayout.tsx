@@ -352,6 +352,7 @@ function buildMenuItems(settings: import('@/types/api').SiteSettings | null, use
       children: [
         { type: 'group', label: 'Infrastructure', children: [
           { key: '/app/tunnel', icon: <CloudServerOutlined />, label: 'Tunnel' },
+          { key: '/app/control-panel', icon: <ApiOutlined />, label: 'Control Panel' },
           { key: '/app/observability', icon: <LineChartOutlined />, label: 'Monitoring' },
           { key: '/app/services/nocodb', icon: <DatabaseOutlined />, label: 'Database' },
           { key: '/app/services/vaultwarden', icon: <LockOutlined />, label: 'Vault' },

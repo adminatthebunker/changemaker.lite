@@ -43,6 +43,7 @@ import JitsiMeetPage from '@/pages/JitsiMeetPage';
 import SettingsPage from '@/pages/SettingsPage';
 import NavigationSettingsPage from '@/pages/NavigationSettingsPage';
 import PangolinPage from '@/pages/PangolinPage';
+import ControlPanelPage from '@/pages/ControlPanelPage';
 import ObservabilityPage from '@/pages/ObservabilityPage';
 import DocsAnalyticsPage from '@/pages/DocsAnalyticsPage';
 import AnalyticsOverviewPage from '@/pages/analytics/AnalyticsOverviewPage';
@@ -846,6 +847,14 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={SYSTEM_ROLES}>
                     <PangolinPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="control-panel"
+                element={
+                  <ProtectedRoute requiredRoles={SYSTEM_ROLES}>
+                    <ControlPanelPage />
                   </ProtectedRoute>
                 }
               />
