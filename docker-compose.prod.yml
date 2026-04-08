@@ -1333,7 +1333,7 @@ services:
   # =========================================================================
 
   ccp-agent:
-    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/ccp-agent:${IMAGE_TAG:-latest}
+    image: ${GITEA_REGISTRY:-gitea.bnkops.com/admin}/changemaker-ccp-agent:${IMAGE_TAG:-latest}
     container_name: ${COMPOSE_PROJECT_NAME:-changemaker-lite}-ccp-agent
     restart: unless-stopped
     profiles: ["ccp-agent"]

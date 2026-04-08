@@ -9,7 +9,7 @@
 #
 # Options:
 #   --services a,b,c      Comma-separated list of services to build
-#                         (default: api admin media-api nginx)
+#                         (default: api admin media-api nginx ccp-agent)
 #   --no-push             Build only, skip push (verify builds work)
 #   --tag TAG             Override commit SHA tag (default: git rev-parse --short HEAD)
 #   --registry URL        Override registry (default: gitea.bnkops.com/admin)
@@ -28,7 +28,7 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 REGISTRY="${GITEA_REGISTRY:-gitea.bnkops.com/admin}"
 COMMIT_SHA="$(git -C "$PROJECT_DIR" rev-parse --short HEAD 2>/dev/null || echo "local")"
 TAG="${COMMIT_SHA}"
-SERVICES="api admin media-api nginx"
+SERVICES="api admin media-api nginx ccp-agent"
 NO_PUSH=false
 DRY_RUN=false
 
@@ -110,6 +110,14 @@ build_service() {
         --tag "${image_latest}" \
         --load \
         "${PROJECT_DIR}/nginx"
+      ;;
+    ccp-agent)
+      info "Building ccp-agent (remote management agent)..."
+      run docker buildx build \
+        --tag "${image}" \
+        --tag "${image_latest}" \
+        --load \
+        "${PROJECT_DIR}/changemaker-control-panel/agent"
       ;;
     *)
       error "Unknown service: $svc"
