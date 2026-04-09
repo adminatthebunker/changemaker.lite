@@ -78,6 +78,14 @@ server {
     server_name db.${DOMAIN};
     add_header Content-Security-Policy "frame-ancestors 'self' app.${DOMAIN}" always;
 
+    # Auth bridge for iframe auto-sign-in (token passed via URL hash, never sent to server)
+    location = /auth-bridge {
+        default_type text/html;
+        add_header Cache-Control "no-store" always;
+        add_header Content-Security-Policy "frame-ancestors 'self' app.${DOMAIN}" always;
+        return 200 '<!DOCTYPE html><html><head><meta charset="utf-8"><script>(function(){var t=location.hash.substring(1);if(!t){document.body.innerText="No token";return;}document.cookie="nocodb-token="+encodeURIComponent(t)+";path=/;SameSite=Lax;max-age=86400";try{localStorage.setItem("nocodb-token",JSON.stringify(t));}catch(e){}window.location.replace("/dashboard/");})()</script></head><body>Signing in...</body></html>';
+    }
+
     location / {
         set $upstream_nocodb http://changemaker-v2-nocodb:8080;
         proxy_pass $upstream_nocodb;
@@ -287,6 +295,14 @@ server {
 
 server {
     listen ${NOCODB_EMBED_PORT};
+
+    # Auth bridge for iframe auto-sign-in (localhost/dev variant)
+    location = /auth-bridge {
+        default_type text/html;
+        add_header Cache-Control "no-store" always;
+        return 200 '<!DOCTYPE html><html><head><meta charset="utf-8"><script>(function(){var t=location.hash.substring(1);if(!t){document.body.innerText="No token";return;}document.cookie="nocodb-token="+encodeURIComponent(t)+";path=/;SameSite=Lax;max-age=86400";try{localStorage.setItem("nocodb-token",JSON.stringify(t));}catch(e){}window.location.replace("/dashboard/");})()</script></head><body>Signing in...</body></html>';
+    }
+
     location / {
         set $upstream_nocodb http://changemaker-v2-nocodb:8080;
         proxy_pass $upstream_nocodb;

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { Button, Space, Badge, Spin, Grid, Result, Alert } from 'antd';
 import { ReloadOutlined, LinkOutlined, DatabaseOutlined } from '@ant-design/icons';
@@ -6,8 +6,6 @@ import { api } from '@/lib/api';
 import type { AppOutletContext } from '@/components/AppLayout';
 import type { ServicesStatus, ServicesConfig } from '@/types/api';
 import { buildServiceUrl } from '@/lib/service-url';
-
-const BANNER_DISMISSED_KEY = 'nocodb-auth-banner-dismissed';
 
 export default function NocoDBPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
@@ -17,9 +15,9 @@ export default function NocoDBPage() {
   const [online, setOnline] = useState<boolean | null>(null);
   const [config, setConfig] = useState<ServicesConfig | null>(null);
   const [loading, setLoading] = useState(true);
-  const [bannerDismissed, setBannerDismissed] = useState(
-    () => localStorage.getItem(BANNER_DISMISSED_KEY) === 'true'
-  );
+  const [iframeSrc, setIframeSrc] = useState<string | null>(null);
+  const [authFailed, setAuthFailed] = useState(false);
+  const authAttempted = useRef(false);
 
   const fetchStatus = useCallback(async () => {
     try {
@@ -44,7 +42,31 @@ export default function NocoDBPage() {
     ? buildServiceUrl(config.nocodbSubdomain, config.domain, config.nocodbPort)
     : null;
 
+  // Auto sign-in: fetch NocoDB auth token and navigate iframe to auth bridge
+  useEffect(() => {
+    if (!serviceUrl || !online || authAttempted.current) return;
+    authAttempted.current = true;
+
+    (async () => {
+      try {
+        const res = await api.get<{ token: string }>('/services/nocodb-auth');
+        if (res.data.token) {
+          // Navigate iframe to auth bridge (same origin as NocoDB) which sets the cookie
+          setIframeSrc(`${serviceUrl}/auth-bridge#${res.data.token}`);
+          return;
+        }
+      } catch {
+        // Auth endpoint unavailable — fall back to direct URL
+      }
+      setAuthFailed(true);
+      setIframeSrc(serviceUrl);
+    })();
+  }, [serviceUrl, online]);
+
   const handleRefresh = useCallback(() => {
+    authAttempted.current = false;
+    setIframeSrc(null);
+    setAuthFailed(false);
     fetchStatus();
   }, [fetchStatus]);
 
@@ -115,11 +137,11 @@ export default function NocoDBPage() {
 
   return (
     <div style={{ height: 'calc(100vh - 64px)', display: 'flex', flexDirection: 'column' }}>
-      {!bannerDismissed && (
+      {authFailed && (
         <Alert
           message={
             <>
-              If the database browser appears blank, you may need to{' '}
+              Auto sign-in unavailable. You may need to{' '}
               <a href={serviceUrl} target="_blank" rel="noopener noreferrer">
                 sign in to NocoDB in a new tab
               </a>{' '}
@@ -129,23 +151,26 @@ export default function NocoDBPage() {
           type="info"
           showIcon
           closable
-          onClose={() => {
-            setBannerDismissed(true);
-            localStorage.setItem(BANNER_DISMISSED_KEY, 'true');
-          }}
+          onClose={() => setAuthFailed(false)}
           style={{ borderRadius: 0, flexShrink: 0 }}
         />
       )}
-      <iframe
-        src={serviceUrl}
-        style={{
-          width: '100%',
-          flex: 1,
-          border: 'none',
-          display: 'block',
-        }}
-        title="NocoDB"
-      />
+      {iframeSrc ? (
+        <iframe
+          src={iframeSrc}
+          style={{
+            width: '100%',
+            flex: 1,
+            border: 'none',
+            display: 'block',
+          }}
+          title="NocoDB"
+        />
+      ) : (
+        <div style={{ textAlign: 'center', padding: 80 }}>
+          <Spin size="large" tip="Signing in to NocoDB..." />
+        </div>
+      )}
     </div>
   );
 }

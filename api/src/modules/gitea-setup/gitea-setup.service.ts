@@ -393,17 +393,26 @@ async function autoSetupIfNeeded(): Promise<{ alreadyComplete: boolean; success:
     // DB might not be ready yet
   }
 
-  // Wait for Gitea to be available (up to 3 retries, 15s apart)
+  // Wait for Gitea to be available and admin user to exist (up to 6 retries, 10s apart).
+  // The gitea-init.sh script creates the admin user after migrations,
+  // so we need to wait for both Gitea web AND admin auth to be ready.
   let giteaReady = false;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 6; i++) {
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 5000);
       try {
+        // Check if Gitea is online
         const res = await fetch(`${env.GITEA_URL}/api/v1/version`, { signal: controller.signal });
         if (res.ok) {
-          giteaReady = true;
-          break;
+          // Also verify admin auth works (user may not exist yet if init script is still running)
+          try {
+            await giteaBasicRequest<{ login: string }>('GET', '/user', 'admin', password);
+            giteaReady = true;
+            break;
+          } catch {
+            // Admin user not ready yet — gitea-init.sh may still be running
+          }
         }
       } finally {
         clearTimeout(timeout);
@@ -411,14 +420,14 @@ async function autoSetupIfNeeded(): Promise<{ alreadyComplete: boolean; success:
     } catch {
       // Not ready yet
     }
-    if (i < 2) {
-      logger.info(`Gitea auto-setup: waiting for Gitea to be ready (attempt ${i + 1}/3)...`);
-      await new Promise(r => setTimeout(r, 15000));
+    if (i < 5) {
+      logger.info(`Gitea auto-setup: waiting for Gitea + admin user (attempt ${i + 1}/6)...`);
+      await new Promise(r => setTimeout(r, 10000));
     }
   }
 
   if (!giteaReady) {
-    return { alreadyComplete: false, success: false, error: 'Gitea not reachable after 3 attempts' };
+    return { alreadyComplete: false, success: false, error: 'Gitea not reachable or admin user not ready after 6 attempts' };
   }
 
   // Run setup

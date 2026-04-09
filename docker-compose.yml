@@ -136,6 +136,9 @@ services:
       - GITEA_DOCS_REPO=${GITEA_DOCS_REPO:-admin/changemaker.lite}
       - GITEA_DOCS_PREFIX=${GITEA_DOCS_PREFIX:-mkdocs/docs}
       - GITEA_DOCS_BRANCH=${GITEA_DOCS_BRANCH:-v2}
+      # NocoDB credentials (for auto sign-in proxy)
+      - NC_ADMIN_EMAIL=${NC_ADMIN_EMAIL:-admin@cmlite.org}
+      - NC_ADMIN_PASSWORD=${NC_ADMIN_PASSWORD:-}
       # GeoIP (MaxMind GeoLite2)
       - MAXMIND_ACCOUNT_ID=${MAXMIND_ACCOUNT_ID:-}
       - MAXMIND_LICENSE_KEY=${MAXMIND_LICENSE_KEY:-}
@@ -714,11 +717,19 @@ services:
       - GITEA__service__ENABLE_REVERSE_PROXY_EMAIL=false
       - GITEA__service__REVERSE_PROXY_AUTHENTICATION_HEADER=X-WEBAUTH-USER
       - GITEA__service__REQUIRE_SIGNIN_VIEW=true
+      # Skip installation wizard — admin user created by gitea-init.sh
+      - GITEA__security__INSTALL_LOCK=true
+      # Admin user creation (used by gitea-init.sh on first boot)
+      - GITEA_ADMIN_USER=${GITEA_ADMIN_USER:-admin}
+      - GITEA_ADMIN_PASSWORD=${GITEA_ADMIN_PASSWORD:-}
+      - GITEA_ADMIN_EMAIL=${INITIAL_ADMIN_EMAIL:-admin@cmlite.org}
     restart: unless-stopped
     volumes:
       - gitea-data:/data
+      - ./scripts/gitea-init.sh:/custom/gitea-init.sh:ro
       - /etc/timezone:/etc/timezone:ro
       - /etc/localtime:/etc/localtime:ro
+    command: ["/bin/sh", "/custom/gitea-init.sh"]
     ports:
       - "127.0.0.1:${GITEA_WEB_PORT:-3030}:3000"
       - "127.0.0.1:${GITEA_SSH_PORT:-2222}:22"

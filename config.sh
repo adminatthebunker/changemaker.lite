@@ -852,18 +852,28 @@ configure_features() {
 
     if [[ "$NON_INTERACTIVE" == "false" ]]; then
       echo ""
-      info "Gitea auto-setup will create the API token, repos, and OAuth app automatically."
-      info "You need to provide the Gitea admin password (set during Gitea's first-run install)."
+      info "Gitea will be auto-initialized on first boot (no manual install wizard)."
+      info "The admin user and docs comment system will be configured automatically."
+      info "Provide a password for the Gitea admin account:"
       echo ""
 
       read -srp "  Gitea admin password [leave blank to set up later via admin GUI]: " gitea_admin_pw
       echo ""
       if [[ -n "$gitea_admin_pw" ]]; then
+        update_env_var "GITEA_ADMIN_USER" "admin"
         update_env_var "GITEA_ADMIN_PASSWORD" "$gitea_admin_pw"
         update_env_var "GITEA_COMMENTS_REPO_OWNER" "admin"
-        success "Gitea admin password saved — auto-setup will run on next start"
+        success "Gitea admin user + docs comment auto-setup configured"
       else
         info "No password provided. Run Gitea Setup from the admin GUI after first start."
+      fi
+    else
+      # Non-interactive: reuse admin password for Gitea
+      local gitea_pw="${NI_ADMIN_PASSWORD:-}"
+      if [[ -n "$gitea_pw" ]]; then
+        update_env_var "GITEA_ADMIN_USER" "admin"
+        update_env_var "GITEA_ADMIN_PASSWORD" "$gitea_pw"
+        update_env_var "GITEA_COMMENTS_REPO_OWNER" "admin"
       fi
     fi
   else

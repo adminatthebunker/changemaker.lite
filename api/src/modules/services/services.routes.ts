@@ -64,6 +64,48 @@ router.get(
   },
 );
 
+// GET /api/services/nocodb-auth — proxy NocoDB signin to get an auth token for iframe auto-login
+router.get(
+  '/nocodb-auth',
+  async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!env.NC_ADMIN_EMAIL || !env.NC_ADMIN_PASSWORD) {
+        res.status(503).json({ error: 'NocoDB admin credentials not configured' });
+        return;
+      }
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+      try {
+        const response = await fetch(`${env.NOCODB_URL}/api/v1/auth/user/signin`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: env.NC_ADMIN_EMAIL, password: env.NC_ADMIN_PASSWORD }),
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          res.status(502).json({ error: 'NocoDB authentication failed' });
+          return;
+        }
+
+        const data = (await response.json()) as { token?: string };
+        if (!data.token) {
+          res.status(502).json({ error: 'No token in NocoDB response' });
+          return;
+        }
+
+        res.json({ token: data.token });
+      } finally {
+        clearTimeout(timeout);
+      }
+    } catch (err) {
+      logger.error('NocoDB auth proxy failed', err);
+      next(err);
+    }
+  },
+);
+
 // GET /api/services/config — return public-facing port numbers + subdomain info for iframe URLs
 router.get(
   '/config',
