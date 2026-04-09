@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Modal, Input, List, theme, Typography } from 'antd';
+import { Drawer, Input, List, theme, Typography } from 'antd';
 import { FolderOutlined, HomeOutlined } from '@ant-design/icons';
 import type { FileNode } from '@/types/api';
 
@@ -71,13 +71,15 @@ export function MoveToModal({ open, fileTree, sourcePath, onMove, onClose }: Mov
   const fileName = sourcePath.split('/').pop() || sourcePath;
 
   return (
-    <Modal
+    <Drawer
       title={`Move "${fileName}"`}
       open={open}
-      onCancel={handleClose}
-      footer={null}
-      destroyOnHidden
+      onClose={handleClose}
       width={420}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      destroyOnClose
     >
       <Input.Search
         placeholder="Search directories..."
@@ -149,6 +151,6 @@ export function MoveToModal({ open, fileTree, sourcePath, onMove, onClose }: Mov
           }}
         />
       </div>
-    </Modal>
+    </Drawer>
   );
 }

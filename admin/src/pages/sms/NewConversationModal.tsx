@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Modal, Input, List, Tag, Typography, Space, Button, App } from 'antd';
+import { Drawer, Input, List, Tag, Typography, Space, Button, App } from 'antd';
 import { SendOutlined, PhoneOutlined, UserOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -105,13 +105,15 @@ export default function NewConversationModal({ open, onClose, onCreated }: Props
   };
 
   return (
-    <Modal
+    <Drawer
       title="New Conversation"
       open={open}
-      onCancel={handleReset}
-      footer={null}
+      onClose={handleReset}
       destroyOnHidden
+      placement="right"
       width={480}
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
     >
       {!selectedContact ? (
         // Step 1: Contact Search
@@ -226,6 +228,6 @@ export default function NewConversationModal({ open, onClose, onCreated }: Props
           </div>
         </div>
       )}
-    </Modal>
+    </Drawer>
   );
 }

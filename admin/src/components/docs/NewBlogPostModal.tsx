@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Form, Input, DatePicker, Select, Switch, message, theme } from 'antd';
+import { Drawer, Form, Input, DatePicker, Select, Switch, Button, message, theme } from 'antd';
 import { FileMarkdownOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { api } from '@/lib/api';
@@ -84,7 +84,7 @@ export function NewBlogPostModal({
   };
 
   return (
-    <Modal
+    <Drawer
       title={
         <span>
           <FileMarkdownOutlined style={{ marginRight: 8 }} />
@@ -92,12 +92,17 @@ export function NewBlogPostModal({
         </span>
       }
       open={open}
-      onCancel={handleClose}
-      onOk={handleSubmit}
-      okText="Create"
-      confirmLoading={submitting}
-      destroyOnHidden
+      onClose={handleClose}
       width={480}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      destroyOnClose
+      extra={
+        <Button type="primary" onClick={handleSubmit} loading={submitting}>
+          Create
+        </Button>
+      }
     >
       {contextHolder}
       <Form
@@ -160,6 +165,6 @@ export function NewBlogPostModal({
           <Switch />
         </Form.Item>
       </Form>
-    </Modal>
+    </Drawer>
   );
 }

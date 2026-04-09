@@ -11,6 +11,9 @@ tags:
 
 # Environment Variables
 
+!!! tip "Need help getting set up?"
+    **Bunker Operations** provides managed infrastructure and hands-on setup assistance for organizations running Changemaker Lite. We handle domains, tunnels, SMTP, and servers so you can focus on your campaign. **Get in touch:** [bnkops.com](https://bnkops.com) | `admin@bnkops.ca`
+
 Changemaker Lite uses a single `.env` file at the project root to configure all services. Copy the example file to get started:
 
 ```bash

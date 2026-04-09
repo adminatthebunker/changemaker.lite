@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Modal, Form, Input, Button, Tabs, Space, message, Table, Tag, Typography, Grid } from 'antd';
+import { Drawer, Form, Input, Button, Tabs, Space, message, Table, Tag, Typography, Grid } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -118,19 +118,19 @@ export default function TestEmailModal({ open, template, onClose, onSuccess }: T
   ];
 
   return (
-    <Modal
+    <Drawer
       title={`Send Test Email: ${template.name}`}
       open={open}
-      onCancel={onClose}
+      onClose={onClose}
       width={isMobile ? '95vw' : 900}
-      footer={[
-        <Button key="cancel" onClick={onClose}>
-          Cancel
-        </Button>,
-        <Button key="send" type="primary" loading={sending} onClick={handleSend}>
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      extra={
+        <Button type="primary" loading={sending} onClick={handleSend}>
           Send Test Email
-        </Button>,
-      ]}
+        </Button>
+      }
     >
       <Space direction="vertical" style={{ width: '100%' }} size="large">
         <Form form={form} layout="vertical">
@@ -244,6 +244,6 @@ export default function TestEmailModal({ open, template, onClose, onSuccess }: T
           ]}
         />
       </Space>
-    </Modal>
+    </Drawer>
   );
 }

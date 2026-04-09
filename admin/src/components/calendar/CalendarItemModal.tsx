@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import {
-  Modal,
+  Drawer,
   Form,
   Input,
   DatePicker,
@@ -169,13 +169,20 @@ export default function CalendarItemModal({
   };
 
   return (
-    <Modal
+    <Drawer
       open={open}
-      onCancel={onCancel}
+      onClose={onCancel}
       title={isEditing ? 'Edit Calendar Item' : 'New Calendar Item'}
-      footer={null}
       width={520}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
       destroyOnClose
+      extra={
+        <Button type="primary" onClick={() => form.submit()} loading={loading}>
+          {isEditing ? 'Save Changes' : 'Create'}
+        </Button>
+      }
     >
       <Form
         form={form}
@@ -454,26 +461,18 @@ export default function CalendarItemModal({
         )}
 
         {/* Actions */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 8 }}>
-          <div>
-            {isEditing && onDelete && (
-              <Button
-                danger
-                icon={<DeleteOutlined />}
-                onClick={onDelete}
-              >
-                Delete
-              </Button>
-            )}
-          </div>
-          <Space>
-            <Button onClick={onCancel}>Cancel</Button>
-            <Button type="primary" htmlType="submit" loading={loading}>
-              {isEditing ? 'Save Changes' : 'Create'}
+        {isEditing && onDelete && (
+          <div style={{ marginTop: 8 }}>
+            <Button
+              danger
+              icon={<DeleteOutlined />}
+              onClick={onDelete}
+            >
+              Delete
             </Button>
-          </Space>
-        </div>
+          </div>
+        )}
       </Form>
-    </Modal>
+    </Drawer>
   );
 }

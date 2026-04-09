@@ -1,4 +1,4 @@
-import { Modal, Select, message } from 'antd';
+import { Drawer, Select, Button, message } from 'antd';
 import { useState } from 'react';
 import { mediaApi } from '@/lib/media-api';
 import { getErrorMessage } from '@/utils/getErrorMessage';
@@ -37,13 +37,19 @@ export default function BulkAccessLevelModal({ open, videoIds, onClose, onSucces
   };
 
   return (
-    <Modal
+    <Drawer
       title={`Set Access Level (${videoIds.length} video${videoIds.length !== 1 ? 's' : ''})`}
       open={open}
-      onOk={handleOk}
-      onCancel={onClose}
-      confirmLoading={loading}
-      okText="Apply"
+      onClose={onClose}
+      width={480}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      extra={
+        <Button type="primary" onClick={handleOk} loading={loading}>
+          Apply
+        </Button>
+      }
     >
       <div style={{ marginTop: 16 }}>
         <Select
@@ -54,6 +60,6 @@ export default function BulkAccessLevelModal({ open, videoIds, onClose, onSucces
           size="large"
         />
       </div>
-    </Modal>
+    </Drawer>
   );
 }

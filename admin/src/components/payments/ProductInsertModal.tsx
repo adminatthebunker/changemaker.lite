@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Modal, Card, Row, Col, Typography, Tag, Spin, Empty, Input, Grid } from 'antd';
+import { Drawer, Card, Row, Col, Typography, Tag, Spin, Empty, Input, Button, Grid } from 'antd';
 import { ShoppingCartOutlined, SearchOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import axios from 'axios';
 import type { Product, ProductType } from '@/types/api';
@@ -60,14 +60,19 @@ export function ProductInsertModal({ open, onClose, onInsert }: ProductInsertMod
   });
 
   return (
-    <Modal
+    <Drawer
       title="Insert Product Card"
       open={open}
-      onCancel={onClose}
-      onOk={handleOk}
-      okText="Insert"
-      okButtonProps={{ disabled: !selectedId }}
+      onClose={onClose}
       width={isMobile ? '95vw' : 640}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      extra={
+        <Button type="primary" onClick={handleOk} disabled={!selectedId}>
+          Insert
+        </Button>
+      }
     >
       <Paragraph type="secondary" style={{ marginBottom: 12 }}>
         Select a product to embed as an inline purchase card.
@@ -148,6 +153,6 @@ export function ProductInsertModal({ open, onClose, onInsert }: ProductInsertMod
           })}
         </Row>
       </div>
-    </Modal>
+    </Drawer>
   );
 }

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Modal, Select, Button, Input, Space, Typography, Spin, Divider, message } from 'antd';
+import { Drawer, Select, Button, Input, Space, Typography, Spin, Divider, message } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { mediaApi } from '@/lib/media-api';
 import type { PlaylistSummary } from '@/types/media';
@@ -113,14 +113,19 @@ export default function BulkAddToPlaylistModal({
   const selectedPlaylist = playlists.find((p) => p.id === selectedPlaylistId);
 
   return (
-    <Modal
+    <Drawer
       title={`Add ${videoIds.length} video${videoIds.length > 1 ? 's' : ''} to playlist`}
       open={open}
-      onOk={handleAdd}
-      onCancel={onClose}
-      confirmLoading={saving}
-      okText="Add"
-      okButtonProps={{ disabled: !selectedPlaylistId }}
+      onClose={onClose}
+      width={480}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      extra={
+        <Button type="primary" onClick={handleAdd} loading={saving} disabled={!selectedPlaylistId}>
+          Add
+        </Button>
+      }
     >
       {loading ? (
         <div style={{ textAlign: 'center', padding: 32 }}>
@@ -184,6 +189,6 @@ export default function BulkAddToPlaylistModal({
           )}
         </>
       )}
-    </Modal>
+    </Drawer>
   );
 }

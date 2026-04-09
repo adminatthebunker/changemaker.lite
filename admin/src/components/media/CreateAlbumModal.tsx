@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Form, Input, message } from 'antd';
+import { Drawer, Form, Input, Button, message } from 'antd';
 import { mediaApi } from '@/lib/media-api';
 import axios from 'axios';
 
@@ -41,13 +41,19 @@ export default function CreateAlbumModal({
   };
 
   return (
-    <Modal
+    <Drawer
       title="Create Album"
       open={open}
-      onOk={handleCreate}
-      onCancel={onClose}
-      confirmLoading={loading}
-      okText="Create"
+      onClose={onClose}
+      width={480}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      extra={
+        <Button type="primary" onClick={handleCreate} loading={loading}>
+          Create
+        </Button>
+      }
     >
       <Form form={form} layout="vertical">
         <Form.Item name="title" label="Title" rules={[{ required: true, message: 'Title is required' }]}>
@@ -62,6 +68,6 @@ export default function CreateAlbumModal({
           {selectedPhotoIds.length} photo{selectedPhotoIds.length > 1 ? 's' : ''} will be added to this album
         </div>
       )}
-    </Modal>
+    </Drawer>
   );
 }

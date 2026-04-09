@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import {
   Card, Button, Row, Col, Statistic, Table, Typography, Space,
-  Input, InputNumber, Form, Modal, Spin, Grid, App, Empty,
+  Input, InputNumber, Form, Drawer, Spin, Grid, App, Empty,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { PlusOutlined, GiftOutlined, TeamOutlined } from '@ant-design/icons';
@@ -192,14 +192,21 @@ export default function ReferralsPage() {
         </Card>
       </Space>
 
-      {/* Create Code Modal */}
-      <Modal
+      {/* Create Code Drawer */}
+      <Drawer
         title="Create Invite Code"
         open={createOpen}
-        onCancel={() => { setCreateOpen(false); form.resetFields(); }}
-        onOk={() => form.submit()}
-        confirmLoading={creating}
+        onClose={() => { setCreateOpen(false); form.resetFields(); }}
+        placement="right"
+        width={420}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
         destroyOnHidden
+        extra={
+          <Button type="primary" loading={creating} onClick={() => form.submit()}>
+            Create
+          </Button>
+        }
       >
         <Form form={form} layout="vertical" onFinish={handleCreate}>
           <Form.Item name="maxUses" label="Max Uses (0 = unlimited)">
@@ -212,7 +219,7 @@ export default function ReferralsPage() {
             <Input.TextArea maxLength={200} rows={2} placeholder="Optional note for your reference" />
           </Form.Item>
         </Form>
-      </Modal>
+      </Drawer>
     </div>
   );
 }

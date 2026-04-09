@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Modal, Tabs, Table, Button, Input, Tag, Form, Select, DatePicker, TimePicker, Space, Spin, Typography, message } from 'antd';
+import { Drawer, Tabs, Table, Button, Input, Tag, Form, Select, DatePicker, TimePicker, Space, Spin, Typography, message } from 'antd';
 import { PlusOutlined, DeleteOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import type { SchedulingPoll, PollsListResponse, SchedulingPollStatus } from '@/types/api';
@@ -130,12 +130,14 @@ export function PollInsertModal({ open, onCancel, onInsert }: PollInsertModalPro
   ];
 
   return (
-    <Modal
+    <Drawer
       open={open}
-      onCancel={onCancel}
+      onClose={onCancel}
       title="Insert Scheduling Poll"
-      footer={null}
       width={700}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
       destroyOnClose
     >
       <Tabs
@@ -232,6 +234,6 @@ export function PollInsertModal({ open, onCancel, onInsert }: PollInsertModalPro
           },
         ]}
       />
-    </Modal>
+    </Drawer>
   );
 }

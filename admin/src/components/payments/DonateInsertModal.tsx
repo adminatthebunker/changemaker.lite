@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Modal, Radio, InputNumber, Spin, Typography, Space, theme, Grid } from 'antd';
+import { Drawer, Radio, InputNumber, Spin, Typography, Space, Button, theme, Grid } from 'antd';
 import { HeartOutlined, DollarOutlined, AppstoreOutlined } from '@ant-design/icons';
 import axios from 'axios';
 
@@ -80,14 +80,23 @@ export function DonateInsertModal({ open, onClose, onInsert }: DonateInsertModal
   });
 
   return (
-    <Modal
+    <Drawer
       title="Insert Donate Block"
       open={open}
-      onCancel={onClose}
-      onOk={handleOk}
-      okText="Insert"
-      okButtonProps={{ disabled: variant === 'set-amount' && (!amount || amount <= 0) }}
+      onClose={onClose}
       width={isMobile ? '95vw' : 520}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      extra={
+        <Button
+          type="primary"
+          onClick={handleOk}
+          disabled={variant === 'set-amount' && (!amount || amount <= 0)}
+        >
+          Insert
+        </Button>
+      }
     >
       <Paragraph type="secondary" style={{ marginBottom: 16 }}>
         Choose a donation block style to insert into your document.
@@ -176,6 +185,6 @@ export function DonateInsertModal({ open, onClose, onInsert }: DonateInsertModal
           </div>
         </Space>
       </Radio.Group>
-    </Modal>
+    </Drawer>
   );
 }

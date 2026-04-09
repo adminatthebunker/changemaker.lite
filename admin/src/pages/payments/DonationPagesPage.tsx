@@ -239,8 +239,16 @@ export default function DonationPagesPage() {
     },
   ];
 
+  const activeDrawerWidth = !isMobile && drawerOpen ? 640 : 0;
+
   return (
-    <div>
+    <>
+      <div
+        style={{
+          marginRight: activeDrawerWidth,
+          transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)',
+        }}
+      >
       <Card style={{ marginBottom: 16 }}>
         <Space wrap>
           <Input
@@ -283,11 +291,15 @@ export default function DonationPagesPage() {
         }}
       />
 
+      </div>
+
       <Drawer
         title={editing ? 'Edit Donation Page' : 'Create Donation Page'}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         width={isMobile ? '100%' : 640}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
         extra={
           <Button type="primary" onClick={handleSave} loading={saving}>
             {editing ? 'Update' : 'Create'}
@@ -370,6 +382,6 @@ export default function DonationPagesPage() {
         }}
         title="Choose Cover Photo"
       />
-    </div>
+    </>
   );
 }

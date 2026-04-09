@@ -5,7 +5,7 @@ import {
   Card,
   Row,
   Col,
-  Modal,
+  Drawer,
   Form,
   Input,
   Select,
@@ -209,13 +209,19 @@ export default function SharedCalendarsPage() {
           </Row>
         )}
 
-        <Modal
+        <Drawer
           title="Create Shared Calendar"
           open={createModalOpen}
-          onCancel={() => setCreateModalOpen(false)}
-          onOk={() => form.submit()}
-          confirmLoading={creating}
-          okText="Create"
+          onClose={() => setCreateModalOpen(false)}
+          placement="right"
+          width={480}
+          mask={false}
+          rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+          extra={
+            <Button type="primary" loading={creating} onClick={() => form.submit()}>
+              Create
+            </Button>
+          }
         >
           <Form form={form} layout="vertical" onFinish={handleCreate}>
             <Form.Item
@@ -248,7 +254,7 @@ export default function SharedCalendarsPage() {
               />
             </Form.Item>
           </Form>
-        </Modal>
+        </Drawer>
       </div>
     </FeatureGate>
   );

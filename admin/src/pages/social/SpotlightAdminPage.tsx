@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Table, Tag, Button, Space, Modal, Form, Input, Select, DatePicker, Popconfirm,
-  message, Typography, Tabs,
+  Table, Tag, Button, Space, Drawer, Form, Input, Select, DatePicker, Popconfirm,
+  message, Typography, Tabs, Grid,
 } from 'antd';
 import {
   PlusOutlined, CheckOutlined, StarOutlined, InboxOutlined, EditOutlined,
@@ -173,6 +173,12 @@ export default function SpotlightAdminPage() {
     setFeatureOpen(true);
   };
 
+  const { md } = Grid.useBreakpoint();
+  const isMobile = !md;
+  const activeDrawerWidth = !isMobile
+    ? (nominateOpen || editOpen || featureOpen ? 480 : 0)
+    : 0;
+
   const columns: ColumnsType<Spotlight> = [
     {
       title: 'Volunteer',
@@ -264,49 +270,63 @@ export default function SpotlightAdminPage() {
   ];
 
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <Typography.Title level={4} style={{ margin: 0 }}>Volunteer Spotlight</Typography.Title>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setNominateOpen(true)}>
-          Nominate
-        </Button>
+    <>
+      <div
+        style={{
+          marginRight: isMobile ? 0 : activeDrawerWidth,
+          transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <Typography.Title level={4} style={{ margin: 0 }}>Volunteer Spotlight</Typography.Title>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setNominateOpen(true)}>
+            Nominate
+          </Button>
+        </div>
+
+        <Tabs
+          activeKey={statusFilter}
+          onChange={(key) => setStatusFilter(key)}
+          items={[
+            { key: 'all', label: 'All' },
+            { key: 'NOMINATED', label: 'Nominated' },
+            { key: 'APPROVED', label: 'Approved' },
+            { key: 'FEATURED', label: 'Featured' },
+            { key: 'ARCHIVED', label: 'Archived' },
+          ]}
+          style={{ marginBottom: 16 }}
+        />
+
+        <Table
+          dataSource={spotlights}
+          columns={columns}
+          rowKey="id"
+          loading={loading}
+          pagination={{
+            current: pagination.page,
+            total: pagination.total,
+            pageSize: pagination.limit,
+            onChange: (page) => fetchSpotlights(page),
+            showTotal: (total) => `${total} spotlights`,
+          }}
+          scroll={{ x: 800 }}
+        />
       </div>
 
-      <Tabs
-        activeKey={statusFilter}
-        onChange={(key) => setStatusFilter(key)}
-        items={[
-          { key: 'all', label: 'All' },
-          { key: 'NOMINATED', label: 'Nominated' },
-          { key: 'APPROVED', label: 'Approved' },
-          { key: 'FEATURED', label: 'Featured' },
-          { key: 'ARCHIVED', label: 'Archived' },
-        ]}
-        style={{ marginBottom: 16 }}
-      />
-
-      <Table
-        dataSource={spotlights}
-        columns={columns}
-        rowKey="id"
-        loading={loading}
-        pagination={{
-          current: pagination.page,
-          total: pagination.total,
-          pageSize: pagination.limit,
-          onChange: (page) => fetchSpotlights(page),
-          showTotal: (total) => `${total} spotlights`,
-        }}
-        scroll={{ x: 800 }}
-      />
-
-      {/* Nominate Modal */}
-      <Modal
+      {/* Nominate Drawer */}
+      <Drawer
         title="Nominate Volunteer"
         open={nominateOpen}
-        onCancel={() => { setNominateOpen(false); nominateForm.resetFields(); }}
-        onOk={() => nominateForm.submit()}
-        okText="Nominate"
+        onClose={() => { setNominateOpen(false); nominateForm.resetFields(); }}
+        placement="right"
+        width={isMobile ? '100%' : 480}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        extra={
+          <Button type="primary" onClick={() => nominateForm.submit()}>
+            Nominate
+          </Button>
+        }
       >
         <Form form={nominateForm} layout="vertical" onFinish={handleNominate}>
           <Form.Item name="userId" label="Volunteer" rules={[{ required: true, message: 'Select a volunteer' }]}>
@@ -329,15 +349,22 @@ export default function SpotlightAdminPage() {
             <TextArea rows={4} maxLength={2000} placeholder="Tell us why this volunteer deserves recognition" showCount />
           </Form.Item>
         </Form>
-      </Modal>
+      </Drawer>
 
-      {/* Edit Modal */}
-      <Modal
+      {/* Edit Drawer */}
+      <Drawer
         title="Edit Spotlight"
         open={editOpen}
-        onCancel={() => setEditOpen(false)}
-        onOk={() => editForm.submit()}
-        okText="Save"
+        onClose={() => setEditOpen(false)}
+        placement="right"
+        width={isMobile ? '100%' : 480}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        extra={
+          <Button type="primary" onClick={() => editForm.submit()}>
+            Save
+          </Button>
+        }
       >
         <Form form={editForm} layout="vertical" onFinish={handleEdit}>
           <Form.Item name="headline" label="Headline">
@@ -347,16 +374,22 @@ export default function SpotlightAdminPage() {
             <TextArea rows={4} maxLength={2000} showCount />
           </Form.Item>
         </Form>
-      </Modal>
+      </Drawer>
 
-      {/* Feature Modal */}
-      <Modal
+      {/* Feature Drawer */}
+      <Drawer
         title="Feature Spotlight"
         open={featureOpen}
-        onCancel={() => setFeatureOpen(false)}
-        onOk={handleFeature}
-        okText="Feature"
-        okButtonProps={{ disabled: !featureMonth }}
+        onClose={() => setFeatureOpen(false)}
+        placement="right"
+        width={isMobile ? '100%' : 480}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        extra={
+          <Button type="primary" disabled={!featureMonth} onClick={handleFeature}>
+            Feature
+          </Button>
+        }
       >
         <Text>Select the month to feature this volunteer:</Text>
         <div style={{ marginTop: 12 }}>
@@ -367,7 +400,7 @@ export default function SpotlightAdminPage() {
             style={{ width: '100%' }}
           />
         </div>
-      </Modal>
-    </div>
+      </Drawer>
+    </>
   );
 }

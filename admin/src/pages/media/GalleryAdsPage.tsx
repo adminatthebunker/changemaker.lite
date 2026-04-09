@@ -362,8 +362,16 @@ export default function GalleryAdsPage() {
     },
   ];
 
+  const activeDrawerWidth = !isMobile && drawerOpen ? 520 : 0;
+
   return (
     <FeatureGate feature="enableGalleryAds">
+      <div
+        style={{
+          marginRight: activeDrawerWidth,
+          transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)',
+        }}
+      >
       <div style={{ marginBottom: 16, display: 'flex', gap: 8 }}>
         <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
           Create Ad
@@ -406,12 +414,16 @@ export default function GalleryAdsPage() {
         size="middle"
       />
 
+      </div>
+
       {/* Edit/Create Drawer */}
       <Drawer
         title={editingAd ? 'Edit Ad' : 'Create Ad'}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         width={isMobile ? '100%' : 520}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
         extra={
           <Button type="primary" onClick={handleSave} loading={saving}>
             Save
@@ -605,6 +617,8 @@ export default function GalleryAdsPage() {
         open={!!analyticsAd}
         onClose={() => { setAnalyticsAd(null); setAnalytics(null); }}
         width={isMobile ? '100%' : 520}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
       >
         {analyticsLoading ? (
           <div style={{ textAlign: 'center', padding: 48 }}><Spin /></div>

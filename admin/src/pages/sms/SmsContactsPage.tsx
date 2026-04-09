@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Table, Button, Drawer, Form, Input, Space, Upload, App, Typography, Popconfirm, Tabs, Select, Collapse, Tag, Modal } from 'antd';
+import { Table, Button, Drawer, Form, Input, Space, Upload, App, Typography, Popconfirm, Tabs, Select, Collapse, Tag } from 'antd';
 import { PlusOutlined, UploadOutlined, PhoneOutlined, DeleteOutlined, ImportOutlined, DatabaseOutlined, UserOutlined, EnvironmentOutlined, CalendarOutlined, MessageOutlined, ContactsOutlined, UnorderedListOutlined, UserAddOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { api } from '@/lib/api';
@@ -658,15 +658,20 @@ export default function SmsContactsPage() {
         </Form>
       </Drawer>
 
-      {/* Add to List Modal */}
-      <Modal
+      {/* Add to List Drawer */}
+      <Drawer
         title={`Add ${selectedRowKeys.length} contact${selectedRowKeys.length !== 1 ? 's' : ''} to list`}
         open={addToListModalOpen}
-        onCancel={() => { setAddToListModalOpen(false); setAddToListTargetId(undefined); }}
-        onOk={handleAddToList}
-        okText="Add to List"
-        confirmLoading={addToListLoading}
-        okButtonProps={{ disabled: !addToListTargetId }}
+        onClose={() => { setAddToListModalOpen(false); setAddToListTargetId(undefined); }}
+        placement="right"
+        width={420}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        extra={
+          <Button type="primary" loading={addToListLoading} disabled={!addToListTargetId} onClick={handleAddToList}>
+            Add to List
+          </Button>
+        }
       >
         <Select
           placeholder="Select target list"
@@ -677,7 +682,7 @@ export default function SmsContactsPage() {
           onChange={setAddToListTargetId}
           options={lists.map(l => ({ value: l.id, label: `${l.name} (${l.totalContacts})` }))}
         />
-      </Modal>
+      </Drawer>
 
       {/* Import Contacts Drawer */}
       <Drawer

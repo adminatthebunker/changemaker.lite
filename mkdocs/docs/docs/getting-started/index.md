@@ -1,43 +1,127 @@
 ---
 title: Getting Started
-description: Install and configure Changemaker Lite from scratch.
+description: Everything you need to deploy Changemaker Lite — from prerequisites to your first login.
 icon: material/rocket-launch
 tags:
   - guide
   - getting-started
   - operator
+  - planning
 search:
   boost: 2
 ---
 
 # Getting Started
 
-This guide walks you through installing Changemaker Lite, running your first deployment, and logging into the admin dashboard.
+Changemaker Lite is a self-hosted campaign platform that runs entirely on Docker. This guide takes you from zero to a working deployment — whether you're evaluating locally or launching for a live campaign.
 
+!!! tip "Need help getting set up?"
+    **Bunker Operations** provides managed infrastructure and hands-on setup assistance for organizations running Changemaker Lite. We handle domains, tunnels, SMTP, and servers so you can focus on your campaign. **Get in touch:** [bnkops.com](https://bnkops.com) | `admin@bnkops.ca`
 
-![Admin Dashboard](../../assets/images/screenshots/getting-started/dashboard.png){ loading=lazy }
+---
 
-## Prerequisites
+## What You'll Need
 
-- **Docker** 24+ and **Docker Compose** v2
-- **OpenSSL** (for secret generation)
-- A Linux server (Ubuntu 22.04+ recommended) or macOS for development
-- At least 2 GB RAM and 10 GB disk space
-- A domain name (optional, but recommended for production)
+Before deploying, gather the essentials. The requirements differ depending on whether you're running a **quick local test** or a **production deployment** serving real users.
 
-## Quick Install (Pre-built Images)
+### :material-laptop:{ .lg } Development (Local Testing)
 
-The fastest way to deploy — no source code, no compilation:
+All you need is Docker — no domain, tunnel, or SMTP required:
+
+<div class="grid cards" markdown>
+
+-   :material-docker:{ .lg .middle } **Docker 24+ & Compose v2**
+
+    ---
+
+    The only hard requirement. All 30+ services run as containers.
+
+-   :material-lock:{ .lg .middle } **OpenSSL**
+
+    ---
+
+    Used by the config wizard to auto-generate 21 secrets (JWT, encryption keys, passwords).
+
+-   :material-memory:{ .lg .middle } **2 GB RAM / 10 GB Disk**
+
+    ---
+
+    Minimum for core services. 4 GB recommended if enabling media, chat, or monitoring.
+
+</div>
+
+!!! tip "MailHog captures all emails locally"
+    In dev mode, every outbound email is caught by MailHog at `http://localhost:8025` — no SMTP provider needed.
+
+### :material-server:{ .lg } Production Deployment
+
+For a deployment that serves real users, you'll also need:
+
+<div class="grid cards" markdown>
+
+-   :material-web:{ .lg .middle } **A Domain Name**
+
+    ---
+
+    Changemaker Lite uses **subdomain routing** — `app.`, `api.`, `docs.`, `git.`, and 10+ more subdomains are created automatically. Wildcard DNS (`*.yourdomain.org`) is the simplest approach.
+
+    Budget ~$10–15/year from any registrar.
+
+-   :material-tunnel:{ .lg .middle } **A Reverse Tunnel or Public IP**
+
+    ---
+
+    Your server needs to be reachable from the internet. Built-in support for **[Pangolin](https://github.com/fosrl/pangolin)** — a self-hosted tunnel with SSL, subdomain routing, and access control. The admin dashboard includes a one-click setup wizard.
+
+    *Alternatives: Cloudflare Tunnel, a VPS with public IP, or any reverse proxy with SSL.*
+
+-   :material-email-fast:{ .lg .middle } **SMTP Email Provider**
+
+    ---
+
+    Campaign messages, password resets, volunteer invitations, and newsletters all need real email delivery.
+
+    Recommended: **[Proton Mail](https://proton.me/mail)** (privacy-focused), **[Mailgun](https://www.mailgun.com)** (100/day free), **[Amazon SES](https://aws.amazon.com/ses/)** (cheapest at scale), or **[Brevo](https://www.brevo.com)** (300/day free).
+
+-   :material-linux:{ .lg .middle } **A Linux Server**
+
+    ---
+
+    Any Linux with Docker. Ubuntu 22.04+ LTS recommended. A VPS from [DigitalOcean](https://www.digitalocean.com), [Hetzner](https://www.hetzner.com), or [Linode](https://www.linode.com) works great — or a spare machine on your network if using a tunnel.
+
+</div>
+
+??? info "Optional services that enhance your deployment"
+
+    These aren't required but unlock additional features:
+
+    | Service | Purpose | Free Tier |
+    |---------|---------|-----------|
+    | **[Stripe](https://stripe.com)** | Donations, merchandise, membership plans | Free account, pay-as-you-go |
+    | **[Mapbox](https://www.mapbox.com/pricing)** or **[Google Maps](https://developers.google.com/maps)** | Better geocoding accuracy for mapping | 100K req/mo (Mapbox) or $200/mo credit (Google) |
+    | **[MaxMind GeoLite2](https://www.maxmind.com/en/geolite2/signup)** | Geographic analytics (visitor locations) | Free account |
+    | **[Android phone + Termux](https://termux.dev)** | SMS campaigns via physical phone gateway | Free — no third-party SMS costs |
+    | **Public IP + UDP 10000** | Jitsi self-hosted video conferencing | Free (requires open firewall port) |
+
+    See [Prerequisites & External Services](prerequisites.md) for setup details on each.
+
+---
+
+## :material-lightning-bolt: Quick Install
+
+### Pre-built Images (Recommended)
+
+The fastest path — no source code, no compilation:
 
 ```bash
 curl -fsSL https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/main/scripts/install.sh | bash
 ```
 
-This downloads a lightweight release package (~2 MB), runs the configuration wizard, and pulls pre-built Docker images. First startup takes ~2 minutes. See [Installation](installation.md#pre-built-image-installation) for details.
+This downloads a lightweight release package (~2 MB), runs the **14-step configuration wizard**, and pulls pre-built Docker images. First startup takes ~2 minutes.
 
-## Quick Start (From Source)
+### From Source (Development)
 
-For development or customization, clone the full repository:
+For development or customization:
 
 ```bash
 git clone https://gitea.bnkops.com/admin/changemaker.lite
@@ -52,12 +136,12 @@ bash config.sh
 docker compose up -d
 ```
 
-Open **http://localhost:3000** and sign in with the admin email and password you configured. The API container automatically runs database migrations and seeding on first startup — no manual steps needed.
+Open **http://localhost:3000** and sign in with the admin credentials you configured. The API container automatically runs database migrations and seeding on first startup.
 
 !!! warning "Change your password"
     If you used the wizard's generated password, change it immediately from the admin dashboard.
 
-For the full setup walkthrough, see [Installation](installation.md).
+---
 
 ## Configuration Wizard
 
@@ -82,7 +166,25 @@ The `config.sh` wizard produces a fully populated `.env` file in **14 steps**:
 
 See [Installation](installation.md) for detailed documentation of each step.
 
-## Services
+---
+
+## Pre-Installation Checklist
+
+Use this to make sure you're ready before running the installer:
+
+- [ ] **Docker 24+** and **Docker Compose v2** installed
+- [ ] **OpenSSL** installed (for secret generation)
+- [ ] **Domain name** registered and DNS accessible
+- [ ] **DNS configured** — wildcard `*.yourdomain.org` or individual subdomains pointing to your tunnel/server
+- [ ] **Tunnel or public IP** — Pangolin credentials (API key + Org ID), or server with public IP + SSL
+- [ ] **SMTP credentials** — host, port, username, password from your email provider
+- [ ] *(Optional)* Stripe account for payments
+- [ ] *(Optional)* Mapbox or Google Maps API key for geocoding
+- [ ] *(Optional)* MaxMind account for geographic analytics
+
+---
+
+## Services at a Glance
 
 Changemaker Lite includes **30+ Docker services** organized into 8 categories:
 
@@ -99,15 +201,58 @@ Changemaker Lite includes **30+ Docker services** organized into 8 categories:
 
 See [Services Overview](services.md) for the complete catalog with ports, feature flags, and detailed descriptions.
 
+---
+
 ## Next Steps
 
-- [Prerequisites](prerequisites.md) — external services checklist (domain, SMTP, tunnel)
-- [Installation](installation.md) — detailed setup walkthrough and manual configuration
-- [Services Overview](services.md) — complete service catalog (30+ containers)
-- [Environment Variables](environment-variables.md) — complete `.env` reference
-- [First Steps](first-steps.md) — create your first campaign and add locations
-- [Updates & Upgrades](upgrades.md) — keep your installation current
-- [Control Panel (CCP)](control-panel.md) — multi-instance management
-- [Features at a Glance](features.md) — visual overview of every module
-- [Admin Guide](../admin/index.md) — full administration reference
-- [Deployment](../deployment/index.md) — production setup with SSL and tunneling
+<div class="grid cards" markdown>
+
+-   :material-clipboard-check-outline:{ .lg .middle } **[Prerequisites](prerequisites.md)**
+
+    ---
+
+    Full details on every external service — domain setup, SMTP providers, tunnel options, and optional integrations.
+
+-   :material-download:{ .lg .middle } **[Installation](installation.md)**
+
+    ---
+
+    Detailed setup walkthrough, manual configuration, and the full config wizard reference.
+
+-   :material-view-grid:{ .lg .middle } **[Services Overview](services.md)**
+
+    ---
+
+    Complete catalog of 30+ containers with ports, feature flags, and descriptions.
+
+-   :material-cog:{ .lg .middle } **[Environment Variables](environment-variables.md)**
+
+    ---
+
+    Complete `.env` reference for every setting.
+
+-   :material-flag-checkered:{ .lg .middle } **[First Steps](first-steps.md)**
+
+    ---
+
+    Create your first campaign, add locations to the map, and invite volunteers.
+
+-   :material-arrow-up-circle:{ .lg .middle } **[Updates & Upgrades](upgrades.md)**
+
+    ---
+
+    Keep your installation current with zero-downtime upgrades.
+
+-   :material-monitor-dashboard:{ .lg .middle } **[Control Panel](control-panel.md)**
+
+    ---
+
+    Manage multiple Changemaker Lite instances from a single dashboard.
+
+-   :material-star-shooting:{ .lg .middle } **[Features at a Glance](features.md)**
+
+    ---
+
+    Visual overview of every module — advocacy, mapping, media, payments, and more.
+
+</div>

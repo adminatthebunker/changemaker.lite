@@ -13,6 +13,9 @@ search:
 
 # Prerequisites & External Services
 
+!!! tip "Need help getting set up?"
+    **Bunker Operations** provides managed infrastructure and hands-on setup assistance for organizations running Changemaker Lite. We handle domains, tunnels, SMTP, and servers so you can focus on your campaign. **Get in touch:** [bnkops.com](https://bnkops.com) | `admin@bnkops.ca`
+
 Before running the installer, gather the external services and accounts listed below. Having these ready makes the configuration wizard a smooth, uninterrupted process.
 
 !!! tip "Don't have these yet?"
@@ -183,7 +186,7 @@ Setting up infrastructure — domains, tunnels, SMTP, servers — can be the har
 !!! quote "Built by organizers, for organizers"
     Bunker Operations exists so campaign teams can focus on **building power** — not wrestling with infrastructure. We provide the plumbing so you can focus on the mission.
 
-    **Get in touch:** [bnkops.com](https://bnkops.com) or email `hello@bnkops.com`
+    **Get in touch:** [bnkops.com](https://bnkops.com) | `admin@bnkops.ca`
 
 ---
 

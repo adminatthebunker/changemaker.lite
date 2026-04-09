@@ -12,6 +12,9 @@ search:
 
 # First Steps
 
+!!! tip "Need help getting set up?"
+    **Bunker Operations** provides managed infrastructure and hands-on setup assistance for organizations running Changemaker Lite. We handle domains, tunnels, SMTP, and servers so you can focus on your campaign. **Get in touch:** [bnkops.com](https://bnkops.com) | `admin@bnkops.ca`
+
 You've installed Changemaker Lite — here's what to do next.
 
 ---

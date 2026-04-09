@@ -241,8 +241,16 @@ export default function PlansPage() {
     },
   ];
 
+  const activeDrawerWidth = !isMobile && drawerOpen ? 640 : 0;
+
   return (
-    <div>
+    <>
+      <div
+        style={{
+          marginRight: activeDrawerWidth,
+          transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)',
+        }}
+      >
       <Card style={{ marginBottom: 16 }}>
         <Space wrap>
           <Input
@@ -283,11 +291,15 @@ export default function PlansPage() {
         }}
       />
 
+      </div>
+
       <Drawer
         title={editing ? 'Edit Plan' : 'Create Plan'}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         width={isMobile ? '100%' : 640}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
         extra={
           <Button type="primary" onClick={handleSave} loading={saving}>
             {editing ? 'Update' : 'Create'}
@@ -400,6 +412,6 @@ export default function PlansPage() {
         }}
         title="Choose Cover Photo"
       />
-    </div>
+    </>
   );
 }

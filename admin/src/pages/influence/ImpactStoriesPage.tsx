@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   Table,
   Button,
-  Modal,
+  Drawer,
   Form,
   Input,
   Select,
@@ -262,54 +262,71 @@ export default function ImpactStoriesPage() {
     { key: 'ARCHIVED', label: 'Archived' },
   ];
 
+  const drawerWidth = 540;
+  const activeDrawerWidth = !isMobile && modalOpen ? drawerWidth : 0;
+
   return (
-    <div>
-      <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-        <Space wrap>
-          <Select
-            placeholder="Filter by campaign"
-            allowClear
-            style={{ width: 260 }}
-            value={selectedCampaignId}
-            onChange={(val) => setSelectedCampaignId(val)}
-            options={campaigns.map((c) => ({ value: c.id, label: c.title }))}
-          />
-        </Space>
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-          New Story
-        </Button>
+    <>
+      <div
+        style={{
+          marginRight: activeDrawerWidth,
+          transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)',
+        }}
+      >
+        <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <Space wrap>
+            <Select
+              placeholder="Filter by campaign"
+              allowClear
+              style={{ width: 260 }}
+              value={selectedCampaignId}
+              onChange={(val) => setSelectedCampaignId(val)}
+              options={campaigns.map((c) => ({ value: c.id, label: c.title }))}
+            />
+          </Space>
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            New Story
+          </Button>
+        </div>
+
+        <Tabs
+          activeKey={statusFilter || 'all'}
+          onChange={(key) => setStatusFilter(key === 'all' ? undefined : key)}
+          items={tabItems}
+        />
+
+        <Table
+          scroll={{ x: 'max-content' }}
+          rowKey="id"
+          columns={columns}
+          dataSource={stories}
+          loading={loading}
+          pagination={{
+            current: pagination.current,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            showSizeChanger: true,
+            showTotal: (total) => `${total} stories`,
+          }}
+          onChange={handleTableChange}
+          size="small"
+        />
       </div>
 
-      <Tabs
-        activeKey={statusFilter || 'all'}
-        onChange={(key) => setStatusFilter(key === 'all' ? undefined : key)}
-        items={tabItems}
-      />
-
-      <Table
-        scroll={{ x: 'max-content' }}
-        rowKey="id"
-        columns={columns}
-        dataSource={stories}
-        loading={loading}
-        pagination={{
-          current: pagination.current,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          showSizeChanger: true,
-          showTotal: (total) => `${total} stories`,
-        }}
-        onChange={handleTableChange}
-        size="small"
-      />
-
-      <Modal
+      <Drawer
         title={editingStory ? 'Edit Story' : 'Create Story'}
         open={modalOpen}
-        onCancel={() => setModalOpen(false)}
-        onOk={handleSave}
-        width={isMobile ? '100%' : 640}
+        onClose={() => setModalOpen(false)}
+        placement="right"
+        width={isMobile ? '100%' : drawerWidth}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
         destroyOnHidden
+        extra={
+          <Button type="primary" onClick={handleSave}>
+            {editingStory ? 'Save' : 'Create'}
+          </Button>
+        }
       >
         <Form form={form} layout="vertical">
           <Form.Item name="campaignId" label="Campaign" rules={[{ required: true }]}>
@@ -348,7 +365,7 @@ export default function ImpactStoriesPage() {
             </>
           )}
         </Form>
-      </Modal>
-    </div>
+      </Drawer>
+    </>
   );
 }

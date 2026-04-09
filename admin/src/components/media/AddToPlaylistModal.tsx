@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Modal, Checkbox, Button, Input, Space, Typography, Spin, Divider, message, theme } from 'antd';
+import { Drawer, Checkbox, Button, Input, Space, Typography, Spin, Divider, message, theme } from 'antd';
 import { PlusOutlined, UnorderedListOutlined } from '@ant-design/icons';
 import { mediaApi } from '@/lib/media-api';
 import { mediaPublicApi } from '@/lib/media-public-api';
@@ -152,13 +152,19 @@ export default function AddToPlaylistModal({
   };
 
   return (
-    <Modal
+    <Drawer
       title="Add to Playlist"
       open={open}
-      onOk={handleSave}
-      onCancel={onClose}
-      confirmLoading={saving}
-      okText="Save"
+      onClose={onClose}
+      width={480}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      extra={
+        <Button type="primary" onClick={handleSave} loading={saving}>
+          Save
+        </Button>
+      }
     >
       {loading ? (
         <div style={{ textAlign: 'center', padding: 32 }}>
@@ -238,6 +244,6 @@ export default function AddToPlaylistModal({
           )}
         </>
       )}
-    </Modal>
+    </Drawer>
   );
 }

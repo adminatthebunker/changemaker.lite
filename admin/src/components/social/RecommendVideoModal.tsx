@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Modal, Input, Select, Typography, message, Space } from 'antd';
+import { Drawer, Input, Select, Typography, message, Space, Button } from 'antd';
 import { VideoCameraOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import { mediaApi } from '@/lib/media-api';
@@ -100,14 +100,19 @@ export default function RecommendVideoModal({
   };
 
   return (
-    <Modal
+    <Drawer
       title="Recommend a Video"
       open={open}
-      onOk={handleSend}
-      onCancel={onClose}
-      okText="Send"
-      confirmLoading={sending}
-      okButtonProps={{ disabled: !selectedFriendId || !selectedVideoId }}
+      onClose={onClose}
+      width={480}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      extra={
+        <Button type="primary" onClick={handleSend} loading={sending} disabled={!selectedFriendId || !selectedVideoId}>
+          Send
+        </Button>
+      }
     >
       <Space direction="vertical" style={{ width: '100%' }} size="middle">
         <div>
@@ -165,6 +170,6 @@ export default function RecommendVideoModal({
           />
         </div>
       </Space>
-    </Modal>
+    </Drawer>
   );
 }

@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import {
-  Tabs, Table, Card, Statistic, Row, Col, Tag, Button, Modal, Select,
-  Popconfirm, Typography, Progress, Space, Spin, message,
+  Tabs, Table, Card, Statistic, Row, Col, Tag, Button, Drawer, Select,
+  Popconfirm, Typography, Progress, Space, Spin, message, Grid,
 } from 'antd';
 import {
   StopOutlined,
@@ -99,6 +99,8 @@ export default function SocialModerationPage() {
   const [grantAchievementId, setGrantAchievementId] = useState('');
   const [grantLoading, setGrantLoading] = useState(false);
   const [userOptions, setUserOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const { md } = Grid.useBreakpoint();
+  const isMobileScreen = !md;
 
   useEffect(() => {
     setPageHeader({ title: 'Social Moderation' });
@@ -178,9 +180,17 @@ export default function SocialModerationPage() {
   if (!data) return null;
 
   const achievementDefMap = new Map(ACHIEVEMENT_DEFS.map((a) => [a.id, a]));
+  const drawerWidth = 480;
+  const activeDrawerWidth = !isMobileScreen && grantModalOpen ? drawerWidth : 0;
 
   return (
     <>
+      <div
+        style={{
+          marginRight: activeDrawerWidth,
+          transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)',
+        }}
+      >
       <Tabs
         defaultActiveKey="blocks"
         items={[
@@ -404,16 +414,27 @@ export default function SocialModerationPage() {
           },
         ]}
       />
+      </div>
 
-      {/* Grant Achievement Modal */}
-      <Modal
+      {/* Grant Achievement Drawer */}
+      <Drawer
         title="Grant Achievement"
         open={grantModalOpen}
-        onOk={handleGrant}
-        onCancel={() => { setGrantModalOpen(false); setGrantUserId(''); setGrantAchievementId(''); }}
-        confirmLoading={grantLoading}
-        okText="Grant"
-        okButtonProps={{ disabled: !grantUserId || !grantAchievementId }}
+        onClose={() => { setGrantModalOpen(false); setGrantUserId(''); setGrantAchievementId(''); }}
+        placement="right"
+        width={isMobileScreen ? '100%' : drawerWidth}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        extra={
+          <Button
+            type="primary"
+            loading={grantLoading}
+            disabled={!grantUserId || !grantAchievementId}
+            onClick={handleGrant}
+          >
+            Grant
+          </Button>
+        }
       >
         <Space direction="vertical" style={{ width: '100%' }} size="middle">
           <div>
@@ -443,7 +464,7 @@ export default function SocialModerationPage() {
             />
           </div>
         </Space>
-      </Modal>
+      </Drawer>
     </>
   );
 }

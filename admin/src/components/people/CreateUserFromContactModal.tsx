@@ -1,4 +1,4 @@
-import { Modal, Form, Input, Select, Switch, Button, Typography, message, Space } from 'antd';
+import { Drawer, Form, Input, Select, Switch, Button, Typography, message, Space } from 'antd';
 import { useState } from 'react';
 import { CopyOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
@@ -76,13 +76,20 @@ export default function CreateUserFromContactModal({
   };
 
   return (
-    <Modal
+    <Drawer
       title="Create User Account"
       open={open}
-      onCancel={() => { form.resetFields(); onClose(); }}
-      footer={null}
-      destroyOnHidden
+      onClose={() => { form.resetFields(); onClose(); }}
       width={480}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      destroyOnClose
+      extra={
+        <Button type="primary" onClick={() => form.submit()} loading={submitting}>
+          Create Account
+        </Button>
+      }
     >
       <div style={{ marginBottom: 16 }}>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>Contact</Typography.Text>
@@ -123,17 +130,12 @@ export default function CreateUserFromContactModal({
           <Switch />
         </Form.Item>
 
-        <Form.Item style={{ marginBottom: 0 }}>
-          <Space>
-            <Button type="primary" htmlType="submit" loading={submitting}>
-              Create Account
-            </Button>
-            <Button onClick={() => { form.resetFields(); onClose(); }}>
-              Cancel
-            </Button>
-          </Space>
+        <Form.Item style={{ marginBottom: 0, display: 'none' }}>
+          <Button type="primary" htmlType="submit">
+            Create Account
+          </Button>
         </Form.Item>
       </Form>
-    </Modal>
+    </Drawer>
   );
 }

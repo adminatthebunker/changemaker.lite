@@ -219,8 +219,17 @@ export default function PetitionsPage() {
     },
   ];
 
+  const activeDrawerWidth = !isMobile && drawerOpen ? 600 : 0;
+
   return (
-    <div style={{ padding: isMobile ? 12 : 24 }}>
+    <>
+      <div
+        style={{
+          padding: isMobile ? 12 : 24,
+          marginRight: activeDrawerWidth,
+          transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)',
+        }}
+      >
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={8}><Card size="small"><Statistic title="Total" value={total} /></Card></Col>
         <Col xs={8}><Card size="small"><Statistic title="Active" value={petitions.filter(p => p.status === 'ACTIVE').length} valueStyle={{ color: '#52c41a' }} /></Card></Col>
@@ -256,11 +265,15 @@ export default function PetitionsPage() {
         />
       </Card>
 
+      </div>
+
       <Drawer
         title={editingPetition ? 'Edit Petition' : 'New Petition'}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         width={isMobile ? '100%' : 600}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
         extra={
           <Space>
             <Button onClick={() => setDrawerOpen(false)}>Cancel</Button>
@@ -385,6 +398,6 @@ export default function PetitionsPage() {
         }}
         title="Select Cover Image"
       />
-    </div>
+    </>
   );
 }

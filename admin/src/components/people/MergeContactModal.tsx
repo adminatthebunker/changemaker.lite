@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback } from 'react';
 import {
-  Modal,
+  Drawer,
   Select,
   Typography,
   Radio,
@@ -155,7 +155,7 @@ export default function MergeContactModal({ open, targetContact, onClose, onMerg
   ];
 
   return (
-    <Modal
+    <Drawer
       title={
         <Space>
           <SwapOutlined />
@@ -163,14 +163,13 @@ export default function MergeContactModal({ open, targetContact, onClose, onMerg
         </Space>
       }
       open={open}
-      onCancel={handleClose}
+      onClose={handleClose}
       width={700}
-      footer={[
-        <Button key="cancel" onClick={handleClose}>
-          Cancel
-        </Button>,
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      extra={
         <Button
-          key="merge"
           type="primary"
           danger
           onClick={handleMerge}
@@ -178,8 +177,8 @@ export default function MergeContactModal({ open, targetContact, onClose, onMerg
           disabled={!sourcePerson}
         >
           Confirm Merge
-        </Button>,
-      ]}
+        </Button>
+      }
     >
       {/* Search for source person */}
       <div style={{ marginBottom: 20 }}>
@@ -301,6 +300,6 @@ export default function MergeContactModal({ open, targetContact, onClose, onMerg
           </Typography.Text>
         </>
       )}
-    </Modal>
+    </Drawer>
   );
 }

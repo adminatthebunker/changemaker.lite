@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Table, Card, Input, Typography, App, Tag, Button, Space, Modal, Select, Grid } from 'antd';
+import { Table, Card, Input, Typography, App, Tag, Button, Space, Drawer, Select, Grid } from 'antd';
 import { SearchOutlined, DownloadOutlined, RollbackOutlined } from '@ant-design/icons';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '@/lib/api';
@@ -173,62 +173,73 @@ export default function DonationsPage() {
     },
   ];
 
+  const drawerWidth = 480;
+  const activeDrawerWidth = !isMobile && refundModalOpen ? drawerWidth : 0;
+
   return (
-    <div>
-      <Card style={{ marginBottom: 16 }}>
-        <Space wrap>
-          <Input
-            placeholder="Search by name or email"
-            prefix={<SearchOutlined />}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onPressEnter={() => fetchDonations(1)}
-            style={{ width: 250 }}
-          />
-          <Select
-            placeholder="Donation Page"
-            allowClear
-            value={donationPageFilter}
-            onChange={(v) => setDonationPageFilter(v)}
-            style={{ width: 200 }}
-          >
-            <Select.Option value="general">General (no page)</Select.Option>
-            {donationPageOptions.map((p) => (
-              <Select.Option key={p.id} value={p.id}>{p.title}</Select.Option>
-            ))}
-          </Select>
-          <Button icon={<DownloadOutlined />} onClick={handleExport}>
-            Export CSV
-          </Button>
-        </Space>
-      </Card>
-
-      <Table
-        dataSource={donations}
-        columns={columns}
-        rowKey="id"
-        loading={loading}
-        scroll={{ x: 'max-content' }}
-        pagination={{
-          current: pagination.page,
-          pageSize: pagination.limit,
-          total: pagination.total,
-          onChange: (p) => fetchDonations(p),
+    <>
+      <div
+        style={{
+          marginRight: activeDrawerWidth,
+          transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)',
         }}
-      />
+      >
+        <Card style={{ marginBottom: 16 }}>
+          <Space wrap>
+            <Input
+              placeholder="Search by name or email"
+              prefix={<SearchOutlined />}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onPressEnter={() => fetchDonations(1)}
+              style={{ width: 250 }}
+            />
+            <Select
+              placeholder="Donation Page"
+              allowClear
+              value={donationPageFilter}
+              onChange={(v) => setDonationPageFilter(v)}
+              style={{ width: 200 }}
+            >
+              <Select.Option value="general">General (no page)</Select.Option>
+              {donationPageOptions.map((p) => (
+                <Select.Option key={p.id} value={p.id}>{p.title}</Select.Option>
+              ))}
+            </Select>
+            <Button icon={<DownloadOutlined />} onClick={handleExport}>
+              Export CSV
+            </Button>
+          </Space>
+        </Card>
 
-      <Modal
+        <Table
+          dataSource={donations}
+          columns={columns}
+          rowKey="id"
+          loading={loading}
+          scroll={{ x: 'max-content' }}
+          pagination={{
+            current: pagination.page,
+            pageSize: pagination.limit,
+            total: pagination.total,
+            onChange: (p) => fetchDonations(p),
+          }}
+        />
+      </div>
+
+      <Drawer
         title="Refund Donation"
         open={refundModalOpen}
-        onCancel={() => { setRefundModalOpen(false); setRefundTarget(null); }}
-        footer={[
-          <Button key="cancel" onClick={() => { setRefundModalOpen(false); setRefundTarget(null); }}>
-            Cancel
-          </Button>,
-          <Button key="refund" danger type="primary" loading={refundLoading} onClick={handleRefund}>
+        onClose={() => { setRefundModalOpen(false); setRefundTarget(null); }}
+        placement="right"
+        width={isMobile ? '100%' : drawerWidth}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        extra={
+          <Button danger type="primary" loading={refundLoading} onClick={handleRefund}>
             Confirm Refund
-          </Button>,
-        ]}
+          </Button>
+        }
       >
         {refundTarget && (
           <div>
@@ -252,7 +263,7 @@ export default function DonationsPage() {
             </p>
           </div>
         )}
-      </Modal>
-    </div>
+      </Drawer>
+    </>
   );
 }

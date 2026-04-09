@@ -4,7 +4,7 @@ import {
   Button,
   Tag,
   Space,
-  Modal,
+  Drawer,
   Form,
   Input,
   Select,
@@ -235,45 +235,61 @@ export default function ChallengesAdminPage() {
     },
   ];
 
+  const drawerWidth = 520;
+  const activeDrawerWidth = !isMobile && modalOpen ? drawerWidth : 0;
+
   return (
-    <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: isMobile ? 'stretch' : 'center', marginBottom: 16, flexDirection: isMobile ? 'column' : 'row', gap: isMobile ? 8 : 0 }}>
-        <Tabs
-          activeKey={statusFilter}
-          onChange={(key) => { setStatusFilter(key); setPage(1); }}
-          items={STATUS_TABS.map((s) => ({ key: s, label: s === 'ALL' ? 'All' : s }))}
-          size={isMobile ? 'small' : 'middle'}
-          style={{ marginBottom: 0 }}
+    <>
+      <div
+        style={{
+          marginRight: activeDrawerWidth,
+          transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: isMobile ? 'stretch' : 'center', marginBottom: 16, flexDirection: isMobile ? 'column' : 'row', gap: isMobile ? 8 : 0 }}>
+          <Tabs
+            activeKey={statusFilter}
+            onChange={(key) => { setStatusFilter(key); setPage(1); }}
+            items={STATUS_TABS.map((s) => ({ key: s, label: s === 'ALL' ? 'All' : s }))}
+            size={isMobile ? 'small' : 'middle'}
+            style={{ marginBottom: 0 }}
+          />
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            New Challenge
+          </Button>
+        </div>
+
+        <Table
+          dataSource={challenges}
+          columns={columns}
+          scroll={{ x: 'max-content' }}
+          rowKey="id"
+          size="small"
+          loading={loading}
+          pagination={{
+            current: page,
+            total: pagination?.total ?? 0,
+            pageSize: 20,
+            showSizeChanger: false,
+            onChange: setPage,
+          }}
         />
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-          New Challenge
-        </Button>
       </div>
 
-      <Table
-        dataSource={challenges}
-        columns={columns}
-        scroll={{ x: 'max-content' }}
-        rowKey="id"
-        size="small"
-        loading={loading}
-        pagination={{
-          current: page,
-          total: pagination?.total ?? 0,
-          pageSize: 20,
-          showSizeChanger: false,
-          onChange: setPage,
-        }}
-      />
-
-      <Modal
+      <Drawer
         title={editingId ? 'Edit Challenge' : 'New Challenge'}
         open={modalOpen}
-        onCancel={() => setModalOpen(false)}
-        onOk={handleSave}
-        confirmLoading={saving}
+        onClose={() => setModalOpen(false)}
+        placement="right"
+        width={isMobile ? '100%' : drawerWidth}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
         destroyOnHidden
-        width={600}
+        extra={
+          <Button type="primary" loading={saving} onClick={handleSave}>
+            {editingId ? 'Save' : 'Create'}
+          </Button>
+        }
       >
         <Form form={form} layout="vertical">
           <Form.Item name="title" label="Title" rules={[{ required: true, max: 200 }]}>
@@ -300,7 +316,7 @@ export default function ChallengesAdminPage() {
             </Form.Item>
           </Space>
         </Form>
-      </Modal>
-    </div>
+      </Drawer>
+    </>
   );
 }

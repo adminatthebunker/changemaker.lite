@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
-  Modal, Form, Select, Checkbox, Slider, DatePicker, Switch,
-  Button, Statistic, Row, Col, Descriptions, Alert, Spin, App, Grid,
+  Drawer, Form, Select, Checkbox, Slider, DatePicker, Switch,
+  Button, Statistic, Row, Col, Descriptions, Alert, Spin, App, Grid, Space,
 } from 'antd';
 import { ExportOutlined, EyeOutlined } from '@ant-design/icons';
 import { api } from '@/lib/api';
@@ -152,32 +152,34 @@ export default function ExportContactsModal({
   };
 
   return (
-    <Modal
+    <Drawer
       title="Export Canvass Contacts to Campaign"
       open={open}
-      onCancel={onClose}
+      onClose={onClose}
       width={isMobile ? '95vw' : 640}
-      footer={[
-        <Button key="cancel" onClick={onClose}>Cancel</Button>,
-        <Button
-          key="preview"
-          icon={<EyeOutlined />}
-          onClick={handlePreview}
-          loading={previewing}
-        >
-          Preview
-        </Button>,
-        <Button
-          key="export"
-          type="primary"
-          icon={<ExportOutlined />}
-          onClick={handleExport}
-          loading={exporting}
-          disabled={!preview || preview.contactsWithEmail === 0}
-        >
-          Export
-        </Button>,
-      ]}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      extra={
+        <Space>
+          <Button
+            icon={<EyeOutlined />}
+            onClick={handlePreview}
+            loading={previewing}
+          >
+            Preview
+          </Button>
+          <Button
+            type="primary"
+            icon={<ExportOutlined />}
+            onClick={handleExport}
+            loading={exporting}
+            disabled={!preview || preview.contactsWithEmail === 0}
+          >
+            Export
+          </Button>
+        </Space>
+      }
     >
       <Form form={form} layout="vertical" size="small">
         <Form.Item
@@ -294,6 +296,6 @@ export default function ExportContactsModal({
           )}
         </div>
       )}
-    </Modal>
+    </Drawer>
   );
 }

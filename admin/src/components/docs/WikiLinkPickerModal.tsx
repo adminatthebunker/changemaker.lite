@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Modal, Input, List, theme, Typography, Tag } from 'antd';
+import { Drawer, Input, List, theme, Typography, Tag } from 'antd';
 import { FileOutlined, PictureOutlined } from '@ant-design/icons';
 import type { FileNode } from '@/types/api';
 
@@ -62,13 +62,15 @@ export function WikiLinkPickerModal({ open, fileTree, onSelect, onClose }: WikiL
   };
 
   return (
-    <Modal
+    <Drawer
       title="Insert Wiki Link"
       open={open}
-      onCancel={() => { onClose(); setSearch(''); }}
-      footer={null}
-      destroyOnHidden
+      onClose={() => { onClose(); setSearch(''); }}
       width={420}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      destroyOnClose
     >
       <Input.Search
         placeholder="Search files..."
@@ -148,6 +150,6 @@ export function WikiLinkPickerModal({ open, fileTree, onSelect, onClose }: WikiL
           </div>
         )}
       </div>
-    </Modal>
+    </Drawer>
   );
 }

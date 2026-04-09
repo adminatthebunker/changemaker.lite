@@ -13,7 +13,6 @@ import {
   Statistic,
   Row,
   Col,
-  Modal,
   Grid,
 } from 'antd';
 import {
@@ -216,8 +215,18 @@ export default function CampaignModerationPage() {
     },
   ];
 
+  const activeDrawerWidth = !isMobile
+    ? (drawerOpen ? 600 : actionModalOpen ? 480 : 0)
+    : 0;
+
   return (
-    <div>
+    <>
+    <div
+      style={{
+        marginRight: activeDrawerWidth,
+        transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)',
+      }}
+    >
       {/* Stats Row */}
       {stats && (
         <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
@@ -284,12 +293,16 @@ export default function CampaignModerationPage() {
         scroll={{ x: 'max-content' }}
       />
 
+      </div>
+
       {/* Detail Drawer */}
       <Drawer
         title="Campaign Details"
         open={drawerOpen}
         onClose={() => { setDrawerOpen(false); setSelectedCampaign(null); }}
         width={isMobile ? '100%' : 600}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
       >
         {selectedCampaign && (
           <div>
@@ -388,18 +401,29 @@ export default function CampaignModerationPage() {
         )}
       </Drawer>
 
-      {/* Action Modal (for rejection reason / change request) */}
-      <Modal
+      {/* Action Drawer (for rejection reason / change request) */}
+      <Drawer
         title={actionType === 'reject' ? 'Reject Campaign' : 'Request Changes'}
         open={actionModalOpen}
-        onCancel={() => { setActionModalOpen(false); setActionType(null); }}
-        onOk={() => {
-          if (selectedCampaign && actionType) {
-            handleModerate(selectedCampaign.id, actionType, actionReason, actionNotes);
-          }
-        }}
-        okText={actionType === 'reject' ? 'Reject' : 'Send Request'}
-        okButtonProps={{ danger: actionType === 'reject', loading: actionLoading }}
+        onClose={() => { setActionModalOpen(false); setActionType(null); }}
+        placement="right"
+        width={isMobile ? '100%' : 480}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        extra={
+          <Button
+            type="primary"
+            danger={actionType === 'reject'}
+            loading={actionLoading}
+            onClick={() => {
+              if (selectedCampaign && actionType) {
+                handleModerate(selectedCampaign.id, actionType, actionReason, actionNotes);
+              }
+            }}
+          >
+            {actionType === 'reject' ? 'Reject' : 'Send Request'}
+          </Button>
+        }
       >
         <div style={{ marginBottom: 16 }}>
           <Text strong style={{ display: 'block', marginBottom: 4 }}>Reason</Text>
@@ -419,7 +443,7 @@ export default function CampaignModerationPage() {
             placeholder="Notes for other admins"
           />
         </div>
-      </Modal>
-    </div>
+      </Drawer>
+    </>
   );
 }

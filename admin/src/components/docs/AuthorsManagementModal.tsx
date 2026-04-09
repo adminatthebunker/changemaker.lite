@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import {
-  Modal,
+  Drawer,
   Button,
   Input,
   Space,
@@ -150,7 +150,7 @@ export function AuthorsManagementModal({
   const authorEntries = Object.entries(localAuthors);
 
   return (
-    <Modal
+    <Drawer
       title={
         <span>
           <UserOutlined style={{ marginRight: 8 }} />
@@ -158,23 +158,23 @@ export function AuthorsManagementModal({
         </span>
       }
       open={open}
-      onCancel={onClose}
-      footer={
-        <Space>
-          <Button onClick={onClose}>Close</Button>
-          <Button
-            type="primary"
-            icon={<SaveOutlined />}
-            onClick={handleSaveAll}
-            loading={saving}
-            disabled={!dirty}
-          >
-            Save
-          </Button>
-        </Space>
-      }
-      destroyOnHidden
+      onClose={onClose}
       width={560}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      destroyOnClose
+      extra={
+        <Button
+          type="primary"
+          icon={<SaveOutlined />}
+          onClick={handleSaveAll}
+          loading={saving}
+          disabled={!dirty}
+        >
+          Save
+        </Button>
+      }
     >
       {contextHolder}
 
@@ -236,7 +236,7 @@ export function AuthorsManagementModal({
           </Button>
         )}
       </div>
-    </Modal>
+    </Drawer>
   );
 }
 

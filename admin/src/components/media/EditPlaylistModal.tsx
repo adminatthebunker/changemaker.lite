@@ -130,7 +130,8 @@ export default function EditPlaylistModal({
       }}
       placement="right"
       width={isMobile ? '100%' : 520}
-      style={{ top: 64 }}
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
       loading={loading}
     >
       <Tabs

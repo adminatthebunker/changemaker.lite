@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import {
   Card, Table, Button, Space, Tag, Input, Select, Drawer, Typography, message,
-  Statistic, Row, Col, Modal, Grid,
+  Statistic, Row, Col, Grid,
 } from 'antd';
 import {
   CheckCircleOutlined, CloseCircleOutlined, ExclamationCircleOutlined,
@@ -149,8 +149,19 @@ export default function PetitionModerationPage() {
     },
   ];
 
+  const activeDrawerWidth = !isMobile
+    ? (drawerOpen ? 500 : actionModalOpen ? 480 : 0)
+    : 0;
+
   return (
-    <div style={{ padding: isMobile ? 12 : 24 }}>
+    <>
+    <div
+      style={{
+        padding: isMobile ? 12 : 24,
+        marginRight: activeDrawerWidth,
+        transition: 'margin-right 0.15s cubic-bezier(0.2, 0, 0, 1)',
+      }}
+    >
       {stats && (
         <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
           <Col xs={6}><Card size="small"><Statistic title="Pending" value={stats.pending} valueStyle={{ color: '#faad14' }} /></Card></Col>
@@ -183,11 +194,15 @@ export default function PetitionModerationPage() {
         />
       </Card>
 
+      </div>
+
       <Drawer
         title="Review Petition"
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         width={isMobile ? '100%' : 500}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
       >
         {selectedPetition && (
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -222,14 +237,24 @@ export default function PetitionModerationPage() {
         )}
       </Drawer>
 
-      <Modal
+      <Drawer
         title={actionType === 'reject' ? 'Reject Petition' : 'Request Changes'}
         open={actionModalOpen}
-        onCancel={() => { setActionModalOpen(false); setActionReason(''); }}
-        onOk={handleActionSubmit}
-        confirmLoading={actionLoading}
-        okText={actionType === 'reject' ? 'Reject' : 'Send'}
-        okButtonProps={actionType === 'reject' ? { danger: true } : {}}
+        onClose={() => { setActionModalOpen(false); setActionReason(''); }}
+        placement="right"
+        width={isMobile ? '100%' : 480}
+        mask={false}
+        rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+        extra={
+          <Button
+            type="primary"
+            danger={actionType === 'reject'}
+            loading={actionLoading}
+            onClick={handleActionSubmit}
+          >
+            {actionType === 'reject' ? 'Reject' : 'Send'}
+          </Button>
+        }
       >
         <TextArea
           rows={4}
@@ -237,7 +262,7 @@ export default function PetitionModerationPage() {
           onChange={e => setActionReason(e.target.value)}
           placeholder={actionType === 'reject' ? 'Reason for rejection...' : 'What changes are needed...'}
         />
-      </Modal>
-    </div>
+      </Drawer>
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Drawer, Form, Input, Switch, Button, Space, message } from 'antd';
+import { Drawer, Form, Input, Switch, Button, message } from 'antd';
 import { mediaApi } from '@/lib/media-api';
 import axios from 'axios';
 
@@ -53,17 +53,12 @@ export default function CreatePlaylistModal({
       }}
       placement="right"
       width={420}
-      style={{ top: 64 }}
-      styles={{ body: { paddingTop: 24 } }}
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
       extra={
-        <Space>
-          <Button onClick={() => { form.resetFields(); onClose(); }}>
-            Cancel
-          </Button>
-          <Button type="primary" onClick={handleSubmit} loading={loading}>
-            Create
-          </Button>
-        </Space>
+        <Button type="primary" onClick={handleSubmit} loading={loading}>
+          Create
+        </Button>
       }
     >
       <Form form={form} layout="vertical">

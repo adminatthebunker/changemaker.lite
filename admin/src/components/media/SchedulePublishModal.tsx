@@ -1,4 +1,4 @@
-import { Modal, DatePicker, Select, Space, Alert, Switch, message, Grid } from 'antd';
+import { Drawer, DatePicker, Select, Space, Alert, Switch, Button, message, Grid } from 'antd';
 import { ClockCircleOutlined } from '@ant-design/icons';
 import { useState, useEffect } from 'react';
 import dayjs, { Dayjs } from 'dayjs';
@@ -152,7 +152,7 @@ export default function SchedulePublishModal({
   const serverTime = publishAt?.utc().format('YYYY-MM-DD HH:mm:ss UTC');
 
   return (
-    <Modal
+    <Drawer
       title={
         <Space>
           <ClockCircleOutlined />
@@ -160,15 +160,16 @@ export default function SchedulePublishModal({
         </Space>
       }
       open={open}
-      onCancel={onClose}
-      onOk={handleSchedule}
-      okText={publishNow ? 'Publish Now' : 'Schedule'}
-      confirmLoading={loading}
+      onClose={onClose}
       width={isMobile ? '95vw' : 600}
-      style={{ top: 20 }}
-      styles={{
-        body: { maxHeight: 'calc(100vh - 200px)', overflowY: 'auto' }
-      }}
+      placement="right"
+      mask={false}
+      rootStyle={{ position: 'absolute', top: 64, height: 'calc(100vh - 64px)' }}
+      extra={
+        <Button type="primary" onClick={handleSchedule} loading={loading}>
+          {publishNow ? 'Publish Now' : 'Schedule'}
+        </Button>
+      }
       aria-label="Schedule video publishing"
     >
       {video && (
@@ -302,6 +303,6 @@ export default function SchedulePublishModal({
           )}
         </div>
       )}
-    </Modal>
+    </Drawer>
   );
 }
