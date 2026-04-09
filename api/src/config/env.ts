@@ -96,8 +96,6 @@ const envSchema = z.object({
 
   // Platform Services (NocoDB, n8n, Gitea)
   NOCODB_URL: z.string().default('http://changemaker-v2-nocodb:8080'),
-  NC_ADMIN_EMAIL: z.string().default(''),
-  NC_ADMIN_PASSWORD: z.string().default(''),
   NOCODB_PORT: z.coerce.number().default(8091),
   NOCODB_EMBED_PORT: z.coerce.number().default(8881),
   N8N_URL: z.string().default('http://n8n-changemaker:5678'),
