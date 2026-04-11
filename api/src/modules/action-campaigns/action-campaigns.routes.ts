@@ -59,7 +59,7 @@ adminRouter.use(requireRole(...INFLUENCE_ROLES));
 adminRouter.get('/', async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const campaigns = await actionCampaignsService.listCampaigns();
-    res.json(campaigns);
+    res.json({ items: campaigns });
   } catch (err) {
     next(err);
   }

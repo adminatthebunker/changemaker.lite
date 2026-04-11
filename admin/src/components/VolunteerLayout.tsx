@@ -103,7 +103,7 @@ export default function VolunteerLayout() {
 
         <Content
           style={{
-            maxWidth: 800,
+            maxWidth: location.pathname === '/volunteer' ? 1280 : 800,
             width: '100%',
             margin: '0 auto',
             padding: '16px 12px max(60px, calc(44px + 16px + env(safe-area-inset-bottom))) 12px',
