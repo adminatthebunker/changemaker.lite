@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { theme } from 'antd';
 import {
+  HomeOutlined,
   EnvironmentOutlined,
   ScheduleOutlined,
   HistoryOutlined,
@@ -15,7 +16,8 @@ import {
 import { useSettingsStore } from '@/stores/settings.store';
 
 const BASE_NAV_ITEMS = [
-  { key: '/volunteer', icon: EnvironmentOutlined, label: 'Map' },
+  { key: '/volunteer', icon: HomeOutlined, label: 'Home' },
+  { key: '/volunteer/map', icon: EnvironmentOutlined, label: 'Map' },
   { key: '/volunteer/shifts', icon: ScheduleOutlined, label: 'Shifts' },
   { key: '/volunteer/activity', icon: HistoryOutlined, label: 'Activity' },
   { key: '/volunteer/routes', icon: NodeIndexOutlined, label: 'Routes' },

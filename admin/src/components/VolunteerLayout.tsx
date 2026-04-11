@@ -6,6 +6,7 @@ import {
   UserOutlined,
   GlobalOutlined,
   AppstoreOutlined,
+  HomeOutlined,
   EnvironmentOutlined,
   ScheduleOutlined,
   HistoryOutlined,
@@ -49,7 +50,8 @@ export default function VolunteerLayout() {
   // Build nav items list (mirrors VolunteerFooterNav logic)
   const navItems = useMemo(() => {
     const items: { key: string; icon: React.ReactNode; label: string }[] = [
-      { key: '/volunteer', icon: <EnvironmentOutlined />, label: 'Map' },
+      { key: '/volunteer', icon: <HomeOutlined />, label: 'Home' },
+      { key: '/volunteer/map', icon: <EnvironmentOutlined />, label: 'Map' },
       { key: '/volunteer/shifts', icon: <ScheduleOutlined />, label: 'Shifts' },
       { key: '/volunteer/activity', icon: <HistoryOutlined />, label: 'Activity' },
       { key: '/volunteer/routes', icon: <NodeIndexOutlined />, label: 'Routes' },

@@ -146,6 +146,9 @@ import SpotlightAdminPage from '@/pages/social/SpotlightAdminPage';
 import ChallengesAdminPage from '@/pages/social/ChallengesAdminPage';
 import ImpactStoriesPage from '@/pages/influence/ImpactStoriesPage';
 import StrawPollsPage from '@/pages/influence/StrawPollsPage';
+import ActionCampaignsPage from '@/pages/influence/ActionCampaignsPage';
+import ActionCampaignEditorPage from '@/pages/influence/ActionCampaignEditorPage';
+import VolunteerDashboardPage from '@/pages/volunteer/VolunteerDashboardPage';
 import ReferralsPage from '@/pages/volunteer/ReferralsPage';
 import ChallengesPage from '@/pages/volunteer/ChallengesPage';
 import ChallengeDetailPage from '@/pages/volunteer/ChallengeDetailPage';
@@ -184,7 +187,7 @@ function RoleAwareRedirect() {
 
 function NavigateToCutMap() {
   const { cutId } = useParams<{ cutId: string }>();
-  return <Navigate to={`/volunteer?cutId=${cutId}`} replace />;
+  return <Navigate to={`/volunteer/map?cutId=${cutId}`} replace />;
 }
 
 export default function App() {
@@ -370,9 +373,9 @@ export default function App() {
             {/* Email link alias for video viewer */}
             <Route path="/media/:id" element={<MediaViewerPage />} />
 
-            {/* Volunteer map — full-screen, default landing page */}
+            {/* Volunteer map — full-screen (moved from /volunteer to /volunteer/map) */}
             <Route
-              path="/volunteer"
+              path="/volunteer/map"
               element={
                 <ProtectedRoute>
                   <VolunteerMapPage />
@@ -398,6 +401,7 @@ export default function App() {
                 </ProtectedRoute>
               }
             >
+              <Route path="/volunteer" element={<VolunteerDashboardPage />} />
               <Route path="/volunteer/activity" element={<MyActivityPage />} />
               <Route path="/volunteer/shifts" element={<VolunteerShiftsPage />} />
               <Route path="/volunteer/routes" element={<MyRoutesPage />} />
@@ -622,6 +626,30 @@ export default function App() {
                 element={
                   <ProtectedRoute requiredRoles={POLLS_ROLES}>
                     <StrawPollsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="influence/action-campaigns"
+                element={
+                  <ProtectedRoute requiredRoles={INFLUENCE_ROLES}>
+                    <ActionCampaignsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="influence/action-campaigns/new"
+                element={
+                  <ProtectedRoute requiredRoles={INFLUENCE_ROLES}>
+                    <ActionCampaignEditorPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="influence/action-campaigns/:id"
+                element={
+                  <ProtectedRoute requiredRoles={INFLUENCE_ROLES}>
+                    <ActionCampaignEditorPage />
                   </ProtectedRoute>
                 }
               />
