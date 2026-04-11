@@ -87,6 +87,8 @@ import { galleryAdsAdminRouter } from './modules/gallery-ads/gallery-ads-admin.r
 import { petitionsPublicRouter, petitionVerifyRouter } from './modules/influence/petitions/petitions-public.routes';
 import { petitionsAdminRouter } from './modules/influence/petitions/petitions.routes';
 import { effectivenessRouter } from './modules/influence/effectiveness/effectiveness.routes';
+import { actionCampaignsRouter, actionCampaignsAdminRouter } from './modules/action-campaigns/action-campaigns.routes';
+import { volunteerDashboardRouter } from './modules/volunteer-dashboard/volunteer-dashboard.routes';
 import { docsAnalyticsPublicRouter, docsAnalyticsAdminRouter } from './modules/docs-analytics/docs-analytics.routes';
 import { analyticsUserRouter } from './modules/analytics/analytics-user.routes';
 import { analyticsAdminRouter } from './modules/analytics/analytics.routes';
@@ -353,6 +355,9 @@ app.use('/api/petitions', petitionsPublicRouter);                // Public petit
 app.use('/api/petitions', petitionVerifyRouter);                // Petition email verification (no auth)
 app.use('/api/petitions', petitionsAdminRouter);                // Admin petition CRUD (INFLUENCE_ROLES)
 app.use('/api/influence/effectiveness', effectivenessRouter);   // Campaign effectiveness analytics (ADMIN)
+app.use('/api/action-campaigns', actionCampaignsRouter);        // Public action campaign (optional auth) + step complete (auth)
+app.use('/api/admin/action-campaigns', actionCampaignsAdminRouter); // Admin action campaign CRUD (INFLUENCE_ROLES)
+app.use('/api/volunteer', volunteerDashboardRouter);            // Volunteer dashboard aggregator (auth required)
 app.use('/api/gallery-ads', galleryAdsPublicRouter);          // Public gallery ads (optional auth)
 app.use('/api/gallery-ads/admin', galleryAdsAdminRouter);     // Admin gallery ad CRUD (SUPER_ADMIN)
 app.use('/api/docs-analytics', docsAnalyticsPublicRouter);    // Public docs page view tracking (no auth)
