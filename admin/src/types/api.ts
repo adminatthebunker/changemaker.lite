@@ -846,6 +846,8 @@ export interface Shift {
   isPublic: boolean;
   cutId: string | null;
   cut?: { id: string; name: string } | null;
+  ticketedEventId?: string | null;
+  ticketedEvent?: { id: string; slug: string; title: string; date: string } | null;
   meetingId?: string | null;
   meeting?: { id: string; slug: string; title: string; isActive: boolean; jitsiRoom?: string } | null;
   seriesId?: string | null;

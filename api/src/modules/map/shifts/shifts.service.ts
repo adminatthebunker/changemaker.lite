@@ -73,6 +73,7 @@ export const shiftsService = {
         orderBy,
         include: {
           cut: { select: { id: true, name: true } },
+          ticketedEvent: { select: { id: true, slug: true, title: true, date: true } },
           meeting: { select: meetingSelect },
           _count: {
             select: {
@@ -134,6 +135,7 @@ export const shiftsService = {
         isPublic: data.isPublic,
         cutId: data.cutId,
         kind: data.kind,
+        ticketedEventId: data.ticketedEventId,
         createdBy: userId,
       },
     });

@@ -876,6 +876,10 @@ model Shift {
   cutId             String?
   cut               Cut?        @relation(fields: [cutId], references: [id], onDelete: SetNull)
 
+  // Event linkage (EVENT_STAFFING shifts)
+  ticketedEventId String?        @map("ticketed_event_id")
+  ticketedEvent   TicketedEvent? @relation("EventStaffingShifts", fields: [ticketedEventId], references: [id], onDelete: SetNull)
+
   // Repeating shift series
   seriesId    String?
   series      ShiftSeries? @relation(fields: [seriesId], references: [id], onDelete: SetNull)
@@ -5009,11 +5013,12 @@ model TicketedEvent {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   // Relations
-  createdBy   User         @relation("EventCreator", fields: [createdByUserId], references: [id])
-  meeting     Meeting?     @relation("EventMeeting", fields: [meetingId], references: [id], onDelete: SetNull)
-  ticketTiers TicketTier[] @relation("EventTiers")
-  tickets     Ticket[]     @relation("EventTickets")
-  checkIns    CheckIn[]    @relation("EventCheckIns")
+  createdBy      User         @relation("EventCreator", fields: [createdByUserId], references: [id])
+  meeting        Meeting?     @relation("EventMeeting", fields: [meetingId], references: [id], onDelete: SetNull)
+  ticketTiers    TicketTier[] @relation("EventTiers")
+  tickets        Ticket[]     @relation("EventTickets")
+  checkIns       CheckIn[]    @relation("EventCheckIns")
+  staffingShifts Shift[]      @relation("EventStaffingShifts")
 
   @@index([status], map: "idx_ticketed_events_status")
   @@index([date], map: "idx_ticketed_events_date")

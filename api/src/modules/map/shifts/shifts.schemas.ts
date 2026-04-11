@@ -12,6 +12,7 @@ export const createShiftSchema = z.object({
   isPublic: z.boolean().optional().default(false),
   cutId: z.string().optional(),
   kind: z.nativeEnum(ShiftKind).optional().default(ShiftKind.CANVASS),
+  ticketedEventId: z.string().optional(),
 });
 
 export const updateShiftSchema = z.object({
@@ -26,6 +27,7 @@ export const updateShiftSchema = z.object({
   status: z.nativeEnum(ShiftStatus).optional(),
   cutId: z.string().nullable().optional(),
   kind: z.nativeEnum(ShiftKind).optional(),
+  ticketedEventId: z.string().nullable().optional(),
 });
 
 export const listShiftsSchema = z.object({
