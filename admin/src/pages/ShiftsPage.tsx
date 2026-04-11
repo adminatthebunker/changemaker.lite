@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   Table,
   Button,
+  Dropdown,
   Input,
   Select,
   Tag,
@@ -40,7 +41,13 @@ import {
   TeamOutlined,
   VideoCameraOutlined,
   LinkOutlined,
+  EnvironmentOutlined,
+  ReadOutlined,
+  CustomerServiceOutlined,
+  PhoneOutlined,
+  AppstoreOutlined,
 } from '@ant-design/icons';
+import type { MenuProps } from 'antd';
 import type { ColumnsType, TablePaginationConfig } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { useOutletContext, useNavigate } from 'react-router-dom';
@@ -54,13 +61,20 @@ import type {
   ShiftsListParams,
   ShiftStats,
   ShiftStatus,
+  ShiftKind,
   Cut,
   CreateShiftSeriesInput,
   CalendarData,
   EditMode,
   RecurrenceFrequency,
 } from '@/types/api';
-import { SHIFT_STATUS_COLORS, SHIFT_STATUS_LABELS, SIGNUP_SOURCE_COLORS } from '@/types/api';
+import {
+  SHIFT_STATUS_COLORS,
+  SHIFT_STATUS_LABELS,
+  SIGNUP_SOURCE_COLORS,
+  SHIFT_KIND_LABELS,
+  SHIFT_KIND_COLORS,
+} from '@/types/api';
 import EditModeModal from '@/components/shifts/EditModeModal';
 import { getErrorMessage } from '@/utils/getErrorMessage';
 import ShiftsCalendar from '@/components/shifts/ShiftsCalendar';
@@ -71,6 +85,18 @@ const statusOptions = Object.entries(SHIFT_STATUS_LABELS).map(([value, label]) =
   value,
   label,
 }));
+
+const kindOptions = (Object.entries(SHIFT_KIND_LABELS) as [ShiftKind, string][]).map(
+  ([value, label]) => ({ value, label })
+);
+
+const KIND_ICONS: Record<ShiftKind, React.ReactNode> = {
+  CANVASS: <EnvironmentOutlined />,
+  TRAINING: <ReadOutlined />,
+  EVENT_STAFFING: <CustomerServiceOutlined />,
+  PHONE_BANK: <PhoneOutlined />,
+  OTHER: <AppstoreOutlined />,
+};
 
 const DAYS_OF_WEEK = [
   { label: 'Sun', value: 0 },
@@ -92,6 +118,7 @@ export default function ShiftsPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const searchTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [statusFilter, setStatusFilter] = useState<ShiftStatus | undefined>();
+  const [kindFilter, setKindFilter] = useState<ShiftKind | undefined>();
   const [stats, setStats] = useState<ShiftStats | null>(null);
 
   // Create drawer
@@ -208,6 +235,7 @@ export default function ShiftsPage() {
           limit: params?.limit ?? pagination.limit,
           search: params?.search ?? (debouncedSearch || undefined),
           status: params?.status ?? statusFilter,
+          kind: params?.kind ?? kindFilter,
         },
       });
       setShifts(data.shifts);
@@ -217,13 +245,13 @@ export default function ShiftsPage() {
     } finally {
       setLoading(false);
     }
-  }, [pagination.page, pagination.limit, debouncedSearch, statusFilter]);
+  }, [pagination.page, pagination.limit, debouncedSearch, statusFilter, kindFilter]);
 
   useEffect(() => {
     fetchShifts({ page: 1 });
     fetchStats();
     fetchCuts();
-  }, [debouncedSearch, statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [debouncedSearch, statusFilter, kindFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (activeTab === 'calendar') {
@@ -250,9 +278,10 @@ export default function ShiftsPage() {
           maxVolunteers: values.maxVolunteers,
           isPublic: values.isPublic || false,
           cutId: values.cutId || undefined,
+          kind: (values.kind as ShiftKind) || 'CANVASS',
         };
         await api.post('/map/shifts', payload);
-        message.success('Shift created');
+        message.success(`${SHIFT_KIND_LABELS[payload.kind]} shift created`);
       } else {
         // Series creation
         const seriesPayload: CreateShiftSeriesInput = {
@@ -264,13 +293,14 @@ export default function ShiftsPage() {
           maxVolunteers: values.maxVolunteers as number,
           isPublic: (values.isPublic as boolean) ?? false,
           cutId: values.cutId as string | undefined,
+          kind: (values.kind as ShiftKind) || 'CANVASS',
           frequency: values.frequency as 'DAILY' | 'WEEKLY' | 'MONTHLY',
           daysOfWeek: values.frequency === 'WEEKLY' ? (values.daysOfWeek as number[]) : undefined,
           startDate: dayjs(values.startDate as string).format('YYYY-MM-DD'),
           endDate: values.endDate ? dayjs(values.endDate as string).format('YYYY-MM-DD') : undefined,
         };
         await api.post('/map/shifts/series', seriesPayload);
-        message.success('Shift series created');
+        message.success(`${SHIFT_KIND_LABELS[seriesPayload.kind!]} series created`);
       }
 
       setCreateDrawerOpen(false);
@@ -305,6 +335,7 @@ export default function ShiftsPage() {
       if (values.isPublic !== undefined) payload.isPublic = values.isPublic;
       if (values.status !== undefined) payload.status = values.status;
       if (values.cutId !== undefined) payload.cutId = values.cutId || null;
+      if (values.kind !== undefined) payload.kind = values.kind;
 
       await api.put(`/map/shifts/${editingShift.id}`, payload);
       message.success('Shift updated');
@@ -382,6 +413,7 @@ export default function ShiftsPage() {
       isPublic: shift.isPublic,
       status: shift.status,
       cutId: shift.cutId,
+      kind: shift.kind || 'CANVASS',
     });
     setEditDrawerOpen(true);
   };
@@ -503,6 +535,21 @@ export default function ShiftsPage() {
       },
     },
     {
+      title: 'Kind',
+      dataIndex: 'kind',
+      key: 'kind',
+      width: 130,
+      render: (kind: ShiftKind) => {
+        const k = kind || 'CANVASS';
+        return (
+          <Tag color={SHIFT_KIND_COLORS[k]} icon={KIND_ICONS[k]}>
+            {SHIFT_KIND_LABELS[k]}
+          </Tag>
+        );
+      },
+      responsive: ['md'],
+    },
+    {
       title: 'Status',
       dataIndex: 'status',
       key: 'status',
@@ -620,6 +667,19 @@ export default function ShiftsPage() {
 
   const cutOptions = cuts.map((c) => ({ value: c.id, label: c.name }));
 
+  const openCreateDrawer = useCallback((kind: ShiftKind = 'CANVASS') => {
+    createForm.resetFields();
+    createForm.setFieldValue('kind', kind);
+    setCreateDrawerOpen(true);
+  }, [createForm]);
+
+  const createMenuItems: MenuProps['items'] = kindOptions.map((opt) => ({
+    key: opt.value,
+    label: opt.label,
+    icon: KIND_ICONS[opt.value],
+    onClick: () => openCreateDrawer(opt.value),
+  }));
+
   const shiftFormFields = (isEdit = false) => (
     <>
       {/* Mode Selector (only for create, not edit) */}
@@ -637,6 +697,24 @@ export default function ShiftsPage() {
         </Form.Item>
       )}
 
+      <Form.Item
+        name="kind"
+        label="Kind"
+        initialValue="CANVASS"
+        rules={[{ required: true, message: 'Kind is required' }]}
+      >
+        <Select
+          options={kindOptions.map((opt) => ({
+            value: opt.value,
+            label: (
+              <Space>
+                {KIND_ICONS[opt.value]}
+                {opt.label}
+              </Space>
+            ),
+          }))}
+        />
+      </Form.Item>
       <Form.Item
         name="title"
         label="Title"
@@ -897,6 +975,24 @@ export default function ShiftsPage() {
                       style={{ width: '100%' }}
                     />
                   </Col>
+                  <Col xs={12} sm={6} md={4}>
+                    <Select
+                      placeholder="Kind"
+                      options={kindOptions.map((opt) => ({
+                        value: opt.value,
+                        label: (
+                          <Space>
+                            {KIND_ICONS[opt.value]}
+                            {opt.label}
+                          </Space>
+                        ),
+                      }))}
+                      value={kindFilter}
+                      onChange={setKindFilter}
+                      allowClear
+                      style={{ width: '100%' }}
+                    />
+                  </Col>
                 </Row>
 
                 {/* Table */}
@@ -918,11 +1014,18 @@ export default function ShiftsPage() {
                     style: { cursor: 'pointer' },
                   })}
                   scroll={{ x: 'max-content' }}
-                  locale={{ emptyText: (debouncedSearch || statusFilter)
+                  locale={{ emptyText: (debouncedSearch || statusFilter || kindFilter)
                     ? 'No shifts match your filters.'
                     : <div style={{ padding: 16 }}>
                         <div style={{ marginBottom: 8, color: 'rgba(255,255,255,0.45)' }}>No shifts yet.</div>
-                        <Button type="primary" icon={<PlusOutlined />} onClick={() => { createForm.resetFields(); setCreateDrawerOpen(true); }}>Create Shift</Button>
+                        <Dropdown.Button
+                          type="primary"
+                          icon={<PlusOutlined />}
+                          menu={{ items: createMenuItems }}
+                          onClick={() => openCreateDrawer('CANVASS')}
+                        >
+                          Create Shift
+                        </Dropdown.Button>
                       </div>
                   }}
                 />
@@ -955,13 +1058,14 @@ export default function ShiftsPage() {
           },
         ]}
         tabBarExtraContent={
-          <Button
+          <Dropdown.Button
             type="primary"
             icon={<PlusOutlined />}
-            onClick={() => setCreateDrawerOpen(true)}
+            menu={{ items: createMenuItems }}
+            onClick={() => openCreateDrawer('CANVASS')}
           >
             Create Shift
-          </Button>
+          </Dropdown.Button>
         }
       />
       </div>

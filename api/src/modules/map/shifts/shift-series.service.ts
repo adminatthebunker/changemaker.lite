@@ -101,6 +101,7 @@ export class ShiftSeriesService {
               maxVolunteers: input.maxVolunteers,
               isPublic: input.isPublic ?? false,
               cutId: input.cutId,
+              kind: input.kind,
               seriesId: series.id,
               createdBy,
             },

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { RecurrenceFrequency } from '@prisma/client';
+import { RecurrenceFrequency, ShiftKind } from '@prisma/client';
 
 export const createShiftSeriesSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -10,6 +10,7 @@ export const createShiftSeriesSchema = z.object({
   maxVolunteers: z.number().int().min(1, 'Must have at least 1 volunteer spot'),
   isPublic: z.boolean().optional().default(false),
   cutId: z.string().optional(),
+  kind: z.nativeEnum(ShiftKind).optional().default(ShiftKind.CANVASS),
 
   // Recurrence
   frequency: z.nativeEnum(RecurrenceFrequency),

@@ -813,6 +813,24 @@ export type SignupSource = 'AUTHENTICATED' | 'PUBLIC' | 'ADMIN';
 
 export type RecurrenceFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY';
 
+export type ShiftKind = 'CANVASS' | 'TRAINING' | 'EVENT_STAFFING' | 'PHONE_BANK' | 'OTHER';
+
+export const SHIFT_KIND_LABELS: Record<ShiftKind, string> = {
+  CANVASS: 'Canvass',
+  TRAINING: 'Training',
+  EVENT_STAFFING: 'Event Staffing',
+  PHONE_BANK: 'Phone Bank',
+  OTHER: 'Other',
+};
+
+export const SHIFT_KIND_COLORS: Record<ShiftKind, string> = {
+  CANVASS: 'blue',
+  TRAINING: 'green',
+  EVENT_STAFFING: 'purple',
+  PHONE_BANK: 'orange',
+  OTHER: 'default',
+};
+
 export interface Shift {
   id: string;
   title: string;
@@ -824,6 +842,7 @@ export interface Shift {
   maxVolunteers: number;
   currentVolunteers: number;
   status: ShiftStatus;
+  kind: ShiftKind;
   isPublic: boolean;
   cutId: string | null;
   cut?: { id: string; name: string } | null;
@@ -890,6 +909,7 @@ export interface CreateShiftSeriesInput {
   maxVolunteers: number;
   isPublic?: boolean;
   cutId?: string;
+  kind?: ShiftKind;
   frequency: RecurrenceFrequency;
   daysOfWeek?: number[];
   startDate: string;
@@ -927,6 +947,7 @@ export interface ShiftsListParams {
   limit?: number;
   search?: string;
   status?: ShiftStatus;
+  kind?: ShiftKind;
   upcoming?: boolean;
   sortBy?: 'date' | 'createdAt' | 'title';
   sortOrder?: 'asc' | 'desc';

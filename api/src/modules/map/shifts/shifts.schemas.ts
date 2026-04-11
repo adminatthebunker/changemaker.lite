@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ShiftStatus } from '@prisma/client';
+import { ShiftStatus, ShiftKind } from '@prisma/client';
 
 export const createShiftSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -11,6 +11,7 @@ export const createShiftSchema = z.object({
   maxVolunteers: z.number().int().min(1, 'Must have at least 1 volunteer spot'),
   isPublic: z.boolean().optional().default(false),
   cutId: z.string().optional(),
+  kind: z.nativeEnum(ShiftKind).optional().default(ShiftKind.CANVASS),
 });
 
 export const updateShiftSchema = z.object({
@@ -24,6 +25,7 @@ export const updateShiftSchema = z.object({
   isPublic: z.boolean().optional(),
   status: z.nativeEnum(ShiftStatus).optional(),
   cutId: z.string().nullable().optional(),
+  kind: z.nativeEnum(ShiftKind).optional(),
 });
 
 export const listShiftsSchema = z.object({
@@ -31,6 +33,7 @@ export const listShiftsSchema = z.object({
   limit: z.coerce.number().int().positive().max(100).default(20),
   search: z.string().optional(),
   status: z.nativeEnum(ShiftStatus).optional(),
+  kind: z.nativeEnum(ShiftKind).optional(),
   upcoming: z.coerce.boolean().optional(),
   sortBy: z.enum(['date', 'createdAt', 'title']).optional().default('date'),
   sortOrder: z.enum(['asc', 'desc']).optional().default('desc'),

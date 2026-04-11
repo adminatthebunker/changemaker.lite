@@ -39,7 +39,7 @@ const meetingSelect = {
 
 export const shiftsService = {
   async findAll(filters: ListShiftsInput) {
-    const { page, limit, search, status, upcoming, sortBy, sortOrder } = filters;
+    const { page, limit, search, status, kind, upcoming, sortBy, sortOrder } = filters;
     const skip = (page - 1) * limit;
 
     const where: Prisma.ShiftWhereInput = {};
@@ -52,6 +52,7 @@ export const shiftsService = {
     }
 
     if (status) where.status = status;
+    if (kind) where.kind = kind;
 
     if (upcoming) {
       where.date = { gte: new Date() };
@@ -132,6 +133,7 @@ export const shiftsService = {
         maxVolunteers: data.maxVolunteers,
         isPublic: data.isPublic,
         cutId: data.cutId,
+        kind: data.kind,
         createdBy: userId,
       },
     });
