@@ -30,6 +30,8 @@ import { photoUploadRoutes } from './modules/media/routes/photo-upload.routes';
 import { photoAlbumsRoutes } from './modules/media/routes/photo-albums.routes';
 import { photosPublicRoutes } from './modules/media/routes/photos-public.routes';
 import { photoEngagementRoutes } from './modules/media/routes/photo-engagement.routes';
+import { documentUploadRoutes } from './modules/media/routes/document-upload.routes';
+import { documentsRoutes } from './modules/media/routes/documents.routes';
 import { mediaErrorHandler } from './modules/media/middleware/error-handler';
 
 // Add BigInt serialization support for Prisma BigInt fields
@@ -155,6 +157,10 @@ const start = async () => {
     await fastify.register(photoAlbumsRoutes, { prefix: '/api/albums' });
     await fastify.register(photosPublicRoutes, { prefix: '/api' });
     await fastify.register(photoEngagementRoutes, { prefix: '/api' });
+
+    // Document routes (PDFs, docx, etc. for volunteer resources)
+    await fastify.register(documentUploadRoutes, { prefix: '/api/documents' });
+    await fastify.register(documentsRoutes, { prefix: '/api/documents' });
 
     // 404 handler for unmatched routes
     fastify.setNotFoundHandler((_request, reply) => {

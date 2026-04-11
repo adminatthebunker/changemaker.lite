@@ -16,6 +16,7 @@ import {
   VideoCameraOutlined,
   FolderOutlined,
   FolderAddOutlined,
+  FileTextOutlined,
 } from '@ant-design/icons';
 import { useOutletContext } from 'react-router-dom';
 import { mediaApi } from '@/lib/media-api';
@@ -44,10 +45,11 @@ import FetchVideosDrawer from '@/components/media/FetchVideosDrawer';
 import AddToPlaylistModal from '@/components/media/AddToPlaylistModal';
 import BulkAddToPlaylistModal from '@/components/media/BulkAddToPlaylistModal';
 import BulkAccessLevelModal from '@/components/media/BulkAccessLevelModal';
+import DocumentsTab from '@/pages/media/DocumentsTab';
 import { getErrorMessage } from '@/utils/getErrorMessage';
 import { PageTour } from '@/components/tour/PageTour';
 
-type MediaTab = 'Videos' | 'Photos' | 'Albums';
+type MediaTab = 'Videos' | 'Photos' | 'Albums' | 'Documents';
 
 export default function LibraryPage() {
   const { setPageHeader } = useOutletContext<AppOutletContext>();
@@ -117,7 +119,7 @@ export default function LibraryPage() {
   useEffect(() => {
     if (mediaTab === 'Videos') fetchVideos();
     else if (mediaTab === 'Photos') fetchPhotos();
-    else fetchAlbums();
+    else if (mediaTab === 'Albums') fetchAlbums();
   }, [mediaTab, debouncedSearch, orientation, selectedProducers, shortsFilter, formatFilter,
       videoPagination.page, videoPagination.limit,
       photoPagination.page, photoPagination.limit,
@@ -364,11 +366,16 @@ export default function LibraryPage() {
             { value: 'Videos', icon: <VideoCameraOutlined />, label: 'Videos' },
             { value: 'Photos', icon: <PictureOutlined />, label: 'Photos' },
             { value: 'Albums', icon: <FolderOutlined />, label: 'Albums' },
+            { value: 'Documents', icon: <FileTextOutlined />, label: 'Documents' },
           ]}
         />
       </div>
 
-      {/* Toolbar */}
+      {/* Documents tab owns its own layout */}
+      {mediaTab === 'Documents' && <DocumentsTab />}
+
+      {/* Toolbar — hidden for Documents tab */}
+      {mediaTab !== 'Documents' && (
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }} data-tour-media-filters>
         <Input
           placeholder={`Search ${mediaTab.toLowerCase()}...`}
@@ -487,16 +494,20 @@ export default function LibraryPage() {
           </Button>
         )}
       </div>
+      )}
 
-      {/* Stats */}
+      {/* Stats (hidden for Documents) */}
+      {mediaTab !== 'Documents' && (
       <div style={{ marginBottom: 8, color: '#999', fontSize: 13 }}>
         {activePagination.total} {mediaTab.toLowerCase().replace(/s$/, '')}{activePagination.total !== 1 ? 's' : ''}
         {mediaTab === 'Videos' && selectedVideoIds.length > 0 && ` · ${selectedVideoIds.length} selected`}
         {mediaTab === 'Photos' && selectedPhotoIds.length > 0 && ` · ${selectedPhotoIds.length} selected`}
       </div>
+      )}
 
-      {/* Content Grid */}
-      {loading ? (
+      {/* Content Grid (hidden for Documents) */}
+      {mediaTab !== 'Documents' && (
+      loading ? (
         <div style={{ textAlign: 'center', padding: 48 }}>
           <Spin size="large" />
         </div>
@@ -594,6 +605,7 @@ export default function LibraryPage() {
             />
           )}
         </>
+      )
       )}
 
       {/* === Video Bulk Actions === */}
