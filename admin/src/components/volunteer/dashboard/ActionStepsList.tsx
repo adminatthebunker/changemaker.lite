@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Card, List, Button, Typography, Tag, Space, App } from 'antd';
+import { Card, Button, Typography, Tag, Space, App } from 'antd';
 import {
   VideoCameraOutlined,
   MailOutlined,
@@ -10,8 +10,6 @@ import {
   LinkOutlined,
   CheckSquareOutlined,
   CheckCircleFilled,
-  RightOutlined,
-  UnorderedListOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
@@ -100,88 +98,101 @@ export default function ActionStepsList({ campaign, onRefresh }: ActionStepsList
 
   return (
     <Card
+      styles={{
+        header: { borderBottom: '1px solid rgba(255,255,255,0.06)', padding: '12px 20px', minHeight: 'auto' },
+        body: { padding: 0 },
+      }}
       title={
-        <Space>
-          <UnorderedListOutlined />
-          <span>Actions</span>
-        </Space>
-      }
-      extra={
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {campaign.completedSteps} of {campaign.totalSteps}
+        <Typography.Text style={{ fontSize: 14, fontWeight: 600 }}>
+          {campaign.completedSteps} of {campaign.totalSteps} Actions
         </Typography.Text>
       }
-      styles={{ body: { padding: 0 } }}
     >
-      <List
-        dataSource={sortedSteps}
-        renderItem={(step) => {
-          const isSelfReport = step.kind === 'CUSTOM' || step.kind === 'VISIT_LINK';
-          const canNavigate = resolveStepLink(step) !== null;
-          return (
-            <List.Item
-              style={{ padding: '10px 20px', opacity: step.completed ? 0.65 : 1 }}
-              actions={[
-                step.completed ? (
-                  <Tag color="success" icon={<CheckCircleFilled />}>Completed</Tag>
-                ) : isSelfReport ? (
-                  <Space size="small">
-                    {canNavigate && (
-                      <Button size="small" onClick={() => handleNavigate(step)}>Open</Button>
-                    )}
-                    <Button
-                      size="small"
-                      type="primary"
-                      loading={completingStepId === step.id}
-                      onClick={() => handleSelfReport(step)}
-                    >
-                      Mark done
-                    </Button>
-                  </Space>
-                ) : (
+      {sortedSteps.map((step, i) => {
+        const isSelfReport = step.kind === 'CUSTOM' || step.kind === 'VISIT_LINK';
+        const canNavigate = resolveStepLink(step) !== null;
+
+        return (
+          <div
+            key={step.id}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '12px 20px',
+              borderTop: i > 0 ? '1px solid rgba(255,255,255,0.04)' : undefined,
+              opacity: step.completed ? 0.55 : 1,
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+              <div
+                style={{
+                  width: 26,
+                  height: 26,
+                  borderRadius: '50%',
+                  background: step.completed ? '#52c41a' : 'rgba(52,152,219,0.15)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 13,
+                  flexShrink: 0,
+                  color: step.completed ? '#fff' : 'rgba(255,255,255,0.7)',
+                }}
+              >
+                {step.completed ? <CheckCircleFilled /> : KIND_ICONS[step.kind]}
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <Typography.Text strong style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', display: 'block' }}>
+                  {KIND_LABELS[step.kind]}
+                </Typography.Text>
+                <Typography.Text
+                  style={{
+                    fontSize: 13,
+                    display: 'block',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    textDecoration: step.completed ? 'line-through' : 'none',
+                  }}
+                >
+                  {step.label}
+                </Typography.Text>
+              </div>
+            </div>
+
+            <div style={{ flexShrink: 0 }}>
+              {step.completed ? (
+                <Tag color="success" style={{ margin: 0 }}>Done</Tag>
+              ) : isSelfReport ? (
+                <Space size={4}>
+                  {canNavigate && (
+                    <Button size="small" type="text" onClick={() => handleNavigate(step)}>Open</Button>
+                  )}
                   <Button
                     size="small"
                     type="primary"
-                    icon={<RightOutlined />}
-                    onClick={() => handleNavigate(step)}
-                    disabled={!canNavigate}
+                    loading={completingStepId === step.id}
+                    onClick={() => handleSelfReport(step)}
                   >
-                    Take Action
+                    Mark done
                   </Button>
-                ),
-              ]}
-            >
-              <List.Item.Meta
-                avatar={
-                  <div
-                    style={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: '50%',
-                      background: step.completed ? '#52c41a' : 'rgba(52,152,219,0.2)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: 14,
-                      color: step.completed ? '#fff' : 'rgba(255,255,255,0.85)',
-                    }}
-                  >
-                    {step.completed ? <CheckCircleFilled /> : KIND_ICONS[step.kind]}
-                  </div>
-                }
-                title={
-                  <span style={{ fontSize: 13 }}>
-                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {KIND_LABELS[step.kind]}:
-                    </Typography.Text>{' '}
-                    {step.label}
-                  </span>
-                }
-              />
-            </List.Item>
-          );
-        }}
-      />
+                </Space>
+              ) : (
+                <Button
+                  size="small"
+                  type="link"
+                  onClick={() => handleNavigate(step)}
+                  disabled={!canNavigate}
+                  style={{ fontWeight: 600 }}
+                >
+                  Take Action
+                </Button>
+              )}
+            </div>
+          </div>
+        );
+      })}
     </Card>
   );
 }

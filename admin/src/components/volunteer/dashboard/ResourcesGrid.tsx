@@ -1,11 +1,10 @@
-import { Card, Row, Col, Button, Typography, Empty, Space } from 'antd';
+import { Card, Row, Col, Button, Typography, Empty } from 'antd';
 import {
   FileTextOutlined,
   VideoCameraOutlined,
   PictureOutlined,
   DownloadOutlined,
   EyeOutlined,
-  FolderOpenOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { mediaApi } from '@/lib/media-api';
@@ -16,15 +15,9 @@ interface ResourcesGridProps {
 }
 
 const KIND_ICONS = {
-  document: <FileTextOutlined style={{ fontSize: 36 }} />,
-  video: <VideoCameraOutlined style={{ fontSize: 36 }} />,
-  photo: <PictureOutlined style={{ fontSize: 36 }} />,
-};
-
-const KIND_LABELS = {
-  document: 'Document',
-  video: 'Video',
-  photo: 'Photo',
+  document: <FileTextOutlined style={{ fontSize: 40, color: 'rgba(255,255,255,0.3)' }} />,
+  video: <VideoCameraOutlined style={{ fontSize: 40, color: 'rgba(255,255,255,0.3)' }} />,
+  photo: <PictureOutlined style={{ fontSize: 40, color: 'rgba(255,255,255,0.3)' }} />,
 };
 
 function resolveDownloadUrl(downloadPath: string): string {
@@ -58,13 +51,13 @@ export default function ResourcesGrid({ resources }: ResourcesGridProps) {
 
   return (
     <Card
+      styles={{
+        header: { borderBottom: '1px solid rgba(255,255,255,0.06)', padding: '12px 20px', minHeight: 'auto' },
+        body: { padding: 20 },
+      }}
       title={
-        <Space>
-          <FolderOpenOutlined />
-          <span>Resources</span>
-        </Space>
+        <span style={{ fontSize: 14, fontWeight: 600 }}>Tools & Resources</span>
       }
-      styles={{ body: { padding: 20 } }}
     >
       {resources.length === 0 ? (
         <Empty description="No resources available yet" image={Empty.PRESENTED_IMAGE_SIMPLE} />
@@ -75,15 +68,15 @@ export default function ResourcesGrid({ resources }: ResourcesGridProps) {
               <Card
                 hoverable
                 size="small"
-                styles={{ body: { padding: 12 } }}
-                style={{ height: '100%' }}
+                styles={{
+                  body: { padding: 0 },
+                }}
+                style={{ height: '100%', overflow: 'hidden' }}
               >
                 <div
                   style={{
-                    height: 100,
-                    marginBottom: 12,
-                    background: 'rgba(255,255,255,0.05)',
-                    borderRadius: 6,
+                    height: 120,
+                    background: 'rgba(255,255,255,0.03)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -100,35 +93,34 @@ export default function ResourcesGrid({ resources }: ResourcesGridProps) {
                     KIND_ICONS[resource.kind]
                   )}
                 </div>
-                <Typography.Text
-                  strong
-                  style={{
-                    display: 'block',
-                    fontSize: 13,
-                    marginBottom: 4,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {resource.title}
-                </Typography.Text>
-                <Typography.Text type="secondary" style={{ fontSize: 11, display: 'block', marginBottom: 8 }}>
-                  {KIND_LABELS[resource.kind]}
-                </Typography.Text>
-                <Button
-                  size="small"
-                  block
-                  icon={resource.kind === 'document' ? <DownloadOutlined /> : <EyeOutlined />}
-                  onClick={() => handleAction(resource)}
-                  disabled={
-                    resource.kind === 'document'
-                      ? !resource.downloadPath
-                      : !resource.viewPath
-                  }
-                >
-                  {resource.kind === 'document' ? 'Download' : 'View'}
-                </Button>
+                <div style={{ padding: '10px 12px 12px' }}>
+                  <Typography.Text
+                    strong
+                    style={{
+                      display: 'block',
+                      fontSize: 13,
+                      marginBottom: 8,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {resource.title}
+                  </Typography.Text>
+                  <Button
+                    size="small"
+                    block
+                    icon={resource.kind === 'document' ? <DownloadOutlined /> : <EyeOutlined />}
+                    onClick={() => handleAction(resource)}
+                    disabled={
+                      resource.kind === 'document'
+                        ? !resource.downloadPath
+                        : !resource.viewPath
+                    }
+                  >
+                    {resource.kind === 'document' ? 'Download' : 'View'}
+                  </Button>
+                </div>
               </Card>
             </Col>
           ))}
