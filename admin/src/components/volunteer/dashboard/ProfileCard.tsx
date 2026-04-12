@@ -1,5 +1,5 @@
-import { Card, Avatar, Typography, Row, Col, Statistic } from 'antd';
-import { TeamOutlined, TrophyOutlined, CalendarOutlined } from '@ant-design/icons';
+import { Card, Avatar, Typography, Row, Col, Statistic, Input, Button, App, Space } from 'antd';
+import { TeamOutlined, TrophyOutlined, CalendarOutlined, CopyOutlined } from '@ant-design/icons';
 import type { DashboardProfile, DashboardReferral, DashboardPoints, DashboardMyEvent } from './types';
 
 interface ProfileCardProps {
@@ -22,6 +22,7 @@ function getInitials(name: string | null, email: string): string {
 }
 
 export default function ProfileCard({ profile, referral, points, myEvents }: ProfileCardProps) {
+  const { message } = App.useApp();
   const initials = getInitials(profile.name, profile.email);
   const displayName = profile.name || profile.email.split('@')[0];
 
@@ -69,6 +70,31 @@ export default function ProfileCard({ profile, referral, points, myEvents }: Pro
           </Row>
         </Col>
       </Row>
+      {referral.link && (
+        <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+          <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 8 }}>
+            Your Referral Link
+          </Typography.Text>
+          <Space.Compact style={{ width: '100%' }}>
+            <Input
+              value={referral.link}
+              readOnly
+              size="small"
+              onClick={(e) => (e.target as HTMLInputElement).select()}
+            />
+            <Button
+              size="small"
+              type="primary"
+              icon={<CopyOutlined />}
+              onClick={() => {
+                navigator.clipboard.writeText(referral.link!).then(() => message.success('Link copied'));
+              }}
+            >
+              Copy
+            </Button>
+          </Space.Compact>
+        </div>
+      )}
     </Card>
   );
 }

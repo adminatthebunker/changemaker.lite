@@ -1,11 +1,11 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Row, Col, Skeleton, Result, Button, Typography, Card, Empty } from 'antd';
+import { Row, Col, Skeleton, Result, Button, Typography, Card, Empty, Space } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 import axios from 'axios';
 import { api } from '@/lib/api';
 import ProfileCard from '@/components/volunteer/dashboard/ProfileCard';
-import ReferralCard from '@/components/volunteer/dashboard/ReferralCard';
 import ActionCampaignCard from '@/components/volunteer/dashboard/ActionCampaignCard';
+import ActionStepsList from '@/components/volunteer/dashboard/ActionStepsList';
 import TakeActionCard from '@/components/volunteer/dashboard/TakeActionCard';
 import TrainingList from '@/components/volunteer/dashboard/TrainingList';
 import MyEventsCard from '@/components/volunteer/dashboard/MyEventsCard';
@@ -43,20 +43,11 @@ export default function VolunteerDashboardPage() {
     return (
       <div>
         <Row gutter={[16, 16]}>
-          <Col xs={24}>
-            <Card>
-              <Skeleton avatar paragraph={{ rows: 2 }} active />
-            </Card>
+          <Col xs={24} lg={12}>
+            <Card><Skeleton avatar paragraph={{ rows: 3 }} active /></Card>
           </Col>
-          <Col xs={24} md={12}>
-            <Card>
-              <Skeleton paragraph={{ rows: 4 }} active />
-            </Card>
-          </Col>
-          <Col xs={24} md={12}>
-            <Card>
-              <Skeleton paragraph={{ rows: 4 }} active />
-            </Card>
+          <Col xs={24} lg={12}>
+            <Card><Skeleton paragraph={{ rows: 4 }} active /></Card>
           </Col>
         </Row>
       </div>
@@ -86,6 +77,8 @@ export default function VolunteerDashboardPage() {
     );
   }
 
+  const hasRightColumn = !!data.featuredEvent || !!data.actionCampaign;
+
   return (
     <div>
       <Typography.Title level={3} style={{ marginBottom: 16 }}>
@@ -93,29 +86,35 @@ export default function VolunteerDashboardPage() {
       </Typography.Title>
 
       <Row gutter={[16, 16]}>
-        <Col xs={24} md={16}>
-          <ProfileCard
-            profile={data.profile}
-            referral={data.referral}
-            points={data.points}
-            myEvents={data.myEvents}
-          />
-        </Col>
-        <Col xs={24} md={8}>
-          <ReferralCard referral={data.referral} />
+        {/* ── Top section: 2 columns ── */}
+        <Col xs={24} lg={hasRightColumn ? 12 : 24}>
+          <Space direction="vertical" size={16} style={{ width: '100%' }}>
+            <ProfileCard
+              profile={data.profile}
+              referral={data.referral}
+              points={data.points}
+              myEvents={data.myEvents}
+            />
+            {data.actionCampaign && (
+              <ActionCampaignCard campaign={data.actionCampaign} />
+            )}
+          </Space>
         </Col>
 
-        {data.actionCampaign && (
-          <Col xs={24} md={data.featuredEvent ? 14 : 24}>
-            <ActionCampaignCard campaign={data.actionCampaign} onRefresh={fetchDashboard} />
-          </Col>
-        )}
-        {data.featuredEvent && (
-          <Col xs={24} md={data.actionCampaign ? 10 : 24}>
-            <TakeActionCard event={data.featuredEvent} />
+        {hasRightColumn && (
+          <Col xs={24} lg={12}>
+            <Space direction="vertical" size={16} style={{ width: '100%' }}>
+              {data.featuredEvent && (
+                <TakeActionCard event={data.featuredEvent} />
+              )}
+              {data.actionCampaign && (
+                <ActionStepsList campaign={data.actionCampaign} onRefresh={fetchDashboard} />
+              )}
+            </Space>
           </Col>
         )}
 
+        {/* ── Middle section: 3-up ── */}
         <Col xs={24} md={8}>
           <TrainingList trainings={data.trainings} onRefresh={fetchDashboard} />
         </Col>
@@ -126,6 +125,7 @@ export default function VolunteerDashboardPage() {
           <ActivityCard points={data.points} />
         </Col>
 
+        {/* ── Bottom: resources ── */}
         <Col xs={24}>
           <ResourcesGrid resources={data.resources} />
         </Col>
