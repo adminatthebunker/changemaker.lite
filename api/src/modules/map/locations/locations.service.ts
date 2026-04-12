@@ -8,7 +8,6 @@ import { geocodingService } from '../geocoding/geocoding.service';
 import { logger } from '../../../utils/logger';
 import { recordLocationQuery } from '../../../utils/metrics';
 import { isPointInPolygon, parseGeoJsonPolygon } from '../../../utils/spatial';
-import { mapSettingsService } from '../settings/settings.service';
 import type { CreateLocationInput, UpdateLocationInput, ListLocationsInput, BulkImportInput } from './locations.schemas';
 
 // Statistics Canada Lambert Conformal Conic projection (EPSG:3347) → WGS84 (EPSG:4326)
@@ -735,63 +734,48 @@ export const locationsService = {
     return locations;
   },
 
-  async getPublicLocations(bounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number }) {
+  /**
+   * Public heatmap aggregate: buckets locations to ~1.1km precision (2 decimal places
+   * of lat/lng) and returns counts only. No PII (addresses, support levels, signs,
+   * unit numbers) is exposed to unauthenticated callers.
+   *
+   * Previously this endpoint returned raw coordinates + support levels + sign data,
+   * which let adversaries build targeting databases of supporters. Hardened 2026-04-12.
+   */
+  async getPublicHeatmap(bounds?: { minLat: number; maxLat: number; minLng: number; maxLng: number }) {
     const startTime = Date.now();
-    const where: Prisma.LocationWhereInput = {};
 
-    if (bounds) {
-      // Fix Decimal type handling - convert bounds to Prisma.Decimal
-      where.latitude = {
-        gte: new Prisma.Decimal(bounds.minLat.toString()),
-        lte: new Prisma.Decimal(bounds.maxLat.toString()),
-      };
-      where.longitude = {
-        gte: new Prisma.Decimal(bounds.minLng.toString()),
-        lte: new Prisma.Decimal(bounds.maxLng.toString()),
-      };
-    }
+    // Build bounds filter as SQL fragment (Prisma parameterizes via $queryRaw tagged template).
+    // We use ROUND(..., 2) — 2 decimal places ≈ 1.1km at the equator. Buckets aggregate many
+    // individual addresses into a single heatmap point, preventing reverse-lookup of residents.
+    const rows = bounds
+      ? await prisma.$queryRaw<Array<{ lat: number; lng: number; count: bigint }>>`
+          SELECT
+            ROUND(latitude::numeric, 2)::float8 AS lat,
+            ROUND(longitude::numeric, 2)::float8 AS lng,
+            COUNT(*)::bigint AS count
+          FROM "locations"
+          WHERE latitude BETWEEN ${bounds.minLat}::numeric AND ${bounds.maxLat}::numeric
+            AND longitude BETWEEN ${bounds.minLng}::numeric AND ${bounds.maxLng}::numeric
+          GROUP BY 1, 2
+          LIMIT 10000
+        `
+      : await prisma.$queryRaw<Array<{ lat: number; lng: number; count: bigint }>>`
+          SELECT
+            ROUND(latitude::numeric, 2)::float8 AS lat,
+            ROUND(longitude::numeric, 2)::float8 AS lng,
+            COUNT(*)::bigint AS count
+          FROM "locations"
+          GROUP BY 1, 2
+          LIMIT 10000
+        `;
 
-    const locations = await prisma.location.findMany({
-      where,
-      select: {
-        id: true,
-        latitude: true,
-        longitude: true,
-        address: true,
-        addresses: {
-          select: {
-            id: true,
-            unitNumber: true,
-            supportLevel: true,
-            sign: true,
-            signSize: true,
-          },
-        },
-      },
-      take: 5000, // Safety limit
-    });
-
-    // Server-side enforcement: strip sensitive fields based on map visibility settings
-    const mapSettings = await mapSettingsService.get();
-
-    if (!mapSettings.publicShowSupportLevels || !mapSettings.publicShowSignInfo) {
-      for (const loc of locations) {
-        for (const addr of loc.addresses) {
-          if (!mapSettings.publicShowSupportLevels) {
-            (addr as any).supportLevel = null;
-          }
-          if (!mapSettings.publicShowSignInfo) {
-            (addr as any).sign = false;
-            (addr as any).signSize = null;
-          }
-        }
-      }
-    }
+    const points = rows.map((r) => ({ lat: r.lat, lng: r.lng, count: Number(r.count) }));
 
     const durationSeconds = (Date.now() - startTime) / 1000;
-    recordLocationQuery('public', !!bounds, locations.length, durationSeconds);
+    recordLocationQuery('public', !!bounds, points.length, durationSeconds);
 
-    return locations;
+    return { points };
   },
 
   async importFromCsv(buffer: Buffer, userId: string) {

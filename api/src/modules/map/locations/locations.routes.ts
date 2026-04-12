@@ -331,7 +331,7 @@ adminRouter.post(
 // --- Public Router ---
 const publicRouter = Router();
 
-// GET /api/map/locations/public — all locations for map (no PII)
+// GET /api/map/locations/public — aggregated heatmap (no PII, ~1.1km buckets)
 publicRouter.get(
   '/public',
   async (req: Request, res: Response, next: NextFunction) => {
@@ -343,14 +343,13 @@ publicRouter.get(
         maxLng: parseFloat(req.query.maxLng as string),
       } : undefined;
 
-      const locations = await locationsService.getPublicLocations(bounds);
+      const heatmap = await locationsService.getPublicHeatmap(bounds);
 
-      // Add header if we hit the safety limit
-      if (locations.length === 5000) {
-        res.setHeader('X-Location-Limit-Hit', 'true');
+      if (heatmap.points.length === 10000) {
+        res.setHeader('X-Location-Bucket-Limit-Hit', 'true');
       }
 
-      res.json(locations);
+      res.json(heatmap);
     } catch (err) {
       next(err);
     }

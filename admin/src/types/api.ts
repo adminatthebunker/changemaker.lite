@@ -393,9 +393,10 @@ export interface RepresentativeResponse {
   representativeEmail: string | null;
   responseType: ResponseType;
   responseText: string;
-  userComment: string | null;
-  submittedByName: string | null;
-  submittedByEmail: string | null;
+  userComment?: string | null;       // Admin-only on public response wall (2026-04-12)
+  submittedByName?: string | null;   // Admin-only on public response wall (2026-04-12)
+  submittedByEmail?: string | null;
+
   isAnonymous: boolean;
   status: ResponseStatus;
   isVerified: boolean;
@@ -3573,7 +3574,7 @@ export interface PetitionStats {
   percentComplete: number | null;
   byCountry: Record<string, number>;
   byRegion: Record<string, number>;
-  recentSigners: { displayName: string | null; geoCity: string | null; geoCountry: string | null; createdAt: string }[];
+  // recentSigners removed 2026-04-12: see petitions.service.ts for rationale.
 }
 
 export interface PetitionsListResponse {

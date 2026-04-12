@@ -10,6 +10,7 @@ import { verificationTokenService } from '../../services/verification-token.serv
 import { emailService } from '../../services/email.service';
 import { getPrimaryRole } from '../../utils/roles';
 import { logger } from '../../utils/logger';
+import { fingerprintsMatch } from '../../utils/device-fingerprint';
 import type { RegisterInput } from './auth.schemas';
 
 interface TokenPayload {
@@ -17,6 +18,8 @@ interface TokenPayload {
   email: string;
   role: UserRole;
   roles: UserRole[];
+  /** Device fingerprint (sha256 of UA + /24 IP subnet) — bound at issue time. */
+  df?: string;
 }
 
 export interface TokenPair {
@@ -35,7 +38,7 @@ function parseRoles(user: UserForToken): UserRole[] {
 }
 
 export const authService = {
-  async login(email: string, password: string) {
+  async login(email: string, password: string, fingerprint?: string) {
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user) {
       recordLoginAttempt('failure');
@@ -94,13 +97,13 @@ export const authService = {
       logger.warn('Login activity logging failed:', err);
     });
 
-    const tokens = await this.generateTokenPair(user);
+    const tokens = await this.generateTokenPair(user, fingerprint);
     const { password: _, ...userWithoutPassword } = user;
 
     return { user: userWithoutPassword, ...tokens };
   },
 
-  async register(data: RegisterInput) {
+  async register(data: RegisterInput, fingerprint?: string) {
     // Check if public registration is enabled
     const settings = await siteSettingsService.get();
     if (!settings.enablePublicRegistration) {
@@ -192,18 +195,30 @@ export const authService = {
     }
 
     // No verification needed — issue tokens immediately
-    const tokens = await this.generateTokenPair(user);
+    const tokens = await this.generateTokenPair(user, fingerprint);
     const { password: _, ...userWithoutPassword } = user;
 
     return { user: userWithoutPassword, ...tokens };
   },
 
-  async refreshTokens(refreshToken: string) {
+  async refreshTokens(refreshToken: string, currentFingerprint?: string) {
     let payload: TokenPayload;
     try {
       payload = jwt.verify(refreshToken, env.JWT_REFRESH_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
     } catch {
       throw new AppError(401, 'Invalid refresh token', 'INVALID_REFRESH_TOKEN');
+    }
+
+    // Device-fingerprint binding (2026-04-12). Tokens issued after this change
+    // include a `df` claim; reject if the refreshing client's fingerprint doesn't
+    // match. Tokens issued before this change have no `df` — accept them once,
+    // then rotate into a bound token below (grace period for existing sessions).
+    if (payload.df && currentFingerprint && !fingerprintsMatch(payload.df, currentFingerprint)) {
+      // Potential token theft — revoke all refresh tokens for this user as a
+      // defense-in-depth measure, then deny.
+      await prisma.refreshToken.deleteMany({ where: { userId: payload.id } });
+      logger.warn('Refresh token fingerprint mismatch; all sessions revoked');
+      throw new AppError(401, 'Session security check failed', 'FINGERPRINT_MISMATCH');
     }
 
     const stored = await prisma.refreshToken.findUnique({
@@ -243,6 +258,9 @@ export const authService = {
         email: stored.user.email,
         role: getPrimaryRole(userRoles),
         roles: userRoles,
+        // Carry forward fingerprint from the client's current request so rotated
+        // tokens stay bound to the device.
+        df: currentFingerprint,
       };
       const refreshToken = jwt.sign(refreshPayload, env.JWT_REFRESH_SECRET, {
         algorithm: 'HS256',
@@ -286,13 +304,14 @@ export const authService = {
     });
   },
 
-  async generateRefreshToken(user: UserForToken): Promise<string> {
+  async generateRefreshToken(user: UserForToken, fingerprint?: string): Promise<string> {
     const userRoles = parseRoles(user);
     const payload: TokenPayload = {
       id: user.id,
       email: user.email,
       role: getPrimaryRole(userRoles),
       roles: userRoles,
+      df: fingerprint,
     };
     const token = jwt.sign(payload, env.JWT_REFRESH_SECRET, {
       algorithm: 'HS256',
@@ -313,9 +332,9 @@ export const authService = {
     return token;
   },
 
-  async generateTokenPair(user: UserForToken): Promise<TokenPair> {
+  async generateTokenPair(user: UserForToken, fingerprint?: string): Promise<TokenPair> {
     const accessToken = this.generateAccessToken(user);
-    const refreshToken = await this.generateRefreshToken(user);
+    const refreshToken = await this.generateRefreshToken(user, fingerprint);
     return { accessToken, refreshToken };
   },
 };

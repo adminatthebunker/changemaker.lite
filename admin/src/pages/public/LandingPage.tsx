@@ -13,6 +13,7 @@ import { CampaignFormWidget } from '@/components/influence/CampaignFormWidget';
 import { SchedulingPollWidget } from '@/components/scheduling/SchedulingPollWidget';
 import GalleryAdCard from '@/components/media/GalleryAdCard';
 import type { GalleryAd } from '@/types/gallery-ads';
+import { sanitizeLandingHtml, sanitizeLandingCss } from '@/utils/sanitize';
 
 export default function PublicLandingPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -413,12 +414,18 @@ export default function PublicLandingPage() {
     );
   }
 
-  // HTML/CSS is admin-authored via GrapesJS editor (not user-submitted content).
-  // Only authenticated admins can create/edit pages, so XSS risk is accepted.
+  // HTML/CSS is admin-authored via GrapesJS, but we still DOMPurify-sanitize as
+  // defense-in-depth (2026-04-12): compromised admin accounts / stored XSS via
+  // embeddable widgets would otherwise reach every public visitor.
   return (
     <>
-      {page.cssOutput && <style dangerouslySetInnerHTML={{ __html: page.cssOutput }} />}
-      <div ref={contentRef} dangerouslySetInnerHTML={{ __html: page.htmlOutput || '' }} />
+      {page.cssOutput && (
+        <style dangerouslySetInnerHTML={{ __html: sanitizeLandingCss(page.cssOutput) }} />
+      )}
+      <div
+        ref={contentRef}
+        dangerouslySetInnerHTML={{ __html: sanitizeLandingHtml(page.htmlOutput || '') }}
+      />
     </>
   );
 }

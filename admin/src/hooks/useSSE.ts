@@ -70,7 +70,7 @@ export function useSSE() {
     useSocialStore.getState().fetchFriends();
   }, []);
 
-  const connect = useCallback(() => {
+  const connect = useCallback(async () => {
     if (!accessToken || !enableSocial) return;
 
     // Close existing connection if any
@@ -79,36 +79,48 @@ export function useSSE() {
       esRef.current = null;
     }
 
-    const url = `/api/social/sse?token=${encodeURIComponent(accessToken)}`;
+    // Obtain a signed URL instead of embedding the full JWT in the query
+    // string (2026-04-12 — see utils/signed-url.ts for rationale).
+    let url: string;
+    try {
+      const signRes = await fetch('/media/api/media/sign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ path: '/api/social/sse', ttlSeconds: 300 }),
+      });
+      if (!signRes.ok) throw new Error('sign failed');
+      const { url: signedPath } = await signRes.json();
+      url = signedPath; // absolute path, nginx routes /api/social to Express
+    } catch {
+      return; // SSE unavailable; non-critical
+    }
+
     const es = new EventSource(url);
     esRef.current = es;
 
     es.addEventListener('connected', () => {
-      retryCount.current = 0; // Reset backoff on successful connect
+      retryCount.current = 0;
     });
 
     es.addEventListener('notification', handleNotification);
     es.addEventListener('presence', handlePresence);
     es.addEventListener('friend_request', handleFriendRequest);
     es.addEventListener('friend_accepted', handleFriendAccepted);
-    es.addEventListener('poke', handleNotification); // Pokes also increment notification count
+    es.addEventListener('poke', handleNotification);
 
     es.onerror = () => {
       es.close();
       esRef.current = null;
-
-      // Exponential backoff: 1s, 2s, 4s, 8s, ... up to 30s
       const delay = Math.min(1000 * 2 ** retryCount.current, maxRetryDelay);
       retryCount.current++;
-
-      retryRef.current = setTimeout(connect, delay);
+      retryRef.current = setTimeout(() => { void connect(); }, delay);
     };
   }, [accessToken, enableSocial, handleNotification, handlePresence, handleFriendRequest, handleFriendAccepted]);
 
   useEffect(() => {
     if (!isAuthenticated || !enableSocial) return;
 
-    connect();
+    void connect();
 
     // Fetch initial online friends list
     useSocialStore.getState().fetchOnlineFriends();

@@ -29,7 +29,7 @@ router.get('/gitea-sso-validate', (req: Request, res: Response) => {
   }
 
   try {
-    const ssoSecret = env.GITEA_SSO_SECRET || env.JWT_ACCESS_SECRET;
+    const ssoSecret = env.GITEA_SSO_SECRET;
     const payload = jwt.verify(token, ssoSecret, {
       algorithms: ['HS256'],
     }) as SsoPayload;

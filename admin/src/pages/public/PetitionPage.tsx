@@ -2,11 +2,11 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   Typography, Card, Button, Input, Checkbox, Form, Spin, Result, Progress,
-  Space, Divider, List, Avatar, Grid, theme, message,
+  Space, Divider, Grid, theme, message,
 } from 'antd';
 import {
   TeamOutlined, CheckCircleFilled, ShareAltOutlined,
-  CopyOutlined, EnvironmentOutlined, ArrowRightOutlined,
+  CopyOutlined, ArrowRightOutlined,
   SendOutlined,
 } from '@ant-design/icons';
 import axios from 'axios';
@@ -31,7 +31,6 @@ export default function PetitionPage() {
   const [state, setState] = useState<PageState>('form');
   const [submitting, setSubmitting] = useState(false);
   const [signatureCount, setSignatureCount] = useState(0);
-  const [recentSigners, setRecentSigners] = useState<any[]>([]);
   const [form] = Form.useForm();
   const { settings: siteSettings } = useSettingsStore();
 
@@ -42,12 +41,6 @@ export default function PetitionPage() {
         const { data } = await axios.get(`${API}/petitions/${slug}/details`);
         setPetition(data);
         setSignatureCount(data._count.signatures + data.signatureCountOffset);
-
-        // Fetch recent signers
-        try {
-          const { data: sigData } = await axios.get(`${API}/petitions/${slug}/signers`, { params: { limit: 10 } });
-          setRecentSigners(sigData.signatures || []);
-        } catch { /* non-critical */ }
       } catch {
         setError(true);
       } finally {
@@ -255,31 +248,8 @@ export default function PetitionPage() {
         </Card>
       )}
 
-      {/* Recent signers */}
-      {petition.showSignerNames && recentSigners.length > 0 && (
-        <Card title="Recent Supporters" style={{ marginBottom: 24, background: token.colorBgContainer }}>
-          <List
-            dataSource={recentSigners}
-            renderItem={(signer: any) => (
-              <List.Item style={{ padding: '8px 0' }}>
-                <List.Item.Meta
-                  avatar={<Avatar size="small" icon={<TeamOutlined />} style={{ background: token.colorPrimary }} />}
-                  title={signer.displayName || 'Anonymous'}
-                  description={
-                    <Space size={4}>
-                      {(signer.geoCity || signer.geoCountry) && (
-                        <Text type="secondary" style={{ fontSize: 12 }}>
-                          <EnvironmentOutlined /> {[signer.geoCity, signer.geoCountry].filter(Boolean).join(', ')}
-                        </Text>
-                      )}
-                    </Space>
-                  }
-                />
-              </List.Item>
-            )}
-          />
-        </Card>
-      )}
+      {/* Recent-signers card removed 2026-04-12: public endpoint no longer exposes
+          signer names/locations (privacy hardening). Admins can see the full list. */}
 
       {/* Share bar (always visible) */}
       {state === 'form' && (

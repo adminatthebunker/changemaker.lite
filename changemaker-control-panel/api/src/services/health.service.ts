@@ -152,15 +152,22 @@ export async function checkInstanceHealth(instanceId: string) {
   if (instance.status === InstanceStatus.RUNNING && !hasRunningContainers) {
     await prisma.instance.update({
       where: { id: instanceId },
-      data: { status: InstanceStatus.STOPPED },
+      data: {
+        status: InstanceStatus.STOPPED,
+        statusMessage: `No running containers detected at ${new Date().toISOString()}`,
+      },
     });
     logger.info(`[health] ${instance.slug}: auto-corrected status RUNNING → STOPPED (0 running containers)`);
   } else if (instance.status === InstanceStatus.STOPPED && hasRunningContainers) {
+    const runningCount = containers.filter((c) => c.state === 'running').length;
     await prisma.instance.update({
       where: { id: instanceId },
-      data: { status: InstanceStatus.RUNNING },
+      data: {
+        status: InstanceStatus.RUNNING,
+        statusMessage: `${runningCount} container(s) running — detected at ${new Date().toISOString()}`,
+      },
     });
-    logger.info(`[health] ${instance.slug}: auto-corrected status STOPPED → RUNNING (${containers.filter((c) => c.state === 'running').length} running containers detected)`);
+    logger.info(`[health] ${instance.slug}: auto-corrected status STOPPED → RUNNING (${runningCount} running containers detected)`);
   }
 
   // Sync domain and feature flags from .env if they have drifted

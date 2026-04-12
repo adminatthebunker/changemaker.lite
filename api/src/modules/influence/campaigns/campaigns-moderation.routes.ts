@@ -18,7 +18,7 @@ router.get(
   validate(listModerationQueueSchema, 'query'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await campaignsService.findModerationQueue(req.query as any);
+      const result = await campaignsService.findModerationQueue(req.query as any, req.user!);
       res.json(result);
     } catch (err) {
       next(err);
@@ -46,7 +46,7 @@ router.patch(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id as string;
-      const before = await campaignsService.findById(id);
+      const before = await campaignsService.findById(id, req.user!);
       const campaign = await campaignsService.moderateCampaign(id, req.body, req.user!);
       eventBus.publish('campaign.status.changed', {
         campaignId: campaign.id,

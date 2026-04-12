@@ -20,7 +20,7 @@ const DOCS_REPO_NAME = 'changemaker.lite';
 
 /** Deterministic password — never exposed to users */
 function generateGiteaPassword(userId: string): string {
-  const salt = env.SERVICE_PASSWORD_SALT || env.JWT_ACCESS_SECRET;
+  const salt = env.SERVICE_PASSWORD_SALT;
   return createHmac('sha256', salt)
     .update(`gitea:${userId}`)
     .digest('hex');

@@ -23,11 +23,42 @@ import { challengeRouter } from './challenge.routes';
 
 const router = Router();
 
-// EventSource (SSE) doesn't support custom headers — accept token via query param
-// Scoped to /sse path only to limit token-in-URL exposure to where it's truly needed
-router.use((req, _res, next) => {
-  if (req.query.token && !req.headers.authorization && req.path.startsWith('/sse')) {
-    req.headers.authorization = `Bearer ${req.query.token}`;
+// EventSource SSE auth: accepts signed URL params (`?sig=&exp=&uid=`) and
+// synthesizes an Authorization header so downstream `authenticate` middleware
+// can treat the caller as header-authenticated. The legacy `?token=<JWT>` path
+// was removed on 2026-04-12 — full JWTs in URLs leak via logs/referer; signed
+// URLs are path-scoped and 5-min TTL.
+router.use(async (req, _res, next) => {
+  if (
+    !req.headers.authorization &&
+    req.path.startsWith('/sse') &&
+    req.query.sig && req.query.exp && req.query.uid
+  ) {
+    const { verifyMediaSignature } = await import('../../utils/signed-url');
+    const result = verifyMediaSignature(
+      req.originalUrl || req.url,
+      req.query as Record<string, string | undefined>
+    );
+    if (result.valid) {
+      // Forge a short-lived access token so downstream authenticate() works
+      // unchanged. Better architecturally would be a dedicated 'signed auth'
+      // middleware, but synthesizing here keeps the blast-radius tiny.
+      const jwt = await import('jsonwebtoken');
+      const { env } = await import('../../config/env');
+      const { prisma } = await import('../../config/database');
+      const user = await prisma.user.findUnique({
+        where: { id: result.userId },
+        select: { id: true, email: true, role: true, roles: true, status: true },
+      });
+      if (user && user.status === 'ACTIVE') {
+        const token = jwt.sign(
+          { id: user.id, email: user.email, role: user.role, roles: user.roles },
+          env.JWT_ACCESS_SECRET,
+          { algorithm: 'HS256', expiresIn: '5m' }
+        );
+        req.headers.authorization = `Bearer ${token}`;
+      }
+    }
   }
   next();
 });

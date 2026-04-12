@@ -35,42 +35,48 @@ export function useChatNotifications() {
       return;
     }
 
-    // Use relative URL through nginx proxy
-    const url = `/media/media/notifications/stream?token=${encodeURIComponent(accessToken)}`;
-    const es = new EventSource(url);
+    // Obtain a short-lived signed URL (2026-04-12). Previously we put the full
+    // access-token JWT in the URL, which leaked via access logs / referer.
+    let es: EventSource | null = null;
+    let cancelled = false;
 
-    es.onmessage = (event) => {
+    const wire = (src: EventSource) => {
+      src.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === 'connected') return;
+          if (data.type === 'chat_reply') {
+            const notif: ChatNotification = {
+              ...data,
+              id: `notif-${++notifCounterRef.current}-${Date.now()}`,
+              receivedAt: Date.now(),
+            };
+            setNotifications((prev) => [...prev, notif].slice(-10));
+          }
+        } catch { /* ignore parse errors */ }
+      };
+      src.onerror = () => { /* EventSource handles reconnect */ };
+    };
+
+    (async () => {
       try {
-        const data = JSON.parse(event.data);
-
-        if (data.type === 'connected') return;
-
-        if (data.type === 'chat_reply') {
-          const notif: ChatNotification = {
-            ...data,
-            id: `notif-${++notifCounterRef.current}-${Date.now()}`,
-            receivedAt: Date.now(),
-          };
-
-          setNotifications((prev) => {
-            // Keep max 10 notifications
-            const updated = [...prev, notif];
-            return updated.slice(-10);
-          });
-        }
-      } catch {
-        // Ignore parse errors
-      }
-    };
-
-    es.onerror = () => {
-      // Auto-reconnect is handled by EventSource
-    };
-
-    eventSourceRef.current = es;
+        const signRes = await fetch('/media/api/media/sign', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify({ path: '/api/media/notifications/stream', ttlSeconds: 300 }),
+        });
+        if (!signRes.ok || cancelled) return;
+        const { url: signedPath } = await signRes.json();
+        if (cancelled) return;
+        es = new EventSource(`/media${signedPath}`);
+        eventSourceRef.current = es;
+        wire(es);
+      } catch { /* notifications unavailable */ }
+    })();
 
     return () => {
-      es.close();
+      cancelled = true;
+      es?.close();
       eventSourceRef.current = null;
     };
   }, [isAuthenticated, accessToken]);

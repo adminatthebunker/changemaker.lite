@@ -66,7 +66,7 @@ model Instance {
   statusMessage   String?        @map("status_message")
 
   basePath        String         @map("base_path")
-  composeProject  String         @unique @map("compose_project")
+  composeProject  String         @map("compose_project")
   gitBranch       String         @default("v2") @map("git_branch")
   gitCommit       String?        @map("git_commit")
 

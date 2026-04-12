@@ -45,30 +45,23 @@ export function notifyUser(userId: string, notification: {
 
 export async function chatNotificationsRoutes(fastify: FastifyInstance) {
   /**
-   * GET /notifications/stream?token=JWT
-   * Per-user SSE stream for chat reply notifications
+   * GET /notifications/stream?sig=...&exp=...&uid=...
+   * Per-user SSE stream for chat reply notifications. Uses path-scoped signed
+   * URL (replaces legacy ?token=JWT path on 2026-04-12) since EventSource
+   * cannot set Authorization headers.
    */
   fastify.get(
     '/notifications/stream',
     async (
-      request: FastifyRequest<{ Querystring: { token?: string } }>,
+      request: FastifyRequest<{ Querystring: { sig?: string; exp?: string; uid?: string } }>,
       reply: FastifyReply
     ) => {
-      const token = request.query.token;
-
-      if (!token) {
-        return reply.code(401).send({ message: 'Authentication token required' });
+      const { verifyMediaSignature } = await import('../../../utils/signed-url');
+      const result = verifyMediaSignature(request.url, request.query as Record<string, string | undefined>);
+      if (!result.valid) {
+        return reply.code(401).send({ message: 'Invalid or expired signed URL' });
       }
-
-      // Verify JWT
-      let payload: TokenPayload;
-      try {
-        payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
-      } catch {
-        return reply.code(401).send({ message: 'Invalid or expired token' });
-      }
-
-      const userId = payload.id;
+      const userId = result.userId;
 
       // Set SSE headers
       reply.raw.writeHead(200, {

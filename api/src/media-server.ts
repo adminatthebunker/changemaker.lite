@@ -142,6 +142,9 @@ const start = async () => {
     await fastify.register(chatStreamRoutes, { prefix: '/api' });
     await fastify.register(commentAdminRoutes, { prefix: '/api/media' });
     await fastify.register(chatNotificationsRoutes, { prefix: '/api/media' });
+    // Signed URL generation (replaces ?token=JWT pattern, 2026-04-12).
+    const { signRoutes } = await import('./modules/media/routes/sign.routes');
+    await fastify.register(signRoutes, { prefix: '/api/media' });
     await fastify.register(chatThreadsRoutes, { prefix: '/api/media' });
     await fastify.register(userProfileRoutes, { prefix: '/api/media' });
     await fastify.register(fetchRoutes, { prefix: '/api/videos' });

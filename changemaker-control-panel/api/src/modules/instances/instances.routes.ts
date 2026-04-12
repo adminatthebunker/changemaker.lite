@@ -250,6 +250,20 @@ router.post(
   }
 );
 
+// Adopt a tunnel that was set up outside CCP (e.g. by config.sh --pangolin-site new)
+router.post(
+  '/:id/tunnel/import',
+  requireRole('SUPER_ADMIN'),
+  async (req: Request, res: Response) => {
+    const result = await tunnelService.importTunnel(
+      req.params.id as string,
+      req.user!.id,
+      req.ip
+    );
+    res.json({ data: result });
+  }
+);
+
 // ─── Lifecycle Endpoints ─────────────────────────────────────────────
 
 router.post(

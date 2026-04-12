@@ -13,6 +13,18 @@ const exec = promisify(execCb);
 const CA_VALIDITY_DAYS = 3650; // ~10 years
 const AGENT_CERT_VALIDITY_DAYS = 730; // ~2 years
 
+/**
+ * Shell/cert-injection guard. Slug flows into the OpenSSL -subj `/CN=...` string
+ * and into SAN DNS entries. An unvalidated slug like `foo/O=EvilOrg/CN=` would
+ * let callers forge arbitrary DN components. Added 2026-04-12.
+ */
+const SAFE_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
+function assertSafeSlug(slug: string): void {
+  if (!SAFE_SLUG.test(slug)) {
+    throw new Error(`Invalid agent slug: must match ${SAFE_SLUG}`);
+  }
+}
+
 function computeFingerprint(certPem: string): string {
   const der = Buffer.from(
     certPem
@@ -91,6 +103,7 @@ export async function ensureCA() {
  * Returns the certificate materials (plaintext) for one-time display.
  */
 export async function issueAgentCert(instanceId: string, slug: string, agentUrl?: string) {
+  assertSafeSlug(slug);
   const ca = await ensureCA();
   const caKeyPem = decrypt(ca.encryptedKey);
 
@@ -115,6 +128,11 @@ export async function issueAgentCert(instanceId: string, slug: string, agentUrl?
     if (agentUrl) {
       try {
         const hostname = new URL(agentUrl).hostname;
+        // Guard against SAN injection via crafted hostname (commas/newlines would
+        // inject extra SAN entries into the extfile). Added 2026-04-12.
+        if (/[,\n\r\0]/.test(hostname)) {
+          throw new Error('Invalid hostname');
+        }
         // Detect IP vs DNS name
         if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname.includes(':')) {
           sanEntries.push(`IP:${hostname}`);

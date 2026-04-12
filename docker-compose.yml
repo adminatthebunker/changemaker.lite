@@ -39,10 +39,12 @@ services:
       - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
       - JWT_INVITE_SECRET=${JWT_INVITE_SECRET}
-      - GITEA_SSO_SECRET=${GITEA_SSO_SECRET:-}
-      - SERVICE_PASSWORD_SALT=${SERVICE_PASSWORD_SALT:-}
+      # Updated 2026-04-12 (P2-2, P2-3): removed `:-` fallback (empty default)
+      # now that these are required, and shortened refresh expiry default 7d→24h.
+      - GITEA_SSO_SECRET=${GITEA_SSO_SECRET}
+      - SERVICE_PASSWORD_SALT=${SERVICE_PASSWORD_SALT}
       - JWT_ACCESS_EXPIRY=${JWT_ACCESS_EXPIRY:-15m}
-      - JWT_REFRESH_EXPIRY=${JWT_REFRESH_EXPIRY:-7d}
+      - JWT_REFRESH_EXPIRY=${JWT_REFRESH_EXPIRY:-24h}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY}
       - INITIAL_ADMIN_EMAIL=${INITIAL_ADMIN_EMAIL:-admin@cmlite.org}
       - INITIAL_ADMIN_PASSWORD=${INITIAL_ADMIN_PASSWORD:?INITIAL_ADMIN_PASSWORD must be set in .env}
@@ -192,6 +194,12 @@ services:
       - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
       - JWT_INVITE_SECRET=${JWT_INVITE_SECRET}
+      # Added 2026-04-12 (P2-2): media-api shares the same env schema as api;
+      # both require these secrets to boot.
+      - GITEA_SSO_SECRET=${GITEA_SSO_SECRET}
+      - SERVICE_PASSWORD_SALT=${SERVICE_PASSWORD_SALT}
+      - JWT_ACCESS_EXPIRY=${JWT_ACCESS_EXPIRY:-15m}
+      - JWT_REFRESH_EXPIRY=${JWT_REFRESH_EXPIRY:-24h}
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost:3100}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY}
       - ENABLE_MEDIA_FEATURES=${ENABLE_MEDIA_FEATURES:-true}
@@ -1411,6 +1419,9 @@ services:
       - INSTANCE_SLUG=${COMPOSE_PROJECT_NAME:-changemaker-lite}
       - INSTANCE_DOMAIN=${DOMAIN:-localhost}
       - INSTANCE_BASE_PATH=/app/instance
+      # Pass the host's compose project name so the agent runs `docker compose -p <project>`
+      # against the right project (not basename of INSTANCE_BASE_PATH, which is "instance").
+      - COMPOSE_PROJECT=${COMPOSE_PROJECT_NAME:-changemaker-lite}
     logging: *default-logging
     networks:
       - changemaker-lite

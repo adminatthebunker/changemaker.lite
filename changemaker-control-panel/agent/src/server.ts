@@ -122,19 +122,38 @@ async function startPhoneHome() {
     const result = await response.json() as { registrationId: string };
     logger.info(`[phone-home] Registration submitted (id: ${result.registrationId}). Waiting for approval...`);
 
-    // Step 2: Poll for approval
+    // Step 2: Poll for approval. Every path inside the callback is wrapped in
+    // try/catch so an unexpected throw never kills the interval silently.
+    // On every poll we log either the status transition or a heartbeat every
+    // 10th attempt, so admins can see the loop is alive.
+    let pollCount = 0;
+    let lastLoggedStatus: string | null = null;
     const pollInterval = setInterval(async () => {
+      pollCount += 1;
       try {
         const pollResp = await fetch(
           `${env.CCP_URL}/api/agents/poll?registrationId=${result.registrationId}&slug=${env.INSTANCE_SLUG}`
         );
 
-        if (!pollResp.ok) return;
+        if (!pollResp.ok) {
+          logger.warn(`[phone-home] Poll #${pollCount} HTTP ${pollResp.status} ${pollResp.statusText}`);
+          return;
+        }
 
         const pollData = await pollResp.json() as {
           status: string;
           certBundle?: { caCertPem: string; agentCertPem: string; agentKeyPem: string; ccpFingerprint: string };
+          message?: string;
         };
+
+        // Log status transitions and periodic heartbeats so the loop is never
+        // invisible. Previously a stuck loop left no trace in logs.
+        if (pollData.status !== lastLoggedStatus) {
+          logger.info(`[phone-home] Poll #${pollCount}: status=${pollData.status}${pollData.message ? ` — ${pollData.message}` : ''}`);
+          lastLoggedStatus = pollData.status;
+        } else if (pollCount % 10 === 0) {
+          logger.debug(`[phone-home] Poll #${pollCount}: still ${pollData.status}`);
+        }
 
         if (pollData.status === 'APPROVED' && pollData.certBundle) {
           clearInterval(pollInterval);
@@ -161,14 +180,28 @@ async function startPhoneHome() {
 
           // Exit so Docker restart policy brings us back with certs
           process.exit(0);
+        } else if (pollData.status === 'APPROVED' && !pollData.certBundle) {
+          // Admin approved but cert bundle was consumed (e.g. by debug curl).
+          // Keep polling — admin can re-issue certs via the new endpoint and we'll
+          // pick them up on the next poll.
+          // (No action needed; the status-transition log above covers visibility.)
         } else if (pollData.status === 'REJECTED') {
           clearInterval(pollInterval);
           logger.error('[phone-home] Registration was rejected by CCP admin');
         }
       } catch (err) {
-        logger.warn(`[phone-home] Poll failed: ${(err as Error).message}`);
+        // CRITICAL: this catch MUST swallow every error — if it rethrows the
+        // setInterval callback becomes an unhandled rejection and Node may kill
+        // the interval depending on the runtime config. We saw this in prod.
+        logger.warn(`[phone-home] Poll #${pollCount} failed: ${(err as Error).message}`);
       }
     }, 30_000);
+
+    // Defensive: if the Node process receives an unhandled rejection that
+    // somehow originates from the poll path, log it instead of dying quietly.
+    process.on('unhandledRejection', (reason) => {
+      logger.error(`[phone-home] Unhandled rejection in poll loop: ${reason}`);
+    });
   } catch (err) {
     logger.error(`[phone-home] Registration request failed: ${(err as Error).message}`);
   }

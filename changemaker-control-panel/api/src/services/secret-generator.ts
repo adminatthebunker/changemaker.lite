@@ -44,6 +44,12 @@ export interface InstanceSecrets {
   jwtAccessSecret: string;
   jwtRefreshSecret: string;
   jwtInviteSecret: string;
+  // Added 2026-04-12 (P2-2): Changemaker Lite now requires distinct secrets for
+  // Gitea SSO cookies and service-account password derivation — the old
+  // JWT_ACCESS_SECRET fallback was removed. New instances provisioned by CCP
+  // must receive both to boot.
+  giteaSsoSecret: string;
+  servicePasswordSalt: string;
   encryptionKey: string;
   initialAdminPassword: string;
   nocodbAdminPassword: string;
@@ -69,6 +75,8 @@ export function generateSecrets(adminEmail: string): InstanceSecrets & { adminEm
     jwtAccessSecret: randomHex(32),
     jwtRefreshSecret: randomHex(32),
     jwtInviteSecret: randomHex(32),
+    giteaSsoSecret: randomHex(32),
+    servicePasswordSalt: randomHex(32),
     encryptionKey: randomHex(32),
     initialAdminPassword: randomPassword(16),
     nocodbAdminPassword: randomPassword(16),

@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { authenticate } from '../../middleware/auth.middleware';
 import { requireRole } from '../../middleware/rbac.middleware';
 import { validate } from '../../middleware/validate';
-import { ADMIN_ROLES } from '../../utils/roles';
+import { ADMIN_ROLES, INFLUENCE_ROLES, MAP_ROLES } from '../../utils/roles';
 import { prisma } from '../../config/database';
 import { peopleService } from './people.service';
 import { profileService } from './profile.service';
@@ -101,9 +101,17 @@ router.get(
 // Household
 // ---------------------------------------------------------------------------
 
+// Household routes tightened 2026-04-12: contain full-address PII (names,
+// emails, phones at a specific address). Previously accessible to any ADMIN_ROLE;
+// now restricted to SUPER_ADMIN + INFLUENCE_ADMIN + MAP_ADMIN (the roles that
+// legitimately handle location-based contact data). MEDIA/BROADCAST/etc. admins
+// have no business viewing household PII.
+const HOUSEHOLD_ROLES = Array.from(new Set([...INFLUENCE_ROLES, ...MAP_ROLES]));
+
 // GET /api/people/household/:locationId — all people at a location
 router.get(
   '/household/:locationId',
+  requireRole(...HOUSEHOLD_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const locationId = req.params.locationId as string;
@@ -118,6 +126,7 @@ router.get(
 // POST /api/people/household/:locationId/detect — auto-create HOUSEHOLD connections
 router.post(
   '/household/:locationId/detect',
+  requireRole(...HOUSEHOLD_ROLES),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const locationId = req.params.locationId as string;

@@ -131,6 +131,7 @@ export default function InstanceDetailPage() {
   const [tunnelStatusLoading, setTunnelStatusLoading] = useState(false);
   const [tunnelSetupRunning, setTunnelSetupRunning] = useState(false);
   const [tunnelSyncing, setTunnelSyncing] = useState(false);
+  const [tunnelImporting, setTunnelImporting] = useState(false);
 
   // Upgrade state
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
@@ -336,6 +337,26 @@ export default function InstanceDetailPage() {
       return () => clearInterval(interval);
     }
   }, [instance?.status, fetchInstance]);
+
+  // Fetch tunnel status for remote instances (must be before early return)
+  const fetchTunnelStatus = useCallback(async () => {
+    if (!instance?.isRemote) return;
+    setTunnelStatusLoading(true);
+    try {
+      const { data } = await api.get(`/instances/${id}/tunnel/status`);
+      setTunnelStatus(data.data);
+    } catch {
+      setTunnelStatus(null);
+    } finally {
+      setTunnelStatusLoading(false);
+    }
+  }, [id, instance?.isRemote]);
+
+  useEffect(() => {
+    if (activeTab === 'tunnel' && instance?.isRemote) {
+      fetchTunnelStatus();
+    }
+  }, [activeTab, instance?.isRemote, fetchTunnelStatus]);
 
   const handleAction = async (action: string, label: string) => {
     setActionLoading(action);
@@ -1162,31 +1183,11 @@ export default function InstanceDetailPage() {
   const tunnelConfigured = !!(instance.pangolinEndpoint && instance.pangolinNewtId);
   const canConfigureTunnel = isManaged && (instance.status === 'RUNNING' || instance.status === 'STOPPED');
 
-  // Fetch tunnel status for remote instances
-  const fetchTunnelStatus = useCallback(async () => {
-    if (!isRemote) return;
-    setTunnelStatusLoading(true);
-    try {
-      const { data } = await api.get(`/instances/${id}/tunnel/status`);
-      setTunnelStatus(data.data);
-    } catch {
-      setTunnelStatus(null);
-    } finally {
-      setTunnelStatusLoading(false);
-    }
-  }, [id, isRemote]);
-
-  useEffect(() => {
-    if (activeTab === 'tunnel' && isRemote) {
-      fetchTunnelStatus();
-    }
-  }, [activeTab, isRemote, fetchTunnelStatus]);
-
   const handleRemoteTunnelSetup = async (values: { subdomainPrefix?: string }) => {
     setTunnelSetupRunning(true);
     try {
       await api.post(`/instances/${id}/tunnel/setup`, {
-        subdomainPrefix: values.subdomainPrefix || instance.slug,
+        subdomainPrefix: values.subdomainPrefix || '',
       });
       message.success('Tunnel setup complete — Newt credentials pushed to remote instance');
       fetchInstance();
@@ -1196,6 +1197,23 @@ export default function InstanceDetailPage() {
       message.error(e?.response?.data?.error?.message || 'Tunnel setup failed');
     } finally {
       setTunnelSetupRunning(false);
+    }
+  };
+
+  const handleTunnelImport = async () => {
+    setTunnelImporting(true);
+    try {
+      const { data } = await api.post(`/instances/${id}/tunnel/import`);
+      message.success(
+        `Tunnel imported — site ${data.data.siteId} (${data.data.online ? 'online' : 'offline'})`
+      );
+      fetchInstance();
+      fetchTunnelStatus();
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { error?: { message?: string } } } };
+      message.error(e?.response?.data?.error?.message || 'Import failed');
+    } finally {
+      setTunnelImporting(false);
     }
   };
 
@@ -1344,16 +1362,34 @@ export default function InstanceDetailPage() {
             showIcon
           />
 
+          <Card title="Import Existing Tunnel" size="small">
+            <p style={{ marginTop: 0 }}>
+              If this instance already has a Pangolin tunnel set up (e.g. by
+              <code> config.sh --pangolin-site new</code> during install), the CCP can
+              adopt it by reading the remote <code>.env</code> and verifying the site
+              exists in the CCP&apos;s Pangolin org. No resources are modified.
+            </p>
+            <Popconfirm
+              title="Import existing tunnel?"
+              description="The CCP will read Pangolin credentials from the remote .env and persist them on this instance."
+              onConfirm={handleTunnelImport}
+              okText="Import"
+            >
+              <Button icon={<CloudOutlined />} loading={tunnelImporting}>
+                Import Existing Tunnel
+              </Button>
+            </Popconfirm>
+          </Card>
+
           <Card title="Setup Tunnel" size="small">
             <Form layout="vertical" onFinish={handleRemoteTunnelSetup}>
               <Form.Item
                 name="subdomainPrefix"
-                label="Subdomain Prefix"
-                initialValue={instance.slug}
-                extra={`Resources will be created as <prefix>-app.${instance.domain}, <prefix>-api.${instance.domain}, etc.`}
-                rules={[{ required: true }, { pattern: /^[a-z0-9-]+$/, message: 'Lowercase alphanumeric + hyphens only' }]}
+                label="Subdomain Prefix (optional)"
+                extra={`Leave empty for standard subdomains (app.${instance.domain}, api.${instance.domain}). Set a prefix for multi-tenant domains (e.g. "ck" creates ck-app.${instance.domain}).`}
+                rules={[{ pattern: /^[a-z0-9-]*$/, message: 'Lowercase alphanumeric + hyphens only' }]}
               >
-                <Input placeholder={instance.slug} />
+                <Input placeholder="(none — uses standard subdomains)" />
               </Form.Item>
               <Form.Item style={{ marginBottom: 0 }}>
                 <Button type="primary" htmlType="submit" icon={<CloudOutlined />} loading={tunnelSetupRunning}>

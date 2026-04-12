@@ -43,7 +43,7 @@ All three methods share the same Gitea container registry at `gitea.bnkops.com/a
  │  Step 3: ./scripts/build-release.sh --tag vX.Y.Z --upload      │
  │          Packages runtime files into ~9MB tarball, uploads to   │
  │          Gitea Releases                                         │
- └──────────────────┬───────────────────────────────────────────────┘
+ └──────────────────┬─────────────────100.90.78.47──────────────────────────────┘
                     │
         ┌───────────┴───────────┐
         ▼                       ▼

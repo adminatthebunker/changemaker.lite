@@ -122,11 +122,12 @@ export const startUpgradeSchema = z.object({
 });
 
 export const setupRemoteTunnelSchema = z.object({
+  // Empty string or omitted → resources use standard subdomains (app., api., etc.)
+  // A value like "ck" → creates ck-app., ck-api., etc. for multi-tenant domains
   subdomainPrefix: z
     .string()
-    .min(1)
     .max(50)
-    .regex(/^[a-z0-9-]+$/, 'Prefix must be lowercase alphanumeric with hyphens')
+    .regex(/^[a-z0-9-]*$/, 'Prefix must be lowercase alphanumeric with hyphens')
     .optional(),
 });
 

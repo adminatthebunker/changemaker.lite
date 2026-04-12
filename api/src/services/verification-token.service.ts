@@ -20,7 +20,8 @@ export const verificationTokenService = {
       data: { userId, token: tokenHash, expiresAt },
     });
 
-    logger.info(`Verification token created for user ${userId}`);
+    // 2026-04-12: userId removed from log (see password-reset-token.service).
+    logger.info('Verification token created');
     return rawToken; // Send raw token in email; DB stores only the hash
   },
 

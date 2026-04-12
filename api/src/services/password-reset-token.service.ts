@@ -20,7 +20,9 @@ export const passwordResetTokenService = {
       data: { userId, token: tokenHash, expiresAt },
     });
 
-    logger.info(`Password reset token created for user ${userId}`);
+    // 2026-04-12: userId removed from log to prevent correlation of reset
+    // activity with specific accounts via log scraping.
+    logger.info('Password reset token created');
     return rawToken; // Send raw token in email; DB stores only the hash
   },
 

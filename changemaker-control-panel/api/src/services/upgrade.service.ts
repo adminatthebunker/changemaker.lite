@@ -10,6 +10,29 @@ import { getRemoteDriverForInstance } from './execution-driver';
 import type { AgentUpdateStatus } from './remote-driver';
 
 /**
+ * Shell-injection guards. Any user- or DB-controlled value that flows into
+ * `bash`/`git` via `exec()` must be validated against these regexes first.
+ * Added 2026-04-12 after red-team audit found unvalidated `branch` and `basePath`
+ * values reaching the shell.
+ */
+const SAFE_BRANCH = /^[a-zA-Z0-9][a-zA-Z0-9_.\/-]{0,99}$/;
+const SAFE_PATH = /^\/[a-zA-Z0-9/_.-]{1,255}$/;
+
+function assertSafeBranch(branch: string | null | undefined, ctx: string): void {
+  if (!branch) return;
+  if (!SAFE_BRANCH.test(branch)) {
+    throw new Error(`Invalid git branch name (${ctx}): must match ${SAFE_BRANCH}`);
+  }
+}
+
+function assertSafePath(p: string | null | undefined, ctx: string): void {
+  if (!p) return;
+  if (!SAFE_PATH.test(p)) {
+    throw new Error(`Invalid path (${ctx}): must match ${SAFE_PATH}`);
+  }
+}
+
+/**
  * Write an INSTANCE_UPGRADE audit log entry capturing a terminal outcome.
  * Wrapped in try/catch so that an audit-log DB failure cannot mask the
  * underlying upgrade row status update.
@@ -227,6 +250,10 @@ export async function startUpgrade(
     }
   }
 
+  // Guard against shell injection via branch name (flows into bash exec).
+  assertSafeBranch(options?.branch, 'options.branch');
+  assertSafeBranch(instance.gitBranch, 'instance.gitBranch');
+  assertSafePath(instance.basePath, 'instance.basePath');
   const branch = options?.branch || instance.gitBranch;
 
   // Create upgrade record

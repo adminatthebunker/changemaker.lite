@@ -542,10 +542,18 @@ export const petitionsService = {
     };
   },
 
+  /**
+   * Public signature feed — returns only opaque record IDs + timestamps + anonymity flag.
+   * PII fields (displayName, signerComment, geoCity, geoCountry) are NEVER exposed
+   * on the public endpoint, regardless of the petition's `showSignerNames` setting.
+   * Admins can still view full signer data via the authenticated admin endpoint.
+   * Hardened 2026-04-12 after red-team audit found this vector was being scraped
+   * to build activist dossiers.
+   */
   async listSignaturesPublic(slug: string, page: number = 1, limit: number = 20) {
     const petition = await prisma.petition.findFirst({
       where: { slug, status: 'ACTIVE' },
-      select: { id: true, showSignerNames: true },
+      select: { id: true },
     });
 
     if (!petition) throw new AppError(404, 'Petition not found', 'PETITION_NOT_FOUND');
@@ -560,11 +568,7 @@ export const petitionsService = {
         where,
         select: {
           id: true,
-          displayName: petition.showSignerNames,
-          signerComment: true,
           isAnonymous: true,
-          geoCity: true,
-          geoCountry: true,
           createdAt: true,
         },
         orderBy: { createdAt: 'desc' },
@@ -575,10 +579,7 @@ export const petitionsService = {
     ]);
 
     return {
-      signatures: signatures.map(s => ({
-        ...s,
-        displayName: petition.showSignerNames ? s.displayName : null,
-      })),
+      signatures,
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   },
@@ -628,7 +629,7 @@ export const petitionsService = {
       status: { in: ['VERIFIED' as const, 'UNVERIFIED' as const] },
     };
 
-    const [total, byCountry, byRegion, recentSigners] = await Promise.all([
+    const [total, byCountry, byRegion] = await Promise.all([
       prisma.petitionSignature.count({ where: countWhere }),
       prisma.petitionSignature.groupBy({
         by: ['geoCountry'],
@@ -644,16 +645,13 @@ export const petitionsService = {
         orderBy: { _count: { geoRegion: 'desc' } },
         take: 20,
       }),
-      prisma.petitionSignature.findMany({
-        where: countWhere,
-        select: { displayName: true, geoCity: true, geoCountry: true, createdAt: true },
-        orderBy: { createdAt: 'desc' },
-        take: 10,
-      }),
     ]);
 
     const displayTotal = total + petition.signatureCountOffset;
 
+    // NOTE: `recentSigners` (names + cities) was removed 2026-04-12 to prevent
+    // unauthenticated scraping of activist identities. Admin UIs should fetch
+    // signer details via the authenticated admin signatures endpoint.
     return {
       total: displayTotal,
       verified: total,
@@ -663,7 +661,6 @@ export const petitionsService = {
         : null,
       byCountry: Object.fromEntries(byCountry.map(c => [c.geoCountry, c._count])),
       byRegion: Object.fromEntries(byRegion.map(r => [r.geoRegion, r._count])),
-      recentSigners,
     };
   },
 

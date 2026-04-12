@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { campaignEmailsService } from './campaign-emails.service';
+import { campaignsService } from '../campaigns/campaigns.service';
 import {
   sendCampaignEmailSchema,
   trackMailtoSchema,
@@ -53,13 +54,15 @@ const adminRouter = Router();
 adminRouter.use(authenticate);
 adminRouter.use(requireRole(...INFLUENCE_ROLES));
 
-// GET /api/campaigns/:id/emails
+// GET /api/campaigns/:id/emails — requires ownership (SUPER_ADMIN bypasses)
 adminRouter.get(
   '/:id/emails',
   validate(listCampaignEmailsSchema, 'query'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id as string;
+      // Access check via campaignsService — throws 404 if not owned.
+      await campaignsService.findById(id, req.user!);
       const result = await campaignEmailsService.listByCampaign(id, req.query as any);
       res.json(result);
     } catch (err) {
@@ -68,12 +71,13 @@ adminRouter.get(
   }
 );
 
-// GET /api/campaigns/:id/email-stats
+// GET /api/campaigns/:id/email-stats — requires ownership (SUPER_ADMIN bypasses)
 adminRouter.get(
   '/:id/email-stats',
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id as string;
+      await campaignsService.findById(id, req.user!);
       const stats = await campaignEmailsService.getStats(id);
       res.json(stats);
     } catch (err) {

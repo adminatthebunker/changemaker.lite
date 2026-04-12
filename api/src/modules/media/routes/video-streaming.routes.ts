@@ -8,44 +8,45 @@ import { UserRole, UserStatus } from '@prisma/client';
 import { prisma } from '../../../config/database';
 import { env } from '../../../config/env';
 import { logger } from '../../../utils/logger';
-import { hasAnyRole, MEDIA_ROLES } from '../../../utils/roles';
+import { hasAnyRole, MEDIA_ROLES, getUserRoles } from '../../../utils/roles';
+import { verifyMediaSignature } from '../../../utils/signed-url';
 
 /**
  * Check if the request is from an authenticated admin user.
- * Supports JWT from Authorization header or ?token= query parameter
- * (needed for <video src> and <img src> which can't send headers).
+ * Accepts either (1) Bearer JWT or (2) path-scoped signed URL params
+ * (`?sig=&exp=&uid=`). The legacy `?token=<JWT>` path was removed on
+ * 2026-04-12 — full JWTs in query strings were leaking via access logs
+ * and referer headers.
  */
 async function isAdminRequest(request: FastifyRequest): Promise<boolean> {
   try {
-    // Extract token from Authorization header (priority) or query param (fallback)
-    let token: string | undefined;
+    let userId: string | undefined;
+
     const authHeader = request.headers.authorization;
+    const query = request.query as Record<string, string | undefined>;
+
     if (authHeader?.startsWith('Bearer ')) {
-      token = authHeader.substring(7);
-    } else {
-      const query = request.query as Record<string, string | undefined>;
-      token = query.token;
+      const payload = jwt.verify(authHeader.substring(7), env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] }) as {
+        id: string; role: UserRole; roles?: UserRole[];
+      };
+      if (!hasAnyRole(payload, MEDIA_ROLES)) return false;
+      userId = payload.id;
+    } else if (query.sig && query.exp && query.uid) {
+      const result = verifyMediaSignature(request.url, query);
+      if (!result.valid) return false;
+      userId = result.userId;
     }
 
-    if (!token) return false;
+    if (!userId) return false;
 
-    // Verify JWT signature
-    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] }) as {
-      id: string;
-      role: UserRole;
-      roles?: UserRole[];
-    };
-
-    // Check admin role from token (multi-role aware)
-    if (!hasAnyRole(payload, MEDIA_ROLES)) return false;
-
-    // Verify user is still active in DB
+    // Verify user still active AND has media role (signed URLs carry only uid,
+    // so we re-check the role from DB to avoid stale-role privilege escalation).
     const user = await prisma.user.findUnique({
-      where: { id: payload.id },
-      select: { status: true },
+      where: { id: userId },
+      select: { status: true, role: true, roles: true },
     });
-
-    return user?.status === UserStatus.ACTIVE;
+    if (!user || user.status !== UserStatus.ACTIVE) return false;
+    return hasAnyRole({ role: user.role as UserRole, roles: getUserRoles(user) }, MEDIA_ROLES);
   } catch {
     return false;
   }

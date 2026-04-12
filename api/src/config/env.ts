@@ -33,15 +33,21 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(32),
   JWT_INVITE_SECRET: z.string().min(32),
   JWT_ACCESS_EXPIRY: z.string().default('15m'),
-  JWT_REFRESH_EXPIRY: z.string().default('7d'),
+  // Reduced 2026-04-12 from 7d → 24h. Stolen refresh tokens have a much tighter
+  // exploitation window now; combined with device-fingerprint binding in
+  // auth.service.ts, theft is materially harder to monetize.
+  JWT_REFRESH_EXPIRY: z.string().default('24h'),
 
   // Encryption (for DB-stored secrets like SMTP password — required for all environments)
   ENCRYPTION_KEY: z.string().min(32, 'ENCRYPTION_KEY must be at least 32 characters'),
 
-  // Gitea SSO cookie signing secret — MUST be unique (key separation from JWT)
-  GITEA_SSO_SECRET: z.string().default(''),
-  // Salt for deriving deterministic service passwords (Gitea, Rocket.Chat) — MUST be unique
-  SERVICE_PASSWORD_SALT: z.string().default(''),
+  // Gitea SSO cookie signing secret — MUST be distinct from JWT secrets.
+  // Breaking change 2026-04-12: previously fell back to JWT_ACCESS_SECRET, which
+  // meant a JWT leak compromised SSO cookies too. Now required (min 32 chars).
+  GITEA_SSO_SECRET: z.string().min(32, 'GITEA_SSO_SECRET must be ≥32 chars; generate with: openssl rand -hex 32'),
+  // Salt for deriving deterministic service passwords (Gitea, Rocket.Chat).
+  // Breaking change 2026-04-12: previously fell back to JWT_ACCESS_SECRET. Now required.
+  SERVICE_PASSWORD_SALT: z.string().min(32, 'SERVICE_PASSWORD_SALT must be ≥32 chars; generate with: openssl rand -hex 32'),
 
   // Initial Super Admin (auto-created during database seeding)
   INITIAL_ADMIN_EMAIL: z.string().email().default('admin@cmlite.org'),
@@ -276,16 +282,10 @@ function validateEnv(): Env {
     process.exit(1);
   }
 
-  // Warn about security-critical key separation issues
-  const data = result.data;
-  if (!data.GITEA_SSO_SECRET) {
-    console.warn('⚠ SECURITY WARNING: GITEA_SSO_SECRET is empty — falling back to JWT_ACCESS_SECRET. This violates key separation. Generate a unique secret with: openssl rand -hex 32');
-  }
-  if (!data.SERVICE_PASSWORD_SALT) {
-    console.warn('⚠ SECURITY WARNING: SERVICE_PASSWORD_SALT is empty — falling back to JWT_ACCESS_SECRET. Rotating JWT_ACCESS_SECRET will invalidate all provisioned service passwords. Generate a unique salt with: openssl rand -hex 32');
-  }
-
-  return data;
+  // GITEA_SSO_SECRET and SERVICE_PASSWORD_SALT are now validated as required
+  // via .min(32) above — no more silent JWT_ACCESS_SECRET fallback. If either is
+  // missing, the schema check above exits with a clear error.
+  return result.data;
 }
 
 export const env = validateEnv();

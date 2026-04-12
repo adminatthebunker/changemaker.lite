@@ -215,11 +215,14 @@ app.use((req, res, next) => {
 });
 
 // --- Health Check ---
-app.get('/api/health', healthMetricsRateLimit, async (req, res) => {
+// Public (unauthenticated) for Docker healthcheck compatibility, but the
+// `?detailed=true` mode — which exposed disk space and internal service status
+// to any unauthenticated caller — was moved to the authenticated `/api/metrics`
+// consumers on 2026-04-12. The public path now returns only pass/fail for core
+// DB + Redis.
+app.get('/api/health', healthMetricsRateLimit, async (_req, res) => {
   const checks: Record<string, string> = {};
-  const detailed = req.query.detailed === 'true';
 
-  // Core checks (always run — used by Docker healthcheck)
   try {
     await prisma.$queryRaw`SELECT 1`;
     checks.database = 'ok';
@@ -232,28 +235,6 @@ app.get('/api/health', healthMetricsRateLimit, async (req, res) => {
     checks.redis = 'ok';
   } catch {
     checks.redis = 'error';
-  }
-
-  // Extended checks (opt-in, for monitoring/debugging)
-  if (detailed) {
-    // MkDocs dev server
-    try {
-      const mkdocsRes = await fetch(`http://${env.MKDOCS_CONTAINER_NAME}:8000`, { signal: AbortSignal.timeout(3000) });
-      checks.mkdocs = mkdocsRes.ok ? 'ok' : 'error';
-    } catch {
-      checks.mkdocs = 'error';
-    }
-
-    // Disk space (logs directory)
-    try {
-      const { statfs } = await import('fs/promises');
-      const stats = await statfs(env.LOG_DIR);
-      const freeGB = Number(stats.bavail) * Number(stats.bsize) / (1024 ** 3);
-      checks.disk = freeGB > 1 ? 'ok' : 'warning';
-      checks.diskFreeGB = freeGB.toFixed(1);
-    } catch {
-      checks.disk = 'unknown';
-    }
   }
 
   const coreHealthy = checks.database === 'ok' && checks.redis === 'ok';

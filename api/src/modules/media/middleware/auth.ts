@@ -4,6 +4,7 @@ import { UserRole, UserStatus } from '@prisma/client';
 import { prisma } from '../../../config/database';
 import { env } from '../../../config/env';
 import { hasAnyRole, MEDIA_ROLES, getUserRoles } from '../../../utils/roles';
+import { verifyMediaSignature } from '../../../utils/signed-url';
 
 // Extend FastifyRequest to include user
 declare module 'fastify' {
@@ -33,37 +34,44 @@ export async function authenticate(
   reply: FastifyReply
 ): Promise<void> {
   const authHeader = request.headers.authorization;
-  const queryToken = (request.query as Record<string, string>)?.token;
+  const query = (request.query as Record<string, string>) ?? {};
 
-  // Support both Authorization header and ?token= query param (for <img>/<video> src)
-  let token: string | null = null;
+  // Two accepted auth paths:
+  //   1. `Authorization: Bearer <JWT>` — normal API use (mobile, fetch, etc.)
+  //   2. Signed-URL query params `?sig=...&exp=...&uid=...` — used for
+  //      `<img src>`/`<video src>` tags where browsers can't set headers.
+  //      This replaces the legacy `?token=<JWT>` path on 2026-04-12:
+  //      full JWTs in URLs were leaking via logs, referer headers, and
+  //      shared-link copy/paste. Signed URLs are path-scoped and 5-min TTL.
+
+  let authenticatedUserId: string | null = null;
+
   if (authHeader?.startsWith('Bearer ')) {
-    token = authHeader.substring(7);
-  } else if (queryToken) {
-    token = queryToken;
+    const token = authHeader.substring(7);
+    try {
+      const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
+      authenticatedUserId = payload.id;
+    } catch {
+      return reply.status(401).send({ error: 'Invalid or expired token', code: 'INVALID_TOKEN' });
+    }
+  } else if (query.sig && query.exp && query.uid) {
+    const result = verifyMediaSignature(request.url, query);
+    if (!result.valid) {
+      return reply.status(401).send({ error: 'Invalid signed URL', code: 'INVALID_SIGNATURE' });
+    }
+    authenticatedUserId = result.userId;
   }
 
-  if (!token) {
+  if (!authenticatedUserId) {
     return reply.status(401).send({
       error: 'Authentication required',
       code: 'AUTH_REQUIRED'
     });
   }
 
-  // Verify JWT with V2 access secret
-  let payload: TokenPayload;
-  try {
-    payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
-  } catch (error) {
-    return reply.status(401).send({
-      error: 'Invalid or expired token',
-      code: 'INVALID_TOKEN'
-    });
-  }
-
   // Verify user still exists and is active
   const user = await prisma.user.findUnique({
-    where: { id: payload.id },
+    where: { id: authenticatedUserId },
     select: {
       id: true,
       email: true,
@@ -140,44 +148,40 @@ export async function optionalAuth(
   _reply: FastifyReply
 ): Promise<void> {
   const authHeader = request.headers.authorization;
-  const queryToken = (request.query as Record<string, string>)?.token;
+  const query = (request.query as Record<string, string>) ?? {};
 
-  let token: string | null = null;
+  let userId: string | null = null;
+
   if (authHeader?.startsWith('Bearer ')) {
-    token = authHeader.substring(7);
-  } else if (queryToken) {
-    token = queryToken;
+    try {
+      const payload = jwt.verify(authHeader.substring(7), env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
+      userId = payload.id;
+    } catch { /* ignore */ }
+  } else if (query.sig && query.exp && query.uid) {
+    const result = verifyMediaSignature(request.url, query);
+    if (result.valid) userId = result.userId;
   }
 
-  if (!token) {
-    return;
-  }
+  if (!userId) return;
 
-  try {
-    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      roles: true,
+      status: true,
+    },
+  });
 
-    // Verify user exists and is active
-    const user = await prisma.user.findUnique({
-      where: { id: payload.id },
-      select: {
-        id: true,
-        email: true,
-        role: true,
-        roles: true,
-        status: true,
-      },
-    });
-
-    if (user && user.status === UserStatus.ACTIVE) {
-      const userRoles = getUserRoles(user);
-      request.user = {
-        id: user.id,
-        email: user.email,
-        role: user.role as UserRole,
-        roles: userRoles,
-      };
-    }
-  } catch {
-    // Invalid token, just ignore and continue without user
+  if (user && user.status === UserStatus.ACTIVE) {
+    const userRoles = getUserRoles(user);
+    request.user = {
+      id: user.id,
+      email: user.email,
+      role: user.role as UserRole,
+      roles: userRoles,
+    };
   }
 }

@@ -17,11 +17,12 @@ import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
 import { createVerificationRateLimit, createResetRateLimit } from './auth.rate-limits';
 import { profileService } from '../people/profile.service';
+import { computeDeviceFingerprint } from '../../utils/device-fingerprint';
 
 const router = Router();
 
 const REFRESH_COOKIE_NAME = 'cml_refresh';
-const REFRESH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days in ms
+const REFRESH_COOKIE_MAX_AGE = 24 * 60 * 60 * 1000; // 24 hours in ms (matches JWT_REFRESH_EXPIRY default)
 
 const SESSION_COOKIE_NAME = 'cml_session';
 const SESSION_COOKIE_MAX_AGE = 30 * 60 * 1000; // 30 min buffer (JWT inside enforces 15min expiry)
@@ -77,7 +78,7 @@ async function setSessionCookie(req: Request, res: Response, userId: string) {
     const giteaUser = permissions._giteaUsername as string | undefined;
     if (!giteaUser) return; // Not provisioned — skip
 
-    const ssoSecret = env.GITEA_SSO_SECRET || env.JWT_ACCESS_SECRET;
+    const ssoSecret = env.GITEA_SSO_SECRET;
     const token = jwt.sign(
       { sub: userId, giteaUser },
       ssoSecret,
@@ -103,7 +104,7 @@ router.post(
   validate(loginSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await authService.login(req.body.email, req.body.password);
+      const result = await authService.login(req.body.email, req.body.password, computeDeviceFingerprint(req));
       // Set refresh token as httpOnly cookie (not in response body)
       setRefreshCookie(req, res, result.refreshToken);
       // Set SSO session cookie for Gitea reverse proxy auth
@@ -123,7 +124,7 @@ router.post(
   validate(registerSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const result = await authService.register(req.body);
+      const result = await authService.register(req.body, computeDeviceFingerprint(req));
       // Set refresh token as httpOnly cookie if tokens were issued (non-verification path)
       if ('refreshToken' in result && result.refreshToken) {
         setRefreshCookie(req, res, result.refreshToken);
@@ -320,18 +321,20 @@ router.post(
 );
 
 // POST /api/auth/refresh
-// Accepts refresh token from httpOnly cookie (preferred) or request body (legacy/backward compat)
+// Accepts refresh token from httpOnly cookie ONLY (2026-04-12: the legacy
+// request-body fallback was removed — cookies are HttpOnly+SameSite and
+// cannot be read by XSS, while body tokens were reachable via any XSS).
 router.post(
   '/refresh',
   authRateLimit,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
+      const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
       if (!refreshToken) {
         res.status(401).json({ error: { message: 'No refresh token', code: 'INVALID_REFRESH_TOKEN' } });
         return;
       }
-      const result = await authService.refreshTokens(refreshToken);
+      const result = await authService.refreshTokens(refreshToken, computeDeviceFingerprint(req));
       // Set new refresh token as httpOnly cookie
       setRefreshCookie(req, res, result.refreshToken);
       // Renew SSO session cookie for Gitea reverse proxy auth
@@ -347,14 +350,13 @@ router.post(
   }
 );
 
-// POST /api/auth/logout
-// Accepts refresh token from httpOnly cookie (preferred) or request body (legacy/backward compat)
+// POST /api/auth/logout — cookie only (2026-04-12).
 router.post(
   '/logout',
   authRateLimit,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME] || req.body?.refreshToken;
+      const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
       if (refreshToken) {
         await authService.logout(refreshToken);
       }

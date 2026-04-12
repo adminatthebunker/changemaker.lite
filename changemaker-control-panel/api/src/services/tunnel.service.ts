@@ -62,7 +62,8 @@ function getPangolinClient(): CcpPangolinClient {
 }
 
 function fullSubdomain(prefix: string, sub: string): string {
-  if (!sub) return prefix; // root domain → prefix alone (e.g., "ck")
+  if (!prefix) return sub;   // no prefix → use subdomain as-is (e.g., "app")
+  if (!sub) return prefix;   // root domain → prefix alone (e.g., "ck")
   return `${prefix}-${sub}`; // e.g., "ck-app", "ck-api"
 }
 
@@ -130,7 +131,10 @@ export async function setupTunnel(
     throw new AppError(400, 'Tunnel is already configured. Use sync to update resources, or teardown first.', 'ALREADY_CONFIGURED');
   }
 
-  const prefix = options.subdomainPrefix || instance.slug;
+  // Empty prefix means resources use standard subdomains (app., api., etc.)
+  // matching the instance's nginx config. A prefix like "ck" creates
+  // ck-app., ck-api., etc. for multi-tenant Pangolin domains.
+  const prefix = options.subdomainPrefix ?? '';
 
   const driver = await getRemoteDriverForInstance({
     id: instance.id,
@@ -318,7 +322,7 @@ export async function syncResources(
   if (!instance) throw new AppError(404, 'Instance not found', 'NOT_FOUND');
   if (!instance.pangolinSiteId) throw new AppError(400, 'No tunnel configured', 'NO_TUNNEL');
 
-  const prefix = instance.pangolinSubdomainPrefix || instance.slug;
+  const prefix = instance.pangolinSubdomainPrefix ?? '';
   const domain = await findDomainForInstance(client, instance.domain);
   const existingResources = await client.listResources();
   const siteId = instance.pangolinSiteId;
@@ -387,7 +391,26 @@ export async function teardownTunnel(
 
   const siteId = instance.pangolinSiteId;
 
-  // Delete site from Pangolin (cascades resources + targets)
+  // Pangolin does NOT cascade-delete resources when a site is deleted.
+  // We must delete resources first to avoid orphaned entries.
+  try {
+    const allResources = await client.listResources();
+    const siteIdNum = Number(siteId);
+    for (const res of allResources) {
+      try {
+        const targets = await client.listTargets(String(res.resourceId));
+        const ours = targets.some((t) => Number(t.siteId) === siteIdNum);
+        if (ours) {
+          await client.deleteResource(String(res.resourceId));
+          logger.info(`[tunnel] ${instance.slug}: deleted resource ${res.name} (${res.fullDomain})`);
+        }
+      } catch { /* target lookup failed — skip */ }
+    }
+  } catch (err) {
+    logger.warn(`[tunnel] ${instance.slug}: resource cleanup failed: ${(err as Error).message}`);
+  }
+
+  // Now delete the site itself
   try {
     await client.deleteSite(siteId);
     logger.info(`[tunnel] ${instance.slug}: deleted Pangolin site ${siteId}`);
@@ -546,6 +569,120 @@ export async function getTunnelStatus(instanceId: string): Promise<TunnelStatus>
     siteId: instance.pangolinSiteId ?? undefined,
     endpoint: instance.pangolinEndpoint ?? undefined,
     resources,
+  };
+}
+
+// ─── Import existing tunnel ────────────────────────────────────────
+
+/**
+ * Adopt a tunnel that was set up outside the CCP (e.g. by `config.sh --pangolin-site new`
+ * on the remote instance itself). Reads the remote `.env` via the agent, pulls the
+ * Pangolin vars, verifies the site exists in the CCP's Pangolin org, and persists the
+ * values on the Instance record so subsequent sync/teardown/status calls work.
+ *
+ * We DO NOT fetch the Newt secret from Pangolin — it's only in the remote .env, and
+ * Pangolin's API does not expose it after site creation. If the remote .env is missing
+ * it, the user has to teardown + setup via CCP instead.
+ */
+export async function importTunnel(
+  instanceId: string,
+  userId?: string,
+  ipAddress?: string | null
+) {
+  const client = getPangolinClient();
+  const instance = await prisma.instance.findUnique({ where: { id: instanceId } });
+  if (!instance) throw new AppError(404, 'Instance not found', 'NOT_FOUND');
+  if (!instance.isRemote) throw new AppError(400, 'Import only applies to remote instances', 'NOT_REMOTE');
+  if (instance.pangolinSiteId) {
+    throw new AppError(400, 'Tunnel already imported/configured — use sync or teardown instead', 'ALREADY_CONFIGURED');
+  }
+
+  // 1. Read the remote .env via mTLS agent
+  const driver = await getRemoteDriverForInstance({
+    id: instance.id,
+    slug: instance.slug,
+    isRemote: instance.isRemote,
+    agentUrl: instance.agentUrl,
+  });
+  const envVars = await driver.readEnvFile('');
+  if (!envVars) {
+    throw new AppError(502, 'Could not read .env from remote agent', 'AGENT_READ_FAILED');
+  }
+
+  // 2. Extract Pangolin vars
+  const siteId = envVars.PANGOLIN_SITE_ID?.trim();
+  const newtId = envVars.PANGOLIN_NEWT_ID?.trim();
+  const newtSecret = envVars.PANGOLIN_NEWT_SECRET?.trim();
+  const endpoint = envVars.PANGOLIN_ENDPOINT?.trim() || env.PANGOLIN_API_URL?.replace(/\/v1$/, '') || '';
+
+  const missing: string[] = [];
+  if (!siteId) missing.push('PANGOLIN_SITE_ID');
+  if (!newtId) missing.push('PANGOLIN_NEWT_ID');
+  if (!newtSecret) missing.push('PANGOLIN_NEWT_SECRET');
+  if (missing.length > 0) {
+    throw new AppError(
+      400,
+      `Remote .env missing Pangolin credentials: ${missing.join(', ')}. ` +
+      `Either the tunnel was never set up, or it was torn down. ` +
+      `Use "Setup Tunnel" to create a fresh one via CCP.`,
+      'REMOTE_ENV_MISSING_TUNNEL'
+    );
+  }
+
+  // 3. Verify the site exists in the CCP's Pangolin org (and that our API key can see it)
+  let onlineNow = false;
+  try {
+    const site = await client.getSite(siteId!);
+    onlineNow = site.online ?? false;
+  } catch (err) {
+    throw new AppError(
+      400,
+      `Site ${siteId} not found in CCP's Pangolin org (${env.PANGOLIN_ORG_ID}). ` +
+      `The remote instance may be using a different Pangolin org than the CCP is configured for. ` +
+      `Error: ${(err as Error).message}`,
+      'SITE_NOT_IN_CCP_ORG'
+    );
+  }
+
+  // 4. Persist on Instance record
+  await prisma.instance.update({
+    where: { id: instanceId },
+    data: {
+      pangolinEndpoint: endpoint || null,
+      pangolinSiteId: siteId,
+      pangolinNewtId: newtId,
+      pangolinNewtSecret: newtSecret,
+      // Note: we do NOT infer pangolinSubdomainPrefix — import assumes standard
+      // subdomains (app., api., etc.). If the user was using a prefix, they should
+      // teardown + setup via CCP instead.
+    },
+  });
+
+  // 5. Audit log
+  if (userId) {
+    await prisma.auditLog.create({
+      data: {
+        userId,
+        instanceId,
+        action: AuditAction.PANGOLIN_SETUP,
+        details: {
+          source: 'import',
+          siteId,
+          endpoint,
+          onlineAtImport: onlineNow,
+        } as unknown as Prisma.InputJsonValue,
+        ipAddress: ipAddress ?? null,
+      },
+    });
+  }
+
+  logger.info(`[tunnel] ${instance.slug}: imported existing tunnel (site ${siteId}, online=${onlineNow})`);
+
+  return {
+    imported: true,
+    siteId,
+    endpoint,
+    online: onlineNow,
   };
 }
 

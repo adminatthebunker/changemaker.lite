@@ -338,12 +338,18 @@ adminRouter.get(
   },
 );
 
-// GET /api/map/canvass/volunteers/:userId
+// GET /api/map/canvass/volunteers/:userId — tightened 2026-04-12.
+// Only SUPER_ADMIN or the subject volunteer can view per-volunteer canvass stats
+// (which include visit locations and can reconstruct movement patterns).
 adminRouter.get(
   '/volunteers/:userId',
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const userId = req.params.userId as string;
+      if (req.user!.role !== 'SUPER_ADMIN' && userId !== req.user!.id) {
+        const { AppError } = await import('../../../middleware/error-handler');
+        throw new AppError(404, 'Volunteer not found', 'VOLUNTEER_NOT_FOUND');
+      }
       const stats = await canvassService.getVolunteerStats(userId);
       res.json(stats);
     } catch (err) {

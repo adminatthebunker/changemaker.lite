@@ -146,6 +146,9 @@ export const responsesService = {
         skip,
         take: limit,
         orderBy,
+        // NOTE: `userComment` and `submittedByName` were removed from the public
+        // select on 2026-04-12 after red-team audit found submitter identities were
+        // being scraped. Admin moderation views (authenticated) still see them.
         select: {
           id: true,
           representativeName: true,
@@ -153,8 +156,6 @@ export const responsesService = {
           representativeLevel: true,
           responseType: true,
           responseText: true,
-          userComment: true,
-          submittedByName: true,
           isAnonymous: true,
           isVerified: true,
           verifiedAt: true,

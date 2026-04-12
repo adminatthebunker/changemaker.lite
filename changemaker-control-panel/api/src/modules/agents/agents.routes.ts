@@ -245,4 +245,49 @@ router.post('/registrations/:id/reject', authenticate, requireRole('SUPER_ADMIN'
   res.json({ message: 'Registration rejected' });
 });
 
+/**
+ * POST /api/agents/registrations/:id/reissue-certs
+ * Re-issue certificates for an approved registration whose cert bundle was already
+ * delivered and wiped (e.g. agent missed the one-shot delivery).
+ */
+router.post('/registrations/:id/reissue-certs', authenticate, requireRole('SUPER_ADMIN'), async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const registration = await prisma.agentRegistration.findUnique({ where: { id: id as string } });
+  if (!registration) throw new AppError(404, 'Registration not found');
+  if (registration.status !== AgentRegistrationStatus.APPROVED) {
+    throw new AppError(400, `Registration is ${registration.status}, not APPROVED`);
+  }
+  if (!registration.instanceId) {
+    throw new AppError(400, 'Registration has no linked instance');
+  }
+
+  // Re-issue certs and write back to registration for agent to pick up
+  const certMaterials = await issueAgentCert(registration.instanceId, registration.slug, registration.agentUrl);
+
+  await prisma.agentRegistration.update({
+    where: { id: id as string },
+    data: {
+      certBundle: {
+        caCertPem: certMaterials.caCertPem,
+        agentCertPem: certMaterials.agentCertPem,
+        agentKeyPem: certMaterials.agentKeyPem,
+        ccpFingerprint: certMaterials.fingerprint,
+      },
+    },
+  });
+
+  await prisma.auditLog.create({
+    data: {
+      userId: (req as unknown as { user: { id: string } }).user.id,
+      instanceId: registration.instanceId,
+      action: AuditAction.AGENT_APPROVE,
+      details: { slug: registration.slug, reason: 'cert-reissue' },
+      ipAddress: req.ip || null,
+    },
+  });
+
+  logger.info(`[agents] Certificates re-issued for ${registration.slug}`);
+  res.json({ message: 'Certificates re-issued — agent will receive them on next poll' });
+});
+
 export default router;

@@ -362,23 +362,11 @@ export default function ResponseWallPage() {
                   {response.responseText}
                 </Paragraph>
 
-                {response.userComment && (
-                  <div style={{
-                    marginTop: 12,
-                    padding: '8px 12px',
-                    background: 'rgba(255,255,255,0.04)',
-                    borderRadius: 6,
-                    borderLeft: `3px solid ${token.colorPrimary}`,
-                  }}>
-                    <Text type="secondary" style={{ fontSize: 12 }}>Comment: </Text>
-                    <Text style={{ fontSize: 13 }}>{response.userComment}</Text>
-                  </div>
-                )}
+                {/* userComment + submittedByName removed from public response wall
+                    on 2026-04-12 (privacy hardening). Admin moderation UI still shows them. */}
 
                 <div style={{ marginTop: 12 }}>
                   <Text type="secondary" style={{ fontSize: 12 }}>
-                    {response.isAnonymous ? 'Anonymous' : response.submittedByName || 'Anonymous'}
-                    {' '}&middot;{' '}
                     {dayjs(response.createdAt).format('MMM D, YYYY')}
                   </Text>
                 </div>

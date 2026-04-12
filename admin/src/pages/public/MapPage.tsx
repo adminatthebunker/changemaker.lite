@@ -1,9 +1,10 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { ConfigProvider, Spin, theme, Button, Tooltip, message, Result, Grid } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { AimOutlined, FullscreenOutlined, FullscreenExitOutlined } from '@ant-design/icons';
-import { MapContainer, TileLayer, CircleMarker, Popup, useMap, useMapEvents } from 'react-leaflet';
-import type { Map as LeafletMap } from 'leaflet';
+import { MapContainer, TileLayer, CircleMarker, useMap, useMapEvents } from 'react-leaflet';
+import L, { type Map as LeafletMap } from 'leaflet';
+import 'leaflet.heat';
 import axios from 'axios';
 
 // Extend Leaflet Map type to include private animation properties
@@ -15,9 +16,7 @@ declare module 'leaflet' {
 }
 import { useSettingsStore } from '@/stores/settings.store';
 import PublicNavBar from '@/components/PublicNavBar';
-import type { MapSettings, Location, PublicCut, MapEvent } from '@/types/api';
-import { groupLocations, getMarkerColor } from '@/components/map/mapUtils';
-import MapLegend from '@/components/map/MapLegend';
+import type { MapSettings, PublicCut, MapEvent } from '@/types/api';
 import CutOverlays from '@/components/map/CutOverlays';
 import CutOverlayControls from '@/components/map/CutOverlayControls';
 import EventMarkers from '@/components/map/EventMarkers';
@@ -30,6 +29,34 @@ type BoundsQuery = {
   minLng: number;
   maxLng: number;
 };
+
+/**
+ * Public map point type — aggregated heatmap bucket, ~1.1km precision.
+ * Individual resident locations are never exposed on the public map.
+ */
+type HeatPoint = { lat: number; lng: number; count: number };
+type HeatmapResponse = { points: HeatPoint[] };
+
+/**
+ * HeatLayer: renders aggregated location buckets as a Leaflet heatmap overlay.
+ * Uses leaflet.heat; maxCount is passed as `max` so colors scale to the current dataset.
+ */
+function HeatLayer({ points }: { points: HeatPoint[] }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!points.length) return;
+    const maxCount = points.reduce((m, p) => (p.count > m ? p.count : m), 1);
+    const layer = L.heatLayer(
+      points.map((p) => [p.lat, p.lng, p.count] as [number, number, number]),
+      { radius: 25, blur: 20, maxZoom: 14, max: maxCount }
+    );
+    layer.addTo(map);
+    return () => {
+      map.removeLayer(layer);
+    };
+  }, [map, points]);
+  return null;
+}
 
 function FlyToPosition({ position }: { position: [number, number] }) {
   const map = useMap();
@@ -93,7 +120,7 @@ function CenterOnSettings({ settings }: { settings: MapSettings | null }) {
 
 export default function MapPage() {
   const [settings, setSettings] = useState<MapSettings | null>(null);
-  const [locations, setLocations] = useState<Location[]>([]);
+  const [heatPoints, setHeatPoints] = useState<HeatPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [mapDisabled, setMapDisabled] = useState(false);
   const [loadingLocations, setLoadingLocations] = useState(false);
@@ -132,17 +159,15 @@ export default function MapPage() {
         minLng: b.minLng.toString(),
         maxLng: b.maxLng.toString(),
       });
-      const res = await axios.get<Location[]>(`/api/map/locations/public?${params}`, {
+      const res = await axios.get<HeatmapResponse>(`/api/map/locations/public?${params}`, {
         signal: controller.signal,
       });
 
-      // Check if we hit the safety limit
-      const limitHit = res.headers['x-location-limit-hit'] === 'true';
-      if (limitHit) {
+      if (res.headers['x-location-bucket-limit-hit'] === 'true') {
         message.warning('Too many locations in view. Zoom in for more detail.', 3);
       }
 
-      setLocations(res.data);
+      setHeatPoints(res.data.points ?? []);
     } catch (err) {
       if (!axios.isCancel(err)) {
         message.error('Failed to load locations');
@@ -217,8 +242,6 @@ export default function MapPage() {
       document.removeEventListener('webkitfullscreenchange', handler);
     };
   }, []);
-
-  const groups = useMemo(() => groupLocations(locations as any), [locations]);
 
   const center: [number, number] = settings?.latitude && settings?.longitude
     ? [parseFloat(settings.latitude), parseFloat(settings.longitude)]
@@ -402,56 +425,11 @@ export default function MapPage() {
                 <EventMarkers events={events} />
               )}
 
-              {settings?.publicShowLocations !== false && groups.map((group, idx) => {
-                const color = settings?.publicShowSupportLevels !== false
-                  ? getMarkerColor(group.dominantLevel)
-                  : '#888';
-                const radius = group.isMultiUnit ? 10 : 7;
-                const showAddr = settings?.publicShowAddresses !== false;
-
-                return (
-                  <CircleMarker
-                    key={idx}
-                    center={[group.latitude, group.longitude]}
-                    radius={radius}
-                    pathOptions={{
-                      fillColor: color,
-                      fillOpacity: 0.8,
-                      color: '#fff',
-                      weight: group.isMultiUnit ? 2 : 1,
-                      opacity: 0.9,
-                    }}
-                  >
-                    <Popup>
-                      <div style={{ minWidth: 180, maxWidth: 280 }}>
-                        {group.isMultiUnit ? (
-                          <>
-                            <div style={{ fontWeight: 600, fontSize: 14, color: '#a02c8d' }}>
-                              {showAddr ? (group.location.address || 'Multi-Unit Building') : 'Multi-Unit Location'}
-                            </div>
-                            <div style={{ fontSize: 12, color: '#666', marginTop: 2 }}>
-                              {group.location.addresses.length} units at this location
-                            </div>
-                          </>
-                        ) : (
-                          <div>
-                            <div style={{ fontWeight: 600, fontSize: 13 }}>
-                              {showAddr ? (group.location.address || 'Location') : 'Location'}
-                            </div>
-                            {showAddr && group.location.addresses[0]?.unitNumber && (
-                              <div style={{ fontSize: 12, color: '#666' }}>Unit {group.location.addresses[0].unitNumber}</div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </Popup>
-                  </CircleMarker>
-                );
-              })}
+              {/* Aggregated heatmap (privacy-preserving: ~1.1km buckets, no PII). */}
+              {settings?.publicShowLocations !== false && heatPoints.length > 0 && (
+                <HeatLayer points={heatPoints} />
+              )}
             </MapContainer>
-            {settings?.publicShowLocations !== false && settings?.publicShowSupportLevels !== false && (
-              <MapLegend variant="public" />
-            )}
 
             {/* Cut overlay controls */}
             {settings?.publicShowCuts !== false && cuts.length > 0 && (

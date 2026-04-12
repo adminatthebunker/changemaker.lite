@@ -16,7 +16,13 @@ function escapeHtml(unsafe: string): string {
     .replace(/'/g, '&#039;');
 }
 
-const campaignSelect = {
+/**
+ * SUPER_ADMIN-only select: includes creator email and internal moderation fields
+ * (notes, reviewer ID, rejection reason). These are deliberately hidden from
+ * other admin roles to prevent cross-admin PII/moderation-intel leakage.
+ * Split from single `campaignSelect` on 2026-04-12.
+ */
+const superAdminCampaignSelect = {
   id: true,
   slug: true,
   title: true,
@@ -55,6 +61,64 @@ const campaignSelect = {
     },
   },
 } satisfies Prisma.CampaignSelect;
+
+/** Non-super-admin select: excludes creator email + internal moderation fields. */
+const adminCampaignSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  description: true,
+  emailSubject: true,
+  emailBody: true,
+  callToAction: true,
+  coverPhoto: true,
+  coverVideoId: true,
+  status: true,
+  allowSmtpEmail: true,
+  allowMailtoLink: true,
+  collectUserInfo: true,
+  showEmailCount: true,
+  showCallCount: true,
+  allowEmailEditing: true,
+  allowCustomRecipients: true,
+  showResponseWall: true,
+  highlightCampaign: true,
+  targetGovernmentLevels: true,
+  createdByUserId: true,
+  createdByUserName: true,
+  isUserGenerated: true,
+  moderationStatus: true,
+  reviewedAt: true,
+  createdAt: true,
+  updatedAt: true,
+  _count: {
+    select: {
+      emails: true,
+      responses: true,
+    },
+  },
+} satisfies Prisma.CampaignSelect;
+
+function pickCampaignSelect(user?: { role: UserRole } | null) {
+  return user?.role === UserRole.SUPER_ADMIN ? superAdminCampaignSelect : adminCampaignSelect;
+}
+
+/**
+ * Ownership enforcement for admin endpoints that mutate or expose single-campaign
+ * data. SUPER_ADMIN bypasses; any other admin must own the campaign. Throws 404
+ * (not 403) to avoid leaking which campaign IDs exist. Added 2026-04-12.
+ */
+async function assertCampaignAccess(id: string, user: AuthUser): Promise<void> {
+  const c = await prisma.campaign.findUnique({
+    where: { id },
+    select: { createdByUserId: true },
+  });
+  if (!c) throw new AppError(404, 'Campaign not found', 'CAMPAIGN_NOT_FOUND');
+  if (user.role === UserRole.SUPER_ADMIN) return;
+  if (c.createdByUserId !== user.id) {
+    throw new AppError(404, 'Campaign not found', 'CAMPAIGN_NOT_FOUND');
+  }
+}
 
 /** Public-facing select — strips admin-only fields (emails, internal IDs, moderation notes) */
 const publicCampaignSelect = {
@@ -148,7 +212,7 @@ export const campaignsService = {
     const [campaigns, total] = await Promise.all([
       prisma.campaign.findMany({
         where,
-        select: campaignSelect,
+        select: pickCampaignSelect(user),
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
@@ -167,10 +231,12 @@ export const campaignsService = {
     };
   },
 
-  async findById(id: string) {
+  /** Fetch a campaign by ID with ownership enforcement. SUPER_ADMIN bypasses. */
+  async findById(id: string, user: AuthUser) {
+    await assertCampaignAccess(id, user);
     const campaign = await prisma.campaign.findUnique({
       where: { id },
-      select: campaignSelect,
+      select: pickCampaignSelect(user),
     });
 
     if (!campaign) {
@@ -180,13 +246,18 @@ export const campaignsService = {
     return campaign;
   },
 
-  async findBySlug(slug: string) {
+  /** Fetch by slug (admin path). Still enforces ownership. */
+  async findBySlug(slug: string, user: AuthUser) {
     const campaign = await prisma.campaign.findUnique({
       where: { slug },
-      select: campaignSelect,
+      select: pickCampaignSelect(user),
     });
 
     if (!campaign) {
+      throw new AppError(404, 'Campaign not found', 'CAMPAIGN_NOT_FOUND');
+    }
+
+    if (user.role !== UserRole.SUPER_ADMIN && campaign.createdByUserId !== user.id) {
       throw new AppError(404, 'Campaign not found', 'CAMPAIGN_NOT_FOUND');
     }
 
@@ -219,13 +290,16 @@ export const campaignsService = {
         createdByUserEmail: user.email,
         createdByUserName: dbUser?.name ?? null,
       },
-      select: campaignSelect,
+      select: pickCampaignSelect(user),
     });
 
     return campaign;
   },
 
-  async update(id: string, data: UpdateCampaignInput) {
+  async update(id: string, data: UpdateCampaignInput, user: AuthUser) {
+    // Ownership check (SUPER_ADMIN bypasses). Prevents cross-admin campaign edits.
+    await assertCampaignAccess(id, user);
+
     const existing = await prisma.campaign.findUnique({ where: { id } });
     if (!existing) {
       throw new AppError(404, 'Campaign not found', 'CAMPAIGN_NOT_FOUND');
@@ -250,7 +324,7 @@ export const campaignsService = {
     const campaign = await prisma.campaign.update({
       where: { id },
       data: updateData,
-      select: campaignSelect,
+      select: pickCampaignSelect(user),
     });
 
     return campaign;
@@ -297,12 +371,9 @@ export const campaignsService = {
     return campaign;
   },
 
-  async delete(id: string) {
-    const existing = await prisma.campaign.findUnique({ where: { id } });
-    if (!existing) {
-      throw new AppError(404, 'Campaign not found', 'CAMPAIGN_NOT_FOUND');
-    }
-
+  async delete(id: string, user: AuthUser) {
+    // Ownership check (SUPER_ADMIN bypasses).
+    await assertCampaignAccess(id, user);
     await prisma.campaign.delete({ where: { id } });
   },
 
@@ -342,16 +413,17 @@ export const campaignsService = {
         createdByUserEmail: user.email,
         createdByUserName: dbUser?.name ?? null,
       },
-      select: campaignSelect,
+      select: pickCampaignSelect(user),
     });
 
     return campaign;
   },
 
   async findUserCampaigns(userId: string) {
+    // Self-view endpoint — safe to use reduced select (user already knows own email).
     return prisma.campaign.findMany({
       where: { createdByUserId: userId, isUserGenerated: true },
-      select: campaignSelect,
+      select: adminCampaignSelect,
       orderBy: { createdAt: 'desc' },
     });
   },
@@ -393,13 +465,13 @@ export const campaignsService = {
     return prisma.campaign.update({
       where: { id },
       data: updateData,
-      select: campaignSelect,
+      select: pickCampaignSelect(user),
     });
   },
 
   // --- Moderation Methods ---
 
-  async findModerationQueue(filters: ListModerationQueueInput) {
+  async findModerationQueue(filters: ListModerationQueueInput, user: AuthUser) {
     const { page, limit, search, moderationStatus } = filters;
     const skip = (page - 1) * limit;
 
@@ -416,7 +488,7 @@ export const campaignsService = {
     const [campaigns, total] = await Promise.all([
       prisma.campaign.findMany({
         where,
-        select: campaignSelect,
+        select: pickCampaignSelect(user),
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
@@ -475,7 +547,7 @@ export const campaignsService = {
     return prisma.campaign.update({
       where: { id },
       data: updateData,
-      select: campaignSelect,
+      select: pickCampaignSelect(reviewer),
     });
   },
 };

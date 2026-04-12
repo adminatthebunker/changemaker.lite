@@ -33,7 +33,7 @@ router.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id as string;
-      const campaign = await campaignsService.findById(id);
+      const campaign = await campaignsService.findById(id, req.user!);
       res.json(campaign);
     } catch (err) {
       next(err);
@@ -68,7 +68,7 @@ router.put(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id as string;
-      const campaign = await campaignsService.update(id, req.body);
+      const campaign = await campaignsService.update(id, req.body, req.user!);
       eventBus.publish('campaign.updated', {
         campaignId: campaign.id,
         title: campaign.title,
@@ -88,8 +88,8 @@ router.delete(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const id = req.params.id as string;
-      const campaign = await campaignsService.findById(id);
-      await campaignsService.delete(id);
+      const campaign = await campaignsService.findById(id, req.user!);
+      await campaignsService.delete(id, req.user!);
       eventBus.publish('campaign.deleted', {
         campaignId: campaign.id,
         title: campaign.title,
