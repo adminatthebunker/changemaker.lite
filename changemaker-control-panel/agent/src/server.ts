@@ -53,8 +53,24 @@ if (hasCerts()) {
   app.use(errorHandler);
 
   const server = https.createServer(tlsOptions, app);
-  server.listen(env.AGENT_PORT, () => {
+  server.listen(env.AGENT_PORT, async () => {
     logger.info(`CCP Agent (mTLS) listening on port ${env.AGENT_PORT}`);
+
+    // Auto-register this instance's slug if configured
+    if (env.INSTANCE_SLUG && env.INSTANCE_BASE_PATH) {
+      const { registerSlug, getSlugEntry } = await import('./services/registry.service');
+      try {
+        await getSlugEntry(env.INSTANCE_SLUG);
+        logger.debug(`[registry] Slug ${env.INSTANCE_SLUG} already registered`);
+      } catch {
+        // Detect compose project name: use env override, or derive from basePath directory name
+        // (Docker Compose default: directory name with special chars stripped)
+        const pathMod = await import('path');
+        const composeProject = env.COMPOSE_PROJECT
+          || pathMod.basename(env.INSTANCE_BASE_PATH).replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+        await registerSlug(env.INSTANCE_SLUG, env.INSTANCE_BASE_PATH, composeProject);
+      }
+    }
   });
 } else {
   // Pre-approval mode — start HTTP, only health + phone-home polling

@@ -60,7 +60,20 @@ export async function getDriverForInstance(instance: DriverInstance): Promise<Ex
     const { getLocalDriver } = await import('./local-driver');
     return getLocalDriver();
   }
+  return getRemoteDriverForInstance(instance);
+}
 
+/**
+ * Resolve a RemoteDriver for a remote instance. Throws if the instance is
+ * local, missing an agent URL, or has no valid mTLS certificate.
+ *
+ * Use this when you need to call RemoteDriver-specific methods like
+ * createBackup() that don't exist on the ExecutionDriver interface.
+ */
+export async function getRemoteDriverForInstance(instance: DriverInstance) {
+  if (!instance.isRemote) {
+    throw new Error(`Instance ${instance.slug} is not remote`);
+  }
   if (!instance.agentUrl) {
     throw new Error(`Remote instance ${instance.slug} has no agent URL configured`);
   }

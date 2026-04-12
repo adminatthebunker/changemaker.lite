@@ -14,7 +14,7 @@ export default function AgentRegistrationsPage() {
   const fetchRegistrations = useCallback(async () => {
     try {
       setLoading(true);
-      const { data } = await api.get('/api/agents/registrations');
+      const { data } = await api.get('/agents/registrations');
       setRegistrations(data);
     } catch {
       message.error('Failed to load registrations');
@@ -27,7 +27,7 @@ export default function AgentRegistrationsPage() {
 
   const handleApprove = async (id: string) => {
     try {
-      await api.post(`/api/agents/registrations/${id}/approve`);
+      await api.post(`/agents/registrations/${id}/approve`);
       message.success('Registration approved — agent will receive certificates on next poll');
       fetchRegistrations();
       setDetailModal(null);
@@ -39,7 +39,7 @@ export default function AgentRegistrationsPage() {
 
   const handleReject = async (id: string) => {
     try {
-      await api.post(`/api/agents/registrations/${id}/reject`);
+      await api.post(`/agents/registrations/${id}/reject`);
       message.success('Registration rejected');
       fetchRegistrations();
       setDetailModal(null);

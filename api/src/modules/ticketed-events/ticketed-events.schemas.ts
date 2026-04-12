@@ -50,6 +50,7 @@ export const updateEventSchema = z.object({
   maxAttendees: z.number().int().positive().nullable().optional(),
   organizerName: z.string().max(200).nullable().optional(),
   organizerEmail: z.string().email().nullable().optional(),
+  featured: z.boolean().optional(),
 });
 
 export const createTierSchema = z.object({

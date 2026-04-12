@@ -114,24 +114,31 @@ async function getReferral(userId: string): Promise<DashboardReferral> {
 async function getFeaturedEvent(): Promise<DashboardFeaturedEvent | null> {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const event = await prisma.ticketedEvent.findFirst({
-    where: {
-      featured: true,
-      status: TicketedEventStatus.PUBLISHED,
-      date: { gte: today },
-    },
-    orderBy: { date: 'asc' },
-    select: {
-      slug: true,
-      title: true,
-      date: true,
-      startTime: true,
-      venueName: true,
-      coverImageUrl: true,
-      currentAttendees: true,
-      maxAttendees: true,
-    },
-  });
+  const eventSelect = {
+    slug: true,
+    title: true,
+    date: true,
+    startTime: true,
+    venueName: true,
+    coverImageUrl: true,
+    currentAttendees: true,
+    maxAttendees: true,
+  } as const;
+  const baseWhere = { status: TicketedEventStatus.PUBLISHED, date: { gte: today } };
+
+  // Prefer admin-featured event; fall back to next upcoming published event
+  const event =
+    await prisma.ticketedEvent.findFirst({
+      where: { ...baseWhere, featured: true },
+      orderBy: { date: 'asc' },
+      select: eventSelect,
+    }) ??
+    await prisma.ticketedEvent.findFirst({
+      where: baseWhere,
+      orderBy: { date: 'asc' },
+      select: eventSelect,
+    });
+
   if (!event) return null;
   return {
     slug: event.slug,

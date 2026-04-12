@@ -169,7 +169,7 @@ router.post('/registrations/:id/approve', authenticate, requireRole('SUPER_ADMIN
   });
 
   // Issue mTLS certificates
-  const certMaterials = await issueAgentCert(instance.id, registration.slug);
+  const certMaterials = await issueAgentCert(instance.id, registration.slug, registration.agentUrl);
 
   // Mark invite code as used
   const invite = await prisma.agentInviteCode.findUnique({ where: { id: registration.inviteCodeId } });
@@ -189,7 +189,7 @@ router.post('/registrations/:id/approve', authenticate, requireRole('SUPER_ADMIN
         caCertPem: certMaterials.caCertPem,
         agentCertPem: certMaterials.agentCertPem,
         agentKeyPem: certMaterials.agentKeyPem,
-        ccpFingerprint: certMaterials.caFingerprint,
+        ccpFingerprint: certMaterials.fingerprint,
       },
     },
   });

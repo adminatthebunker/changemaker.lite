@@ -14,7 +14,7 @@ export default function InviteCodesPage() {
   const fetchCodes = useCallback(async () => {
     try {
       setLoading(true);
-      const { data } = await api.get('/api/invite-codes');
+      const { data } = await api.get('/invite-codes');
       setCodes(data.data || []);
     } catch {
       message.error('Failed to load invite codes');
@@ -28,7 +28,7 @@ export default function InviteCodesPage() {
   const handleCreate = async () => {
     try {
       setCreating(true);
-      const { data } = await api.post('/api/invite-codes');
+      const { data } = await api.post('/invite-codes');
       message.success(`Invite code created: ${data.code}`);
       fetchCodes();
     } catch {
@@ -40,7 +40,7 @@ export default function InviteCodesPage() {
 
   const handleRevoke = async (id: string) => {
     try {
-      await api.delete(`/api/invite-codes/${id}`);
+      await api.delete(`/invite-codes/${id}`);
       message.success('Invite code revoked');
       fetchCodes();
     } catch {

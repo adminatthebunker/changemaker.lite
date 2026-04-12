@@ -1,9 +1,86 @@
 import https from 'https';
+import fs from 'fs';
+import { pipeline } from 'stream/promises';
 import { env } from '../config/env';
 import type { ExecutionDriver } from './execution-driver';
 import { AgentUnreachableError } from './execution-driver';
 import type { ContainerInfo } from './docker.service';
 import { logger } from '../utils/logger';
+
+export interface AgentBackupResult {
+  backupId: string;
+  filename: string;
+  sizeBytes: number;
+  sha256: string;
+  manifest: unknown | null;
+  createdAt: string;
+}
+
+export interface AgentBackupListEntry {
+  backupId: string;
+  filename: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface AgentRestoreUploadResult {
+  uploadId: string;
+  sizeBytes: number;
+  sha256: string;
+}
+
+export interface AgentRestoreOptions {
+  skipDb?: boolean;
+  skipUploads?: boolean;
+  skipListmonk?: boolean;
+  dryRun?: boolean;
+}
+
+export interface AgentRestoreState {
+  status: 'UPLOADED' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+  uploadId: string;
+  startedAt: string;
+  completedAt?: string;
+  exitCode?: number;
+  logTail?: string;
+  errorMessage?: string;
+  options?: AgentRestoreOptions;
+}
+
+export interface AgentUpdateStatus {
+  branch: string;
+  currentCommit: string;
+  currentMessage?: string;
+  remoteCommit: string | null;
+  commitsBehind: number;
+  changelog: Array<{ hash: string; message: string; date: string; author: string }>;
+  checkedAt: string;
+  error: string | null;
+}
+
+export interface AgentUpgradeProgress {
+  phase?: number;
+  phaseName?: string;
+  percentage?: number;
+  message?: string;
+  timestamp?: string;
+}
+
+export interface AgentUpgradeResult {
+  success: boolean;
+  message?: string;
+  previousCommit?: string;
+  newCommit?: string;
+  commitCount?: number;
+  durationSeconds?: number;
+  warnings?: string[];
+}
+
+export interface StartAgentUpgradeOptions {
+  skipBackup?: boolean;
+  useRegistry?: boolean;
+  branch?: string;
+}
 
 interface AgentRequestOptions {
   method: 'GET' | 'POST' | 'DELETE';
@@ -259,6 +336,263 @@ export class RemoteDriver implements ExecutionDriver {
       path: `/instance/${this.slug}/clone-source`,
       body: { gitRepo, gitBranch, excludes },
       timeoutMs: env.AGENT_LONG_OP_TIMEOUT_MS,
+    });
+  }
+
+  // ─── Backup Operations ──────────────────────────────────────
+
+  /**
+   * Trigger a backup on the remote agent. The agent shells out to scripts/backup.sh
+   * and returns metadata for the resulting archive. The archive stays on the
+   * agent's disk until downloadBackup() + deleteBackup() are called.
+   */
+  async createBackup(): Promise<AgentBackupResult> {
+    return this.request<AgentBackupResult>({
+      method: 'POST',
+      path: `/instance/${this.slug}/backup`,
+      timeoutMs: env.AGENT_LONG_OP_TIMEOUT_MS,
+    });
+  }
+
+  /**
+   * List backup archives currently held on the agent for this slug.
+   */
+  async listAgentBackups(): Promise<AgentBackupListEntry[]> {
+    const resp = await this.request<{ data: AgentBackupListEntry[] }>({
+      method: 'GET',
+      path: `/instance/${this.slug}/backups`,
+    });
+    return resp.data;
+  }
+
+  /**
+   * Delete an archive from the agent's disk. Called after a successful download.
+   */
+  async deleteBackup(backupId: string): Promise<void> {
+    await this.request({
+      method: 'DELETE',
+      path: `/instance/${this.slug}/backup/${encodeURIComponent(backupId)}`,
+    });
+  }
+
+  /**
+   * Stream a backup archive from the agent to a local file path.
+   * Verifies the Content-Length header matches the bytes written.
+   */
+  async downloadBackup(backupId: string, destPath: string): Promise<{ bytesWritten: number }> {
+    const url = new URL(
+      `/instance/${this.slug}/backup/${encodeURIComponent(backupId)}/download`,
+      this.agentUrl
+    );
+    const timeoutMs = env.AGENT_LONG_OP_TIMEOUT_MS;
+
+    return new Promise((resolve, reject) => {
+      const req = https.request(
+        {
+          hostname: url.hostname,
+          port: url.port || 7443,
+          path: url.pathname + url.search,
+          method: 'GET',
+          headers: { Accept: 'application/gzip' },
+          cert: this.clientCert,
+          key: this.clientKey,
+          ca: this.caCert,
+          rejectUnauthorized: true,
+          timeout: timeoutMs,
+        },
+        async (res) => {
+          if (res.statusCode && res.statusCode >= 400) {
+            let body = '';
+            res.on('data', (c) => (body += c));
+            res.on('end', () => reject(new Error(`Agent returned ${res.statusCode}: ${body.substring(0, 500)}`)));
+            return;
+          }
+
+          const expectedSize = res.headers['content-length']
+            ? parseInt(res.headers['content-length'] as string, 10)
+            : null;
+
+          try {
+            const out = fs.createWriteStream(destPath);
+            await pipeline(res, out);
+            const stats = await fs.promises.stat(destPath);
+            if (expectedSize !== null && stats.size !== expectedSize) {
+              reject(new Error(`Downloaded size ${stats.size} does not match Content-Length ${expectedSize}`));
+              return;
+            }
+            resolve({ bytesWritten: stats.size });
+          } catch (err) {
+            reject(err);
+          }
+        }
+      );
+
+      req.on('error', (err) => {
+        reject(new AgentUnreachableError(this.agentUrl, err));
+      });
+      req.on('timeout', () => {
+        req.destroy();
+        reject(new AgentUnreachableError(this.agentUrl, new Error(`Timed out after ${timeoutMs}ms`)));
+      });
+
+      req.end();
+    });
+  }
+
+  // ─── Restore Operations ─────────────────────────────────────
+
+  /**
+   * Stream a backup archive from a local path to the agent's upload endpoint.
+   * The expected SHA256 is passed as a query parameter and the agent verifies
+   * it during ingestion — if it mismatches, the upload is rejected with 400.
+   */
+  async uploadRestore(
+    archivePath: string,
+    expectedSha256: string
+  ): Promise<AgentRestoreUploadResult> {
+    const stats = await fs.promises.stat(archivePath);
+    const url = new URL(
+      `/instance/${this.slug}/restore/upload?sha256=${encodeURIComponent(expectedSha256)}`,
+      this.agentUrl
+    );
+    const timeoutMs = env.AGENT_LONG_OP_TIMEOUT_MS;
+
+    return new Promise((resolve, reject) => {
+      const req = https.request(
+        {
+          hostname: url.hostname,
+          port: url.port || 7443,
+          path: url.pathname + url.search,
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/octet-stream',
+            'Content-Length': String(stats.size),
+          },
+          cert: this.clientCert,
+          key: this.clientKey,
+          ca: this.caCert,
+          rejectUnauthorized: true,
+          timeout: timeoutMs,
+        },
+        (res) => {
+          let body = '';
+          res.on('data', (c) => (body += c));
+          res.on('end', () => {
+            if (res.statusCode && res.statusCode >= 400) {
+              try {
+                const err = JSON.parse(body);
+                reject(new Error(err.message || `Agent returned ${res.statusCode}`));
+              } catch {
+                reject(new Error(`Agent returned ${res.statusCode}: ${body.substring(0, 500)}`));
+              }
+              return;
+            }
+            try {
+              resolve(JSON.parse(body) as AgentRestoreUploadResult);
+            } catch (err) {
+              reject(err);
+            }
+          });
+        }
+      );
+
+      req.on('error', (err) => {
+        reject(new AgentUnreachableError(this.agentUrl, err));
+      });
+      req.on('timeout', () => {
+        req.destroy();
+        reject(new AgentUnreachableError(this.agentUrl, new Error(`Timed out after ${timeoutMs}ms`)));
+      });
+
+      const fileStream = fs.createReadStream(archivePath);
+      fileStream.on('error', (err) => {
+        req.destroy();
+        reject(err);
+      });
+      fileStream.pipe(req);
+    });
+  }
+
+  /**
+   * Tell the agent to apply a previously-uploaded restore archive. The agent
+   * fires `scripts/restore.sh` in the background and returns immediately.
+   * Use `getRestoreProgress()` to poll for completion.
+   */
+  async applyRestore(uploadId: string, options: AgentRestoreOptions = {}): Promise<void> {
+    await this.request({
+      method: 'POST',
+      path: `/instance/${this.slug}/restore/${encodeURIComponent(uploadId)}/apply`,
+      body: { confirm: true, ...options },
+    });
+  }
+
+  /**
+   * Poll the agent for the current state of a restore.
+   */
+  async getRestoreProgress(uploadId: string): Promise<AgentRestoreState> {
+    return this.request<AgentRestoreState>({
+      method: 'GET',
+      path: `/instance/${this.slug}/restore/${encodeURIComponent(uploadId)}/progress`,
+    });
+  }
+
+  /**
+   * Delete a restore upload dir from the agent's disk. Called after the CCP
+   * has finalized the InstanceRestore row.
+   */
+  async deleteRestoreUpload(uploadId: string): Promise<void> {
+    await this.request({
+      method: 'DELETE',
+      path: `/instance/${this.slug}/restore/${encodeURIComponent(uploadId)}`,
+    });
+  }
+
+  // ─── Upgrade Operations ─────────────────────────────────────
+
+  /**
+   * Run upgrade-check.sh on the remote and return the parsed status.json.
+   */
+  async checkForUpdates(): Promise<AgentUpdateStatus> {
+    return this.request<AgentUpdateStatus>({
+      method: 'POST',
+      path: `/instance/${this.slug}/upgrade/check`,
+      timeoutMs: 90_000,
+    });
+  }
+
+  /**
+   * Trigger upgrade.sh --api-mode on the remote. Fire-and-forget; agent
+   * spawns the script in the background and returns 202 immediately.
+   * Use getUpgradeProgress / getUpgradeResult to track completion.
+   */
+  async startUpgrade(options: StartAgentUpgradeOptions = {}): Promise<void> {
+    await this.request({
+      method: 'POST',
+      path: `/instance/${this.slug}/upgrade/start`,
+      body: options,
+      timeoutMs: 30_000,
+    });
+  }
+
+  /**
+   * Read the agent's data/upgrade/progress.json. Returns the default zero-state
+   * if no progress has been written yet.
+   */
+  async getUpgradeProgress(): Promise<AgentUpgradeProgress> {
+    return this.request<AgentUpgradeProgress>({
+      method: 'GET',
+      path: `/instance/${this.slug}/upgrade/progress`,
+    });
+  }
+
+  /**
+   * Read the agent's data/upgrade/result.json. Throws if no result is yet
+   * available; the caller should treat that as "still running".
+   */
+  async getUpgradeResult(): Promise<AgentUpgradeResult> {
+    return this.request<AgentUpgradeResult>({
+      method: 'GET',
+      path: `/instance/${this.slug}/upgrade/result`,
     });
   }
 }

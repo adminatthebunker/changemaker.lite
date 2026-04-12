@@ -38,6 +38,11 @@ NI_MAPBOX_KEY=""
 NI_MAXMIND_ACCOUNT_ID=""
 NI_MAXMIND_LICENSE_KEY=""
 
+# CCP (Changemaker Control Panel) registration flags
+NI_CCP_URL=""
+NI_CCP_INVITE_CODE=""
+NI_CCP_AGENT_URL=""
+
 # --- Arg parser ---
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -62,6 +67,10 @@ while [[ $# -gt 0 ]]; do
     --mapbox-key)         NI_MAPBOX_KEY="$2"; shift 2 ;;
     --maxmind-account-id) NI_MAXMIND_ACCOUNT_ID="$2"; shift 2 ;;
     --maxmind-license-key) NI_MAXMIND_LICENSE_KEY="$2"; shift 2 ;;
+    # CCP (Changemaker Control Panel)
+    --ccp-url)            NI_CCP_URL="$2"; shift 2 ;;
+    --ccp-invite-code)    NI_CCP_INVITE_CODE="$2"; shift 2 ;;
+    --ccp-agent-url)      NI_CCP_AGENT_URL="$2"; shift 2 ;;
     --help|-h)
       echo "Usage: bash config.sh [OPTIONS]"
       echo ""
@@ -90,6 +99,11 @@ while [[ $# -gt 0 ]]; do
       echo "  --mapbox-key KEY        Mapbox API key for map features"
       echo "  --maxmind-account-id ID MaxMind GeoIP account ID"
       echo "  --maxmind-license-key K MaxMind GeoIP license key"
+      echo ""
+      echo "CCP (Changemaker Control Panel) — all 3 flags required to register:"
+      echo "  --ccp-url URL           CCP server URL (e.g., https://ccp.example.com)"
+      echo "  --ccp-invite-code CODE  One-time invite code from CCP"
+      echo "  --ccp-agent-url URL     Agent URL the CCP reaches (e.g., https://this-host:7443)"
       echo ""
       echo "Example:"
       echo "  bash config.sh --non-interactive --domain example.org --admin-password MyStr0ngPass123"
@@ -798,6 +812,17 @@ configure_features() {
       else
         warn "Set JVB_ADVERTISE_IP in .env before starting Jitsi containers."
       fi
+    else
+      # Non-interactive: auto-detect public IP for NAT traversal
+      local detected_ip
+      detected_ip=$(curl -sf --max-time 5 https://ifconfig.me 2>/dev/null || \
+                    curl -sf --max-time 5 https://api.ipify.org 2>/dev/null || true)
+      if [[ -n "$detected_ip" ]]; then
+        update_env_var "JVB_ADVERTISE_IP" "$detected_ip"
+        success "JVB advertise IP auto-detected: $detected_ip"
+      else
+        warn "Could not auto-detect public IP. Set JVB_ADVERTISE_IP in .env before starting Jitsi."
+      fi
     fi
   else
     MEET_ENABLED="no"
@@ -838,13 +863,6 @@ configure_features() {
     update_env_var "ENABLE_PEOPLE" "false"
   fi
 
-  if prompt_yes_no "Enable Analytics & GeoIP (visitor tracking, geo dashboard)?"; then
-    update_env_var "ENABLE_ANALYTICS" "true"
-    success "Analytics enabled"
-  else
-    update_env_var "ENABLE_ANALYTICS" "false"
-  fi
-
   if prompt_yes_no "Enable Docs Comments & Version History (Gitea-backed)?"; then
     update_env_var "GITEA_COMMENTS_ENABLED" "true"
     success "Docs Comments & Version History enabled"
@@ -881,8 +899,14 @@ configure_features() {
   fi
 
   if prompt_yes_no "Enable Monitoring stack (Prometheus, Grafana, Alertmanager, cAdvisor)?" "y"; then
-    update_env_var "COMPOSE_PROFILES" "monitoring"
-    success "Monitoring enabled (COMPOSE_PROFILES=monitoring)"
+    local existing_profiles
+    existing_profiles=$(grep -oP 'COMPOSE_PROFILES=\K.*' "$ENV_FILE" 2>/dev/null || echo "")
+    if [[ -z "$existing_profiles" ]]; then
+      update_env_var "COMPOSE_PROFILES" "monitoring"
+    elif [[ "$existing_profiles" != *"monitoring"* ]]; then
+      update_env_var "COMPOSE_PROFILES" "${existing_profiles},monitoring"
+    fi
+    success "Monitoring enabled (COMPOSE_PROFILES includes monitoring)"
     MONITORING_ENABLED="yes"
   else
     MONITORING_ENABLED="no"
@@ -1400,6 +1424,35 @@ pangolin_connect_first_site() {
 
 configure_control_panel() {
   header "Control Panel Registration"
+
+  # Non-interactive: use --ccp-* flags if all three provided, otherwise skip
+  if [[ "$NON_INTERACTIVE" == "true" ]]; then
+    if [[ -n "$NI_CCP_URL" && -n "$NI_CCP_INVITE_CODE" && -n "$NI_CCP_AGENT_URL" ]]; then
+      update_env_var "ENABLE_CCP_AGENT" "true"
+      update_env_var "CCP_URL" "$NI_CCP_URL"
+      update_env_var "CCP_INVITE_CODE" "$NI_CCP_INVITE_CODE"
+      update_env_var "CCP_AGENT_URL" "$NI_CCP_AGENT_URL"
+
+      # Append ccp-agent to existing profiles (don't clobber monitoring)
+      local existing_profiles
+      existing_profiles=$(grep -oP 'COMPOSE_PROFILES=\K.*' "$ENV_FILE" 2>/dev/null || echo "")
+      if [[ -z "$existing_profiles" ]]; then
+        update_env_var "COMPOSE_PROFILES" "ccp-agent"
+      elif [[ "$existing_profiles" != *"ccp-agent"* ]]; then
+        update_env_var "COMPOSE_PROFILES" "${existing_profiles},ccp-agent"
+      fi
+
+      success "CCP registration configured ($NI_CCP_URL)"
+    else
+      update_env_var "ENABLE_CCP_AGENT" "false"
+      if [[ -n "$NI_CCP_URL" || -n "$NI_CCP_INVITE_CODE" || -n "$NI_CCP_AGENT_URL" ]]; then
+        warn "CCP registration needs all 3 flags: --ccp-url, --ccp-invite-code, --ccp-agent-url"
+      else
+        info "Skipping CCP registration (no --ccp-url provided)"
+      fi
+    fi
+    return
+  fi
 
   if prompt_yes_no "Register this instance with a Changemaker Control Panel?"; then
     echo ""
@@ -2152,9 +2205,15 @@ main() {
     header "Release Mode Settings"
     update_env_var "IMAGE_TAG" "latest"
     update_env_var "NODE_ENV" "production"
-    # Ensure monitoring is included if user opted in
+    # Ensure monitoring is included if user opted in (preserve existing profiles)
     if [[ "${MONITORING_ENABLED:-no}" == "yes" ]]; then
-      update_env_var "COMPOSE_PROFILES" "monitoring"
+      local existing_profiles
+      existing_profiles=$(grep -oP 'COMPOSE_PROFILES=\K.*' "$ENV_FILE" 2>/dev/null || echo "")
+      if [[ -z "$existing_profiles" ]]; then
+        update_env_var "COMPOSE_PROFILES" "monitoring"
+      elif [[ "$existing_profiles" != *"monitoring"* ]]; then
+        update_env_var "COMPOSE_PROFILES" "${existing_profiles},monitoring"
+      fi
     fi
     success "Set IMAGE_TAG=latest, NODE_ENV=production (pre-built images)"
   fi

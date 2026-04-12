@@ -90,7 +90,7 @@ export async function ensureCA() {
  * Issue a certificate for a remote agent, signed by the CA.
  * Returns the certificate materials (plaintext) for one-time display.
  */
-export async function issueAgentCert(instanceId: string, slug: string) {
+export async function issueAgentCert(instanceId: string, slug: string, agentUrl?: string) {
   const ca = await ensureCA();
   const caKeyPem = decrypt(ca.encryptedKey);
 
@@ -110,12 +110,29 @@ export async function issueAgentCert(instanceId: string, slug: string) {
     await fs.writeFile(caCertFile, ca.certPem);
     await fs.writeFile(serialFile, crypto.randomBytes(16).toString('hex'));
 
-    // Extensions for server+client auth
-    await fs.writeFile(extFile, [
+    // Build SAN entries from the agent URL hostname
+    const sanEntries: string[] = [];
+    if (agentUrl) {
+      try {
+        const hostname = new URL(agentUrl).hostname;
+        // Detect IP vs DNS name
+        if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname.includes(':')) {
+          sanEntries.push(`IP:${hostname}`);
+        } else {
+          sanEntries.push(`DNS:${hostname}`);
+        }
+      } catch { /* ignore invalid URL */ }
+    }
+    sanEntries.push(`DNS:${commonName}`);
+
+    // Extensions for server+client auth with SANs
+    const extLines = [
       'basicConstraints=CA:FALSE',
       'keyUsage=digitalSignature,keyEncipherment',
       'extendedKeyUsage=serverAuth,clientAuth',
-    ].join('\n'));
+      `subjectAltName=${sanEntries.join(',')}`,
+    ];
+    await fs.writeFile(extFile, extLines.join('\n'));
 
     // Generate agent key
     await exec(

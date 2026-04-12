@@ -44,6 +44,7 @@ import {
   WarningOutlined,
   CloseCircleOutlined,
   InfoCircleOutlined,
+  UndoOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -89,6 +90,16 @@ export default function InstanceDetailPage() {
   const [backupsLoading, setBackupsLoading] = useState(false);
   const [creatingBackup, setCreatingBackup] = useState(false);
 
+  // Restore state
+  const [restoreModal, setRestoreModal] = useState<{ backup: Backup; typedSlug: string } | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  const [activeRestoreId, setActiveRestoreId] = useState<string | null>(null);
+  const [activeRestoreState, setActiveRestoreState] = useState<{
+    status: string;
+    logTail?: string | null;
+    errorMessage?: string | null;
+  } | null>(null);
+
   // Feature reconfiguration state
   const [featureFlags, setFeatureFlags] = useState<Record<string, boolean>>({});
   const [reconfiguring, setReconfiguring] = useState(false);
@@ -108,6 +119,18 @@ export default function InstanceDetailPage() {
   const [tunnelForm] = Form.useForm();
   const [tunnelSaving, setTunnelSaving] = useState(false);
   const [tunnelRemoving, setTunnelRemoving] = useState(false);
+
+  // Remote tunnel state (Pangolin API managed by CCP)
+  const [tunnelStatus, setTunnelStatus] = useState<{
+    configured: boolean;
+    online?: boolean;
+    siteId?: string;
+    endpoint?: string;
+    resources?: Array<{ subdomain: string; name: string; resourceId: string; hasTarget: boolean; targetIp?: string; targetPort?: number }>;
+  } | null>(null);
+  const [tunnelStatusLoading, setTunnelStatusLoading] = useState(false);
+  const [tunnelSetupRunning, setTunnelSetupRunning] = useState(false);
+  const [tunnelSyncing, setTunnelSyncing] = useState(false);
 
   // Upgrade state
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
@@ -390,6 +413,64 @@ export default function InstanceDetailPage() {
     window.open(`/api/backups/${backupId}/download`, '_blank');
   };
 
+  const handleRestoreConfirm = async () => {
+    if (!restoreModal) return;
+    if (restoreModal.typedSlug !== instance?.slug) {
+      message.error('Typed slug does not match — restore cancelled');
+      return;
+    }
+    setRestoring(true);
+    try {
+      const { data } = await api.post(`/instances/${id}/restore`, {
+        backupId: restoreModal.backup.id,
+      });
+      const restoreId = data.data.id as string;
+      setActiveRestoreId(restoreId);
+      setActiveRestoreState({ status: 'PENDING' });
+      setRestoreModal(null);
+      message.success('Restore started — polling for progress');
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { error?: { message?: string } } } };
+      message.error(e?.response?.data?.error?.message || 'Failed to start restore');
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  // Poll the active restore's status every 3s until it completes or fails
+  useEffect(() => {
+    if (!activeRestoreId) return;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const { data } = await api.get(`/instances/${id}/restores/${activeRestoreId}`);
+        if (cancelled) return;
+        const row = data.data;
+        setActiveRestoreState({
+          status: row.status,
+          logTail: row.logTail,
+          errorMessage: row.errorMessage,
+        });
+        if (row.status === 'COMPLETED') {
+          message.success('Restore completed successfully');
+          setActiveRestoreId(null);
+          fetchBackups();
+        } else if (row.status === 'FAILED') {
+          message.error(`Restore failed: ${row.errorMessage || 'unknown error'}`);
+          setActiveRestoreId(null);
+        }
+      } catch {
+        // keep trying; transient errors are expected during remote restart
+      }
+    };
+    poll();
+    const handle = setInterval(poll, 3000);
+    return () => {
+      cancelled = true;
+      clearInterval(handle);
+    };
+  }, [activeRestoreId, id, fetchBackups]);
+
   // Initialize feature flags and tunnel form when instance loads
   useEffect(() => {
     if (instance) {
@@ -508,6 +589,11 @@ export default function InstanceDetailPage() {
   const ports = instance.portConfig as Record<string, number>;
   const isProvisioning = instance.status === 'PROVISIONING';
   const isRegistered = instance.isRegistered;
+  const isRemote = instance.isRemote;
+  // A "managed" instance is one CCP can run backup/restore/upgrade on.
+  // Local CCP-managed and remote (agent-backed) both qualify; only locally-
+  // adopted registered instances (isRegistered && !isRemote) are unmanaged.
+  const isManaged = !isRegistered || isRemote;
   const canStart = instance.status === 'STOPPED' || instance.status === 'ERROR';
   const canStop = instance.status === 'RUNNING' || instance.status === 'ERROR';
   const canRestart = instance.status === 'RUNNING';
@@ -731,10 +817,19 @@ export default function InstanceDetailPage() {
 
   const backupsTab = (
     <div>
-      {isRegistered && (
+      {!isManaged && (
         <Alert
           message="Backups not managed by CCP"
           description="This instance was deployed outside the control panel. Use its own backup tools to manage backups."
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      {isRemote && (
+        <Alert
+          message="Remote instance"
+          description="Backups and restores run via the remote agent over mTLS. Create Backup triggers scripts/backup.sh on the remote host and streams the archive back to the control panel."
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
@@ -749,7 +844,7 @@ export default function InstanceDetailPage() {
           type="primary"
           onClick={handleCreateBackup}
           loading={creatingBackup}
-          disabled={instance.status !== 'RUNNING' || isRegistered}
+          disabled={instance.status !== 'RUNNING' || !isManaged}
         >
           Create Backup
         </Button>
@@ -784,20 +879,36 @@ export default function InstanceDetailPage() {
             {
               title: 'Size',
               dataIndex: 'sizeBytes',
-              render: (b: number | null) => (b ? `${(b / 1024 / 1024).toFixed(1)} MB` : '-'),
+              render: (b: number | string | null) => {
+                if (b == null) return '-';
+                const n = typeof b === 'string' ? parseInt(b, 10) : b;
+                return `${(n / 1024 / 1024).toFixed(1)} MB`;
+              },
             },
             {
               title: 'Actions',
-              width: 120,
+              width: 160,
               render: (_: unknown, record: Backup) => (
                 <Space size="small">
                   {record.status === 'COMPLETED' && (
-                    <Button
-                      icon={<CloudDownloadOutlined />}
-                      size="small"
-                      type="text"
-                      onClick={() => handleDownloadBackup(record.id)}
-                    />
+                    <>
+                      <Button
+                        icon={<CloudDownloadOutlined />}
+                        size="small"
+                        type="text"
+                        title="Download archive"
+                        onClick={() => handleDownloadBackup(record.id)}
+                      />
+                      {isManaged && (
+                        <Button
+                          icon={<UndoOutlined />}
+                          size="small"
+                          type="text"
+                          title="Restore this backup (destructive)"
+                          onClick={() => setRestoreModal({ backup: record, typedSlug: '' })}
+                        />
+                      )}
+                    </>
                   )}
                   <Popconfirm
                     title="Delete this backup?"
@@ -1049,7 +1160,73 @@ export default function InstanceDetailPage() {
   );
 
   const tunnelConfigured = !!(instance.pangolinEndpoint && instance.pangolinNewtId);
-  const canConfigureTunnel = !isRegistered && (instance.status === 'RUNNING' || instance.status === 'STOPPED');
+  const canConfigureTunnel = isManaged && (instance.status === 'RUNNING' || instance.status === 'STOPPED');
+
+  // Fetch tunnel status for remote instances
+  const fetchTunnelStatus = useCallback(async () => {
+    if (!isRemote) return;
+    setTunnelStatusLoading(true);
+    try {
+      const { data } = await api.get(`/instances/${id}/tunnel/status`);
+      setTunnelStatus(data.data);
+    } catch {
+      setTunnelStatus(null);
+    } finally {
+      setTunnelStatusLoading(false);
+    }
+  }, [id, isRemote]);
+
+  useEffect(() => {
+    if (activeTab === 'tunnel' && isRemote) {
+      fetchTunnelStatus();
+    }
+  }, [activeTab, isRemote, fetchTunnelStatus]);
+
+  const handleRemoteTunnelSetup = async (values: { subdomainPrefix?: string }) => {
+    setTunnelSetupRunning(true);
+    try {
+      await api.post(`/instances/${id}/tunnel/setup`, {
+        subdomainPrefix: values.subdomainPrefix || instance.slug,
+      });
+      message.success('Tunnel setup complete — Newt credentials pushed to remote instance');
+      fetchInstance();
+      fetchTunnelStatus();
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { error?: { message?: string } } } };
+      message.error(e?.response?.data?.error?.message || 'Tunnel setup failed');
+    } finally {
+      setTunnelSetupRunning(false);
+    }
+  };
+
+  const handleTunnelSync = async () => {
+    setTunnelSyncing(true);
+    try {
+      const { data } = await api.post(`/instances/${id}/tunnel/sync`);
+      message.success(`Sync complete — ${data.data.created} new resource(s) created`);
+      fetchTunnelStatus();
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { error?: { message?: string } } } };
+      message.error(e?.response?.data?.error?.message || 'Sync failed');
+    } finally {
+      setTunnelSyncing(false);
+    }
+  };
+
+  const handleRemoteTunnelTeardown = async () => {
+    setTunnelRemoving(true);
+    try {
+      await api.delete(`/instances/${id}/tunnel`);
+      message.success('Tunnel torn down — Pangolin site deleted');
+      fetchInstance();
+      setTunnelStatus(null);
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { error?: { message?: string } } } };
+      message.error(e?.response?.data?.error?.message || 'Teardown failed');
+    } finally {
+      setTunnelRemoving(false);
+    }
+  };
 
   const handleConfigureTunnel = async (values: { pangolinEndpoint: string; pangolinNewtId: string; pangolinNewtSecret?: string }) => {
     setTunnelSaving(true);
@@ -1088,9 +1265,111 @@ export default function InstanceDetailPage() {
     }
   };
 
-  const tunnelTab = (
+  const remoteTunnelTab = (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      {isRegistered && (
+      {tunnelStatus?.configured ? (
+        <>
+          <Alert
+            message={`Tunnel active — ${tunnelStatus.online ? 'online' : 'offline'}`}
+            description={`Connected to ${tunnelStatus.endpoint || instance.pangolinEndpoint} (site: ${tunnelStatus.siteId})`}
+            type={tunnelStatus.online ? 'success' : 'warning'}
+            showIcon
+            icon={<CloudOutlined />}
+          />
+
+          <Card title="Current Configuration" size="small">
+            <Descriptions bordered column={1}>
+              <Descriptions.Item label="Endpoint">
+                <Typography.Text copyable>{tunnelStatus.endpoint || instance.pangolinEndpoint}</Typography.Text>
+              </Descriptions.Item>
+              <Descriptions.Item label="Site ID">
+                <Typography.Text copyable>{tunnelStatus.siteId || instance.pangolinSiteId}</Typography.Text>
+              </Descriptions.Item>
+              <Descriptions.Item label="Newt ID">
+                <Typography.Text copyable>{instance.pangolinNewtId}</Typography.Text>
+              </Descriptions.Item>
+              <Descriptions.Item label="Status">
+                <Tag color={tunnelStatus.online ? 'green' : 'orange'}>{tunnelStatus.online ? 'Online' : 'Offline'}</Tag>
+              </Descriptions.Item>
+            </Descriptions>
+          </Card>
+
+          {tunnelStatus.resources && tunnelStatus.resources.length > 0 && (
+            <Card
+              title="Resources"
+              size="small"
+              extra={
+                <Space>
+                  <Button icon={<SyncOutlined />} size="small" onClick={handleTunnelSync} loading={tunnelSyncing}>
+                    Sync
+                  </Button>
+                  <Button icon={<ReloadOutlined />} size="small" onClick={fetchTunnelStatus} loading={tunnelStatusLoading}>
+                    Refresh
+                  </Button>
+                </Space>
+              }
+            >
+              <Table
+                dataSource={tunnelStatus.resources}
+                rowKey="resourceId"
+                size="small"
+                pagination={false}
+                columns={[
+                  { title: 'Subdomain', dataIndex: 'subdomain', render: (s: string) => s || '(root)' },
+                  { title: 'Name', dataIndex: 'name' },
+                  { title: 'Target', render: (_: unknown, r: { hasTarget: boolean; targetIp?: string; targetPort?: number }) =>
+                    r.hasTarget ? `${r.targetIp}:${r.targetPort}` : <Tag color="red">No target</Tag>
+                  },
+                ]}
+              />
+            </Card>
+          )}
+
+          <Popconfirm
+            title="Tear down tunnel?"
+            description="This will delete the Pangolin site and all resources. The Newt container will be stopped."
+            onConfirm={handleRemoteTunnelTeardown}
+          >
+            <Button danger icon={<DisconnectOutlined />} loading={tunnelRemoving}>
+              Teardown Tunnel
+            </Button>
+          </Popconfirm>
+        </>
+      ) : (
+        <>
+          <Alert
+            message="No tunnel configured"
+            description="The CCP will create a Pangolin site and resources for this instance, push Newt credentials to its .env, and start the tunnel container."
+            type="info"
+            showIcon
+          />
+
+          <Card title="Setup Tunnel" size="small">
+            <Form layout="vertical" onFinish={handleRemoteTunnelSetup}>
+              <Form.Item
+                name="subdomainPrefix"
+                label="Subdomain Prefix"
+                initialValue={instance.slug}
+                extra={`Resources will be created as <prefix>-app.${instance.domain}, <prefix>-api.${instance.domain}, etc.`}
+                rules={[{ required: true }, { pattern: /^[a-z0-9-]+$/, message: 'Lowercase alphanumeric + hyphens only' }]}
+              >
+                <Input placeholder={instance.slug} />
+              </Form.Item>
+              <Form.Item style={{ marginBottom: 0 }}>
+                <Button type="primary" htmlType="submit" icon={<CloudOutlined />} loading={tunnelSetupRunning}>
+                  Setup Tunnel
+                </Button>
+              </Form.Item>
+            </Form>
+          </Card>
+        </>
+      )}
+    </Space>
+  );
+
+  const localTunnelTab = (
+    <Space direction="vertical" size="large" style={{ width: '100%' }}>
+      {!isManaged && (
         <Alert
           message="Tunnel management is not available for external instances"
           description="This instance was deployed outside the control panel. Manage its tunnel configuration directly."
@@ -1099,7 +1378,7 @@ export default function InstanceDetailPage() {
         />
       )}
 
-      {!isRegistered && tunnelConfigured && (
+      {isManaged && tunnelConfigured && (
         <Alert
           message={`Tunnel active — connected to ${instance.pangolinEndpoint}`}
           type="success"
@@ -1108,7 +1387,7 @@ export default function InstanceDetailPage() {
         />
       )}
 
-      {!isRegistered && !tunnelConfigured && (
+      {isManaged && !tunnelConfigured && (
         <Alert
           message="No tunnel configured"
           description="Enter your Pangolin Newt credentials below to enable tunnel access for this instance. You can get these from your Pangolin dashboard."
@@ -1133,7 +1412,7 @@ export default function InstanceDetailPage() {
         </Card>
       )}
 
-      {canConfigureTunnel && (
+      {canConfigureTunnel && !isRemote && (
         <Card title={tunnelConfigured ? 'Update Tunnel' : 'Enable Tunnel'} size="small">
           <Form
             form={tunnelForm}
@@ -1199,6 +1478,8 @@ export default function InstanceDetailPage() {
       )}
     </Space>
   );
+
+  const tunnelTab = isRemote ? remoteTunnelTab : localTunnelTab;
 
   // ─── Updates Tab ──────────────────────────────────────────────
 
@@ -1278,7 +1559,7 @@ export default function InstanceDetailPage() {
       )}
 
       {/* Upgrade Action */}
-      {!isRegistered && (
+      {isManaged && (
         <Card title="Upgrade" size="small">
           {isUpgrading && currentUpgrade ? (
             <Space direction="vertical" style={{ width: '100%' }}>
@@ -1340,10 +1621,18 @@ export default function InstanceDetailPage() {
         </Card>
       )}
 
-      {isRegistered && (
+      {!isManaged && (
         <Alert
           message="Upgrades are not managed by CCP for external instances"
           description="Run the upgrade script directly on the instance or use its own upgrade mechanism."
+          type="info"
+          showIcon
+        />
+      )}
+      {isRemote && (
+        <Alert
+          message="Remote instance"
+          description="Upgrades run via the remote agent over mTLS. The agent shells out to scripts/upgrade.sh --api-mode and the control panel polls progress every 2s."
           type="info"
           showIcon
         />
@@ -1794,6 +2083,108 @@ export default function InstanceDetailPage() {
           { key: 'tunnel', label: 'Tunnel', children: tunnelTab },
         ]}
       />
+
+      {/* Restore confirmation modal (destructive action guard) */}
+      <Modal
+        title="Restore backup — destructive"
+        open={!!restoreModal}
+        onCancel={() => setRestoreModal(null)}
+        onOk={handleRestoreConfirm}
+        okText="Restore"
+        okButtonProps={{
+          danger: true,
+          loading: restoring,
+          disabled: restoreModal?.typedSlug !== instance.slug,
+        }}
+        cancelButtonProps={{ disabled: restoring }}
+        width={560}
+      >
+        <Alert
+          type="error"
+          showIcon
+          message="This will OVERWRITE the instance's databases and uploads"
+          description="The agent will stop application containers, drop databases, and restore from the selected backup. This cannot be undone without another backup."
+          style={{ marginBottom: 16 }}
+        />
+        {restoreModal && (
+          <Descriptions column={1} size="small" bordered style={{ marginBottom: 16 }}>
+            <Descriptions.Item label="Backup ID">
+              <code>{restoreModal.backup.id.substring(0, 8)}</code>
+            </Descriptions.Item>
+            <Descriptions.Item label="Archive size">
+              {restoreModal.backup.sizeBytes
+                ? `${(Number(restoreModal.backup.sizeBytes) / 1024 / 1024).toFixed(1)} MB`
+                : '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Created">
+              {restoreModal.backup.completedAt
+                ? dayjs(restoreModal.backup.completedAt).format('YYYY-MM-DD HH:mm')
+                : '-'}
+            </Descriptions.Item>
+          </Descriptions>
+        )}
+        <Typography.Paragraph>
+          Type the instance slug <strong><code>{instance.slug}</code></strong> to confirm:
+        </Typography.Paragraph>
+        <Input
+          value={restoreModal?.typedSlug || ''}
+          onChange={(e) =>
+            setRestoreModal((cur) => (cur ? { ...cur, typedSlug: e.target.value } : cur))
+          }
+          placeholder={instance.slug}
+          autoFocus
+        />
+      </Modal>
+
+      {/* Active restore progress banner */}
+      {activeRestoreId && activeRestoreState && (
+        <Modal
+          title="Restore in progress"
+          open
+          closable={false}
+          footer={null}
+          width={640}
+        >
+          <Space direction="vertical" style={{ width: '100%' }}>
+            <div>
+              <Tag
+                color={
+                  activeRestoreState.status === 'COMPLETED'
+                    ? 'green'
+                    : activeRestoreState.status === 'FAILED'
+                    ? 'red'
+                    : 'processing'
+                }
+              >
+                {activeRestoreState.status}
+              </Tag>
+              {activeRestoreState.status === 'RUNNING' && (
+                <Typography.Text type="secondary" style={{ marginLeft: 8 }}>
+                  Agent is running scripts/restore.sh — this can take several minutes
+                </Typography.Text>
+              )}
+            </div>
+            {activeRestoreState.errorMessage && (
+              <Alert type="error" message={activeRestoreState.errorMessage} showIcon />
+            )}
+            {activeRestoreState.logTail && (
+              <pre
+                style={{
+                  background: '#1e1e1e',
+                  color: '#d4d4d4',
+                  padding: 12,
+                  maxHeight: 300,
+                  overflow: 'auto',
+                  fontSize: 12,
+                  borderRadius: 4,
+                }}
+              >
+                {activeRestoreState.logTail}
+              </pre>
+            )}
+          </Space>
+        </Modal>
+      )}
     </div>
   );
 }

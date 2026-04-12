@@ -203,8 +203,16 @@ export default function BackupsPage() {
           {
             title: 'Instance',
             dataIndex: 'instance',
-            width: 160,
-            render: (inst: BackupRow['instance']) => inst?.name || '-',
+            width: 180,
+            render: (inst: BackupRow['instance'], record: BackupRow) => {
+              const isRemote = record.manifest?.source === 'remote';
+              return (
+                <Space size={4}>
+                  <span>{inst?.name || '-'}</span>
+                  {isRemote && <Tag color="blue">remote</Tag>}
+                </Space>
+              );
+            },
           },
           {
             title: 'Status',

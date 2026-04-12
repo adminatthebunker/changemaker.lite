@@ -7,7 +7,7 @@ import {
 import {
   PlusOutlined, SearchOutlined, EditOutlined, EyeOutlined, DeleteOutlined,
   CheckCircleOutlined, CloseCircleOutlined, CopyOutlined, ScanOutlined,
-  TagOutlined, VideoCameraOutlined, EnvironmentOutlined,
+  TagOutlined, VideoCameraOutlined, EnvironmentOutlined, StarOutlined, StarFilled,
 } from '@ant-design/icons';
 import { api } from '@/lib/api';
 import dayjs from 'dayjs';
@@ -45,6 +45,7 @@ interface TicketedEvent {
   currentAttendees: number;
   coverImageUrl: string | null;
   organizerName: string | null;
+  featured: boolean;
   ticketTiers: TicketTier[];
   _count: { tickets: number; checkIns: number };
   createdAt: string;
@@ -198,6 +199,23 @@ export default function TicketedEventsPage() {
     }
   };
 
+  const handleFeature = async (id: string, featured: boolean) => {
+    try {
+      if (featured) {
+        // Unfeature all others first (exclusive toggle)
+        const othersToUnfeature = events.filter((e) => e.featured && e.id !== id);
+        await Promise.all(
+          othersToUnfeature.map((e) => api.put(`/api/ticketed-events/admin/${e.id}`, { featured: false }))
+        );
+      }
+      await api.put(`/api/ticketed-events/admin/${id}`, { featured });
+      message.success(featured ? 'Event featured on volunteer dashboard' : 'Event unfeatured');
+      fetchEvents();
+    } catch {
+      message.error('Failed to update featured status');
+    }
+  };
+
   const copyLink = (slug: string) => {
     navigator.clipboard.writeText(`${window.location.origin}/event/${slug}`);
     message.success('Link copied');
@@ -205,11 +223,31 @@ export default function TicketedEventsPage() {
 
   const columns = [
     {
+      title: '',
+      key: 'featured',
+      width: 36,
+      render: (_: unknown, record: TicketedEvent) => (
+        <Tooltip title={record.featured ? 'Remove from volunteer dashboard' : 'Feature on volunteer dashboard'}>
+          <Button
+            type="text"
+            size="small"
+            icon={record.featured
+              ? <StarFilled style={{ color: '#faad14' }} />
+              : <StarOutlined style={{ color: 'rgba(255,255,255,0.25)' }} />}
+            onClick={(e) => { e.stopPropagation(); handleFeature(record.id, !record.featured); }}
+          />
+        </Tooltip>
+      ),
+    },
+    {
       title: 'Title',
       dataIndex: 'title',
       key: 'title',
       render: (text: string, record: TicketedEvent) => (
-        <a onClick={() => navigate(`/app/events/${record.id}`)}>{text}</a>
+        <Space>
+          <a onClick={() => navigate(`/app/events/${record.id}`)}>{text}</a>
+          {record.featured && <Tag color="gold" style={{ fontSize: 11 }}>Featured</Tag>}
+        </Space>
       ),
     },
     {

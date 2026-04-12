@@ -10,6 +10,8 @@ import {
   LinkOutlined,
   CheckSquareOutlined,
   CheckCircleFilled,
+  RightOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@/lib/api';
@@ -66,6 +68,97 @@ function resolveStepLink(step: DashboardActionStep): { to: string; external: boo
   }
 }
 
+function HighlightedStep({
+  step,
+  onNavigate,
+  onSelfReport,
+  loading,
+}: {
+  step: DashboardActionStep;
+  onNavigate: (step: DashboardActionStep) => void;
+  onSelfReport: (step: DashboardActionStep) => void;
+  loading: boolean;
+}) {
+  const isSelfReport = step.kind === 'CUSTOM' || step.kind === 'VISIT_LINK';
+  const canNavigate = resolveStepLink(step) !== null;
+
+  return (
+    <div
+      style={{
+        background: 'linear-gradient(135deg, rgba(52,152,219,0.25) 0%, rgba(41,128,185,0.15) 100%)',
+        border: '1px solid rgba(52,152,219,0.3)',
+        borderRadius: 8,
+        padding: '16px 20px',
+        margin: '0 0 2px',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+        <ThunderboltOutlined style={{ fontSize: 12, color: '#3498db' }} />
+        <Typography.Text strong style={{ fontSize: 12, color: '#3498db', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+          Next Up
+        </Typography.Text>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+        <div
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: '50%',
+            background: 'rgba(52,152,219,0.25)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 16,
+            color: '#3498db',
+            flexShrink: 0,
+          }}
+        >
+          {KIND_ICONS[step.kind]}
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <Typography.Text strong style={{ fontSize: 15, display: 'block' }}>
+            {step.label}
+          </Typography.Text>
+          {step.description && (
+            <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 2 }}>
+              {step.description}
+            </Typography.Text>
+          )}
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        {isSelfReport ? (
+          <>
+            {canNavigate && (
+              <Button size="middle" onClick={() => onNavigate(step)} icon={<RightOutlined />}>
+                Open
+              </Button>
+            )}
+            <Button
+              type="primary"
+              size="middle"
+              loading={loading}
+              onClick={() => onSelfReport(step)}
+            >
+              Mark as done
+            </Button>
+          </>
+        ) : (
+          <Button
+            type="primary"
+            size="middle"
+            icon={<RightOutlined />}
+            onClick={() => onNavigate(step)}
+            disabled={!canNavigate}
+          >
+            Take Action
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function ActionStepsList({ campaign, onRefresh }: ActionStepsListProps) {
   const navigate = useNavigate();
   const { message } = App.useApp();
@@ -95,6 +188,8 @@ export default function ActionStepsList({ campaign, onRefresh }: ActionStepsList
   };
 
   const sortedSteps = [...campaign.steps].sort((a, b) => a.order - b.order);
+  const highlightedStep = sortedSteps.find((s) => !s.completed);
+  const remainingSteps = sortedSteps.filter((s) => s.id !== highlightedStep?.id);
 
   return (
     <Card
@@ -108,7 +203,18 @@ export default function ActionStepsList({ campaign, onRefresh }: ActionStepsList
         </Typography.Text>
       }
     >
-      {sortedSteps.map((step, i) => {
+      {highlightedStep && (
+        <div style={{ padding: '12px 12px 0' }}>
+          <HighlightedStep
+            step={highlightedStep}
+            onNavigate={handleNavigate}
+            onSelfReport={handleSelfReport}
+            loading={completingStepId === highlightedStep.id}
+          />
+        </div>
+      )}
+
+      {remainingSteps.map((step, i) => {
         const isSelfReport = step.kind === 'CUSTOM' || step.kind === 'VISIT_LINK';
         const canNavigate = resolveStepLink(step) !== null;
 
@@ -119,8 +225,8 @@ export default function ActionStepsList({ campaign, onRefresh }: ActionStepsList
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              padding: '12px 20px',
-              borderTop: i > 0 ? '1px solid rgba(255,255,255,0.04)' : undefined,
+              padding: '10px 20px',
+              borderTop: (highlightedStep || i > 0) ? '1px solid rgba(255,255,255,0.04)' : undefined,
               opacity: step.completed ? 0.55 : 1,
               gap: 12,
             }}
@@ -128,22 +234,22 @@ export default function ActionStepsList({ campaign, onRefresh }: ActionStepsList
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
               <div
                 style={{
-                  width: 26,
-                  height: 26,
+                  width: 24,
+                  height: 24,
                   borderRadius: '50%',
-                  background: step.completed ? '#52c41a' : 'rgba(52,152,219,0.15)',
+                  background: step.completed ? '#52c41a' : 'rgba(255,255,255,0.06)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  fontSize: 13,
+                  fontSize: 12,
                   flexShrink: 0,
-                  color: step.completed ? '#fff' : 'rgba(255,255,255,0.7)',
+                  color: step.completed ? '#fff' : 'rgba(255,255,255,0.5)',
                 }}
               >
                 {step.completed ? <CheckCircleFilled /> : KIND_ICONS[step.kind]}
               </div>
               <div style={{ minWidth: 0 }}>
-                <Typography.Text strong style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', display: 'block' }}>
+                <Typography.Text strong style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', display: 'block', lineHeight: 1 }}>
                   {KIND_LABELS[step.kind]}
                 </Typography.Text>
                 <Typography.Text
@@ -163,7 +269,7 @@ export default function ActionStepsList({ campaign, onRefresh }: ActionStepsList
 
             <div style={{ flexShrink: 0 }}>
               {step.completed ? (
-                <Tag color="success" style={{ margin: 0 }}>Done</Tag>
+                <Tag color="success" style={{ margin: 0, fontSize: 11 }}>Done</Tag>
               ) : isSelfReport ? (
                 <Space size={4}>
                   {canNavigate && (

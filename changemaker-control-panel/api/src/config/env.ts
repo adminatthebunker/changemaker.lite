@@ -54,10 +54,11 @@ const envSchema = z.object({
   USE_REGISTRY_IMAGES: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   IMAGE_TAG: z.string().default('latest'),
 
-  // Pangolin (optional)
+  // Pangolin (optional — for remote tunnel management)
   PANGOLIN_API_URL: z.string().default(''),
   PANGOLIN_API_KEY: z.string().default(''),
   PANGOLIN_ORG_ID: z.string().default(''),
+  PANGOLIN_ENDPOINT: z.string().default(''), // Newt WebSocket URL (may differ from API URL)
 
   // Health checks
   HEALTH_CHECK_INTERVAL_MS: z.coerce.number().default(300_000), // 5 min (0 to disable)

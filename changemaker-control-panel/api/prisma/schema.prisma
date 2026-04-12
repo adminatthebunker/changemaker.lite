@@ -109,6 +109,7 @@ model Instance {
   pangolinSiteId     String?     @map("pangolin_site_id")
   pangolinNewtId     String?     @map("pangolin_newt_id")
   pangolinNewtSecret String?     @map("pangolin_newt_secret")
+  pangolinSubdomainPrefix String? @map("pangolin_subdomain_prefix")
 
   // SMTP
   smtpHost        String?        @map("smtp_host")
@@ -125,6 +126,7 @@ model Instance {
   portAllocations PortAllocation[]
   healthChecks    HealthCheck[]
   backups         Backup[]
+  restores        InstanceRestore[]
   auditLogs       AuditLog[]
   upgrades        InstanceUpgrade[]
   events          InstanceEvent[]
@@ -196,10 +198,42 @@ model Backup {
   s3Uploaded    Boolean      @default(false) @map("s3_uploaded")
   s3Key         String?      @map("s3_key")
 
-  instance Instance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  instance Instance          @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  restores InstanceRestore[]
 
   @@index([instanceId, startedAt])
   @@map("backups")
+}
+
+// ─── Restore ───────────────────────────────────────────────
+
+enum RestoreStatus {
+  PENDING
+  UPLOADING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model InstanceRestore {
+  id             String        @id @default(uuid())
+  instanceId     String        @map("instance_id")
+  backupId       String        @map("backup_id")
+  status         RestoreStatus @default(PENDING)
+  uploadId       String?       @map("upload_id")
+  progressJson   Json?         @map("progress_json")
+  logTail        String?       @map("log_tail")
+  errorMessage   String?       @map("error_message")
+  triggeredById  String?       @map("triggered_by_id")
+  startedAt      DateTime      @default(now()) @map("started_at")
+  completedAt    DateTime?     @map("completed_at")
+
+  instance Instance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  backup   Backup   @relation(fields: [backupId], references: [id], onDelete: Cascade)
+
+  @@index([instanceId, startedAt])
+  @@index([backupId])
+  @@map("instance_restores")
 }
 
 // ─── Audit Log ─────────────────────────────────────────────
@@ -215,7 +249,9 @@ enum AuditAction {
   SECRETS_VIEWED
   BACKUP_CREATE
   BACKUP_DELETE
+  BACKUP_RESTORE
   PANGOLIN_SETUP
+  PANGOLIN_TEARDOWN
   PANGOLIN_SYNC
   AGENT_CONNECT
   AGENT_REGISTER

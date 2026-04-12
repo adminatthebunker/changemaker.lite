@@ -8,6 +8,12 @@ import { env } from './config/env';
 import { logger } from './utils/logger';
 import { errorHandler } from './middleware/error-handler';
 
+// BigInt JSON serialization. Prisma's BigInt columns (e.g. Backup.sizeBytes)
+// don't have a toJSON method by default, so res.json() throws. Stringify them.
+(BigInt.prototype as unknown as { toJSON: () => string }).toJSON = function () {
+  return this.toString();
+};
+
 // Route imports
 import authRoutes from './modules/auth/auth.routes';
 import instanceRoutes from './modules/instances/instances.routes';

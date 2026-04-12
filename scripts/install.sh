@@ -294,7 +294,7 @@ if [[ "$START_SERVICES" =~ ^[Yy]$ ]]; then
   info "  Database migrations and seeding run automatically on first boot."
   echo ""
 
-  CORE_SERVICES=("v2-postgres" "redis" "api" "admin")
+  CORE_SERVICES=("v2-postgres" "redis" "api" "admin" "nginx")
   ELAPSED=0
   ALL_HEALTHY=false
 

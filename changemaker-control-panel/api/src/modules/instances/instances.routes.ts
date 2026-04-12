@@ -4,11 +4,13 @@ import rateLimit from 'express-rate-limit';
 import { prisma } from '../../lib/prisma';
 import { authenticate, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
-import { createInstanceSchema, updateInstanceSchema, registerInstanceSchema, reconfigureInstanceSchema, configureTunnelSchema, importInstancesSchema } from './instances.schemas';
+import { createInstanceSchema, updateInstanceSchema, registerInstanceSchema, reconfigureInstanceSchema, configureTunnelSchema, importInstancesSchema, startUpgradeSchema, setupRemoteTunnelSchema } from './instances.schemas';
 import * as instancesService from './instances.service';
 import * as healthService from '../../services/health.service';
 import * as backupService from '../../services/backup.service';
+import * as restoreService from '../../services/restore.service';
 import * as upgradeService from '../../services/upgrade.service';
+import * as tunnelService from '../../services/tunnel.service';
 import { discoverInstances } from '../../services/discovery.service';
 
 const secretsLimiter = rateLimit({
@@ -186,7 +188,60 @@ router.delete(
   '/:id/tunnel',
   requireRole('SUPER_ADMIN', 'OPERATOR'),
   async (req: Request, res: Response) => {
+    // Branch: remote instances use the CCP's Pangolin API to teardown;
+    // local instances use the existing manual removal logic.
+    const instance = await prisma.instance.findUnique({ where: { id: req.params.id as string } });
+    if (instance?.isRemote && instance.pangolinSiteId) {
+      const result = await tunnelService.teardownTunnel(
+        req.params.id as string,
+        req.user!.id,
+        req.ip
+      );
+      res.json({ data: result });
+      return;
+    }
     const result = await instancesService.removeTunnel(
+      req.params.id as string,
+      req.user!.id,
+      req.ip
+    );
+    res.json({ data: result });
+  }
+);
+
+// Remote tunnel setup via CCP's Pangolin API credentials
+router.post(
+  '/:id/tunnel/setup',
+  requireRole('SUPER_ADMIN'),
+  validate(setupRemoteTunnelSchema),
+  async (req: Request, res: Response) => {
+    const { subdomainPrefix } = req.body || {};
+    const result = await tunnelService.setupTunnel(
+      req.params.id as string,
+      { subdomainPrefix },
+      req.user!.id,
+      req.ip
+    );
+    res.status(201).json({ data: result });
+  }
+);
+
+// Get tunnel status (resource matrix) — works for both local and remote
+router.get(
+  '/:id/tunnel/status',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (req: Request, res: Response) => {
+    const status = await tunnelService.getTunnelStatus(req.params.id as string);
+    res.json({ data: status });
+  }
+);
+
+// Re-sync resources (idempotent — creates missing, leaves existing)
+router.post(
+  '/:id/tunnel/sync',
+  requireRole('SUPER_ADMIN'),
+  async (req: Request, res: Response) => {
+    const result = await tunnelService.syncResources(
       req.params.id as string,
       req.user!.id,
       req.ip
@@ -280,6 +335,7 @@ router.post(
 router.post(
   '/:id/upgrade',
   requireRole('SUPER_ADMIN', 'OPERATOR'),
+  validate(startUpgradeSchema),
   async (req: Request, res: Response) => {
     const { skipBackup, useRegistry, branch } = req.body || {};
     const upgrade = await upgradeService.startUpgrade(
@@ -353,6 +409,78 @@ router.get(
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string, 10) || 50));
     const result = await backupService.listBackups(req.params.id as string, page, limit);
     res.json(result);
+  }
+);
+
+// ─── Restores ──────────────────────────────────────────────────────
+
+/**
+ * POST /:id/restore
+ * Body: { backupId, options? }
+ * Starts a restore of the given backup onto this instance. Returns the
+ * InstanceRestore row immediately; caller polls GET /:id/restores or
+ * GET /:id/restores/:restoreId for status.
+ *
+ * DESTRUCTIVE: overwrites databases and uploads. Requires SUPER_ADMIN.
+ */
+router.post(
+  '/:id/restore',
+  requireRole('SUPER_ADMIN'),
+  async (req: Request, res: Response) => {
+    const instanceId = req.params.id as string;
+    const { backupId, options } = req.body ?? {};
+    if (!backupId || typeof backupId !== 'string') {
+      res.status(400).json({ error: { message: 'backupId (string) is required', code: 'VALIDATION' } });
+      return;
+    }
+
+    // Defensive: ensure the backup belongs to this instance
+    const backup = await prisma.backup.findUnique({ where: { id: backupId } });
+    if (!backup) {
+      res.status(404).json({ error: { message: 'Backup not found', code: 'NOT_FOUND' } });
+      return;
+    }
+    if (backup.instanceId !== instanceId) {
+      res.status(400).json({
+        error: {
+          message: 'Backup does not belong to this instance (cross-instance restore is not supported)',
+          code: 'CROSS_INSTANCE_RESTORE',
+        },
+      });
+      return;
+    }
+
+    const restore = await restoreService.createRestore({
+      backupId,
+      triggeredById: req.user!.id,
+      ipAddress: req.ip,
+      options,
+    });
+    res.status(201).json({ data: restore });
+  }
+);
+
+router.get(
+  '/:id/restores',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (req: Request, res: Response) => {
+    const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string, 10) || 50));
+    const result = await restoreService.listRestores(req.params.id as string, page, limit);
+    res.json(result);
+  }
+);
+
+router.get(
+  '/:id/restores/:restoreId',
+  requireRole('SUPER_ADMIN', 'OPERATOR'),
+  async (req: Request, res: Response) => {
+    const restore = await restoreService.getRestore(req.params.restoreId as string);
+    if (restore.instanceId !== req.params.id) {
+      res.status(404).json({ error: { message: 'Restore not found', code: 'NOT_FOUND' } });
+      return;
+    }
+    res.json({ data: restore });
   }
 );
 

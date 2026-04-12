@@ -26,6 +26,7 @@ const envSchema = z.object({
   INSTANCE_SLUG: z.string().default(''),
   INSTANCE_DOMAIN: z.string().default(''),
   INSTANCE_BASE_PATH: z.string().default(''),
+  COMPOSE_PROJECT: z.string().default(''),
 });
 
 function validateEnv() {

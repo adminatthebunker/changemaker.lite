@@ -108,9 +108,32 @@ export const importInstancesSchema = z.object({
   instances: z.array(registerInstanceSchema).min(1).max(50),
 });
 
+// SECURITY: branch name is interpolated into a shell command string in the
+// local `runUpgrade` path (exec, not spawn), so we must enforce the same
+// strict allow-list the agent uses on its own end. This blocks names starting
+// with `-` (avoiding flag confusion), shell metachars, and anything exotic.
+export const startUpgradeSchema = z.object({
+  skipBackup: z.boolean().optional(),
+  useRegistry: z.boolean().optional(),
+  branch: z
+    .string()
+    .regex(/^[a-zA-Z0-9][a-zA-Z0-9_.\/-]{0,99}$/, 'Invalid branch name')
+    .optional(),
+});
+
+export const setupRemoteTunnelSchema = z.object({
+  subdomainPrefix: z
+    .string()
+    .min(1)
+    .max(50)
+    .regex(/^[a-z0-9-]+$/, 'Prefix must be lowercase alphanumeric with hyphens')
+    .optional(),
+});
+
 export type CreateInstanceInput = z.infer<typeof createInstanceSchema>;
 export type UpdateInstanceInput = z.infer<typeof updateInstanceSchema>;
 export type RegisterInstanceInput = z.infer<typeof registerInstanceSchema>;
 export type ReconfigureInstanceInput = z.infer<typeof reconfigureInstanceSchema>;
 export type ConfigureTunnelInput = z.infer<typeof configureTunnelSchema>;
 export type ImportInstancesInput = z.infer<typeof importInstancesSchema>;
+export type StartUpgradeInput = z.infer<typeof startUpgradeSchema>;
