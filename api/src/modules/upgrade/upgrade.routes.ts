@@ -17,8 +17,9 @@ router.get('/status', (_req, res) => {
   const progress = upgradeService.getProgress();
   const result = upgradeService.getResult();
   const running = upgradeService.isRunning();
+  const watcher = upgradeService.getWatcherHealth();
 
-  res.json({ status, progress: running ? progress : null, result, running });
+  res.json({ status, progress: running ? progress : null, result, running, watcher });
 });
 
 /**

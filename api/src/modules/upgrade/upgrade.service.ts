@@ -60,6 +60,12 @@ export interface UpgradeResult {
   triggeredBy?: string;
 }
 
+export interface WatcherHealth {
+  healthy: boolean;
+  reason?: string;
+  pendingSince?: string;
+}
+
 interface TriggerPayload {
   action: 'check' | 'upgrade';
   branch?: string;
@@ -94,6 +100,31 @@ function writeJsonFile(filePath: string, data: unknown): void {
 
 function getStatus(): UpgradeStatus | null {
   return readJsonFile<UpgradeStatus>(STATUS_FILE);
+}
+
+/**
+ * Watcher liveness heuristic. The host-side systemd watcher consumes and
+ * DELETES trigger.json within ~1s of it appearing. If trigger.json exists
+ * and is older than the threshold, the `.path` unit is almost certainly
+ * wedged (e.g. StartLimitBurst latch) and the admin UI should surface it.
+ */
+const WATCHER_STALL_MS = 30 * 1000;
+
+function getWatcherHealth(): WatcherHealth {
+  try {
+    if (!fs.existsSync(TRIGGER_FILE)) return { healthy: true };
+    const mtimeMs = fs.statSync(TRIGGER_FILE).mtimeMs;
+    const age = Date.now() - mtimeMs;
+    if (age <= WATCHER_STALL_MS) return { healthy: true };
+    return {
+      healthy: false,
+      reason: `Trigger file has been pending for ${Math.round(age / 1000)}s — host upgrade watcher may be stopped or failed`,
+      pendingSince: new Date(mtimeMs).toISOString(),
+    };
+  } catch (err) {
+    logger.warn('getWatcherHealth failed:', err);
+    return { healthy: true };
+  }
 }
 
 function getProgress(): UpgradeProgress | null {
@@ -221,6 +252,7 @@ export const upgradeService = {
   getStatus,
   getProgress,
   getResult,
+  getWatcherHealth,
   isRunning,
   triggerCheck,
   triggerUpgrade,

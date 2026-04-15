@@ -1,6 +1,7 @@
 [Unit]
 Description=Changemaker Lite upgrade dispatcher
 Documentation=https://docs.cmlite.org/docs/admin/services/
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot

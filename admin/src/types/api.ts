@@ -3179,11 +3179,18 @@ export interface UpgradeHistoryResponse {
   history: UpgradeResult[];
 }
 
+export interface WatcherHealth {
+  healthy: boolean;
+  reason?: string;
+  pendingSince?: string;
+}
+
 export interface UpgradeStatusResponse {
   status: UpgradeStatus | null;
   progress: UpgradeProgress | null;
   result: UpgradeResult | null;
   running: boolean;
+  watcher?: WatcherHealth;
 }
 
 // --- Social Calendar Types ---

@@ -118,7 +118,7 @@ write_result() {
   "success": ${success},
   "message": "$(echo "$msg" | sed 's/"/\\"/g')",
   "previousCommit": "${PRE_UPGRADE_SHORT:-unknown}",
-  "newCommit": "$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")",
+  "newCommit": "$(head -1 "$PROJECT_DIR/VERSION" 2>/dev/null || git rev-parse --short HEAD 2>/dev/null || echo "unknown")",
   "commitCount": ${COMMIT_COUNT:-0},
   "durationSeconds": ${duration_secs},
   "warnings": ${warnings_json},
@@ -1089,7 +1089,7 @@ fi
 info "Starting API..."
 if [[ "$NEEDS_VOLUME_REFRESH" == "true" ]]; then
   info "Removing old API/admin containers (clearing stale node_modules volumes)..."
-  docker compose rm -sf api admin 2>/dev/null || true
+  docker compose rm -sfv api admin 2>/dev/null || true
 fi
 docker compose up -d api
 

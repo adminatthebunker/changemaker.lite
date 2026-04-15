@@ -867,10 +867,42 @@ router.post('/sync', pangolinSetupLimiter, async (_req: Request, res: Response) 
     const existingByDomain = new Map(existing.map(r => [r.fullDomain || '', r]));
 
     const created: string[] = [];
+    const reassigned: string[] = [];
     const targetFixed: string[] = [];
     const skipped: string[] = [];
     const warnings: string[] = [];
     const errors: string[] = [];
+
+    // Create resource + public access + target. Shared by "new" and "reassign"
+    // flows so `--pangolin-site new` installs can rebuild after a site rotation.
+    const createResourceForDef = async (def: ResourceDefinition, fullDomain: string) => {
+      const resource = await pangolinClient.createResource({
+        name: def.name,
+        domainId: matchingDomain.domainId,
+        ...(def.subdomain ? { subdomain: def.subdomain } : {}),
+        http: true,
+        protocol: 'tcp',
+      });
+
+      try {
+        await pangolinClient.updateResource(resource.resourceId, { sso: false, blockAccess: false });
+      } catch {
+        logger.warn(`Created ${fullDomain} but failed to set public access`);
+      }
+
+      try {
+        await pangolinClient.createTarget(resource.resourceId, {
+          siteId,
+          ip: def.target_ip,
+          port: def.target_port,
+          method: 'http',
+          enabled: true,
+        });
+      } catch (targetErr) {
+        const msg = targetErr instanceof Error ? targetErr.message : 'Unknown error';
+        errors.push(`${fullDomain} (target): ${msg}`);
+      }
+    };
 
     for (const def of resourceDefs) {
       const fullDomain = def.subdomain ? `${def.subdomain}.${domain}` : domain;
@@ -890,10 +922,30 @@ router.post('/sync', pangolinSetupLimiter, async (_req: Request, res: Response) 
       const existingResource = existingByDomain.get(fullDomain);
 
       if (existingResource) {
-        // Resource exists — verify it has a target
+        // Resource exists — verify target points at the CURRENT site.
         try {
           const targets = await pangolinClient.listTargets(existingResource.resourceId);
-          if (targets.length === 0) {
+          const currentTargetSiteId = targets[0]?.siteId;
+          const siteMismatch =
+            targets.length > 0 && Number(currentTargetSiteId) !== Number(siteId);
+
+          if (siteMismatch) {
+            // Stale siteId from a previous `--pangolin-site new` install.
+            // Delete and recreate against the current site.
+            logger.warn(
+              `Resource ${fullDomain} bound to stale siteId ${currentTargetSiteId}, reassigning to ${siteId}`,
+            );
+            try {
+              await pangolinClient.deleteResource(existingResource.resourceId);
+              await createResourceForDef(def, fullDomain);
+              reassigned.push(fullDomain);
+              logger.info(`Reassigned ${fullDomain} to siteId ${siteId}`);
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : 'Unknown error';
+              errors.push(`${fullDomain} (reassign): ${msg}`);
+              logger.error(`Failed to reassign resource ${fullDomain}:`, err);
+            }
+          } else if (targets.length === 0) {
             // Missing target — create one
             logger.info(`Resource ${fullDomain} has no target, creating one...`);
             await pangolinClient.createTarget(existingResource.resourceId, {
@@ -927,36 +979,7 @@ router.post('/sync', pangolinSetupLimiter, async (_req: Request, res: Response) 
       } else {
         // Create new resource + target
         try {
-          // Root domain: omit subdomain field entirely (Pangolin rejects empty string)
-          const resource = await pangolinClient.createResource({
-            name: def.name,
-            domainId: matchingDomain.domainId,
-            ...(def.subdomain ? { subdomain: def.subdomain } : {}),
-            http: true,
-            protocol: 'tcp',
-          });
-
-          // Make publicly accessible (disable SSO auth + blockAccess)
-          try {
-            await pangolinClient.updateResource(resource.resourceId, { sso: false, blockAccess: false });
-          } catch {
-            logger.warn(`Created ${fullDomain} but failed to set public access`);
-          }
-
-          // Create target
-          try {
-            await pangolinClient.createTarget(resource.resourceId, {
-              siteId,
-              ip: def.target_ip,
-              port: def.target_port,
-              method: 'http',
-              enabled: true,
-            });
-          } catch (targetErr) {
-            const msg = targetErr instanceof Error ? targetErr.message : 'Unknown error';
-            errors.push(`${fullDomain} (target): ${msg}`);
-          }
-
+          await createResourceForDef(def, fullDomain);
           created.push(fullDomain);
           logger.info(`Created resource + target: ${fullDomain}`);
         } catch (err) {
@@ -970,11 +993,12 @@ router.post('/sync', pangolinSetupLimiter, async (_req: Request, res: Response) 
     res.json({
       success: true,
       created: created.length,
+      reassigned: reassigned.length,
       targetFixed: targetFixed.length,
       skipped: skipped.length,
       warnings: warnings.length,
       errors: errors.length,
-      details: { created, targetFixed, skipped, warnings, errors },
+      details: { created, reassigned, targetFixed, skipped, warnings, errors },
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown error';

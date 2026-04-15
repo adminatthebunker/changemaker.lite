@@ -28,6 +28,14 @@ for unit in "${SCRIPT_DIR}"/changemaker-upgrade.*; do
   echo "  Installed ${filename}"
 done
 
+# Ensure logs/ is writable by the install user. The API container creates
+# subdirs here as root, which locks out the host-side upgrade-watcher service.
+mkdir -p "${PROJECT_DIR}/logs"
+chown "${INSTALL_USER}:${INSTALL_USER}" "${PROJECT_DIR}/logs"
+touch "${PROJECT_DIR}/logs/upgrade-watcher.log"
+chown "${INSTALL_USER}:${INSTALL_USER}" "${PROJECT_DIR}/logs/upgrade-watcher.log"
+echo "  Prepared ${PROJECT_DIR}/logs (owned by ${INSTALL_USER})"
+
 systemctl daemon-reload
 systemctl enable --now changemaker-upgrade.path
 

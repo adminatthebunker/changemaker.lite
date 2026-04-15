@@ -62,7 +62,7 @@ import { api } from '@/lib/api';
 import { useMobile } from '@/hooks/useMobile';
 import { PageTour } from '@/components/tour/PageTour';
 import type { AppOutletContext } from '@/components/AppLayout';
-import type { SmtpTestResult, SmtpSendTestResult, UpgradeStatusResponse, UpgradeStatus, UpgradeProgress, UpgradeResult, UpgradeHistoryResponse } from '@/types/api';
+import type { SmtpTestResult, SmtpSendTestResult, UpgradeStatusResponse, UpgradeStatus, UpgradeProgress, UpgradeResult, UpgradeHistoryResponse, WatcherHealth } from '@/types/api';
 
 const { Text, Paragraph } = Typography;
 
@@ -742,6 +742,7 @@ function SystemUpgradeTab() {
   const [progress, setProgress] = useState<UpgradeProgress | null>(null);
   const [result, setResult] = useState<UpgradeResult | null>(null);
   const [running, setRunning] = useState(false);
+  const [watcher, setWatcher] = useState<WatcherHealth | null>(null);
   const [checking, setChecking] = useState(false);
   const [upgrading, setUpgrading] = useState(false);
   const [apiOffline, setApiOffline] = useState(false);
@@ -760,6 +761,7 @@ function SystemUpgradeTab() {
       setProgress(data.progress);
       setResult(data.result);
       setRunning(data.running);
+      setWatcher(data.watcher ?? null);
       setApiOffline(false);
       return data;
     } catch {
@@ -991,6 +993,26 @@ function SystemUpgradeTab() {
           type="error"
           message="Update check failed"
           description={status.error}
+          showIcon
+          style={{ marginBottom: 16 }}
+        />
+      )}
+
+      {watcher && !watcher.healthy && (
+        <Alert
+          type="warning"
+          message="Upgrade watcher stalled"
+          description={
+            <>
+              <div>{watcher.reason || 'Host systemd watcher is not processing upgrade triggers.'}</div>
+              <div style={{ marginTop: 8 }}>
+                Recovery:{' '}
+                <Text code>
+                  sudo systemctl reset-failed changemaker-upgrade.path changemaker-upgrade.service && sudo systemctl restart changemaker-upgrade.path
+                </Text>
+              </div>
+            </>
+          }
           showIcon
           style={{ marginBottom: 16 }}
         />

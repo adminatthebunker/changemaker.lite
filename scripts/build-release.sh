@@ -87,6 +87,17 @@ if [[ ! -f "$PROJECT_DIR/docker-compose.prod.yml" ]]; then
   error "docker-compose.prod.yml not found. Generate it first."
   exit 1
 fi
+
+# Fail the release if dev and prod compose files have drifted on critical
+# healthcheck blocks — catches cases where one file was patched without
+# the other (bit us on the api start_period fix).
+if [[ -x "$PROJECT_DIR/scripts/validate-compose-parity.sh" ]]; then
+  if ! bash "$PROJECT_DIR/scripts/validate-compose-parity.sh"; then
+    error "Compose parity check failed. Aborting release build."
+    exit 1
+  fi
+fi
+
 cp "$PROJECT_DIR/docker-compose.prod.yml" "$STAGE_DIR/docker-compose.yml"
 info "docker-compose.yml (production)"
 
