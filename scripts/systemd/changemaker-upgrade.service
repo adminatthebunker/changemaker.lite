@@ -9,6 +9,8 @@ User=__USER__
 Group=__USER__
 WorkingDirectory=__PROJECT_DIR__
 ExecStart=__PROJECT_DIR__/scripts/upgrade-watcher.sh
-TimeoutStartSec=900
+# Gitea registry pulls over the Pangolin tunnel can take 20+ minutes on a
+# cold cache; 15min was not enough and killed upgrade.sh mid Phase 4.
+TimeoutStartSec=3600
 StandardOutput=journal
 StandardError=journal
