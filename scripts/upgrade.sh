@@ -250,19 +250,34 @@ load_env() {
 # --- Print rollback instructions ---
 print_rollback_help() {
   local commit="${PRE_UPGRADE_COMMIT:-unknown}"
-  local backup_path="${LATEST_BACKUP:-$BACKUP_DIR}"
   echo ""
   echo -e "${BOLD}${RED}═══════════════════════════════════════════════${NC}"
   echo -e "${BOLD}${RED}  Upgrade Failed — Rollback Instructions${NC}"
   echo -e "${BOLD}${RED}═══════════════════════════════════════════════${NC}"
   echo ""
-  echo -e "  ${BOLD}1.${NC} Restore code to pre-upgrade commit:"
-  echo -e "     ${CYAN}cd $PROJECT_DIR${NC}"
-  echo -e "     ${CYAN}git checkout $commit${NC}"
-  echo ""
-  echo -e "  ${BOLD}2.${NC} Rebuild and restart:"
-  echo -e "     ${CYAN}docker compose build api admin media-api${NC}"
-  echo -e "     ${CYAN}docker compose up -d${NC}"
+  if [[ "$INSTALL_MODE" == "release" ]]; then
+    # Release installs have no .git — rollback is "re-download the prior tarball".
+    # VERSION.rollback is seeded at the start of Phase 3 so we always know what
+    # tag to go back to, across multiple failed attempts.
+    local prior
+    prior="$(cat "${UPGRADE_DIR}/VERSION.rollback" 2>/dev/null | head -1 || echo "vX.Y.Z")"
+    echo -e "  ${BOLD}1.${NC} Restore prior release tarball (${BOLD}${prior}${NC}):"
+    echo -e "     ${CYAN}cd $PROJECT_DIR${NC}"
+    echo -e "     ${CYAN}URL=https://gitea.bnkops.com/admin/changemaker.lite/releases/download/${prior}/changemaker-lite-${prior}.tar.gz${NC}"
+    echo -e "     ${CYAN}curl -fSL \"\$URL\" -o /tmp/rb.tar.gz && tar xzf /tmp/rb.tar.gz --strip-components=1 -C $PROJECT_DIR${NC}"
+    echo ""
+    echo -e "  ${BOLD}2.${NC} Pull prior images and restart:"
+    echo -e "     ${CYAN}docker compose pull api admin media-api nginx${NC}"
+    echo -e "     ${CYAN}docker compose up -d${NC}"
+  else
+    echo -e "  ${BOLD}1.${NC} Restore code to pre-upgrade commit:"
+    echo -e "     ${CYAN}cd $PROJECT_DIR${NC}"
+    echo -e "     ${CYAN}git checkout $commit${NC}"
+    echo ""
+    echo -e "  ${BOLD}2.${NC} Rebuild and restart:"
+    echo -e "     ${CYAN}docker compose build api admin media-api${NC}"
+    echo -e "     ${CYAN}docker compose up -d${NC}"
+  fi
   echo ""
   echo -e "  ${BOLD}3.${NC} If database rollback is needed (destructive!):"
   echo -e "     ${CYAN}# Find backup archive:${NC}"
@@ -329,16 +344,28 @@ REOF
 # Append a failure record to history.json (newest first, capped at 50 entries
 # to match MAX_HISTORY_ENTRIES in api/src/modules/upgrade/upgrade.service.ts).
 archive_failure_to_history() {
-  local msg="$1"
+  _archive_to_history "false" "$1" "[]"
+}
+
+# Mirror for success path — prior code relied on the API's handlePostRestartResult
+# to archive, which only fires for auto-upgrade post-restart. Admin-UI-triggered
+# successes were leaking if the user dismissed the result card before the API
+# polled. API-side archiveResult dedupes on completedAt, so double-append is safe.
+archive_success_to_history() {
+  _archive_to_history "true" "$1" "${UPGRADE_WARNINGS:-[]}"
+}
+
+_archive_to_history() {
+  local success="$1" msg="$2" warnings_json="$3"
   local hist="${UPGRADE_DIR}/history.json"
   mkdir -p "$UPGRADE_DIR"
   local entry
   entry="$(cat <<HEOF
-{"success":false,"message":"$(echo "$msg" | sed 's/"/\\"/g')","previousCommit":"${PRE_UPGRADE_SHORT:-unknown}","newCommit":"$(head -1 "$PROJECT_DIR/VERSION" 2>/dev/null || echo "unknown")","commitCount":${COMMIT_COUNT:-0},"durationSeconds":$((SECONDS - ${START_TIME:-SECONDS})),"warnings":[],"completedAt":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+{"success":${success},"message":"$(echo "$msg" | sed 's/"/\\"/g')","previousCommit":"${PRE_UPGRADE_SHORT:-unknown}","newCommit":"$(head -1 "$PROJECT_DIR/VERSION" 2>/dev/null || echo "unknown")","commitCount":${COMMIT_COUNT:-0},"durationSeconds":$((SECONDS - ${START_TIME:-SECONDS})),"warnings":${warnings_json},"completedAt":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
 HEOF
   )"
   python3 - "$hist" "$entry" <<'PYEOF' 2>/dev/null || true
-import json, sys, os
+import json, sys
 hist_path, entry_json = sys.argv[1], sys.argv[2]
 try:
     with open(hist_path) as f:
@@ -453,53 +480,93 @@ fi
 if [[ "$ROLLBACK" == "true" ]]; then
   phase "R" "Rollback"
 
-  # Find latest backup with git commit reference
-  LATEST_ARCHIVE="$(ls -t "$BACKUP_DIR"/changemaker-v2-backup-*.tar.gz 2>/dev/null | head -1 || true)"
-  if [[ -z "$LATEST_ARCHIVE" ]]; then
-    error "No backup archives found in $BACKUP_DIR"
-    error "Cannot determine pre-upgrade commit. Manual rollback needed."
-    release_lock
-    exit 1
+  if [[ "$INSTALL_MODE" == "release" ]]; then
+    # Release-mode rollback: re-extract the prior release tarball recorded
+    # in VERSION.rollback (seeded at Phase 3 start of any upgrade).
+    PRIOR_TAG="$(cat "${UPGRADE_DIR}/VERSION.rollback" 2>/dev/null | head -1 || true)"
+    if [[ -z "$PRIOR_TAG" ]]; then
+      error "No VERSION.rollback marker found at ${UPGRADE_DIR}/VERSION.rollback"
+      error "Cannot determine prior release. Run: curl -fSL <prior-tarball-url> | tar xz -C $PROJECT_DIR --strip-components=1"
+      release_lock
+      exit 1
+    fi
+
+    info "Rolling back to prior release: ${PRIOR_TAG}"
+    TARBALL_URL="${GITEA_REGISTRY_URL:-https://gitea.bnkops.com}/admin/changemaker.lite/releases/download/${PRIOR_TAG}/changemaker-lite-${PRIOR_TAG}.tar.gz"
+
+    if [[ "$DRY_RUN" == "true" ]]; then
+      info "[DRY RUN] Would download: $TARBALL_URL"
+      info "[DRY RUN] Would extract to: $PROJECT_DIR (preserving .env)"
+      info "[DRY RUN] Would run: docker compose pull api admin media-api nginx && docker compose up -d"
+      release_lock
+      exit 0
+    fi
+
+    ROLLBACK_DIR="$(mktemp -d)"
+    if ! curl -fSL "$TARBALL_URL" -o "${ROLLBACK_DIR}/rb.tar.gz"; then
+      error "Failed to download prior release tarball from ${TARBALL_URL}"
+      rm -rf "$ROLLBACK_DIR"
+      release_lock
+      exit 1
+    fi
+    tar xzf "${ROLLBACK_DIR}/rb.tar.gz" -C "$ROLLBACK_DIR"
+    ROLLBACK_SRC="$(find "$ROLLBACK_DIR" -maxdepth 1 -mindepth 1 -type d | head -1)"
+    rsync -a --exclude='.env' "$ROLLBACK_SRC/" "$PROJECT_DIR/"
+    rm -rf "$ROLLBACK_DIR"
+    success "Code rolled back to ${PRIOR_TAG}"
+
+    export IMAGE_TAG="latest"
+    docker compose pull api admin media-api nginx || warn "Some images failed to pull — check registry reachability"
+    docker compose up -d
+    success "Containers restarted on ${PRIOR_TAG} images"
+  else
+    # Source-mode rollback: legacy git-based flow.
+    LATEST_ARCHIVE="$(ls -t "$BACKUP_DIR"/changemaker-v2-backup-*.tar.gz 2>/dev/null | head -1 || true)"
+    if [[ -z "$LATEST_ARCHIVE" ]]; then
+      error "No backup archives found in $BACKUP_DIR"
+      error "Cannot determine pre-upgrade commit. Manual rollback needed."
+      release_lock
+      exit 1
+    fi
+
+    info "Latest backup: $(basename "$LATEST_ARCHIVE")"
+
+    ARCHIVE_DIR="$(basename "$LATEST_ARCHIVE" .tar.gz)"
+    ROLLBACK_COMMIT="$(tar xzf "$LATEST_ARCHIVE" -O "${ARCHIVE_DIR}/git-commit.txt" 2>/dev/null || true)"
+
+    if [[ -z "$ROLLBACK_COMMIT" ]]; then
+      error "No git-commit.txt found in backup archive."
+      error "Manually specify: git checkout <commit-hash>"
+      release_lock
+      exit 1
+    fi
+
+    info "Rolling back to commit: $ROLLBACK_COMMIT"
+
+    if [[ "$DRY_RUN" == "true" ]]; then
+      info "[DRY RUN] Would run: git checkout $ROLLBACK_COMMIT"
+      info "[DRY RUN] Would rebuild: docker compose build $SOURCE_CONTAINERS"
+      info "[DRY RUN] Would restart: docker compose up -d"
+      release_lock
+      exit 0
+    fi
+
+    git checkout -B "$BRANCH" "$ROLLBACK_COMMIT"
+    docker compose build $SOURCE_CONTAINERS
+    docker compose up -d
+    success "Rolled back to $ROLLBACK_COMMIT"
+
+    echo ""
+    echo -e "  ${BOLD}Database restore:${NC}"
+    echo -e "    Code has been rolled back. Database was NOT rolled back."
+    echo -e "    The backup archive contains a PostgreSQL dump."
+    echo -e "    To restore (${RED}DESTRUCTIVE — replaces current data${NC}):"
+    echo ""
+    ARCHIVE_DIR_NAME="$(basename "$LATEST_ARCHIVE" .tar.gz)"
+    echo -e "    ${CYAN}tar xzf $LATEST_ARCHIVE -C /tmp${NC}"
+    echo -e "    ${CYAN}gunzip -c /tmp/$ARCHIVE_DIR_NAME/v2-postgres.sql.gz | docker exec -i changemaker-v2-postgres psql -U changemaker -d changemaker_v2${NC}"
+    echo ""
   fi
-
-  info "Latest backup: $(basename "$LATEST_ARCHIVE")"
-
-  # Extract just the git-commit.txt from the archive
-  ARCHIVE_DIR="$(basename "$LATEST_ARCHIVE" .tar.gz)"
-  ROLLBACK_COMMIT="$(tar xzf "$LATEST_ARCHIVE" -O "${ARCHIVE_DIR}/git-commit.txt" 2>/dev/null || true)"
-
-  if [[ -z "$ROLLBACK_COMMIT" ]]; then
-    error "No git-commit.txt found in backup archive."
-    error "Manually specify: git checkout <commit-hash>"
-    release_lock
-    exit 1
-  fi
-
-  info "Rolling back to commit: $ROLLBACK_COMMIT"
-
-  if [[ "$DRY_RUN" == "true" ]]; then
-    info "[DRY RUN] Would run: git checkout $ROLLBACK_COMMIT"
-    info "[DRY RUN] Would rebuild: docker compose build $SOURCE_CONTAINERS"
-    info "[DRY RUN] Would restart: docker compose up -d"
-    release_lock
-    exit 0
-  fi
-
-  git checkout -B "$BRANCH" "$ROLLBACK_COMMIT"
-  docker compose build $SOURCE_CONTAINERS
-  docker compose up -d
-  success "Rolled back to $ROLLBACK_COMMIT"
-
-  echo ""
-  echo -e "  ${BOLD}Database restore:${NC}"
-  echo -e "    Code has been rolled back. Database was NOT rolled back."
-  echo -e "    The backup archive contains a PostgreSQL dump."
-  echo -e "    To restore (${RED}DESTRUCTIVE — replaces current data${NC}):"
-  echo ""
-  ARCHIVE_DIR_NAME="$(basename "$LATEST_ARCHIVE" .tar.gz)"
-  echo -e "    ${CYAN}tar xzf $LATEST_ARCHIVE -C /tmp${NC}"
-  echo -e "    ${CYAN}gunzip -c /tmp/$ARCHIVE_DIR_NAME/v2-postgres.sql.gz | docker exec -i changemaker-v2-postgres psql -U changemaker -d changemaker_v2${NC}"
-  echo ""
 
   release_lock
   exit 0
@@ -733,9 +800,14 @@ for a in json.load(sys.stdin).get('assets', []):
     # Sync new files, preserving .env. VERSION is staged to a pending
     # location and only promoted after Phase 7 verification succeeds (Fix B),
     # so interrupted upgrades don't leave a misleading "upgraded" marker.
+    # Also stash the CURRENT VERSION as VERSION.rollback so --rollback and
+    # print_rollback_help know what release to restore on failure.
     write_progress 3 "Code Update" 40 "Applying update..."
-    rsync -a --exclude='.env' --exclude='VERSION' "$UPDATE_SRC/" "$PROJECT_DIR/"
     mkdir -p "$UPGRADE_DIR"
+    if [[ -f "$PROJECT_DIR/VERSION" ]]; then
+      cp "$PROJECT_DIR/VERSION" "$UPGRADE_DIR/VERSION.rollback"
+    fi
+    rsync -a --exclude='.env' --exclude='VERSION' "$UPDATE_SRC/" "$PROJECT_DIR/"
     cp "$UPDATE_SRC/VERSION" "$UPGRADE_DIR/VERSION.pending"
 
     # Restore user paths
@@ -1259,9 +1331,11 @@ verify_service_health() {
 verify_service_health "API (port 4000)" \
   "docker compose exec -T api wget -q --spider http://localhost:4000/api/health" 45
 
-# Admin health
+# Admin health — 90s matches the admin container's start_period + a cushion
+# for first-boot Vite bundling. 30s was aspirational and produced cry-wolf
+# warnings on every successful upgrade.
 verify_service_health "Admin (port 3000)" \
-  "docker compose exec -T admin wget -q --spider http://localhost:3000/" 30
+  "docker compose exec -T admin wget -q --spider http://localhost:3000/" 90
 
 # Media API health (optional — may not be enabled)
 if docker ps --format '{{.Names}}' | grep -q 'changemaker-media-api'; then
@@ -1269,26 +1343,22 @@ if docker ps --format '{{.Names}}' | grep -q 'changemaker-media-api'; then
     "docker compose exec -T media-api wget -q --spider http://127.0.0.1:4100/health" 30
 fi
 
-# Gancio health (optional)
+# Gancio health (optional) — restart loop is still a hard signal, but
+# "starting" now gets retry grace instead of passing silently.
 if docker ps --format '{{.Names}}' | grep -q 'gancio-changemaker'; then
-  if docker compose ps gancio --format '{{.Status}}' 2>/dev/null | grep -q "healthy"; then
-    success "Gancio: healthy"
-  elif docker compose ps gancio --format '{{.Status}}' 2>/dev/null | grep -qi "restarting"; then
+  if docker compose ps gancio --format '{{.Status}}' 2>/dev/null | grep -qi "restarting"; then
     warn "Gancio: restart loop detected (check config.json in gancio-data volume)"
     VERIFY_FAILED=true
   else
-    info "Gancio: starting (may take up to 60s)"
+    verify_service_health "Gancio" \
+      "docker compose ps gancio --format '{{.Status}}' 2>/dev/null | grep -q healthy" 60
   fi
 fi
 
-# MkDocs static site health
+# MkDocs static site health (retry — first-boot rebuild can lag)
 if docker ps --format '{{.Names}}' | grep -q 'mkdocs-site-server'; then
-  if curl -sf http://localhost:${MKDOCS_SITE_SERVER_PORT:-4004}/ -o /dev/null 2>/dev/null; then
-    success "MkDocs site (port ${MKDOCS_SITE_SERVER_PORT:-4004}): healthy"
-  else
-    warn "MkDocs site (port ${MKDOCS_SITE_SERVER_PORT:-4004}): not responding"
-    VERIFY_FAILED=true
-  fi
+  verify_service_health "MkDocs site (port ${MKDOCS_SITE_SERVER_PORT:-4004})" \
+    "curl -sf http://localhost:${MKDOCS_SITE_SERVER_PORT:-4004}/ -o /dev/null" 30
 fi
 
 # Check for containers in restart loop
@@ -1357,6 +1427,7 @@ fi
 
 write_progress 7 "Verification" 100 "Upgrade complete!"
 write_result "true" "Upgraded ${PRE_UPGRADE_SHORT} → ${FINAL_COMMIT} (${COMMIT_COUNT} commits)" "$UPGRADE_WARNINGS"
+archive_success_to_history "Upgraded ${PRE_UPGRADE_SHORT} → ${FINAL_COMMIT} (${COMMIT_COUNT} commits)"
 
 echo ""
 echo -e "${BOLD}${GREEN}══════════════════════════════════════════════════${NC}"

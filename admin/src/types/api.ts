@@ -3151,6 +3151,8 @@ export interface UpgradeStatus {
   remoteCommitFull?: string | null;
   commitsBehind: number;
   changelog: UpgradeChangelogEntry[];
+  breaking?: boolean;
+  breakingReason?: string;
   checkedAt: string;
   error: string | null;
 }

@@ -61,6 +61,23 @@ EOF
   LATEST_DATE=$(echo "$RELEASE_JSON" | python3 -c "import sys,json; print(json.load(sys.stdin).get('created_at',''))" 2>/dev/null)
   LATEST_BODY=$(echo "$RELEASE_JSON" | python3 -c "import sys,json; print(json.load(sys.stdin).get('body','').replace('\"','\\\\\"')[:200])" 2>/dev/null)
 
+  # Breaking-release marker: first line of the release body matching
+  # `^BREAKING:[[:space:]]*(.+)` (case-insensitive) flags this release as
+  # requiring manual confirmation. Admin UI gates Start Upgrade and
+  # auto-upgrade refuses to apply until the operator confirms.
+  IS_BREAKING=$(echo "$RELEASE_JSON" | python3 -c "
+import sys, json, re
+body = json.load(sys.stdin).get('body', '') or ''
+m = re.match(r'^BREAKING:\s*(.+?)(?:\n|$)', body, re.IGNORECASE)
+print('true' if m else 'false')
+" 2>/dev/null || echo "false")
+  BREAKING_REASON=$(echo "$RELEASE_JSON" | python3 -c "
+import sys, json, re
+body = json.load(sys.stdin).get('body', '') or ''
+m = re.match(r'^BREAKING:\s*(.+?)(?:\n|$)', body, re.IGNORECASE)
+print((m.group(1).strip() if m else '').replace('\"','\\\\\"')[:300])
+" 2>/dev/null || echo "")
+
   if [[ "$CURRENT_VERSION" == "$LATEST_TAG" ]]; then
     COMMITS_BEHIND=0
   else
@@ -78,6 +95,8 @@ EOF
   "remoteCommitFull": "${LATEST_TAG}",
   "commitsBehind": ${COMMITS_BEHIND},
   "changelog": [{"hash":"${LATEST_TAG}","message":"${LATEST_BODY}","date":"${LATEST_DATE}","author":"release"}],
+  "breaking": ${IS_BREAKING},
+  "breakingReason": "${BREAKING_REASON}",
   "checkedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
   "error": null
 }

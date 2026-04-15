@@ -36,6 +36,8 @@ export interface UpgradeStatus {
     date: string;
     author: string;
   }>;
+  breaking?: boolean;
+  breakingReason?: string;
   checkedAt: string;
   error: string | null;
 }
@@ -206,10 +208,16 @@ function clearStaleProgress(): void {
   }
 }
 
-/** Archive a completed upgrade result to the persistent history file. */
+/** Archive a completed upgrade result to the persistent history file.
+ *  Dedupes on completedAt so the bash-side success archival (upgrade.sh
+ *  archive_success_to_history) and this API-side call can't double-record. */
 function archiveResult(result: UpgradeResult): void {
   try {
     const history = readJsonFile<UpgradeResult[]>(HISTORY_FILE) || [];
+    if (history[0]?.completedAt === result.completedAt) {
+      logger.info('Skipping archive — most recent history entry has same completedAt');
+      return;
+    }
     history.unshift(result);
     // Trim to max entries
     if (history.length > MAX_HISTORY_ENTRIES) {

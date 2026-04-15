@@ -743,6 +743,10 @@ function SystemUpgradeTab() {
   const [result, setResult] = useState<UpgradeResult | null>(null);
   const [running, setRunning] = useState(false);
   const [watcher, setWatcher] = useState<WatcherHealth | null>(null);
+  // Breaking-release gate: operator must type the target tag to confirm.
+  // Resets whenever the remoteCommit changes so we re-prompt on every new
+  // breaking release instead of carrying stale confirmation state.
+  const [breakingConfirmInput, setBreakingConfirmInput] = useState('');
   const [checking, setChecking] = useState(false);
   const [upgrading, setUpgrading] = useState(false);
   const [apiOffline, setApiOffline] = useState(false);
@@ -792,6 +796,13 @@ function SystemUpgradeTab() {
     return () => stopPoll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Reset breaking-release typed confirmation whenever the target release
+  // changes — otherwise a stale confirm from a previous release body could
+  // carry over into a new breaking upgrade.
+  useEffect(() => {
+    setBreakingConfirmInput('');
+  }, [status?.remoteCommit]);
 
   const stopPoll = () => {
     if (pollRef.current) {
@@ -962,12 +973,13 @@ function SystemUpgradeTab() {
           <div style={{ maxHeight: 240, overflowY: 'auto' }}>
             <Timeline
               items={status.changelog.map((entry) => ({
-                color: 'blue',
+                color: status.breaking ? 'red' : 'blue',
                 children: (
                   <div>
                     <Space size={4}>
                       <Text code style={{ fontSize: 12 }}>{entry.hash}</Text>
                       <Text type="secondary" style={{ fontSize: 12 }}>{entry.author}</Text>
+                      {status.breaking && <Tag color="red">BREAKING</Tag>}
                     </Space>
                     <div><Text style={{ fontSize: 13 }}>{entry.message}</Text></div>
                   </div>
@@ -1018,6 +1030,35 @@ function SystemUpgradeTab() {
         />
       )}
 
+      {/* Breaking-release gate: requires typed target tag to confirm.
+          Auto-upgrade refuses to fire when status.breaking is true. */}
+      {status?.breaking && status.commitsBehind > 0 && (
+        <Alert
+          type="error"
+          message={<Space>⚠️ Breaking release — manual confirmation required</Space>}
+          description={
+            <>
+              <Paragraph style={{ marginBottom: 8 }}>
+                <Text strong>{status.remoteCommit}</Text> is flagged as breaking:{' '}
+                <Text italic>{status.breakingReason || 'No reason provided.'}</Text>
+              </Paragraph>
+              <Paragraph style={{ marginBottom: 8 }} type="secondary">
+                Auto-upgrade will not apply this release. Type the target tag below to confirm you've
+                reviewed the release notes and backed up any at-risk data before proceeding.
+              </Paragraph>
+              <Input
+                placeholder={`Type "${status.remoteCommit}" to confirm`}
+                value={breakingConfirmInput}
+                onChange={(e) => setBreakingConfirmInput(e.target.value)}
+                style={{ maxWidth: 320 }}
+              />
+            </>
+          }
+          showIcon
+          style={{ marginBottom: 16 }}
+        />
+      )}
+
       {/* Actions */}
       <Space style={{ marginBottom: 16 }}>
         <Button
@@ -1032,7 +1073,14 @@ function SystemUpgradeTab() {
           type="primary"
           icon={<RocketOutlined />}
           onClick={() => setConfirmOpen(true)}
-          disabled={isUpgrading || !status || status.commitsBehind === 0}
+          disabled={
+            isUpgrading ||
+            !status ||
+            status.commitsBehind === 0 ||
+            // Breaking releases require the operator to type the exact target
+            // tag. Prevents accidental Start Upgrade clicks on dangerous releases.
+            (!!status.breaking && breakingConfirmInput.trim() !== (status.remoteCommit || ''))
+          }
         >
           Start Upgrade
         </Button>

@@ -122,6 +122,17 @@ class AutoUpgradeService {
         return;
       }
 
+      // Refuse to auto-apply releases flagged `BREAKING:` in their Gitea body.
+      // The admin UI gate ensures manual confirmation — auto-upgrade holds off
+      // and keeps checking, so the block clears once the operator upgrades.
+      if (status.breaking) {
+        logger.warn(
+          `Auto-upgrade: refusing to apply breaking release (${status.remoteCommit}): ${status.breakingReason || '(no reason given)'}. Manual confirmation required via admin UI.`,
+        );
+        upgradeService.clearTriggeredBy();
+        return;
+      }
+
       logger.info(`Auto-upgrade: ${status.commitsBehind} commits behind, triggering upgrade`);
 
       // Read settings for pullServices and registry options
