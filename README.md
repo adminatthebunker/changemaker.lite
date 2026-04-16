@@ -103,15 +103,22 @@ Send SMS campaigns via an Android bridge, sync subscribers to Listmonk for newsl
 
 ## Quick Start
 
+### Production (pre-built images)
+
 ```bash
-# One-command install (downloads pre-built images, runs config wizard)
+# 1. One-command install: checks host ports, downloads tarball, runs config wizard
 curl -fsSL https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/main/scripts/install.sh | bash
 
-cd ~/changemaker.lite
-docker compose up -d
+# 2. Start services (first pull ~3 min + ~90s stabilization)
+cd ~/changemaker.lite && docker compose up -d
+
+# 3. Verify the install
+bash scripts/test-deployment.sh --wait 60
 ```
 
-Or clone and build from source:
+The installer checks your host's port availability before extracting — no more half-started stacks from cockpit on `:9090` or other surprises. The generated admin password is printed to stdout **and** saved to `data/admin-credentials.txt` (mode 0600). See [Prerequisites](https://cmlite.org/docs/getting-started/prerequisites/) for what you need lined up first.
+
+### Development (source)
 
 ```bash
 git clone <repo-url> changemaker.lite
@@ -126,6 +133,15 @@ docker compose exec api npx prisma db seed
 ```
 
 Then open **http://localhost:3000** and log in with the admin credentials from your `.env`.
+
+### Useful tools
+
+```bash
+bash scripts/validate-env.sh          # re-check .env + host ports
+bash scripts/test-deployment.sh       # full deployment health sweep
+bash scripts/pangolin-teardown.sh     # wipe tunnel org before reinstall (dry-run by default)
+bash scripts/ccp-deregister.sh        # deregister from Changemaker Control Panel (dry-run by default)
+```
 
 ## Documentation
 

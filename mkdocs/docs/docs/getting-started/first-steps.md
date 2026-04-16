@@ -26,8 +26,17 @@ Open the admin panel at `http://localhost:3000` (or `app.DOMAIN` in production) 
 
 ![Login Page](../../assets/images/screenshots/getting-started/login.png){ loading=lazy }
 
+!!! info "Where's the password if I let the wizard generate one?"
+    If you ran `config.sh -y` without `--admin-password`, the generated password was printed once to stdout **and** saved to `data/admin-credentials.txt` (mode 0600). Retrieve it with:
+
+    ```bash
+    cat ~/changemaker.lite/data/admin-credentials.txt
+    ```
+
+    Delete the file once you've saved the password elsewhere (e.g. in Vaultwarden).
+
 !!! warning "Change your password"
-    If you used the wizard's generated password, change it immediately from **Settings > Organization**.
+    Whatever password you're logging in with first, change it immediately from **Settings > Organization**.
 
 ---
 

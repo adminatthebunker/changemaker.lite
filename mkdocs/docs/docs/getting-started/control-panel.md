@@ -271,6 +271,83 @@ CCP-level configuration:
 
 ---
 
+## Registering an Existing Install (Phone-Home)
+
+Instead of provisioning from scratch, CCP can adopt a Changemaker Lite install that already runs elsewhere. The target host's `ccp-agent` container phones home with an invite code, you approve the registration in CCP, and CCP issues an mTLS cert bundle for ongoing management.
+
+### 1. Generate an invite code in CCP
+
+```bash
+curl -s -X POST $CCP_URL/api/invite-codes \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"expiryHours":48}'
+```
+
+The response contains a `code` like `KNZH-B6WW`. Invite codes are single-use and expire.
+
+### 2. Install the target with `--ccp-*` flags
+
+On the host that will be registered:
+
+```bash
+bash config.sh -y --enable-all \
+  --domain yourdomain.org \
+  --admin-password 'StrongPassword1' \
+  --ccp-url https://ccp.example.com \
+  --ccp-invite-code KNZH-B6WW \
+  --ccp-agent-url https://100.90.78.47:7443 \
+  # ... tunnel, SMTP, and other flags
+```
+
+All three CCP flags are required together. The wizard:
+
+- Sets `ENABLE_CCP_AGENT=true` in `.env`
+- Appends `ccp-agent` to `COMPOSE_PROFILES` (without clobbering `monitoring`)
+- On `docker compose up -d`, the `ccp-agent` container starts and phones home
+
+### 3. Approve in CCP
+
+```bash
+# List pending registrations
+curl -s $CCP_URL/api/agents/registrations -H "Authorization: Bearer $ADMIN_TOKEN"
+
+# Approve one
+curl -s -X POST $CCP_URL/api/agents/registrations/$REG_ID/approve \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -d '{}'
+```
+
+On approval, CCP issues a mTLS cert bundle. The agent picks it up on its next poll, writes certs to disk, and restarts into mTLS mode. The instance then shows as `RUNNING` in CCP with live container status via `docker compose ps` proxied through the agent.
+
+!!! info "Approval SLA and rate limits"
+    The agent polls `/api/agents/poll` every 30s while waiting. The endpoint accepts up to 180 polls per 15 minutes (one every ~5s upper bound), so the agent comfortably handles human-paced approval times. If the agent does hit HTTP 429, it backs off exponentially (30s → 60s → 120s → 300s cap) and resets on the next successful poll — no manual restart required.
+
+### 4. Deregister on teardown
+
+When you wipe the target host (`docker compose down -v` + `sudo rm -rf`), also deregister the instance from CCP. Otherwise the stale Instance row blocks re-registration of the same slug, and CCP will return HTTP 409 `SLUG_CONFLICT` on the next approval.
+
+```bash
+# From the target host (or anywhere with network access to CCP):
+bash scripts/ccp-deregister.sh \
+  --ccp-url https://ccp.example.com \
+  --token $ADMIN_TOKEN \
+  --yes
+```
+
+Defaults: matches by `CCP_AGENT_URL` from `.env`. Use `--slug` or `--instance-id` for explicit targeting. Dry-run by default.
+
+The teardown sequence for a registered instance is therefore:
+
+```bash
+cd ~/changemaker.lite
+bash scripts/ccp-deregister.sh --token $ADMIN_TOKEN --yes     # CCP-side
+bash scripts/pangolin-teardown.sh --yes                        # Pangolin-side
+docker compose --profile monitoring down -v --remove-orphans  # Docker
+sudo rm -rf ~/changemaker.lite                                 # Filesystem
+```
+
+---
+
 ## Next Steps
 
 - [Services Overview](services.md) — learn about the services CCP provisions for each instance

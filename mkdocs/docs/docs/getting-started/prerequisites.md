@@ -101,6 +101,13 @@ Changemaker Lite runs on any Linux server with Docker. Minimum specs:
 
 **Options:** A VPS from DigitalOcean, Hetzner, Linode, or a spare machine on your network. If using a tunnel (Pangolin), the server doesn't need a public IP.
 
+!!! warning "Watch out for host-level services on our ports"
+    Changemaker Lite binds ~14 host ports including `9090` (Prometheus), `3000` (admin), `4000` (API), `3030` (Gitea), and `8091` (NocoDB). If another service on your host already uses any of these, `docker compose up -d` will partially succeed and leave the stack in a broken state.
+
+    **Common culprit:** `cockpit.socket` — Ubuntu Server's web admin UI — binds `:9090` by default. Disable it with `sudo systemctl disable --now cockpit.socket` before installing, or reconfigure cockpit to a different port.
+
+    The installer runs `ss -Htln` against the required ports before downloading the tarball and aborts with specific remediation hints if any are bound. You can also run the check manually after install with `bash scripts/validate-env.sh`.
+
 ---
 
 ## Optional (Enhance Your Deployment)
@@ -144,7 +151,8 @@ Use this checklist to make sure you're ready:
 - [ ] **Tunnel or public IP** — Pangolin credentials (API key + Org ID), or server with public IP + SSL
 - [ ] **SMTP credentials** — host, port, username, password from your email provider
 - [ ] **Linux server** with Docker 24+ and Docker Compose v2 installed
-- [ ] **OpenSSL** installed (for generating secrets during setup)
+- [ ] **OpenSSL** + **ss** (from `iproute2`) installed (for secret generation + host port check)
+- [ ] **Host ports free** — if cockpit is enabled, `sudo systemctl disable --now cockpit.socket`
 - [ ] *(Optional)* Stripe account for payments
 - [ ] *(Optional)* Mapbox or Google Maps API key for geocoding
 - [ ] *(Optional)* MaxMind account for geographic analytics

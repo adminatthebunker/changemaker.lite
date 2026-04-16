@@ -80,11 +80,13 @@ curl -fsSL https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/main/scrip
 This script:
 
 1. Checks prerequisites (Docker, Docker Compose, OpenSSL)
-2. Downloads the latest release package from Gitea
-3. Extracts to `~/changemaker.lite/`
-4. Launches the configuration wizard (`config.sh`)
+2. **Checks host port availability** — aborts early if any of the ~14 required ports (3000, 4000, 9090, 3030, etc.) are already in use. Prints culprit-specific hints (e.g. cockpit.socket on :9090)
+3. Verifies at least 10 GB free disk
+4. Downloads the latest release package from Gitea
+5. Extracts to `~/changemaker.lite/`
+6. Launches the configuration wizard (`config.sh`)
 
-After the wizard completes, start everything with `docker compose up -d`.
+After the wizard completes, start everything with `docker compose up -d`, then verify with `bash scripts/test-deployment.sh --wait 60`.
 
 ### Manual Download
 
@@ -160,6 +162,9 @@ Prompts for the initial super-admin email and password. The password is validate
 - At least one **lowercase** letter
 - At least one **digit**
 - Requires password confirmation
+
+!!! info "Non-interactive password"
+    If you run with `-y` and omit `--admin-password`, the wizard generates a strong password and **also writes it to `data/admin-credentials.txt` with mode 0600**. Delete the file after saving the password elsewhere. Explicit `--admin-password` is never persisted to disk by `config.sh`.
 
 ### Step 5: Secret Generation
 
@@ -370,23 +375,41 @@ See [Services Overview](services.md) for the complete service catalog.
 
 ## Verifying Installation
 
-After starting services, verify everything is healthy:
+Changemaker Lite ships a one-shot deployment verifier. Run it after `docker compose up -d`:
 
 ```bash
-# Check running containers
-docker compose ps
-
-# API health check
-curl -s http://localhost:4000/api/health | python3 -m json.tool
-
-# View API logs
-docker compose logs api --tail 20
-
-# Check for containers in restart loops
-docker compose ps | grep -i restarting
+bash scripts/test-deployment.sh --wait 60
 ```
 
-You should see the API return `{"status":"ok"}` and all started containers in a "running" state.
+`--wait 60` gives services time to pass their healthchecks on a cold start (first-run image pulls take ~3 min and health stabilization ~90s — brief unhealthy states during this window are expected). The script checks:
+
+- All containers running with healthy healthchecks
+- API `/api/health` returns `"healthy"` with database + Redis OK
+- Admin and media API endpoints respond
+- (If `--domain yourdomain.org` passed) tunnel subdomains return 200/302/403
+
+Any failure is printed with the failing component. If everything passes, your install is ready.
+
+### Manual checks
+
+```bash
+docker compose ps                                         # container status
+curl -s http://localhost:4000/api/health | python3 -m json.tool  # API health
+docker compose logs api --tail 20                         # API startup logs
+bash scripts/validate-env.sh                              # re-check .env + host ports
+```
+
+### Clean reset before reinstall
+
+If you need to wipe and start over:
+
+```bash
+docker compose --profile monitoring down -v --remove-orphans
+bash scripts/pangolin-teardown.sh --yes   # wipes the tunnel org (dry-run by default)
+sudo rm -rf ~/changemaker.lite
+```
+
+For CCP-registered instances, also run `bash scripts/ccp-deregister.sh --yes` before removing the project directory — otherwise the CCP retains a stale Instance row that blocks re-registration of the same slug.
 
 ---
 
