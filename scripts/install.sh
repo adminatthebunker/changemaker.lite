@@ -116,6 +116,37 @@ if [[ "$AVAILABLE_MB" -lt "$MIN_DISK_MB" ]]; then
 fi
 success "Disk space: ${AVAILABLE_MB}MB available (${MIN_DISK_MB}MB required)"
 
+# Host port availability — checks the ports the stack will try to bind BEFORE
+# we've downloaded anything. Avoids partially-installed state when e.g. cockpit
+# owns :9090 and breaks prometheus mid-startup.
+if command -v ss >/dev/null 2>&1; then
+  HOST_CONFLICTS=()
+  for port in 3000 4000 4100 5433 9090 3001 3030 9001 5678 8091 8025 8888 3010 4003; do
+    if ss -Htln 2>/dev/null | awk -v p=":$port" '$4 ~ p"$" {found=1} END{exit !found}'; then
+      HOST_CONFLICTS+=("$port")
+    fi
+  done
+  if [[ ${#HOST_CONFLICTS[@]} -gt 0 ]]; then
+    error "Host ports already in use: ${HOST_CONFLICTS[*]}"
+    echo ""
+    echo "  These ports must be free for the Changemaker Lite stack:"
+    for p in "${HOST_CONFLICTS[@]}"; do
+      case "$p" in
+        9090) echo "    :$p  — commonly cockpit.socket. Fix: sudo systemctl disable --now cockpit.socket" ;;
+        80|443) echo "    :$p  — host nginx/apache. Stop the host service or use a different subdomain entrypoint." ;;
+        3030) echo "    :$p  — another Gitea or service on this port." ;;
+        *) echo "    :$p" ;;
+      esac
+    done
+    echo ""
+    echo "  Or re-run later with --dir to install into a directory whose stack remaps ports."
+    exit 1
+  fi
+  success "Host ports available"
+else
+  warn "ss not installed — skipping host port check (apt install iproute2 to enable)"
+fi
+
 # =============================================================================
 # Step 2: Check install directory
 # =============================================================================
