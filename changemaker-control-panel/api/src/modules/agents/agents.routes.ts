@@ -10,13 +10,26 @@ import { logger } from '../../utils/logger';
 
 const router = Router();
 
-// SECURITY: Strict rate limiter for unauthenticated agent endpoints
+// SECURITY: Strict rate limiter for unauthenticated agent /register endpoint.
+// Registration is the real attack surface (invite-code guessing); keep it tight.
 const agentRegistrationLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 10,                    // 10 attempts per window per IP
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'RATE_LIMITED', message: 'Too many registration attempts, try again later' },
+});
+
+// Looser limiter for /poll. The agent polls every 30s (60/15min) while waiting
+// for admin approval; at the old 10/15min limit it hit 429 after 5 min and
+// required a restart to recover. /poll is scoped to a specific registrationId
+// and slug, so the blast radius is bounded even at 180/15min (one poll per 5s).
+const agentPollLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 180,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'RATE_LIMITED', message: 'Poll rate exceeded — back off' },
 });
 
 // ─── Public Endpoints (used by remote agents during phone-home) ──────
@@ -73,7 +86,7 @@ router.post('/register', agentRegistrationLimiter, async (req: Request, res: Res
  * Agent polls to check if registration was approved.
  * Returns cert bundle on approval.
  */
-router.get('/poll', agentRegistrationLimiter, async (req: Request, res: Response) => {
+router.get('/poll', agentPollLimiter, async (req: Request, res: Response) => {
   const { registrationId, slug } = req.query;
 
   if (!registrationId && !slug) {
