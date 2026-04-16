@@ -12,6 +12,7 @@ import { getDriverForInstance, AgentUnreachableError } from '../../services/exec
 import { provision } from './provisioner';
 import { CreateInstanceInput, UpdateInstanceInput, RegisterInstanceInput, ReconfigureInstanceInput, ConfigureTunnelInput } from './instances.schemas';
 import { buildTemplateContext, renderAllTemplates, clearTemplateCache } from '../../services/template-engine';
+import { teardownTunnel } from '../../services/tunnel.service';
 import { logger } from '../../utils/logger';
 import path from 'path';
 
@@ -282,6 +283,18 @@ export async function deleteInstance(id: string, userId: string, ipAddress?: str
     where: { id },
     data: { status: InstanceStatus.DESTROYING, statusMessage: 'Shutting down containers...' },
   });
+
+  // Tear down Pangolin site + resources first. If we crashed after composeDown
+  // but before this, the Pangolin entities would leak for the lifetime of the org.
+  // Best effort — matches the Docker-cleanup tolerance below.
+  if (instance.pangolinSiteId) {
+    try {
+      await teardownTunnel(id, userId, ipAddress ?? null);
+      logger.info(`[instances] ${instance.slug}: Pangolin tunnel torn down`);
+    } catch (err) {
+      logger.warn(`[instances] ${instance.slug}: Pangolin teardown warning: ${(err as Error).message}`);
+    }
+  }
 
   // Stop containers and remove volumes
   try {

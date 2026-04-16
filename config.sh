@@ -19,6 +19,12 @@ NI_ADMIN_EMAIL=""
 NI_ADMIN_PASSWORD=""
 NI_PRODUCTION=true
 NI_ENABLE_ALL=false
+SKIP_PORT_CHECK=false
+
+# Systemd unit install opt-in ("", "yes", "no")
+# Empty means "use default for this mode": skipped in NI unless --enable-all.
+NI_INSTALL_WATCHER=""
+NI_INSTALL_BACKUP=""
 
 # SMTP flags
 NI_SMTP_HOST=""
@@ -52,6 +58,11 @@ while [[ $# -gt 0 ]]; do
     --admin-password) NI_ADMIN_PASSWORD="$2"; shift 2 ;;
     --development)  NI_PRODUCTION=false; shift ;;
     --enable-all)   NI_ENABLE_ALL=true; shift ;;
+    --skip-port-check) SKIP_PORT_CHECK=true; shift ;;
+    --install-watcher)       NI_INSTALL_WATCHER="yes"; shift ;;
+    --no-install-watcher)    NI_INSTALL_WATCHER="no"; shift ;;
+    --install-backup-timer)    NI_INSTALL_BACKUP="yes"; shift ;;
+    --no-install-backup-timer) NI_INSTALL_BACKUP="no"; shift ;;
     # SMTP
     --smtp-host)    NI_SMTP_HOST="$2"; shift 2 ;;
     --smtp-port)    NI_SMTP_PORT="$2"; shift 2 ;;
@@ -80,7 +91,14 @@ while [[ $# -gt 0 ]]; do
       echo "  --admin-email EMAIL     Set admin email (default: admin@DOMAIN)"
       echo "  --admin-password PASS   Set admin password (must meet policy: 12+ chars, upper+lower+digit)"
       echo "  --development           Set NODE_ENV=development (default: production)"
-      echo "  --enable-all            Enable all optional features"
+      echo "  --enable-all            Enable all optional features + install systemd units"
+      echo "  --skip-port-check       Skip host port availability check (not recommended)"
+      echo ""
+      echo "Systemd Units (default in -y mode: skipped, unless --enable-all):"
+      echo "  --install-watcher       Install upgrade watcher systemd unit"
+      echo "  --no-install-watcher    Skip upgrade watcher even with --enable-all"
+      echo "  --install-backup-timer  Install daily backup timer systemd unit"
+      echo "  --no-install-backup-timer  Skip backup timer even with --enable-all"
       echo ""
       echo "SMTP:"
       echo "  --smtp-host HOST        SMTP server hostname"
@@ -263,6 +281,32 @@ check_prerequisites() {
     ok=false
   fi
 
+  # Host port availability check — catches cockpit on :9090, other stray listeners.
+  # Not fatal on its own; we warn here and let validate-env.sh surface details later.
+  if command -v ss &>/dev/null; then
+    local host_conflicts=""
+    for port in 3000 4000 4100 5433 3001 3030 9090 8091 8025 9001 5678 8888; do
+      if ss -Htln 2>/dev/null | awk -v p=":$port" '$4 ~ p"$" {found=1} END{exit !found}'; then
+        host_conflicts+="$port "
+      fi
+    done
+    if [[ -n "$host_conflicts" ]]; then
+      warn "Host ports already in use: $host_conflicts"
+      warn "This will break 'docker compose up -d' on affected services."
+      warn "Common: cockpit.socket owns :9090 — 'sudo systemctl disable --now cockpit.socket'"
+      warn "Run './scripts/validate-env.sh' after setup for a full report."
+      if [[ "$NON_INTERACTIVE" == "true" ]]; then
+        error "Refusing to continue in non-interactive mode with host port conflicts."
+        error "Free the ports or pass --skip-port-check to override."
+        [[ "$SKIP_PORT_CHECK" != "true" ]] && ok=false
+      fi
+    else
+      success "Host ports available"
+    fi
+  else
+    info "ss not installed — skipping host port check"
+  fi
+
   $ok || { echo ""; error "Missing prerequisites. Install them and re-run."; exit 1; }
 }
 
@@ -421,6 +465,7 @@ configure_admin() {
     update_env_var "INITIAL_ADMIN_EMAIL" "$admin_email"
     update_env_var "INITIAL_ADMIN_PASSWORD" "$admin_password"
     update_env_var "N8N_USER_EMAIL" "$admin_email"
+    CONFIGURED_ADMIN_EMAIL="$admin_email"
     success "Admin credentials configured ($admin_email)"
   else
     local default_email="admin@${CONFIGURED_DOMAIN:-cmlite.org}"
@@ -449,6 +494,7 @@ configure_admin() {
     update_env_var "INITIAL_ADMIN_EMAIL" "$admin_email"
     update_env_var "INITIAL_ADMIN_PASSWORD" "$admin_password"
     update_env_var "N8N_USER_EMAIL" "$admin_email"
+    CONFIGURED_ADMIN_EMAIL="$admin_email"
     success "Admin credentials configured"
   fi
 }
@@ -1978,19 +2024,31 @@ fix_container_permissions() {
 install_upgrade_watcher() {
   header "System Upgrade Watcher"
 
+  # Ensure upgrade IPC directory exists regardless of install decision
+  mkdir -p "$SCRIPT_DIR/data/upgrade"
+
+  # Resolve whether to install in non-interactive mode:
+  #   --install-watcher         => yes
+  #   --no-install-watcher      => no
+  #   --enable-all (no override) => yes (new default)
+  #   otherwise                 => no (preserve legacy behaviour)
+  local should_install="ask"
   if [[ "$NON_INTERACTIVE" == "true" ]]; then
-    mkdir -p "$SCRIPT_DIR/data/upgrade"
-    info "Skipping systemd watcher install (run manually later)"
-    UPGRADE_WATCHER="skipped"
-    return
+    case "$NI_INSTALL_WATCHER" in
+      yes) should_install="yes" ;;
+      no)  should_install="no" ;;
+      "")  if [[ "$NI_ENABLE_ALL" == "true" ]]; then should_install="yes"; else should_install="no"; fi ;;
+    esac
+    if [[ "$should_install" == "no" ]]; then
+      info "Skipping systemd watcher install (pass --install-watcher or --enable-all to install)"
+      UPGRADE_WATCHER="skipped"
+      return
+    fi
   fi
 
   info "The upgrade watcher lets you trigger upgrades from the admin Settings page."
   info "It installs a systemd path watcher that monitors for trigger files."
   echo ""
-
-  # Ensure upgrade IPC directory exists
-  mkdir -p "$SCRIPT_DIR/data/upgrade"
 
   local unit_src="$SCRIPT_DIR/scripts/systemd"
   if [[ ! -f "$unit_src/changemaker-upgrade.path" ]] || [[ ! -f "$unit_src/changemaker-upgrade.service" ]]; then
@@ -2005,7 +2063,7 @@ install_upgrade_watcher() {
     return
   fi
 
-  if prompt_yes_no "Install the upgrade watcher (requires sudo)?"; then
+  if [[ "$should_install" == "yes" ]] || prompt_yes_no "Install the upgrade watcher (requires sudo)?"; then
     # Generate units with correct paths substituted
     local tmp_path tmp_service
     tmp_path=$(mktemp)
@@ -2041,10 +2099,18 @@ install_upgrade_watcher() {
 install_backup_timer() {
   header "Automated Backups"
 
+  local should_install="ask"
   if [[ "$NON_INTERACTIVE" == "true" ]]; then
-    info "Skipping backup timer install (run manually later)"
-    BACKUP_TIMER="skipped"
-    return
+    case "$NI_INSTALL_BACKUP" in
+      yes) should_install="yes" ;;
+      no)  should_install="no" ;;
+      "")  if [[ "$NI_ENABLE_ALL" == "true" ]]; then should_install="yes"; else should_install="no"; fi ;;
+    esac
+    if [[ "$should_install" == "no" ]]; then
+      info "Skipping backup timer install (pass --install-backup-timer or --enable-all to install)"
+      BACKUP_TIMER="skipped"
+      return
+    fi
   fi
 
   info "Daily automated backups protect against data loss."
@@ -2064,7 +2130,7 @@ install_backup_timer() {
     return
   fi
 
-  if prompt_yes_no "Install daily automated backups (requires sudo)?" "y"; then
+  if [[ "$should_install" == "yes" ]] || prompt_yes_no "Install daily automated backups (requires sudo)?" "y"; then
     local tmp_timer tmp_service
     tmp_timer=$(mktemp)
     tmp_service=$(mktemp)
@@ -2101,7 +2167,7 @@ print_summary() {
   header "Configuration Complete"
 
   echo -e "  ${BOLD}Domain:${NC}          ${CONFIGURED_DOMAIN:-cmlite.org}"
-  echo -e "  ${BOLD}Admin email:${NC}     (see .env: INITIAL_ADMIN_EMAIL)"
+  echo -e "  ${BOLD}Admin email:${NC}     ${CONFIGURED_ADMIN_EMAIL:-admin@${CONFIGURED_DOMAIN:-cmlite.org}}"
   echo -e "  ${BOLD}Admin password:${NC}  [set]"
   echo -e "  ${BOLD}SMTP:${NC}            ${SMTP_MODE:-mailhog}"
   echo -e "  ${BOLD}Media Manager:${NC}   ${MEDIA_ENABLED:-no}"

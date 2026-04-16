@@ -63,8 +63,8 @@ Changemaker Lite is a self-hosted political campaign platform built with Docker 
 changemaker.lite/
 ├── api/                           # Dual API servers (Express + Fastify)
 │   ├── prisma/
-│   │   ├── schema.prisma          # 186 models: User, Campaign, Location, Shift, Payment, Social, etc.
-│   │   ├── migrations/            # 44 Prisma migrations (full schema history)
+│   │   ├── schema.prisma          # 192 models: User, Campaign, Location, Shift, Payment, Social, etc.
+│   │   ├── migrations/            # 50 Prisma migrations (full schema history)
 │   │   └── seed.ts                # Admin user, settings, page blocks
 │   ├── Dockerfile.media           # Fastify media server container
 │   └── src/
@@ -73,7 +73,7 @@ changemaker.lite/
 │       ├── config/
 │       │   └── env.ts             # Zod-validated environment config (100+ vars)
 │       ├── middleware/            # auth, rbac, rate-limit, validate, error-handler
-│       ├── modules/               # 40 modules total
+│       ├── modules/               # 44 modules total
 │       │   ├── auth/              # JWT login, register, refresh, logout
 │       │   ├── users/             # User CRUD + pagination + search
 │       │   ├── settings/          # Site settings singleton (20+ feature flags)
@@ -631,11 +631,11 @@ cd api && npx tsc --noEmit && cd ../admin && npx tsc --noEmit
 - API clients: `{ api }` from `lib/api.ts`, `mediaApi` from `lib/media-api.ts`
 
 ### Database ORM
-- **Prisma** (both APIs): 186 models in single `schema.prisma`. Use `UncheckedCreateInput`/`UncheckedUpdateInput` for foreign keys, `Prisma.InputJsonValue` for JSON arrays
+- **Prisma** (both APIs): 192 models in single `schema.prisma`. Use `UncheckedCreateInput`/`UncheckedUpdateInput` for foreign keys, `Prisma.InputJsonValue` for JSON arrays
 
 ### Prisma Migration Workflow
 - **Always use `prisma migrate dev`** for schema changes (not `prisma db push`) — `db push` applies changes directly but doesn't create migration files, causing drift
-- **Migration history:** 44 migrations in `api/prisma/migrations/` fully cover the schema
+- **Migration history:** 50 migrations in `api/prisma/migrations/` fully cover the schema
 - **Production deploys:** Use `prisma migrate deploy` (not `migrate dev`)
 
 ### Key Gotchas
@@ -772,8 +772,8 @@ V1 code has been removed from the repo. History preserved as `v1-archive` git ta
 - `config.sh` — Interactive setup wizard (14 steps, release-mode aware)
 
 ### Database
-- `api/prisma/schema.prisma` — Main schema (186 Prisma models)
-- `api/prisma/migrations/` — 44 migration files (full schema history)
+- `api/prisma/schema.prisma` — Main schema (192 Prisma models)
+- `api/prisma/migrations/` — 50 migration files (full schema history)
 - `api/prisma/seed.ts` — Database seeding
 
 ### Nginx

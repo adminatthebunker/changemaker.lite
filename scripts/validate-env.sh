@@ -258,6 +258,47 @@ fi
 
 echo ""
 
+# --- 5b. Host Port Availability ---
+# Detects processes already bound to ports we intend to use (e.g. cockpit on :9090).
+
+echo "5b. Host Port Availability"
+echo "--------------------------"
+
+if ! command -v ss >/dev/null 2>&1; then
+  warn "ss not installed — skipping host port check (install iproute2 to enable)"
+else
+  # Collect unique ports from PORT_MAP keys
+  HOST_CONFLICTS=()
+  for port in "${!PORT_MAP[@]}"; do
+    # ss -H (no header) -t (tcp) -l (listen) -n (numeric); match :PORT at end of local addr
+    # Also matches *:PORT and [::]:PORT
+    if ss -Htln 2>/dev/null | awk -v p=":$port" '$4 ~ p"$" {found=1} END{exit !found}'; then
+      owner="${PORT_MAP[$port]}"
+      # Process identification needs root; ss -tlnp includes users:(("name",pid=X,fd=Y))
+      proc=""
+      if [[ $EUID -eq 0 ]]; then
+        proc=$(ss -Htlnp 2>/dev/null | awk -v p=":$port" '$4 ~ p"$" {print; exit}' \
+               | grep -oP 'users:\(\("[^"]+"' | head -1 | sed 's/users:(("//')
+      fi
+      if [[ -n "$proc" ]]; then
+        error "Port $port already in use by '$proc' (want: $owner)"
+      else
+        error "Port $port already in use on host (want: $owner) — run as root to identify the process"
+      fi
+      HOST_CONFLICTS+=("$port")
+    fi
+  done
+
+  if [[ ${#HOST_CONFLICTS[@]} -eq 0 ]]; then
+    ok "All configured host ports are available"
+  else
+    info "Common culprits: cockpit.socket (9090), systemd-resolved (53), apache2/nginx host (80/443)"
+    info "Fix: \`sudo systemctl stop <service> && sudo systemctl disable <service>\` or remap the port in .env"
+  fi
+fi
+
+echo ""
+
 # --- 6. Feature Flag Consistency ---
 
 echo "6. Feature Flag Consistency"
