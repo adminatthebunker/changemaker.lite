@@ -122,7 +122,7 @@ for script in nocodb-init.sh gitea-init.sh mkdocs-entrypoint.sh \
               backup.sh restore.sh \
               upgrade.sh upgrade-check.sh upgrade-watcher.sh \
               uninstall.sh test-deployment.sh \
-              validate-env.sh pangolin-teardown.sh; do
+              validate-env.sh pangolin-teardown.sh ccp-deregister.sh; do
   if [[ -f "$PROJECT_DIR/scripts/$script" ]]; then
     cp "$PROJECT_DIR/scripts/$script" "$STAGE_DIR/scripts/"
   fi
