@@ -157,7 +157,16 @@ Packages only runtime files (~9 MB) — no source code, no node_modules:
 
 # Preview contents without creating tarball
 ./scripts/build-release.sh --dry-run
+
+# --upload refuses to overwrite an existing tag. To deliberately replace
+# a release (destructive — users on that tag see no upgrade signal):
+./scripts/build-release.sh --tag v2.2.0 --upload --replace
 ```
+
+**Version hygiene:** bump the tag when changing release contents. Overwriting
+an existing release silently breaks upgrade checks for users already on that
+version — they see "no update available" even though the tarball they'd
+download differs.
 
 The tarball contains:
 - `docker-compose.yml` (copy of `docker-compose.prod.yml` — image-only, no build blocks)
