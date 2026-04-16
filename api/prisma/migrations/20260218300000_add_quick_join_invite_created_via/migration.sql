@@ -1,2 +1,0 @@
--- AlterEnum
-ALTER TYPE "UserCreatedVia" ADD VALUE IF NOT EXISTS 'QUICK_JOIN_INVITE';
