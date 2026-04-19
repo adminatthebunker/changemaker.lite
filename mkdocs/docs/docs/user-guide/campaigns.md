@@ -33,7 +33,7 @@ Each campaign has a public response wall where supporters share how their repres
 
 ## Submit Your Own Campaign
 
-Registered users can draft and submit their own advocacy campaigns at `/campaigns/create`. Submissions go through admin review before being published.
+Registered users can draft and submit their own advocacy campaigns at `/campaigns/create`. Submissions go through [admin review](../admin/advocacy/campaigns.md#campaign-moderation) before being published.
 
 ---
 

@@ -88,6 +88,21 @@ This script:
 
 After the wizard completes, start everything with `docker compose up -d`, then verify with `bash scripts/test-deployment.sh --wait 60`.
 
+#### Installer Flags
+
+The installer accepts a few options for non-default setups. Download the script first, inspect it, then run with flags:
+
+```bash
+curl -fsSLO https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/main/scripts/install.sh
+bash install.sh --help
+```
+
+| Flag | Purpose |
+|------|---------|
+| `--dir DIR` | Install into a directory other than `~/changemaker.lite` |
+| `--version TAG` | Pin a specific release (e.g. `v2.9.10`) instead of latest |
+| `--tarball FILE` | Use a local tarball — skip the Gitea download entirely |
+
 ### Manual Download
 
 If you prefer not to pipe to bash:
@@ -105,7 +120,7 @@ docker compose up -d
 
 | | Source Install | Pre-built Install |
 |---|---|---|
-| **Download size** | ~200 MB (full repo) | ~2 MB (config + scripts) |
+| **Download size** | ~200 MB (full repo) | ~15 MB (config, compose, MkDocs content) |
 | **First startup** | 10+ min (TypeScript compile + Docker build) | ~2 min (image pull only) |
 | **Requires** | Git, full repo | Docker only |
 | **Upgrades** | `git pull` + rebuild | Download new release tarball |
@@ -164,7 +179,7 @@ Prompts for the initial super-admin email and password. The password is validate
 - Requires password confirmation
 
 !!! info "Non-interactive password"
-    If you run with `-y` and omit `--admin-password`, the wizard generates a strong password and **also writes it to `data/admin-credentials.txt` with mode 0600**. Delete the file after saving the password elsewhere. Explicit `--admin-password` is never persisted to disk by `config.sh`.
+    If you run with `-y` and omit `--admin-password`, the wizard generates a strong password and **also writes it to `data/admin-credentials.txt` with mode 0600**. Retrieve it with `cat ~/changemaker.lite/data/admin-credentials.txt`, then delete the file once saved elsewhere (e.g. Vaultwarden). Explicit `--admin-password` is never persisted to disk by `config.sh`.
 
 ### Step 5: Secret Generation
 
@@ -343,6 +358,17 @@ docker compose logs -f api --tail 20
 ```
 
 Once you see `Starting server on port 4000`, open **http://localhost:3000** and log in.
+
+!!! success "Quick sanity check"
+    Three commands confirm a healthy install — run them in order:
+
+    ```bash
+    docker compose ps                              # all core containers healthy?
+    curl -s http://localhost:4000/api/health       # should return {"status":"healthy",...}
+    bash scripts/test-deployment.sh --wait 60      # end-to-end verifier
+    ```
+
+    If all three pass, you're done. See [Verifying Installation](#verifying-installation) below for manual checks if anything fails.
 
 ### Include Monitoring
 

@@ -222,6 +222,10 @@ nav:
               - Donations: docs/admin/payments/donations.md
               - Plans: docs/admin/payments/plans.md
               - Settings: docs/admin/payments/settings.md
+          - Events:
+              - docs/admin/events/index.md
+              - Ticketed Events: docs/admin/events/ticketed-events.md
+              - Check-in Scanner: docs/admin/events/check-in.md
           - Services:
               - docs/admin/services/index.md
               - Tunnel: docs/admin/services/tunnel.md
@@ -248,6 +252,7 @@ nav:
           - Achievements: docs/volunteer/achievements.md
       - Deployment:
           - docs/deployment/index.md
+          - Security Reference: docs/deployment/security.md
       - Architecture:
           - docs/architecture/index.md
       - Services:

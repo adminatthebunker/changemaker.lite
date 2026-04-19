@@ -10,7 +10,10 @@ tags:
 
 # Events (Gancio)
 
-Integrated with [Gancio](https://gancio.org/) for self-hosted event management. When enabled, volunteer shifts are automatically published as public events.
+Integrated with [Gancio](https://gancio.org/) for self-hosted event management. When enabled, volunteer shifts are automatically published as public events. See [Integrations](../admin/services/integrations.md) for admin setup.
+
+!!! tip "Looking for ticketed events?"
+    If you're running events with paid, free, or donation-based tickets and need QR check-in, see [Ticketed Events](../admin/events/ticketed-events.md) — that's a separate module from the Gancio calendar.
 
 ---
 

@@ -40,3 +40,9 @@ Each donation page has:
 
 - `/donate` — browse donation pages
 - `/donate/:slug` — donate on a specific campaign page
+
+---
+
+## For Admins
+
+Donation pages are configured in [Admin → Payments → Donations](../admin/payments/donations.md), including goals, suggested amounts, and thank-you messages.

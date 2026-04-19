@@ -40,7 +40,7 @@ Help supporters contact their elected representatives through email campaigns.
 
 ## User-Submitted Campaigns
 
-Registered (non-temporary) users can create their own advocacy campaigns and submit them for admin review.
+Registered (non-temporary) users can create their own advocacy campaigns and submit them for admin review. See the [user-facing submission guide](../../user-guide/campaigns.md#submit-your-own-campaign) for the supporter's perspective.
 
 - **Public submission route** — users visit `/campaigns/create` to draft a campaign through a guided wizard
 - **3-step wizard** — the submission flow walks users through campaign details (title, description, government levels), email template (subject and body), and a final review step before submitting

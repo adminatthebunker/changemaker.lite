@@ -22,7 +22,7 @@ Changemaker Lite is a self-hosted political campaign platform built with Docker 
 - ✅ Granular Admin Roles (9 admin roles + module-specific RBAC)
 - ✅ Collaborative Docs Editing (Y.js CRDT + Hocuspocus)
 - ✅ Engagement Scoring + EventBus + Gitea SSO
-- ✅ MCP Server (Claude Code integration, 27 core + 40 on-demand tools)
+- ✅ MCP Server (Claude Code integration, 27 core + 6 on-demand packs (~65 tools))
 - 🚧 Phase 15 (Testing + Polish) - Next
 
 ---
@@ -161,19 +161,32 @@ changemaker.lite/
 │       ├── hooks/                 # useDebounce, useLocalStorage
 │       └── types/                 # api.ts, canvass.ts, media.ts (TypeScript interfaces)
 │
-├── mcp-server/                    # Claude Code MCP server (27 core + 40 on-demand tools)
+├── mcp-server/                    # Claude Code MCP server (27 core + 6 on-demand packs (~65 tools))
 ├── nginx/                         # Reverse proxy config (subdomain routing + CSP)
 ├── configs/                       # Prometheus, Grafana, Alertmanager, Pangolin configs
 ├── scripts/                       # Deployment, backup, upgrade, registry scripts
 │   ├── install.sh                 # Curl-friendly installer (downloads tarball + runs config.sh)
+│   ├── uninstall.sh               # Remove containers, volumes, and install dir
 │   ├── build-and-push.sh          # Build production images → push to Gitea registry
 │   ├── build-release.sh           # Package runtime files into release tarball
 │   ├── mirror-images.sh           # Mirror third-party images to Gitea
 │   ├── upgrade.sh                 # 6-phase upgrade (git or release-tarball mode)
 │   ├── upgrade-check.sh           # Check for updates (git or Gitea API)
 │   ├── upgrade-watcher.sh         # Systemd bridge for admin GUI upgrades
+│   ├── update-env.sh              # Merge new variables from .env.example into existing .env
 │   ├── backup.sh / restore.sh     # PostgreSQL + Listmonk + uploads backup/restore
-│   └── validate-env.sh            # Required env variable validation
+│   ├── validate-env.sh            # Required env variable validation
+│   ├── validate-compose-parity.sh # Check docker-compose.yml ↔ docker-compose.prod.yml parity
+│   ├── test-deployment.sh         # Post-deploy smoke tests (auth, services, health)
+│   ├── register-with-ccp.sh       # Register instance with a Control Panel via invite code
+│   ├── ccp-deregister.sh          # Deregister instance from its CCP
+│   ├── pangolin-teardown.sh       # Delete Pangolin resources/sites (dry-run by default)
+│   ├── gitea-init.sh              # Bootstrap Gitea admin user + SSO app
+│   ├── nocodb-init.sh             # Bootstrap NocoDB project + base connection
+│   ├── mkdocs-entrypoint.sh       # MkDocs container entrypoint (live + built modes)
+│   ├── mkdocs-build-trigger.py    # Trigger MkDocs rebuild from API hooks
+│   ├── legacy/                    # Archived Cloudflare tunnel configs (pre-Pangolin)
+│   └── systemd/                   # Systemd unit files (backup timer, upgrade watcher)
 ├── docker-compose.yml             # V2 orchestration (40+ services)
 ├── docker-compose.prod.yml        # Production (image-only, no source mounts)
 ├── .env.example                   # All required environment variables
@@ -505,10 +518,12 @@ cd api && npx tsc --noEmit && cd ../admin && npx tsc --noEmit
 - `api/src/services/pangolin.client.ts` — Pangolin Integration API client
 - `api/src/modules/pangolin/pangolin.routes.ts` — Tunnel management routes (includes `/setup-automated`)
 - `admin/src/pages/PangolinPage.tsx` — Setup wizard + status dashboard + automated setup button
-- `scripts/pangolin-setup.sh` — CLI wrapper for automated setup
+- `scripts/register-with-ccp.sh` — Register this instance with a Control Panel (CCP) using an invite code
+- `scripts/pangolin-teardown.sh` — Delete all Pangolin resources/sites for an org (dry-run by default, idempotent)
+- `scripts/ccp-deregister.sh` — Deregister instance from its CCP
 - `configs/pangolin/resources.yml` — Central resource definitions (12 services)
 - Newt container integration (Cloudflare alternative)
-- **Automated setup:** One-command deployment (creates site, updates .env, restarts Newt)
+- **Automated setup:** One-command deployment via CCP registration (creates site, updates .env, restarts Newt)
 - **Continuous sync:** Hourly resource sync via nginx cron job
 
 **MkDocs + Code Server:**

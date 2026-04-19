@@ -117,7 +117,7 @@ The fastest path — no source code, no compilation:
 curl -fsSL https://gitea.bnkops.com/admin/changemaker.lite/raw/branch/main/scripts/install.sh | bash
 ```
 
-This downloads a lightweight release package (~2 MB), runs the **14-step configuration wizard**, and pulls pre-built Docker images. First startup takes ~2 minutes.
+This downloads a release tarball (~15 MB — config, compose files, and MkDocs content), runs the **14-step configuration wizard**, and pulls pre-built Docker images. First startup takes ~2 minutes.
 
 ### From Source (Development)
 

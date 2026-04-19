@@ -11,7 +11,7 @@ tags:
 
 # Services
 
-Changemaker Lite orchestrates 20+ services via Docker Compose. This page is your map to every service: what it does, how to reach it, and where to find its upstream documentation.
+Changemaker Lite orchestrates 30+ services via Docker Compose. This page is your map to every service: what it does, how to reach it, and where to find its upstream documentation.
 
 ---
 
@@ -55,7 +55,7 @@ The essential services that power the application.
 
     ---
 
-    Primary database shared by both APIs. Managed by Prisma migrations. Contains 30+ tables covering users, campaigns, locations, shifts, media, and more.
+    Primary database shared by both APIs. Managed by Prisma migrations. Contains 190+ tables covering users, campaigns, locations, shifts, media, and more.
 
     **Port:** `5433` (host) / `5432` (container) &middot; **Container:** `changemaker-v2-postgres`
 

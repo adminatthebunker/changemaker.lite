@@ -44,7 +44,7 @@ The admin panel provides a manual "Sync All" action that synchronizes four data 
 1. **Campaign participants** -- distinct email senders from advocacy campaigns
 2. **Location contacts** -- address occupants with email, mapped to support level and sign lists
 3. **Users** -- active platform accounts (excludes TEMP users)
-4. **CRM tags** -- contacts tagged in the People module, synced to tag-linked Listmonk lists
+4. **CRM tags** -- contacts tagged in the [People module](../people-access.md#people-crm), synced to tag-linked Listmonk lists
 
 Each source upserts subscribers (creates new or merges into existing), preserving existing list memberships and merging metadata attributes.
 

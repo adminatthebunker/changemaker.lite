@@ -24,7 +24,7 @@ The monitoring stack runs as a Docker Compose profile and provides metrics colle
 docker compose --profile monitoring up -d
 ```
 
-This starts Prometheus, Grafana, Alertmanager, cAdvisor, Node Exporter, and Redis Exporter.
+This starts Prometheus, Grafana, Alertmanager, cAdvisor, Node Exporter, Redis Exporter, and Gotify (for push notifications).
 
 ---
 
@@ -66,6 +66,6 @@ Alert rules in `configs/prometheus/alerts.yml` cover:
 
 ## Direct Access
 
-- Grafana: `localhost:3001` or `grafana.DOMAIN`
+- Grafana: `localhost:3005` or `grafana.DOMAIN`
 - Prometheus: `localhost:9090`
 - Alertmanager: `localhost:9093`

@@ -34,6 +34,8 @@ Navigate to **Users** (`/app/users`) and click **Add User**. Fill in name, email
 | `USER` | Volunteer portal only | Active volunteers |
 | `TEMP` | Limited volunteer access | Shift signups (auto-created) |
 
+This table shows the most common roles. See the [full role list](index.md#roles-reference) for module-specific admin roles (`BROADCAST_ADMIN`, `CONTENT_ADMIN`, `MEDIA_ADMIN`, `PAYMENTS_ADMIN`, `EVENTS_ADMIN`, `SOCIAL_ADMIN`).
+
 ### Password Policy
 
 Passwords must be at least 12 characters with uppercase, lowercase, and a digit. This is enforced at the API schema level.

@@ -4,13 +4,13 @@
   "description": "\ud83d\udd25 \ud83d\udd25 \ud83d\udd25 A Free & Self-hostable Airtable Alternative",
   "html_url": "https://github.com/nocodb/nocodb",
   "language": "TypeScript",
-  "stars_count": 62628,
-  "forks_count": 4714,
-  "open_issues_count": 669,
-  "updated_at": "2026-04-07T21:46:28Z",
+  "stars_count": 62762,
+  "forks_count": 4728,
+  "open_issues_count": 670,
+  "updated_at": "2026-04-18T18:15:04Z",
   "created_at": "2017-10-29T18:51:48Z",
   "clone_url": "https://github.com/nocodb/nocodb.git",
   "ssh_url": "git@github.com:nocodb/nocodb.git",
   "default_branch": "develop",
-  "last_build_update": "2026-04-07T14:16:44Z"
+  "last_build_update": "2026-04-18T18:27:20Z"
 }

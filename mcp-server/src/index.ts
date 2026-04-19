@@ -6,7 +6,7 @@ import { createServer } from './server.js';
 // ---------- Configuration ----------
 
 const config = {
-  apiUrl: process.env.CML_API_URL || 'http://localhost:4000',
+  apiUrl: process.env.CML_API_URL || 'http://localhost:4002',
   mediaApiUrl: process.env.CML_MEDIA_API_URL || 'http://localhost:4100',
   serviceEmail: process.env.CML_SERVICE_EMAIL || '',
   servicePassword: process.env.CML_SERVICE_PASSWORD || '',

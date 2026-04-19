@@ -39,3 +39,11 @@ View subscription options at `/pricing`:
 
 - `/shop` — browse products
 - `/pricing` — view subscription plans
+
+---
+
+## For Admins
+
+- [Products](../admin/payments/products.md) — manage merchandise and inventory
+- [Plans](../admin/payments/plans.md) — configure subscription tiers and pricing
+- [Payment settings](../admin/payments/settings.md) — Stripe API key configuration

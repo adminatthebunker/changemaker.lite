@@ -4,13 +4,13 @@
   "description": "A highly customizable homepage (or startpage / application dashboard) with Docker and service API integrations.",
   "html_url": "https://github.com/gethomepage/homepage",
   "language": "JavaScript",
-  "stars_count": 29403,
-  "forks_count": 1853,
-  "open_issues_count": 2,
-  "updated_at": "2026-04-07T23:17:05Z",
+  "stars_count": 29626,
+  "forks_count": 1889,
+  "open_issues_count": 1,
+  "updated_at": "2026-04-18T20:32:38Z",
   "created_at": "2022-08-24T07:29:42Z",
   "clone_url": "https://github.com/gethomepage/homepage.git",
   "ssh_url": "git@github.com:gethomepage/homepage.git",
   "default_branch": "dev",
-  "last_build_update": "2026-04-07T15:04:38Z"
+  "last_build_update": "2026-04-18T12:22:41Z"
 }

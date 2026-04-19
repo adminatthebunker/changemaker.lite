@@ -25,7 +25,7 @@ graph LR
     Nginx --> MkDocs["MkDocs<br/>port 4003/4004"]
     Nginx --> Services["Other Services<br/>(Gitea, NocoDB, etc.)"]
 
-    API --> PostgreSQL[("PostgreSQL 16<br/>30+ tables")]
+    API --> PostgreSQL[("PostgreSQL 16<br/>190+ tables")]
     MediaAPI --> PostgreSQL
     API --> Redis[("Redis<br/>cache + queues")]
     API --> BullMQ["BullMQ<br/>(email, video jobs)"]
@@ -46,7 +46,7 @@ graph LR
 | **Main API** | Express.js + TypeScript + Prisma | Auth, campaigns, map, shifts, pages, canvassing, email |
 | **Media API** | Fastify + TypeScript + Prisma | Video library, analytics, uploads, scheduling |
 | **Admin GUI** | React 19 + Vite + Ant Design + Zustand | Admin dashboard, public pages, volunteer portal, media gallery |
-| **Database** | PostgreSQL 16 | Shared by both APIs (30+ models via Prisma) |
+| **Database** | PostgreSQL 16 | Shared by both APIs (190+ models via Prisma) |
 | **Cache** | Redis 7 | Rate limiting, BullMQ job queues, geocoding cache |
 | **Proxy** | Nginx | Subdomain routing, security headers, WebSocket upgrade |
 | **Tunnel** | Pangolin + Newt | Expose services without port forwarding |
@@ -65,7 +65,7 @@ The platform runs two independent API servers sharing one PostgreSQL database:
     - **Authentication** — JWT access/refresh tokens, RBAC middleware
     - **Modules** — Influence (campaigns, responses), Map (locations, cuts, shifts, canvassing), Pages, Email Templates, Settings, Users, Payments, Social, Calendar
     - **Services** — Email queue (BullMQ), geocoding queue, Listmonk sync, Pangolin client, user provisioning
-    - **ORM** — Prisma with 30+ models and migration history
+    - **ORM** — Prisma with 190+ models and migration history
 
 === "Fastify Media API (port 4100)"
 
@@ -143,7 +143,7 @@ graph TD
 
 ## Database Schema
 
-The database contains **30+ Prisma models** organized by module:
+The database contains **190+ Prisma models** organized by module (key ones shown):
 
 | Module | Key Models |
 |--------|-----------|

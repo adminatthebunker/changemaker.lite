@@ -29,7 +29,7 @@ From `/app/pangolin`:
 
 ## Resource Management
 
-The platform defines 12+ service resources in `configs/pangolin/resources.yml`:
+The platform defines 18 service resources in `configs/pangolin/resources.yml`:
 
 - Each resource maps a subdomain (e.g., `api.DOMAIN`, `app.DOMAIN`) to an internal service
 - **Hourly sync** — nginx cron job pushes resource definitions to Pangolin automatically

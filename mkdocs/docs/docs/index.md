@@ -117,7 +117,7 @@ Welcome to the Changemaker Lite documentation. Whether you're a campaign volunte
 
     Password policy, rate limiting, token rotation, encryption, and audit report.
 
-    [:octicons-arrow-right-24: Security](deployment/index.md){ .md-button .md-button--secondary } *See Deployment*
+    [:octicons-arrow-right-24: Security](deployment/security.md)
 
 -   :material-source-pull:{ .lg .middle } **Contributing**
 

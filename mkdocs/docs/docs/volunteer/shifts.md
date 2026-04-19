@@ -38,3 +38,11 @@ The **Activity** tab shows your complete visit history:
 
 - `/volunteer/shifts` — view assigned shifts
 - `/volunteer/activity` — visit history and outcome breakdown
+
+---
+
+## Related
+
+- [Sign up for shifts](../user-guide/shifts.md) — browse and sign up for public shifts
+- [Canvassing](canvassing.md) — using the GPS canvass map once a shift starts
+- [Admin → Shifts](../admin/map/shifts.md) — how organizers schedule and manage shifts

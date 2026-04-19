@@ -65,6 +65,12 @@ The admin panel at `/app` is your command center for managing the entire platfor
 
     Products, donations, subscription plans, and Stripe configuration.
 
+-   :material-calendar-star:{ .lg .middle } **[Events](events/index.md)**
+
+    ---
+
+    Ticketed events with paid, free, and donation tiers; QR check-in scanner.
+
 -   :material-server-network:{ .lg .middle } **[Services](services/index.md)**
 
     ---

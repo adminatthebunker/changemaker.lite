@@ -22,7 +22,7 @@ The platform uses the [Represent API](https://represent.opennorth.ca/) to look u
 - **Postal code lookup** — enter a Canadian postal code to retrieve federal, provincial, municipal, and school board representatives
 - **Redis cache** — lookup results are cached to reduce API calls and improve response times
 - **Cache management** — view cache status and clear entries from `/app/representatives`
-- **Government levels** — campaigns can target specific levels (federal, provincial, municipal, school board)
+- **Government levels** — [campaigns](campaigns.md) can target specific levels (federal, provincial, municipal, school board)
 
 ---
 

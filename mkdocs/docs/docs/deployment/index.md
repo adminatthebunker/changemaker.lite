@@ -497,9 +497,9 @@ This starts:
 
 Grafana includes 3 auto-provisioned dashboards:
 
-1. **API Overview** &mdash; HTTP request rates, latency, error rates, active sessions
-2. **Infrastructure** &mdash; Container CPU/memory, PostgreSQL connections, Redis memory
-3. **Campaign Activity** &mdash; Email queue size, campaign sends, response submissions
+1. **API Performance** &mdash; HTTP request rates, latencies, error rates
+2. **Application Overview** &mdash; queue sizes, active sessions, service health
+3. **System Health** &mdash; container resources, host metrics, Redis stats
 
 ### Custom Metrics
 

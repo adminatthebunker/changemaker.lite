@@ -23,7 +23,7 @@ Build campaign microsites with a drag-and-drop visual editor.
 1. Create a new page from the admin panel
 2. Open the GrapesJS visual editor — drag blocks, edit text, adjust styles
 3. Save and publish — the page goes live at `/p/:slug`
-4. Optionally export to MkDocs for inclusion in the documentation site
+4. Optionally export to MkDocs for inclusion in the [documentation site](documentation.md)
 
 ---
 
