@@ -31,7 +31,10 @@ fi
 log "Found app.ini at $GITEA_CUSTOM/conf/app.ini"
 
 if [ -z "$GITEA_ADMIN_USER" ] || [ -z "$GITEA_ADMIN_PASSWORD" ] || [ -z "$GITEA_ADMIN_EMAIL" ]; then
-  log "No GITEA_ADMIN_USER/PASSWORD/EMAIL set — skipping"
+  log "WARN: GITEA_ADMIN_USER/PASSWORD/EMAIL is blank — admin user will NOT be created."
+  log "WARN: The Gitea Setup wizard in the admin GUI cannot proceed without this admin."
+  log "WARN: Fix: set GITEA_ADMIN_PASSWORD (or INITIAL_ADMIN_PASSWORD) in .env, then rerun:"
+  log "WARN:   docker compose up -d gitea-init"
   exit 0
 fi
 
