@@ -116,25 +116,30 @@ async function checkStatus(): Promise<{
   let reposCreated = false;
   let oauthConfigured = false;
 
-  // Check Gitea online
+  // Check Gitea is reachable via the public healthz endpoint.
+  // `/api/healthz` is exempt from REQUIRE_SIGNIN_VIEW, which gates every other /api/v1/* route.
+  // Using an auth-gated endpoint here would produce a false-negative 403 on a perfectly healthy Gitea.
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
     try {
-      const res = await fetch(`${env.GITEA_URL}/api/v1/version`, {
+      const res = await fetch(`${env.GITEA_URL}/api/healthz`, {
         signal: controller.signal,
         redirect: 'manual',
       });
       giteaOnline = res.ok;
-      installComplete = res.ok; // If API responds, install is complete
+      if (!res.ok) {
+        logger.debug(`Gitea /api/healthz returned ${res.status} ${res.statusText}`);
+      }
     } finally {
       clearTimeout(timeout);
     }
-  } catch {
-    // Not reachable
+  } catch (err) {
+    logger.debug(`Gitea /api/healthz unreachable: ${err instanceof Error ? err.message : String(err)}`);
   }
 
   // Check DB settings
+  let dbSetupComplete = false;
   try {
     const settings = await prisma.siteSettings.findFirst({
       select: {
@@ -148,20 +153,37 @@ async function checkStatus(): Promise<{
     if (settings) {
       tokenConfigured = !!settings.giteaApiToken;
       oauthConfigured = !!settings.giteaOauthClientId && !!settings.giteaOauthClientSecret;
-
-      if (settings.giteaSetupComplete) {
-        return {
-          giteaOnline,
-          installComplete,
-          tokenConfigured,
-          reposCreated: true, // Trust the flag
-          oauthConfigured,
-          setupComplete: true,
-        };
-      }
+      dbSetupComplete = !!settings.giteaSetupComplete;
     }
   } catch {
     // DB not available
+  }
+
+  // `installComplete` here means: Gitea's install wizard is done AND an admin user exists.
+  // `giteaOnline` alone (healthz 200) proves the process is up but says nothing about admin bootstrap.
+  // Preference order:
+  //   1. If DB flag is set, trust it (fast path — no network call)
+  //   2. Else if Gitea is online and we have an admin password, probe /user with Basic Auth
+  if (dbSetupComplete) {
+    installComplete = true;
+  } else if (giteaOnline && env.GITEA_ADMIN_PASSWORD) {
+    try {
+      await giteaBasicRequest<{ login: string }>('GET', '/user', 'admin', env.GITEA_ADMIN_PASSWORD);
+      installComplete = true;
+    } catch {
+      // Admin user doesn't exist or password mismatch — installComplete stays false
+    }
+  }
+
+  if (dbSetupComplete) {
+    return {
+      giteaOnline,
+      installComplete,
+      tokenConfigured,
+      reposCreated: true, // Trust the flag
+      oauthConfigured,
+      setupComplete: true,
+    };
   }
 
   // Check repos if we have a token

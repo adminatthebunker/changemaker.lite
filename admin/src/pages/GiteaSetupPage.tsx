@@ -228,8 +228,8 @@ export default function GiteaSetupPage() {
             <Alert
               type="warning"
               showIcon
-              message="Gitea is not running"
-              description="Start the Gitea container before proceeding. Run: docker compose up -d gitea"
+              message="Gitea is not reachable"
+              description="The admin API couldn't reach Gitea at its configured URL. If the container is already running, check API logs for the exact response (status code is logged at debug level). Otherwise start it with: docker compose up -d gitea"
             />
           )}
 

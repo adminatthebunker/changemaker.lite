@@ -1,5 +1,6 @@
 import { env } from '../../config/env';
 import { logger } from '../../utils/logger';
+import { giteaClient } from '../../services/gitea.client';
 
 /**
  * Docs version history via Gitea API.
@@ -39,8 +40,11 @@ function getBaseUrl(): string {
   return env.GITEA_URL;
 }
 
-function getApiToken(): string {
-  return env.GITEA_API_TOKEN || '';
+async function getApiToken(): Promise<string> {
+  // DB-first (token is stored encrypted in siteSettings after the setup wizard runs),
+  // env var is only a bootstrap fallback for environments that set it manually.
+  const config = await giteaClient.getConfig();
+  return config.apiToken || '';
 }
 
 function getRepoPath(): string {
@@ -65,7 +69,7 @@ async function giteaRequest<T>(
   path: string,
   body?: Record<string, unknown>,
 ): Promise<T> {
-  const token = getApiToken();
+  const token = await getApiToken();
   if (!token) throw new Error('Gitea API token not configured');
 
   const url = `${getBaseUrl()}/api/v1${path}`;
@@ -123,7 +127,7 @@ async function commitFile(
   authorName: string,
   authorEmail: string,
 ): Promise<void> {
-  const token = getApiToken();
+  const token = await getApiToken();
   if (!token) return; // Silently skip if not configured
 
   const repoFilePath = `${getDocsPrefix()}/${docsRelativePath}`;
@@ -239,14 +243,15 @@ async function restoreRevision(
  * Check if the Gitea history feature is available (token configured and Gitea reachable).
  */
 async function isAvailable(): Promise<boolean> {
-  const token = getApiToken();
+  const token = await getApiToken();
   if (!token) return false;
 
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
     try {
-      const res = await fetch(`${getBaseUrl()}/api/v1/version`, {
+      // Use /api/healthz — public endpoint, exempt from REQUIRE_SIGNIN_VIEW.
+      const res = await fetch(`${getBaseUrl()}/api/healthz`, {
         signal: controller.signal,
       });
       return res.ok;
