@@ -13,6 +13,8 @@ tags:
 
 The volunteer canvass map is your main tool for door-to-door outreach — a full-screen GPS-tracked experience.
 
+![Full-screen volunteer canvass map with GPS marker and bottom toolbar](../../assets/images/screenshots/volunteer/canvass-map.png){ loading=lazy }
+
 ---
 
 ## The Volunteer Map
@@ -47,11 +49,17 @@ The volunteer canvass map is your main tool for door-to-door outreach — a full
 - The map works offline for basic viewing, but you need a connection to save visits
 - If GPS is inaccurate, manually tap the correct marker on the map
 
+The map is designed to be used in the field on a phone:
+
+![Volunteer canvass map on mobile](../../assets/images/screenshots/volunteer/canvass-map-mobile.png){ loading=lazy width=320 }
+
 ---
 
 ## Routes
 
 The **Routes** tab shows your past canvassing routes on a map, helping you see which areas you've covered and plan your next outing.
+
+![My Routes page with session stats and route map](../../assets/images/screenshots/volunteer/routes.png){ loading=lazy }
 
 ---
 

@@ -13,6 +13,8 @@ tags:
 
 Recognize volunteer contributions with unlockable achievement badges and competitive leaderboards.
 
+![Achievements page with badge gallery and progress bars](../../assets/images/screenshots/volunteer/achievements.png){ loading=lazy }
+
 ---
 
 ## How It Works
@@ -91,3 +93,5 @@ The Achievements page also displays aggregate stats for the current user:
 ## Volunteer Routes
 
 - `/volunteer/achievements` — badge gallery, progress bars, leaderboard tabs, and personal stats
+
+![Achievements page on mobile](../../assets/images/screenshots/volunteer/achievements-mobile.png){ loading=lazy width=320 }

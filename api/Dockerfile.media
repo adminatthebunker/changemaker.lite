@@ -25,7 +25,12 @@ COPY tsconfig.json ./
 
 # Development stage with hot reload
 FROM base AS development
+# su-exec for dropping privileges after fixing mounted volume permissions
+RUN apk add --no-cache su-exec
 RUN npm install tsx --save-dev
+COPY media-docker-entrypoint.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/media-docker-entrypoint.sh
+ENTRYPOINT ["media-docker-entrypoint.sh"]
 CMD ["npx", "tsx", "watch", "src/media-server.ts"]
 
 # Build stage
@@ -37,8 +42,9 @@ RUN npm run build
 FROM node:20-alpine AS production
 WORKDIR /app
 
-# Install ffmpeg for video metadata, vips-dev for sharp HEIC support, yt-dlp for video fetching
-RUN apk add --no-cache ffmpeg vips-dev python3 py3-pip && pip3 install --break-system-packages yt-dlp
+# Install ffmpeg for video metadata, vips-dev for sharp HEIC support, yt-dlp for video fetching.
+# su-exec lets the entrypoint drop privileges after fixing mounted volume permissions.
+RUN apk add --no-cache ffmpeg vips-dev python3 py3-pip su-exec && pip3 install --break-system-packages yt-dlp
 
 # Copy manifests and install production-only deps (no devDeps like typescript)
 COPY --from=build /app/package*.json ./
@@ -50,7 +56,11 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/prisma ./prisma
 RUN npx prisma generate
 
-# Run as non-root user
-USER node
+# Entrypoint chowns mounted /media subdirs (root-owned on fresh deploys) then
+# drops to node via su-exec. Note: USER node is intentionally NOT set here —
+# the entrypoint must start as root to repair host bind-mount permissions.
+COPY media-docker-entrypoint.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/media-docker-entrypoint.sh
 
+ENTRYPOINT ["media-docker-entrypoint.sh"]
 CMD ["node", "dist/media-server.js"]

@@ -12,6 +12,8 @@ tags:
 
 View your upcoming and past volunteer shifts from the **Shifts** tab in the bottom navigation.
 
+![Volunteer Shifts page with Upcoming and My Signups tabs](../../assets/images/screenshots/volunteer/shifts.png){ loading=lazy }
+
 ---
 
 ## Shift Details
@@ -31,6 +33,8 @@ The **Activity** tab shows your complete visit history:
 - **Outcome breakdown** — pie chart of your visit outcomes
 - **Visit list** — each visit with address, outcome, time, and notes
 - **Stats** — total visits, addresses covered, and sessions completed
+
+![My Activity page with door totals and visit history](../../assets/images/screenshots/volunteer/activity.png){ loading=lazy }
 
 ---
 

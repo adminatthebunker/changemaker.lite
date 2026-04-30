@@ -11,6 +11,8 @@ tags:
 
 Welcome! This guide walks you through everything you need as a campaign volunteer.
 
+![Volunteer dashboard](../../assets/images/screenshots/volunteer/dashboard.png){ loading=lazy }
+
 ---
 
 ## Getting Started
@@ -31,6 +33,10 @@ After logging in, you'll land on the volunteer portal. Use the bottom navigation
 - **Shifts** — your upcoming and past shifts
 - **Friends** — social connections with other volunteers
 - **Achievements** — badges and leaderboards
+
+The portal is mobile-first — the same layout works on a phone in the field:
+
+![Volunteer dashboard on mobile](../../assets/images/screenshots/volunteer/dashboard-mobile.png){ loading=lazy width=320 }
 
 ---
 

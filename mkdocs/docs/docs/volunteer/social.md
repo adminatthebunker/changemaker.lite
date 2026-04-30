@@ -22,6 +22,8 @@ Connect with fellow volunteers through friend requests, activity feeds, team gro
 - **Mutual friends** — view shared connections between users
 - **Block / unblock** — blocked users cannot send requests or appear in suggestions
 
+![Friends page with Friends, Requests, Sent, Blocked, and Groups tabs](../../assets/images/screenshots/volunteer/friends.png){ loading=lazy }
+
 ---
 
 ## Discover
@@ -33,6 +35,8 @@ The Discover page suggests potential friends using a ranked scoring algorithm ba
 - Shared shifts (co-volunteers from the last 90 days)
 - Shared campaigns (co-participants from the last 90 days)
 
+![Discover People page with search and ranked suggestions](../../assets/images/screenshots/volunteer/discover.png){ loading=lazy }
+
 ---
 
 ## Activity Feed
@@ -41,6 +45,8 @@ The Social Feed at `/volunteer/feed` shows recent activity from your friends:
 
 - Shift signups, campaign emails, canvass sessions, and response submissions
 - Limited to the last 30 days (max 50 items)
+
+![Activity Feed page with Discover, Friends, and Referrals shortcuts](../../assets/images/screenshots/volunteer/feed.png){ loading=lazy }
 
 ---
 
@@ -56,6 +62,8 @@ Groups are automatically created based on platform activity:
 ## Profiles
 
 Each volunteer has a social profile showing volunteer stats, achievement badges, friendship status, and recent activity.
+
+![Volunteer social profile with stats card](../../assets/images/screenshots/volunteer/profile.png){ loading=lazy }
 
 ---
 
@@ -78,6 +86,14 @@ Send a friendly nudge to any accepted friend (24-hour cooldown per pair).
 ## Digest Emails
 
 Opt into periodic social digest emails with friend activity, unread notifications, and pending requests. Choose daily or weekly frequency.
+
+---
+
+## Notifications
+
+The notification center at `/volunteer/notifications` collects friend requests, pokes, achievement unlocks, and group activity. Use **Preferences** to choose which notifications appear and **Mark All Read** to clear the badge.
+
+![Notifications page with Preferences and Mark All Read controls](../../assets/images/screenshots/volunteer/notifications.png){ loading=lazy }
 
 ---
 
