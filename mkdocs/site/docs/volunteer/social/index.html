@@ -133,7 +133,10 @@
     <div class="cm-header-nav__links-inner">
       <a href="#" data-path="/" class="cm-header-nav__link" data-nav-id="home" target="_blank" rel="noopener noreferrer"><span class="material-icons-outlined">home</span><span class="cm-header-nav__label">Home</span></a>
       <a href="#" data-path="/campaigns" class="cm-header-nav__link" data-nav-id="campaigns"><span class="material-icons-outlined">send</span><span class="cm-header-nav__label">Campaigns</span></a>
+      <a href="#" data-path="/map" class="cm-header-nav__link" data-nav-id="map"><span class="material-icons-outlined">place</span><span class="cm-header-nav__label">Map</span></a>
+      <a href="#" data-path="/shifts" class="cm-header-nav__link" data-nav-id="shifts"><span class="material-icons-outlined">event</span><span class="cm-header-nav__label">Shifts</span></a>
       <a href="#" data-path="/events" class="cm-header-nav__link" data-nav-id="events" target="_blank" rel="noopener noreferrer"><span class="material-icons-outlined">event</span><span class="cm-header-nav__label">Events</span></a>
+      <a href="#" data-path="/gallery" class="cm-header-nav__link" data-nav-id="gallery"><span class="material-icons-outlined">play_circle</span><span class="cm-header-nav__label">Gallery</span></a>
       <a href="#" data-path="/pricing" class="cm-header-nav__link" data-nav-id="pricing"><span class="material-icons-outlined">attach_money</span><span class="cm-header-nav__label">Pricing</span></a>
       <a href="#" data-path="/shop" class="cm-header-nav__link" data-nav-id="shop"><span class="material-icons-outlined">shopping_bag</span><span class="cm-header-nav__label">Shop</span></a>
       <a href="#" data-path="/donate" class="cm-header-nav__link" data-nav-id="donate"><span class="material-icons-outlined">favorite_border</span><span class="cm-header-nav__label">Donate</span></a>
@@ -189,7 +192,10 @@
     <div class="cm-header-nav__mobile-divider"></div>
     <a href="#" data-path="/" class="cm-header-nav__mobile-link" data-nav-id="home" target="_blank" rel="noopener noreferrer"><span class="material-icons-outlined">home</span><span>Home</span></a>
     <a href="#" data-path="/campaigns" class="cm-header-nav__mobile-link" data-nav-id="campaigns"><span class="material-icons-outlined">send</span><span>Campaigns</span></a>
+    <a href="#" data-path="/map" class="cm-header-nav__mobile-link" data-nav-id="map"><span class="material-icons-outlined">place</span><span>Map</span></a>
+    <a href="#" data-path="/shifts" class="cm-header-nav__mobile-link" data-nav-id="shifts"><span class="material-icons-outlined">event</span><span>Shifts</span></a>
     <a href="#" data-path="/events" class="cm-header-nav__mobile-link" data-nav-id="events" target="_blank" rel="noopener noreferrer"><span class="material-icons-outlined">event</span><span>Events</span></a>
+    <a href="#" data-path="/gallery" class="cm-header-nav__mobile-link" data-nav-id="gallery"><span class="material-icons-outlined">play_circle</span><span>Gallery</span></a>
     <a href="#" data-path="/pricing" class="cm-header-nav__mobile-link" data-nav-id="pricing"><span class="material-icons-outlined">attach_money</span><span>Pricing</span></a>
     <a href="#" data-path="/shop" class="cm-header-nav__mobile-link" data-nav-id="shop"><span class="material-icons-outlined">shopping_bag</span><span>Shop</span></a>
     <a href="#" data-path="/donate" class="cm-header-nav__mobile-link" data-nav-id="donate"><span class="material-icons-outlined">favorite_border</span><span>Donate</span></a>
@@ -1300,6 +1306,8 @@ body.cm-search-active .md-header--cm-hidden .md-search__output {
       
         
       
+        
+      
     
     
     
@@ -1735,6 +1743,17 @@ body.cm-search-active .md-header--cm-hidden .md-search__output {
 </li>
       
         <li class="md-nav__item">
+  <a href="#notifications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notifications
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#volunteer-routes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1811,6 +1830,8 @@ body.cm-search-active .md-header--cm-hidden .md-search__output {
       
         
           
+        
+      
         
       
     
@@ -2303,6 +2324,17 @@ body.cm-search-active .md-header--cm-hidden .md-search__output {
 </li>
       
         <li class="md-nav__item">
+  <a href="#notifications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notifications
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#volunteer-routes" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2447,6 +2479,7 @@ body.cm-search-active .md-header--cm-hidden .md-search__output {
 <li><strong>Mutual friends</strong> — view shared connections between users</li>
 <li><strong>Block / unblock</strong> — blocked users cannot send requests or appear in suggestions</li>
 </ul>
+<p><img alt="Friends page with Friends, Requests, Sent, Blocked, and Groups tabs" loading="lazy" src="../../../assets/images/screenshots/volunteer/friends.png" /></p>
 <hr />
 <h2 id="discover">Discover<a class="headerlink" href="#discover" title="Permanent link">&para;</a></h2>
 <p>The Discover page suggests potential friends using a ranked scoring algorithm based on:</p>
@@ -2456,6 +2489,7 @@ body.cm-search-active .md-header--cm-hidden .md-search__output {
 <li>Shared shifts (co-volunteers from the last 90 days)</li>
 <li>Shared campaigns (co-participants from the last 90 days)</li>
 </ul>
+<p><img alt="Discover People page with search and ranked suggestions" loading="lazy" src="../../../assets/images/screenshots/volunteer/discover.png" /></p>
 <hr />
 <h2 id="activity-feed">Activity Feed<a class="headerlink" href="#activity-feed" title="Permanent link">&para;</a></h2>
 <p>The Social Feed at <code>/volunteer/feed</code> shows recent activity from your friends:</p>
@@ -2463,6 +2497,7 @@ body.cm-search-active .md-header--cm-hidden .md-search__output {
 <li>Shift signups, campaign emails, canvass sessions, and response submissions</li>
 <li>Limited to the last 30 days (max 50 items)</li>
 </ul>
+<p><img alt="Activity Feed page with Discover, Friends, and Referrals shortcuts" loading="lazy" src="../../../assets/images/screenshots/volunteer/feed.png" /></p>
 <hr />
 <h2 id="groups">Groups<a class="headerlink" href="#groups" title="Permanent link">&para;</a></h2>
 <p>Groups are automatically created based on platform activity:</p>
@@ -2473,6 +2508,7 @@ body.cm-search-active .md-header--cm-hidden .md-search__output {
 <hr />
 <h2 id="profiles">Profiles<a class="headerlink" href="#profiles" title="Permanent link">&para;</a></h2>
 <p>Each volunteer has a social profile showing volunteer stats, achievement badges, friendship status, and recent activity.</p>
+<p><img alt="Volunteer social profile with stats card" loading="lazy" src="../../../assets/images/screenshots/volunteer/profile.png" /></p>
 <hr />
 <h2 id="pokes">Pokes<a class="headerlink" href="#pokes" title="Permanent link">&para;</a></h2>
 <p>Send a friendly nudge to any accepted friend (24-hour cooldown per pair).</p>
@@ -2507,6 +2543,10 @@ body.cm-search-active .md-header--cm-hidden .md-search__output {
 <hr />
 <h2 id="digest-emails">Digest Emails<a class="headerlink" href="#digest-emails" title="Permanent link">&para;</a></h2>
 <p>Opt into periodic social digest emails with friend activity, unread notifications, and pending requests. Choose daily or weekly frequency.</p>
+<hr />
+<h2 id="notifications">Notifications<a class="headerlink" href="#notifications" title="Permanent link">&para;</a></h2>
+<p>The notification center at <code>/volunteer/notifications</code> collects friend requests, pokes, achievement unlocks, and group activity. Use <strong>Preferences</strong> to choose which notifications appear and <strong>Mark All Read</strong> to clear the badge.</p>
+<p><img alt="Notifications page with Preferences and Mark All Read controls" loading="lazy" src="../../../assets/images/screenshots/volunteer/notifications.png" /></p>
 <hr />
 <h2 id="volunteer-routes">Volunteer Routes<a class="headerlink" href="#volunteer-routes" title="Permanent link">&para;</a></h2>
 <ul>
