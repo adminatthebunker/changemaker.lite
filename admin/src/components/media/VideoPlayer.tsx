@@ -3,6 +3,7 @@ import { Alert, Spin } from 'antd';
 import { PlayCircleOutlined } from '@ant-design/icons';
 import { getAuthCallbacks } from '@/lib/api';
 import { signedMediaUrl } from '@/lib/media-url';
+import { useHls } from '@/lib/use-hls';
 
 export interface VideoMetadata {
   id: number;
@@ -15,6 +16,8 @@ export interface VideoMetadata {
   quality: string | null;
   streamUrl: string;
   thumbnailUrl: string | null;
+  hlsStatus?: 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED' | 'SKIPPED' | null;
+  hlsManifestUrl?: string | null;
   createdAt: string;
 }
 
@@ -67,6 +70,13 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(({
   const [metadata, setMetadata] = useState<VideoMetadata | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Attach HLS when manifest is ready. Must be called unconditionally on
+  // every render (rules of hooks) — even before the loading/error early
+  // returns. The hook is a no-op when manifestUrl is null.
+  const hlsManifestUrl = metadata?.hlsStatus === 'READY' ? metadata.hlsManifestUrl ?? null : null;
+  const { error: hlsError } = useHls(videoRef, hlsManifestUrl);
+  const useMp4Src = !hlsManifestUrl || !!hlsError;
 
   // Expose control methods via ref
   useImperativeHandle(ref, () => ({
@@ -150,7 +160,9 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(({
       const data = await response.json();
 
       // For admin previews of unpublished media, sign stream/thumbnail URLs
-      // (the legacy ?token=<JWT> path was removed 2026-04-12).
+      // (the legacy ?token=<JWT> path was removed 2026-04-12). The HLS
+      // manifest URL is already signed server-side by the metadata route, so
+      // we leave it untouched.
       if (isAdmin) {
         if (data.streamUrl) data.streamUrl = await signedMediaUrl(data.streamUrl);
         if (data.thumbnailUrl) data.thumbnailUrl = await signedMediaUrl(data.thumbnailUrl);
@@ -212,6 +224,10 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(({
       ? (metadata.height / metadata.width) * 100
       : 56.25; // Default to 16:9
 
+  // (HLS attachment + MP4 fallback flag are computed at the top of the
+  // component, before the loading/error early returns, to satisfy the rules
+  // of hooks. See useMp4Src above.)
+
   return (
     <div
       style={{
@@ -224,7 +240,7 @@ export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(({
     >
       <video
         ref={videoRef}
-        src={metadata.streamUrl}
+        src={useMp4Src ? metadata.streamUrl : undefined}
         poster={poster || metadata.thumbnailUrl || undefined}
         autoPlay={autoplay}
         controls={controls}

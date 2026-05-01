@@ -372,6 +372,19 @@ class VideoFetchQueueService {
             await this.appendJobLog(jobId, `Thumbnail generation failed (non-fatal): ${thumbnailErr instanceof Error ? thumbnailErr.message : 'Unknown error'}`);
           }
 
+          // Enqueue HLS transcode (lazy import to avoid module-cycle with media-server bootstrap).
+          try {
+            const { hlsTranscodeQueueService } = await import('./hls-transcode-queue.service');
+            const result = await hlsTranscodeQueueService.submitTranscode(video.id);
+            if (result.skipped) {
+              await this.appendJobLog(jobId, 'HLS transcode skipped (flag off)');
+            } else {
+              await this.appendJobLog(jobId, `HLS transcode enqueued (job ${result.jobId})`);
+            }
+          } catch (hlsErr) {
+            await this.appendJobLog(jobId, `HLS enqueue failed (non-fatal): ${hlsErr instanceof Error ? hlsErr.message : 'Unknown error'}`);
+          }
+
           resolve({ videoId: video.id, title });
         } catch (err) {
           reject(err);

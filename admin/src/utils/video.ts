@@ -157,3 +157,20 @@ export function getVideoThumbnailUrl(videoId: number): string {
 export function getVideoMetadataUrl(videoId: number): string {
   return `/media/videos/${videoId}/metadata`;
 }
+
+/**
+ * Build HLS master manifest URL for an admin context.
+ * Sign this via useSignedMediaUrl before binding to a player to authorize
+ * unpublished or access-gated content.
+ */
+export function getVideoHlsManifestUrl(videoId: number): string {
+  return `/media/videos/${videoId}/hls/master.m3u8`;
+}
+
+/**
+ * Build HLS master manifest URL for the public gallery.
+ * No signing needed — the public endpoint gates by isPublished + access tier.
+ */
+export function getPublicHlsManifestUrl(videoId: number): string {
+  return `/media/public/${videoId}/hls/master.m3u8`;
+}

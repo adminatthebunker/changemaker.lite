@@ -33,6 +33,11 @@ export interface Video {
   publishedAt?: string | null;
   isShort?: boolean;
   accessLevel?: 'free' | 'member' | 'premium';
+  // HLS adaptive bitrate state. Populated when the video has been transcoded
+  // and the HLS manifest is ready to serve. Players prefer this over the MP4
+  // stream when present.
+  hlsStatus?: 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED' | 'SKIPPED' | null;
+  hlsManifestUrl?: string | null;
 }
 
 // Video Analytics interfaces

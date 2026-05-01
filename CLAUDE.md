@@ -298,6 +298,7 @@ Most features are toggled via **SiteSettings** in the database (admin Settings p
 ```bash
 # .env feature flags (env-level)
 ENABLE_MEDIA_FEATURES=true         # Media manager
+ENABLE_HLS_TRANSCODE=true          # HLS adaptive bitrate transcoding (off by default)
 ENABLE_PAYMENTS=true               # Stripe integration
 ENABLE_SMS=true                    # SMS campaigns
 ENABLE_CHAT=true                   # Rocket.Chat
@@ -489,9 +490,13 @@ cd api && npx tsc --noEmit && cd ../admin && npx tsc --noEmit
 
 **Files:**
 - `api/src/modules/media/` — Fastify media API (videos, reactions, jobs, analytics)
-- `api/src/modules/media/services/` — FFprobe, video analytics service
-- `api/src/modules/media/routes/` — Video CRUD, actions, schedule, analytics, tracking, upload
+- `api/src/modules/media/services/` — FFprobe, thumbnail, **HLS transcode** services
+- `api/src/modules/media/routes/` — Video CRUD, actions, schedule, analytics, tracking, upload, **HLS streaming**
 - `api/src/services/video-schedule-queue.service.ts` — BullMQ queue for scheduled publishing
+- `api/src/services/hls-transcode-queue.service.ts` — BullMQ queue for HLS adaptive bitrate transcoding (concurrency 1, in-process worker)
+- `api/src/modules/media/routes/hls.routes.ts` — Master/variant playlist + segment serving with signed URLs
+- `api/scripts/backfill-hls.ts` — Backfill HLS for pre-existing videos (`npm run backfill:hls`)
+- `admin/src/lib/use-hls.ts` — React hook attaching hls.js (Chrome/FF/Edge) or native (Safari/iOS)
 - `admin/src/lib/media-api.ts` — Dedicated axios instance for Media API
 - `admin/src/pages/media/LibraryPage.tsx` — Video library with quick actions + calendar
 - `admin/src/pages/media/AnalyticsDashboardPage.tsx` — Global analytics dashboard
@@ -499,7 +504,15 @@ cd api && npx tsc --noEmit && cd ../admin && npx tsc --noEmit
 - `admin/src/pages/public/MediaGalleryPage.tsx` — Public video gallery
 - `admin/src/components/media/` — VideoCard, VideoActions, modals, charts
 
-**Features:** Video CRUD with FFprobe metadata, quick actions, scheduled publishing (BullMQ + timezones), analytics (GDPR-compliant), public tracking endpoints, keyboard shortcuts
+**Features:** Video CRUD with FFprobe metadata, quick actions, scheduled publishing (BullMQ + timezones), analytics (GDPR-compliant), public tracking endpoints, keyboard shortcuts, **HLS adaptive bitrate streaming (360p/720p/1080p, MP4 fallback)**.
+
+**HLS adaptive bitrate streaming:**
+- On upload, a BullMQ `hls-transcode` job runs FFmpeg to produce a master playlist + 3 keyframe-aligned variants under `/media/local/hls/{videoId}/`. Concurrency is 1; the worker runs in-process with the media-api Fastify server.
+- Player prefers HLS over MP4 when `Video.hlsStatus === 'READY'`. MP4 streaming routes stay as the always-on fallback for un-transcoded videos and for hover-preview cards (where 200ms hls.js init defeats the UX — `PublicVideoCard` stays MP4).
+- `useHls()` hook lazy-imports hls.js (~75 KB gzipped, never enters main bundle), uses native HLS on Safari/iOS, gives up after 2 NETWORK_ERROR retries so the MP4 fallback can kick in.
+- Manifest URLs are HMAC-signed (`?sig=&exp=&uid=`) per existing `signMediaPath()` pattern. Variant playlists rewrite their segment URIs server-side at fetch time so each segment carries a fresh signature.
+- Feature flag: `ENABLE_HLS_TRANSCODE` (default `false`). When off, uploads are tagged `SKIPPED` and the player falls back to MP4 — fully reversible. The worker stays registered so existing `PENDING` jobs still process if the flag flips back on.
+- Backfill: `docker compose exec api npm run backfill:hls` enqueues all `hlsStatus IS NULL` videos. Bypasses the flag (operator opt-in). At ~2 min per 1080p video, throughput is ~30/hour.
 
 **Routes:**
 - Admin: `/app/media/library`, `/app/media/analytics`, `/app/media/shared`, `/app/media/jobs`
@@ -769,6 +782,27 @@ Check in order:
 
 ### Database/Redis Connection Failures
 Check container status (`docker compose ps`), verify credentials in `.env`, check logs (`docker compose logs <service> --tail 50`). Test DB: `docker compose exec api npx prisma db execute --stdin <<< "SELECT 1"`. Test Redis: `docker compose exec redis-changemaker redis-cli -a $REDIS_PASSWORD ping`.
+
+### Video Stuck in HLS PROCESSING / FAILED with EACCES
+**Symptom:** A video shows `hlsStatus = 'PROCESSING'` for many minutes; or `'FAILED'` with `hls_transcode_error LIKE '%EACCES%'`. Player keeps falling back to MP4.
+
+Check in order:
+1. **First-run perms.** If `hls_transcode_error` contains `EACCES: permission denied, mkdir '/media/local/hls/<id>'`, the bind-mount got created as `root:root` but the Node process runs as `node` (UID 1000). One-time fix:
+   ```
+   docker compose exec -u 0 media-api chown -R 1000:1000 /media/local/hls
+   ```
+   Then reset and re-enqueue:
+   ```
+   docker compose exec -T v2-postgres psql -U changemaker -d changemaker_v2 -c "UPDATE videos SET hls_status = NULL, hls_transcode_error = NULL WHERE hls_status = 'FAILED';"
+   docker compose exec api npm run backfill:hls
+   ```
+2. **Worker running:** `docker compose logs media-api --tail 100 | grep -i hls` — expect `[hls]` lines for the queue worker startup and per-job progress.
+3. **FFmpeg in container:** `docker compose exec media-api ffmpeg -version` — should print FFmpeg version. (Already in `Dockerfile.media`.)
+4. **Queue depth:** `docker compose exec redis-changemaker redis-cli -a $REDIS_PASSWORD LLEN bull:hls-transcode:wait` — non-zero means jobs are queued behind a slow one.
+5. **Disk space at output:** `docker compose exec media-api df -h /media/local/hls` — transcoding can consume several GB per video.
+6. **Failure record:** `docker compose exec api npx prisma studio` → Video table → check `hlsTranscodeError`.
+
+To force a re-transcode of a failed video, set `hlsStatus = NULL` in the DB and run `npm run backfill:hls`.
 
 ---
 

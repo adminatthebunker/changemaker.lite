@@ -203,6 +203,7 @@ services:
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost:3100}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY}
       - ENABLE_MEDIA_FEATURES=${ENABLE_MEDIA_FEATURES:-true}
+      - ENABLE_HLS_TRANSCODE=${ENABLE_HLS_TRANSCODE:-false}
       - MEDIA_ROOT=/media/local
       - MEDIA_UPLOADS=/media/uploads
       - MAX_UPLOAD_SIZE_GB=${MAX_UPLOAD_SIZE_GB:-10}
@@ -215,15 +216,19 @@ services:
       - ${MEDIA_ROOT:-./media}/local/thumbnails:/media/local/thumbnails:rw
       - ${MEDIA_ROOT:-./media}/local/photos:/media/local/photos:rw
       - ${MEDIA_ROOT:-./media}/local/documents:/media/local/documents:rw
+      - ${MEDIA_ROOT:-./media}/local/hls:/media/local/hls:rw
       - ${MEDIA_ROOT:-./media}/public:/media/public:rw
     deploy:
       resources:
+        # Bumped from 2/1G to 4/2G to give FFmpeg HLS transcoding (in-process
+        # via hls-transcode-queue worker, concurrency 1) headroom without
+        # starving the API thread. Revisit if upload spikes saturate cores.
         limits:
-          cpus: '2'
-          memory: 1G
+          cpus: '4'
+          memory: 2G
         reservations:
-          cpus: '0.25'
-          memory: 256M
+          cpus: '0.5'
+          memory: 512M
     depends_on:
       v2-postgres:
         condition: service_healthy

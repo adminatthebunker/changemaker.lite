@@ -9,7 +9,7 @@ import { prisma } from '../../../config/database';
 import { env } from '../../../config/env';
 import { logger } from '../../../utils/logger';
 import { hasAnyRole, MEDIA_ROLES, getUserRoles } from '../../../utils/roles';
-import { verifyMediaSignature } from '../../../utils/signed-url';
+import { signMediaPath, verifyMediaSignature } from '../../../utils/signed-url';
 
 /**
  * Check if the request is from an authenticated admin user.
@@ -284,6 +284,43 @@ export async function videoStreamingRoutes(fastify: FastifyInstance) {
           ? `/media/videos/${video.id}/thumbnail`
           : null;
 
+        // HLS manifest URL — only present when transcoding has completed.
+        // We emit browser-facing `/media/*` paths (rewritten by nginx to
+        // `/api/*` and proxied to media-api). For admin previews we sign
+        // against the post-rewrite server-side path so the verifier matches.
+        let hlsManifestUrl: string | null = null;
+        if (video.hlsStatus === 'READY' && video.hlsManifestPath) {
+          const clientPath = admin
+            ? `/media/videos/${video.id}/hls/master.m3u8`
+            : `/media/public/${video.id}/hls/master.m3u8`;
+          const serverPath = admin
+            ? `/api/videos/${video.id}/hls/master.m3u8`
+            : `/api/public/${video.id}/hls/master.m3u8`;
+          if (admin) {
+            let uid = 'admin';
+            try {
+              const authHeader = request.headers.authorization;
+              if (authHeader?.startsWith('Bearer ')) {
+                const payload = jwt.verify(
+                  authHeader.substring(7),
+                  env.JWT_ACCESS_SECRET,
+                  { algorithms: ['HS256'] },
+                ) as { id?: string };
+                if (payload.id) uid = payload.id;
+              } else {
+                const q = request.query as Record<string, string | undefined>;
+                if (q.uid) uid = q.uid;
+              }
+            } catch { /* keep default */ }
+            const signed = signMediaPath(serverPath, uid, 2 * 60 * 60);
+            hlsManifestUrl = `${clientPath}?sig=${signed.sig}&exp=${signed.exp}&uid=${signed.uid}`;
+          } else {
+            // Public manifest: nginx-rewritten path; the public master route
+            // is unsigned (gated by isPublished + access level on the server).
+            hlsManifestUrl = clientPath;
+          }
+        }
+
         // Return public metadata
         return {
           id: video.id,
@@ -296,6 +333,8 @@ export async function videoStreamingRoutes(fastify: FastifyInstance) {
           quality: video.quality,
           streamUrl,
           thumbnailUrl,
+          hlsStatus: video.hlsStatus,
+          hlsManifestUrl,
           createdAt: video.createdAt,
         };
       } catch (error) {

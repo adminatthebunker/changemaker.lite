@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Typography, Button, Tag, Spin, App, Input, Grid } from 'antd';
 import { ShoppingCartOutlined, ArrowLeftOutlined, PlayCircleOutlined } from '@ant-design/icons';
 import axios from 'axios';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSettingsStore } from '@/stores/settings.store';
+import { useHls } from '@/lib/use-hls';
 import type { Product, ProductType } from '@/types/api';
 
 const { Title, Text, Paragraph } = Typography;
@@ -213,25 +214,17 @@ export default function ProductDetailPage() {
           )}
 
           {/* Video */}
-          {hasVideo && (
+          {hasVideo && product.videoId && (
             <div style={{ marginTop: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <PlayCircleOutlined />
                 <Text strong>Product Video</Text>
               </div>
-              <video
-                controls
-                preload="metadata"
+              <ProductVideoPlayer
+                videoId={product.videoId}
+                streamUrl={product.videoStreamUrl!}
                 poster={product.videoThumbnailUrl || undefined}
-                style={{
-                  width: '100%',
-                  borderRadius: 8,
-                  background: '#000',
-                  maxHeight: 360,
-                }}
-              >
-                <source src={product.videoStreamUrl!} type="video/mp4" />
-              </video>
+              />
             </div>
           )}
         </div>
@@ -289,5 +282,40 @@ export default function ProductDetailPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+// Product video player. Optimistically attempts the public HLS manifest; if
+// the video isn't transcoded yet, hls.js fails fast (after 2 retries) and we
+// fall back to the MP4 stream. This avoids needing the API to expose
+// hlsStatus on the Product serializer for v1.
+function ProductVideoPlayer({
+  videoId,
+  streamUrl,
+  poster,
+}: {
+  videoId: number;
+  streamUrl: string;
+  poster?: string;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const hlsManifestUrl = `/media/public/${videoId}/hls/master.m3u8`;
+  const { error: hlsError } = useHls(videoRef, hlsManifestUrl);
+  const useMp4Src = !!hlsError;
+
+  return (
+    <video
+      ref={videoRef}
+      src={useMp4Src ? streamUrl : undefined}
+      controls
+      preload="metadata"
+      poster={poster}
+      style={{
+        width: '100%',
+        borderRadius: 8,
+        background: '#000',
+        maxHeight: 360,
+      }}
+    />
   );
 }

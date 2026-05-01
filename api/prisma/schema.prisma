@@ -1485,6 +1485,15 @@ enum DirectoryType {
   highlights
 }
 
+// HLS adaptive bitrate transcoding state for the Video model.
+enum HlsStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+  SKIPPED
+}
+
 enum ResourceCategory {
   gpu_ai
   gpu_encode
@@ -1800,6 +1809,17 @@ model Video {
   // Uploader tracking
   uploaderId String? @map("uploader_id")
 
+  // HLS adaptive bitrate transcoding state.
+  // null = never queued; PENDING after upload; PROCESSING when worker picks up;
+  // READY when master.m3u8 + variants exist on disk; FAILED on transcode error;
+  // SKIPPED when ENABLE_HLS_TRANSCODE was off at enqueue time.
+  hlsStatus         HlsStatus? @map("hls_status")
+  hlsManifestPath   String?    @map("hls_manifest_path") // /media/local/hls/{id}/master.m3u8
+  hlsTranscodedAt   DateTime?  @map("hls_transcoded_at")
+  hlsTranscodeError String?    @map("hls_transcode_error")
+  hlsVariants       Json?      @map("hls_variants") // [{height, bitrate, path}, ...]
+  hlsJobId          String?    @map("hls_job_id")
+
   // Relations
   uploader              User?                  @relation("VideoUploader", fields: [uploaderId], references: [id])
   locker                User?                  @relation("VideoLocker", fields: [lockedById], references: [id])
@@ -1840,6 +1860,7 @@ model Video {
   @@index([category, isPublished], map: "idx_videos_category_published")
   @@index([isShort, isPublished, isLocked], map: "idx_videos_short_published")
   @@index([uploaderId], map: "idx_videos_uploader")
+  @@index([hlsStatus], map: "idx_videos_hls_status")
   @@map("videos")
 }
 

@@ -21,7 +21,9 @@ import { shortsRoutes } from './modules/media/routes/shorts.routes';
 import { upvoteRoutes } from './modules/media/routes/upvote.routes';
 import { videoScheduleQueueService } from './services/video-schedule-queue.service';
 import { videoFetchQueueService } from './services/video-fetch-queue.service';
+import { hlsTranscodeQueueService } from './services/hls-transcode-queue.service';
 import { fetchRoutes } from './modules/media/routes/fetch.routes';
+import { hlsRoutes } from './modules/media/routes/hls.routes';
 import { playlistsPublicRoutes } from './modules/media/routes/playlists-public.routes';
 import { playlistsUserRoutes } from './modules/media/routes/playlists-user.routes';
 import { playlistsAdminRoutes } from './modules/media/routes/playlists-admin.routes';
@@ -55,6 +57,7 @@ process.on('SIGTERM', async () => {
   logger.info('SIGTERM received, shutting down gracefully...');
   await videoScheduleQueueService.close();
   await videoFetchQueueService.close();
+  await hlsTranscodeQueueService.close();
   fastify.close(() => {
     logger.info('Media API server closed');
     process.exit(0);
@@ -135,6 +138,7 @@ const start = async () => {
     await fastify.register(uploadRoutes, { prefix: '/api/videos' });
     await fastify.register(videoActionsRoutes, { prefix: '/api/videos' });
     await fastify.register(videoScheduleRoutes, { prefix: '/api/videos' });
+    await fastify.register(hlsRoutes, { prefix: '/api' });
     await fastify.register(videoTrackingRoutes, { prefix: '/api/track' });
     await fastify.register(reactionsRoutes, { prefix: '/api/reactions' });
     await fastify.register(publicRoutes, { prefix: '/api' });
@@ -183,6 +187,12 @@ const start = async () => {
     // Start video fetch queue worker
     videoFetchQueueService.startWorker();
     logger.info('Video fetch queue worker initialized');
+
+    // Start HLS transcode worker (always on; the ENABLE_HLS_TRANSCODE flag
+    // gates enqueue, not worker registration, so existing PENDING jobs from
+    // a prior run still process if the flag was flipped back on).
+    hlsTranscodeQueueService.startWorker();
+    logger.info('HLS transcode queue worker initialized');
 
     if (env.ENABLE_MEDIA_FEATURES !== 'true') {
       logger.warn('Media features are disabled (ENABLE_MEDIA_FEATURES=false)');

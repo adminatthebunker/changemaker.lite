@@ -26,6 +26,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { mediaPublicApi, getOrCreateSessionId } from '@/lib/media-public-api';
 import { MediaAuthProvider } from '@/contexts/MediaAuthContext';
+import { useHls } from '@/lib/use-hls';
 import LiveChat from '@/components/media/LiveChat';
 import axios from 'axios';
 
@@ -46,6 +47,9 @@ interface ShortVideo {
   commentCount: number;
   width: number | null;
   height: number | null;
+  // HLS adaptive bitrate state. When 'READY', the player uses the HLS manifest
+  // for smoother streaming over restricted tunnels. Otherwise falls back to MP4.
+  hlsStatus?: 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED' | 'SKIPPED' | null;
 }
 
 interface ShortsResponse {
@@ -563,10 +567,25 @@ export default function ShortsPage() {
         background: '#000',
       }}
     >
-      {/* Prefetch links for next videos */}
-      {shorts.slice(currentIndex + 1, currentIndex + 3).map((s) => (
-        s.videoUrl && <link key={`prefetch-${s.id}`} rel="prefetch" href={`/media/public/${s.id}/stream`} />
-      ))}
+      {/* Prefetch links for next videos.
+          When HLS is ready, prefetching the master manifest (~1 KB) warms the
+          browser cache so swiping forward starts playback in <100ms. For
+          MP4-only shorts we keep the original prefetch of the stream URL. */}
+      {shorts.slice(currentIndex + 1, currentIndex + 3).map((s) => {
+        if (!s.videoUrl) return null;
+        if (s.hlsStatus === 'READY') {
+          return (
+            <link
+              key={`prefetch-hls-${s.id}`}
+              rel="prefetch"
+              as="fetch"
+              href={`/media/public/${s.id}/hls/master.m3u8`}
+              crossOrigin="anonymous"
+            />
+          );
+        }
+        return <link key={`prefetch-${s.id}`} rel="prefetch" href={`/media/public/${s.id}/stream`} />;
+      })}
 
       {shorts.map((short, index) => {
         const distance = Math.abs(index - currentIndex);
@@ -653,23 +672,15 @@ export default function ShortsPage() {
 
               {/* Render tier: Full (active + adjacent), Simplified (medium), Placeholder (far) */}
               {isNear ? (
-                <video
-                  ref={(el) => handleVideoRef(index, el)}
-                  src={`/media/public/${short.id}/stream`}
-                  poster={short.thumbnailPath ? `/media/public/${short.id}/thumbnail` : undefined}
+                <HlsAwareShortVideo
+                  short={short}
+                  isActive={isActive}
+                  onRefChange={(el) => handleVideoRef(index, el)}
                   loop={!autoplay}
-                  playsInline
                   muted={muted}
-                  preload={isActive ? 'auto' : 'metadata'}
+                  isZoomed={isZoomed}
                   onClick={handleTogglePlay}
                   onEnded={isActive ? handleVideoEnded : undefined}
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: isZoomed ? 'cover' : 'contain',
-                    cursor: 'pointer',
-                    background: '#000',
-                  }}
                 />
               ) : isMedium ? (
                 <img
@@ -1264,3 +1275,65 @@ function ActionButton({
     </div>
   );
 }
+
+// HLS-aware video element for the shorts feed. Uses HLS when the short has
+// hlsStatus='READY', otherwise falls back to the MP4 stream URL. Owns its
+// own ref so useHls can attach hls.js cleanly, and forwards the underlying
+// HTMLVideoElement to the parent's videoRefs Map via onRefChange.
+interface HlsAwareShortVideoProps {
+  short: ShortVideo;
+  isActive: boolean;
+  onRefChange: (el: HTMLVideoElement | null) => void;
+  loop: boolean;
+  muted: boolean;
+  isZoomed: boolean;
+  onClick: () => void;
+  onEnded?: () => void;
+}
+
+function HlsAwareShortVideo({
+  short,
+  isActive,
+  onRefChange,
+  loop,
+  muted,
+  isZoomed,
+  onClick,
+  onEnded,
+}: HlsAwareShortVideoProps) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const hlsManifestUrl = short.hlsStatus === 'READY'
+    ? `/api/public/${short.id}/hls/master.m3u8`
+    : null;
+  const { error: hlsError } = useHls(videoRef, hlsManifestUrl);
+  const useMp4Src = !hlsManifestUrl || !!hlsError;
+
+  // Register/deregister with the parent's refs Map.
+  useEffect(() => {
+    onRefChange(videoRef.current);
+    return () => onRefChange(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <video
+      ref={videoRef}
+      src={useMp4Src ? `/media/public/${short.id}/stream` : undefined}
+      poster={short.thumbnailPath ? `/media/public/${short.id}/thumbnail` : undefined}
+      loop={loop}
+      playsInline
+      muted={muted}
+      preload={isActive ? 'auto' : 'metadata'}
+      onClick={onClick}
+      onEnded={onEnded}
+      style={{
+        width: '100%',
+        height: '100%',
+        objectFit: isZoomed ? 'cover' : 'contain',
+        cursor: 'pointer',
+        background: '#000',
+      }}
+    />
+  );
+}
+

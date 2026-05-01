@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto';
 import { prisma } from '../../../config/database';
 import { extractVideoMetadata, validateVideoFile } from '../services/ffprobe.service';
 import { ThumbnailService } from '../services/thumbnail.service';
+import { hlsTranscodeQueueService } from '../../../services/hls-transcode-queue.service';
 import { logger } from '../../../utils/logger';
 import { z } from 'zod';
 import { requireAdminRole } from '../middleware/auth';
@@ -124,6 +125,13 @@ async function uploadVideo(request: FastifyRequest, reply: FastifyReply) {
     } catch (thumbnailError) {
       // Log error but don't fail the upload
       logger.error(`Failed to generate thumbnail for video ${video.id}:`, thumbnailError);
+    }
+
+    // Enqueue HLS transcode (no-op when ENABLE_HLS_TRANSCODE=false; sets SKIPPED).
+    try {
+      await hlsTranscodeQueueService.submitTranscode(video.id);
+    } catch (hlsErr) {
+      logger.error(`Failed to enqueue HLS transcode for video ${video.id}:`, hlsErr);
     }
 
     return reply.code(201).send({
@@ -245,6 +253,13 @@ async function uploadBatch(request: FastifyRequest, reply: FastifyReply) {
         } catch (thumbnailError) {
           // Log error but don't fail the upload
           logger.error(`Failed to generate thumbnail for video ${video.id}:`, thumbnailError);
+        }
+
+        // Enqueue HLS transcode (no-op when flag off).
+        try {
+          await hlsTranscodeQueueService.submitTranscode(video.id);
+        } catch (hlsErr) {
+          logger.error(`Failed to enqueue HLS transcode for video ${video.id}:`, hlsErr);
         }
 
         results.push({

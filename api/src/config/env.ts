@@ -188,6 +188,12 @@ const envSchema = z.object({
   MEDIA_ROOT: z.string().default('/media/library'),
   MEDIA_UPLOADS: z.string().default('/media/uploads'),
   MAX_UPLOAD_SIZE_GB: z.coerce.number().default(10),
+  // HLS adaptive bitrate transcoding. When false, uploads are not enqueued
+  // for transcoding (the worker stays registered so PENDING jobs from a
+  // previous run still process if the flag is flipped back on). MP4 range-
+  // request streaming continues to work as a fallback for un-transcoded
+  // videos regardless of this flag.
+  ENABLE_HLS_TRANSCODE: z.string().default('false'),
 
   // Container Registry (remote — gitea.bnkops.com)
   GITEA_REGISTRY: z.string().default('gitea.bnkops.com/admin'),

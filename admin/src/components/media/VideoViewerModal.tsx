@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Video } from '@/types/media';
 import { mediaApi } from '@/lib/media-api';
 import { useSignedMediaUrl } from '@/lib/media-url';
+import { useHls } from '@/lib/use-hls';
 
 interface VideoViewerModalProps {
   video: Video | null;
@@ -16,6 +17,16 @@ export default function VideoViewerModal({ video, open, onClose }: VideoViewerMo
   const heartbeatInterval = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastWatchTime = useRef<number>(0);
   const streamUrl = useSignedMediaUrl(video ? `/media/videos/${video.id}/stream` : null);
+  // Sign the HLS manifest URL too so admin previews of unpublished videos
+  // can play HLS. The hook is a no-op for nulls.
+  const hlsManifestUrl = useSignedMediaUrl(
+    video && video.hlsStatus === 'READY'
+      ? `/media/videos/${video.id}/hls/master.m3u8`
+      : null,
+  );
+  const { error: hlsError } = useHls(videoRef, hlsManifestUrl ?? null);
+  // Fall back to MP4 src when HLS isn't ready or hls.js fatal-errored.
+  const useMp4Src = !hlsManifestUrl || !!hlsError;
 
   useEffect(() => {
     if (open && video) {
@@ -167,7 +178,7 @@ export default function VideoViewerModal({ video, open, onClose }: VideoViewerMo
     >
       <video
         ref={videoRef}
-        src={streamUrl}
+        src={useMp4Src ? streamUrl : undefined}
         controls
         autoPlay
         style={{
